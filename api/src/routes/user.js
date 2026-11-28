@@ -530,8 +530,8 @@ module.exports = function mountUserRoutes(app) {
          pack.scope_type === 'horse' ? subjectId : null,
          recipientId, email, slots])).rows[0];
       const purchaseId = (await client.query(
-        `INSERT INTO purchases (credit_bundle_id, buyer_email, buyer_user_id, license_tier, amount_cents, currency, status)
-         VALUES ($1, $2, $3, NULL, $4, 'NZD', 'paid') RETURNING id`,
+        `INSERT INTO purchases (credit_bundle_id, buyer_email, buyer_user_id, license_tier, amount_cents, currency, status, stripe_amount_cents, stripe_fee_cents)
+         VALUES ($1, $2, $3, NULL, $4, 'NZD', 'paid', 0, 0) RETURNING id`,
         [bundle.id, email, recipientId, cost])).rows[0].id;
       await client.query('UPDATE credit_bundles SET purchase_id = $2 WHERE id = $1', [bundle.id, purchaseId]);
       await client.query('UPDATE sponsor_budgets SET spent_cents = spent_cents + $2 WHERE id = $1', [bud.id, cost]);
@@ -540,7 +540,8 @@ module.exports = function mountUserRoutes(app) {
          VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at`,
         [bud.id, bundle.id, email, slots, cost])).rows[0];
       await client.query('COMMIT');
-      // Same split as a card purchase (80/10/10). Never fail the gift over
+      // Same split as a card purchase (80/10/10), with no card fee since the
+      // sponsor is billed later. Never fail the gift over
       // it: log loudly so a missed payout can be backfilled.
       try { await recordPurchaseSplit(pool, purchaseId); } catch (e) { console.error('[gift] split failed:', e.message); }
       audit(req, 'sponsor.gift', 'sponsor', sponsor.id, { gift_id: gift.id, bundle_id: bundle.id, purchase_id: purchaseId, cost_cents: cost });

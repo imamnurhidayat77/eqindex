@@ -479,7 +479,64 @@ async function reversePurchase(pool, purchaseId, { reason, returnBalance = false
   }
 }
 
+// ---- Stripe card fee (Imam, 2026-11-29) ----
+// The photographer, as the seller, pays the card fee out of their share.
+// Platform and organizer keep their full rate of gross. Stripe charges one fee
+// per charge, so a cart's fee is shared across its purchases in proportion to
+// the cents each put on the card (largest remainder, sums exactly).
+// rows: [{ id, stripe_amount_cents }] -> { [id]: feeCents }
+function allocateStripeFee(feeCents, rows) {
+  const fee = Math.max(0, Math.round(Number(feeCents) || 0));
+  const list = (rows || []).map((r) => ({ id: r.id, card: Math.max(0, Math.round(Number(r.stripe_amount_cents) || 0)) }));
+  const total = list.reduce((s, r) => s + r.card, 0);
+  const out = {};
+  if (!list.length) return out;
+  if (total <= 0) { for (const r of list) out[r.id] = 0; return out; }
+  let given = 0;
+  const parts = list.map((r) => {
+    const exact = (fee * r.card) / total;
+    const whole = Math.floor(exact);
+    given += whole;
+    return { id: r.id, whole, rest: exact - whole };
+  });
+  parts.sort((a, b) => b.rest - a.rest);
+  for (let i = 0; i < fee - given; i++) parts[i % parts.length].whole += 1;
+  for (const p of parts) out[p.id] = p.whole;
+  return out;
+}
+
+// Stripe NZ domestic card rate, only for rows whose real fee is not recorded.
+const STRIPE_EST_RATE = 0.0175;
+const STRIPE_EST_FIXED_CENTS = 30;
+// SQL for one purchase's card fee (alias pu): the recorded fee, else an
+// estimate on the card part only (no card part = no fee).
+const STRIPE_FEE_SQL = `COALESCE(pu.stripe_fee_cents, CASE WHEN COALESCE(pu.stripe_amount_cents, pu.amount_cents) > 0
+  THEN (ROUND(COALESCE(pu.stripe_amount_cents, pu.amount_cents) * ${STRIPE_EST_RATE}) + ${STRIPE_EST_FIXED_CENTS})::INT ELSE 0 END)`;
+
+// True when STRIPE_FEE_SQL had to estimate (a card part with no recorded fee).
+const STRIPE_FEE_ESTIMATED_SQL = '(pu.stripe_fee_cents IS NULL AND COALESCE(pu.stripe_amount_cents, pu.amount_cents) > 0)';
+
+// Pure: what the photographer actually receives for one paid purchase.
+// Never below zero: a fee bigger than the share stays a platform cost.
+function photographerNetCents(shareCents, stripeFeeCents) {
+  return Math.max(0, (Number(shareCents) || 0) - Math.max(0, Number(stripeFeeCents) || 0));
+}
+
+// Store the real fee of one Stripe charge on the purchases it paid for.
+// Only fills rows that have no fee yet, so webhook retries are harmless.
+async function recordStripeFee(pool, purchaseIds, feeCents) {
+  if (!purchaseIds?.length || !Number.isFinite(Number(feeCents))) return null;
+  const { rows } = await pool.query(
+    'SELECT id, stripe_amount_cents, amount_cents FROM purchases WHERE id = ANY($1::UUID[])', [purchaseIds]);
+  const split = allocateStripeFee(feeCents, rows.map((r) => ({ id: r.id, stripe_amount_cents: r.stripe_amount_cents ?? r.amount_cents })));
+  for (const [id, cents] of Object.entries(split)) {
+    await pool.query('UPDATE purchases SET stripe_fee_cents = $2 WHERE id = $1 AND stripe_fee_cents IS NULL', [id, cents]);
+  }
+  return split;
+}
+
 module.exports = { computeSplit, getRates, resolvePurchaseContext, recordPurchaseSplit, markPurchasesPaid, reserveBalance, releaseHold, expireHolds,
   ORGANIZER_CLAIM_DAYS, lateOrganizerShare, releaseLateOrganizerShares,
   MAX_SPONSOR_DISCOUNT_RATE, cappedSponsorDiscount, SPONSOR_BUDGET_LIVE_SQL,
-  PHOTO_HOLD_HOURS, PHOTO_BUDGET_LEFT_SQL, reserveSponsorDiscounts, platformFeeAfterDiscount, planReversal, reversePurchase, SPONSOR_BUDGET_KINDS, budgetKindOf, notOwnSponsorSql };
+  PHOTO_HOLD_HOURS, PHOTO_BUDGET_LEFT_SQL, reserveSponsorDiscounts, platformFeeAfterDiscount, planReversal, reversePurchase, SPONSOR_BUDGET_KINDS, budgetKindOf, notOwnSponsorSql,
+  allocateStripeFee, STRIPE_FEE_SQL, STRIPE_FEE_ESTIMATED_SQL, photographerNetCents, recordStripeFee };

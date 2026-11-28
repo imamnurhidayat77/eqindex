@@ -30,10 +30,12 @@ test('labels hide raw slugs', () => {
   assert.equal(tierLabel(''), '—');
 });
 
-test('payout breakdown always adds up to gross', () => {
-  const b = payoutBreakdown({ gross_cents: 99100, fee_cents: 10580, organizer_cents: 0, payout_cents: 87736 });
+test('payout breakdown shows the recorded card fees', () => {
+  const b = payoutBreakdown({ gross_cents: 1000, fee_cents: 100, organizer_cents: 100, stripe_fee_cents: 48, payout_cents: 752, fee_estimated_sales: 1 });
+  assert.equal(b.cardFees, 48);
+  assert.equal(b.cardFeesEstimated, 1);
   assert.equal(b.fee + b.organizer + b.cardFees + b.payout, b.gross);
-  assert.equal(b.cardFees, 784);
+  assert.equal(payoutBreakdown({}).cardFees, 0);
 });
 
 test('fmtRange collapses shared month and year', async () => {

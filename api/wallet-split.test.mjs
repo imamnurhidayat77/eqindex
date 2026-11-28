@@ -71,3 +71,49 @@ describe('sponsor discount cap', () => {
     assert.equal(cappedSponsorDiscount(1000, 0), 0);
   });
 });
+
+// Stripe card fee: one fee per charge, shared across the cart, paid by the
+// photographer's share (Imam, 2026-11-29).
+describe('allocateStripeFee', () => {
+  const { allocateStripeFee, photographerNetCents } = wallet;
+
+  test('single purchase takes the whole fee', () => {
+    assert.deepEqual(allocateStripeFee(48, [{ id: 'a', stripe_amount_cents: 1000 }]), { a: 48 });
+  });
+
+  test('cart fee is shared by card cents and sums exactly', () => {
+    const rows = [
+      { id: 'a', stripe_amount_cents: 1000 },
+      { id: 'b', stripe_amount_cents: 500 },
+      { id: 'c', stripe_amount_cents: 500 },
+    ];
+    const out = allocateStripeFee(65, rows);
+    assert.equal(out.a + out.b + out.c, 65);
+    assert.ok(out.a >= 32 && out.a <= 33);
+    for (const fee of [0, 1, 7, 64, 999]) {
+      const o = allocateStripeFee(fee, rows);
+      assert.equal(o.a + o.b + o.c, fee, `fee=${fee}`);
+    }
+  });
+
+  test('item paid fully by balance carries no card fee', () => {
+    const out = allocateStripeFee(40, [
+      { id: 'card', stripe_amount_cents: 1000 },
+      { id: 'balance', stripe_amount_cents: 0 },
+    ]);
+    assert.deepEqual(out, { card: 40, balance: 0 });
+  });
+
+  test('no card cents at all means zero fee, junk input stays safe', () => {
+    assert.deepEqual(allocateStripeFee(30, [{ id: 'a', stripe_amount_cents: 0 }]), { a: 0 });
+    assert.deepEqual(allocateStripeFee('x', [{ id: 'a', stripe_amount_cents: 500 }]), { a: 0 });
+    assert.deepEqual(allocateStripeFee(30, []), {});
+  });
+
+  test('photographer net is share minus fee, never negative', () => {
+    assert.equal(photographerNetCents(800, 48), 752);
+    assert.equal(photographerNetCents(80, 32), 48);
+    assert.equal(photographerNetCents(20, 35), 0);
+    assert.equal(photographerNetCents(800, null), 800);
+  });
+});

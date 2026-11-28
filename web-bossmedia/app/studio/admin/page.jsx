@@ -162,7 +162,7 @@ function Commission() {
                   <td>{nzdc(b.gross)}</td>
                   <td>{nzdc(b.fee)}</td>
                   <td>{nzdc(b.organizer)}</td>
-                  <td>{nzdc(b.cardFees)}</td>
+                  <td>{nzdc(b.cardFees)}{b.cardFeesEstimated ? <span title={`${b.cardFeesEstimated} of these sales use an estimated card fee`} style={{ color: '#9a9a9a', fontSize: 11 }}> est.</span> : null}</td>
                   <td><b>{nzdc(b.payout)}</b></td>
                 </tr>
               );

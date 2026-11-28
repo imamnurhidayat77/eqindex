@@ -46,14 +46,19 @@ export const tierLabel = (t) => {
   return s ? s.replace(/\b\w/g, (c) => c.toUpperCase()) : '—';
 };
 
-// Payout breakdown whose columns always add up: whatever the ledger kept back
-// beyond platform fee and organizer share is shown as card fees.
+// Payout breakdown for one photographer row of the settlement. Card fees are
+// the Stripe fees the API recorded (or estimated), which come out of the
+// photographer's share: payout = photographer share − card fees.
+// cardFeesEstimated: how many of the sales still use the fee estimate.
 export function payoutBreakdown(s) {
-  const gross = Number(s.gross_cents || 0);
-  const fee = Number(s.fee_cents || 0);
-  const organizer = Number(s.organizer_cents || 0);
-  const payout = Number(s.payout_cents || 0);
-  return { gross, fee, organizer, cardFees: gross - fee - organizer - payout, payout };
+  return {
+    gross: Number(s.gross_cents || 0),
+    fee: Number(s.fee_cents || 0),
+    organizer: Number(s.organizer_cents || 0),
+    cardFees: Number(s.stripe_fee_cents || 0),
+    cardFeesEstimated: Number(s.fee_estimated_sales || 0),
+    payout: Number(s.payout_cents || 0),
+  };
 }
 
 // How long an order has been waiting, short enough for a table cell: "40 min", "5 h", "3 d".

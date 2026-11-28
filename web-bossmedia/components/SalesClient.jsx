@@ -71,7 +71,7 @@ export default function SalesPage({ events, initialStatus }) {
         </div>
         <div className="st-card">
           <h3>Payout</h3>
-          <p className="st-csub">Gross − platform fee − organizer share − card fees = payout</p>
+          <p className="st-csub">Card fees come out of the photographer share. Platform and organizer keep their full share.</p>
           {payouts.length ? (
             <div className="table-scroll"><table className="st-table">
               <thead><tr><th>Who</th><th>Gross</th><th>Platform</th><th>Organizer</th><th>Card fees</th><th>Payout</th></tr></thead>
@@ -82,7 +82,7 @@ export default function SalesPage({ events, initialStatus }) {
                     <td>{nzdc(x.gross)}</td>
                     <td>{nzdc(x.fee)}</td>
                     <td>{nzdc(x.organizer)}</td>
-                    <td>{nzdc(x.cardFees)}</td>
+                    <td>{nzdc(x.cardFees)}{x.cardFeesEstimated ? <span title={`${x.cardFeesEstimated} of these sales use an estimated card fee`} style={{ color: '#9a9a9a', fontSize: 11 }}> est.</span> : null}</td>
                     <td><b>{nzdc(x.payout)}</b></td>
                   </tr>
                 ))}

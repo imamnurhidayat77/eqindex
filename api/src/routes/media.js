@@ -4,7 +4,7 @@ const { asyncH } = require('../lib/async');
 const { EMAIL_RE, needRole } = require('../lib/auth');
 const { throttled } = require('../lib/ratelimit');
 const { audit } = require('../lib/audit');
-const { recordPurchaseSplit, markPurchasesPaid, reserveBalance, releaseHold, expireHolds, cappedSponsorDiscount, SPONSOR_BUDGET_LIVE_SQL, notOwnSponsorSql, PHOTO_BUDGET_LEFT_SQL, reserveSponsorDiscounts, reversePurchase } = require('../lib/wallet');
+const { recordPurchaseSplit, markPurchasesPaid, reserveBalance, releaseHold, expireHolds, cappedSponsorDiscount, SPONSOR_BUDGET_LIVE_SQL, notOwnSponsorSql, PHOTO_BUDGET_LEFT_SQL, reserveSponsorDiscounts, reversePurchase, recordStripeFee, STRIPE_FEE_SQL, STRIPE_FEE_ESTIMATED_SQL, photographerNetCents } = require('../lib/wallet');
 const { resolveId } = require('../lib/resolve');
 const { sendMail } = require('../lib/mailer');
 const { notifyPurchases, notifyReelUpdated } = require('../lib/orderNotify');
@@ -1727,6 +1727,23 @@ module.exports = function mountMediaRoutes(app) {
     return rows;
   }
 
+  // Real card fee of the charge behind a paid checkout, shared across the
+  // purchases it paid for (wallet.recordStripeFee). Best-effort: the payment
+  // already succeeded, and a row without a fee falls back to the estimate.
+  async function recordCheckoutFee(paymentIntent, ids) {
+    if (!paymentIntent || !ids?.length) return;
+    try {
+      const pi = await stripe().paymentIntents.retrieve(String(paymentIntent), { expand: ['latest_charge.balance_transaction'] });
+      const bt = pi?.latest_charge?.balance_transaction;
+      if (!bt || typeof bt !== 'object' || typeof bt.fee !== 'number') return;
+      if (String(bt.currency || '').toLowerCase() !== 'nzd') {
+        console.error('[webhook] stripe fee not in NZD, left on estimate', { pi: String(paymentIntent), currency: bt.currency });
+        return;
+      }
+      await recordStripeFee(pool, ids, bt.fee);
+    } catch (e) { console.error('[webhook] stripe fee not recorded:', e.message); }
+  }
+
   // Failures never break the webhook (payment already succeeded).
   async function sendGuestClaimEmails(purchaseIds) {
     try {
@@ -3067,6 +3084,7 @@ module.exports = function mountMediaRoutes(app) {
           paymentIntent: session.payment_intent || null,
           auditFn: (rows) => audit(req, 'media.purchase.batch', 'purchase', rows.map((r) => r.id).join(','), { session: session.id, count: rows.length }),
         });
+        await recordCheckoutFee(session.payment_intent, batchIds);
         await sendGuestClaimEmails(batchIds);
         return ok();
       }
@@ -3095,6 +3113,7 @@ module.exports = function mountMediaRoutes(app) {
         paymentIntent: session.payment_intent || null,
         auditFn: (rows) => audit(req, 'media.purchase', 'purchase', purchaseId, { session: session.id }),
       });
+      await recordCheckoutFee(session.payment_intent, [purchaseId]);
       await sendGuestClaimEmails([purchaseId]);
       return ok();
     }
@@ -4259,6 +4278,7 @@ module.exports = function mountMediaRoutes(app) {
       `SELECT pu.id, pu.created_at, pu.buyer_email, pu.license_tier, pu.amount_cents,
           pu.currency, pu.status, pu.stripe_session_id,
           pu.platform_fee_cents, pu.photographer_payout_cents, pu.organizer_payout_cents,
+          ${STRIPE_FEE_ESTIMATED_SQL} AS stripe_fee_estimated, ${STRIPE_FEE_SQL} AS stripe_fee_cents,
           ${KIND_CASE} AS kind,
           COALESCE(e.name, ce.name) AS event_name,
           COALESCE(h.name, ch.name) AS horse, COALESCE(r.name, crr.name) AS rider,
@@ -4275,10 +4295,10 @@ module.exports = function mountMediaRoutes(app) {
       if (/^[=+\-@\t]/.test(s)) s = `'${s}`;
       return `"${s.replace(/"/g, '""')}"`;
     };
-      // Settlement math (family operation: commission is 0, see migration 062).
-    // payout = gross − platform_fee − stripe_fee_est. Stripe NZ domestic is
-    // 1.75% + 30¢ per successful charge; international cards differ, hence "est".
-    // If the fee ever needs exactness, read it from Stripe Balance Transactions.
+    // Settlement math. The card fee comes out of the photographer's share
+    // (Imam, 2026-11-29): payout = photographer share − stripe fee. The fee is
+    // the real one from Stripe when recorded (migration 122), else an estimate
+    // on the card part (see wallet.STRIPE_FEE_SQL, column stripe_fee_estimated).
     // SECURITY: fee/payout must come from the immutable per-purchase split
     // recorded at payment time (073), not from the live commission rate —
     // otherwise a rate change rewrites history and reports disagree with
@@ -4289,13 +4309,10 @@ module.exports = function mountMediaRoutes(app) {
       const rate = Number(r.commission_rate ?? 0) || 0;
       return Math.round(Number(r.amount_cents || 0) * rate);
     };
-    const stripeFeeOf = (r) => {
-      if (r.status !== 'paid') return 0;
-      return Math.round(Number(r.amount_cents || 0) * 0.0175) + 30;
-    };
+    const stripeFeeOf = (r) => (r.status === 'paid' ? Number(r.stripe_fee_cents || 0) : 0);
     audit(req, 'sales.export', 'purchase', null, { filters: req.query, rows: rows.length });
     const day = new Date().toISOString().slice(0, 10);
-    const csv = ['purchase_id,created_at,buyer_email,item_type,item,event,horse,rider,license_tier,amount_cents,currency,status,photographer,platform_fee_cents,stripe_fee_est_cents,payout_cents,stripe_session_id',
+    const csv = ['purchase_id,created_at,buyer_email,item_type,item,event,horse,rider,license_tier,amount_cents,currency,status,photographer,platform_fee_cents,organizer_share_cents,stripe_fee_cents,stripe_fee_estimated,payout_cents,stripe_session_id',
       ...rows.map((r) => {
         const item = r.kind === 'photo'
           ? [r.horse, r.rider].filter(Boolean).join(' × ') || r.event_name || 'Photo'
@@ -4306,16 +4323,18 @@ module.exports = function mountMediaRoutes(app) {
               : r.package_title || 'Package';
         const fee = feeOf(r);
         const stripeFee = stripeFeeOf(r);
-        // Photographer payout: recorded split when present (excludes the
-        // organizer share); legacy formula only for pre-split rows.
+        // Photographer payout: recorded split share minus the card fee;
+        // legacy formula only for pre-split rows.
         const payout = r.status !== 'paid' ? 0
           : (r.photographer_payout_cents !== null && r.photographer_payout_cents !== undefined)
-            ? Number(r.photographer_payout_cents)
+            ? photographerNetCents(r.photographer_payout_cents, stripeFee)
             : Number(r.amount_cents || 0) - fee - stripeFee;
+        const organizerShare = r.status === 'paid' ? Number(r.organizer_payout_cents || 0) : 0;
+        const estimated = r.status === 'paid' && r.stripe_fee_estimated === true;
         const tierLabel = (k) => k === 'photo' ? '' : k === 'package' ? 'bundle' : k;
         return [r.id, r.created_at, r.buyer_email, r.kind, item, r.event_name, r.horse,
           r.rider, r.license_tier || tierLabel(r.kind),
-          r.amount_cents, r.currency, r.status, r.photographer, fee, stripeFee, payout,
+          r.amount_cents, r.currency, r.status, r.photographer, fee, organizerShare, stripeFee, estimated ? 'yes' : 'no', payout,
           r.stripe_session_id].map(q).join(',');
       })].join('\n');
     res.setHeader('Content-Type', 'text/csv');
@@ -4338,7 +4357,7 @@ module.exports = function mountMediaRoutes(app) {
       `SELECT pu.id, pu.created_at, pu.buyer_email, pu.buyer_user_id, pu.media_id, pu.package_id,
           pu.license_tier, pu.amount_cents, pu.currency, pu.status, pu.stripe_session_id,
           pu.stripe_payment_intent,
-          CASE WHEN pu.status = 'paid' THEN (ROUND(pu.amount_cents * 0.0175) + 30)::INT ELSE 0 END AS stripe_fee_est_cents,
+          CASE WHEN pu.status = 'paid' THEN ${STRIPE_FEE_SQL} ELSE 0 END AS stripe_fee_est_cents,
           COALESCE(e.name, ce.name) AS event_name,
           COALESCE(h.name, ch.name) AS horse, COALESCE(r.name, crr.name) AS rider,
           pk.title AS package_title,
@@ -4401,12 +4420,14 @@ module.exports = function mountMediaRoutes(app) {
       pool.query(
         `SELECT ph.id AS photographer_id, ph.name AS photographer, ph.commission_rate,
             COUNT(*)::INT AS sales, COALESCE(SUM(pu.amount_cents), 0)::INT AS gross_cents,
-            COALESCE(SUM(ROUND(pu.amount_cents * 0.0175) + 30), 0)::INT AS stripe_fee_cents,
+            COALESCE(SUM(${STRIPE_FEE_SQL}), 0)::INT AS stripe_fee_cents,
             COALESCE(SUM(COALESCE(pu.platform_fee_cents, ROUND(pu.amount_cents * COALESCE(ph.commission_rate, 0)))), 0)::INT AS fee_recorded_cents,
-            COALESCE(SUM(pu.photographer_payout_cents), 0)::INT AS photo_cents,
+            -- Photographer share minus its card fee, never below zero per sale.
+            COALESCE(SUM(GREATEST(0, pu.photographer_payout_cents - ${STRIPE_FEE_SQL})) FILTER (WHERE pu.photographer_payout_cents IS NOT NULL), 0)::INT AS photo_cents,
             COALESCE(SUM(pu.organizer_payout_cents), 0)::INT AS organizer_cents,
             COALESCE(SUM(pu.amount_cents) FILTER (WHERE pu.photographer_payout_cents IS NULL), 0)::INT AS legacy_gross_cents,
-            COALESCE(SUM(ROUND(pu.amount_cents * 0.0175) + 30) FILTER (WHERE pu.photographer_payout_cents IS NULL), 0)::INT AS legacy_stripe_cents
+            COALESCE(SUM(${STRIPE_FEE_SQL}) FILTER (WHERE pu.photographer_payout_cents IS NULL), 0)::INT AS legacy_stripe_cents,
+            COUNT(*) FILTER (WHERE ${STRIPE_FEE_ESTIMATED_SQL})::INT AS fee_estimated_sales
           ${SALES_JOIN} ${where ? `${where} AND` : 'WHERE'} pu.status = 'paid'
           GROUP BY ph.id, ph.name, ph.commission_rate ORDER BY gross_cents DESC`,
         params
@@ -4416,8 +4437,8 @@ module.exports = function mountMediaRoutes(app) {
     const settlement = settle.rows.map((s) => {
       const rate = Number(s.commission_rate ?? 0) || 0;
       // fee/organizer prefer the immutable recorded split; payout is the
-      // recorded photographer share plus the legacy remainder for pre-split
-      // rows (rate math), so reports always agree with the wallet ledger.
+      // recorded photographer share minus card fees, plus the legacy
+      // remainder for pre-split rows (rate math).
       const fee = Number(s.fee_recorded_cents || 0);
       const stripeFee = Number(s.stripe_fee_cents || 0);
       const legacyGross = Number(s.legacy_gross_cents || 0);
@@ -4431,6 +4452,7 @@ module.exports = function mountMediaRoutes(app) {
         gross_cents: s.gross_cents,
         fee_cents: fee,
         stripe_fee_cents: stripeFee,
+        fee_estimated_sales: Number(s.fee_estimated_sales || 0),
         organizer_cents: Number(s.organizer_cents || 0),
         payout_cents: Number(s.photo_cents || 0) + legacyGross - legacyFee - legacyStripe,
       };
