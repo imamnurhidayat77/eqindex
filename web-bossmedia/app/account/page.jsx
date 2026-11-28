@@ -10,6 +10,7 @@ import { Pager } from '../../components/studio';
 import SmartImage from '../../components/SmartImage';
 import { resetMe, useAuthed } from '../../lib/use-authed';
 import { useDocumentTitle } from '../../lib/use-document-title';
+import { walletTxLabel } from '../../lib/wallet-labels.mjs';
 
 const TABS = [['overview', 'Overview'], ['wallet', 'Wallet'], ['credits', 'Credits'], ['history', 'History'], ['posts', 'Posts'], ['profile', 'Profile']];
 
@@ -108,7 +109,7 @@ export default function AccountPage() {
                           {wallet.transactions.slice(clamp(wOff, wallet.transactions.length), clamp(wOff, wallet.transactions.length) + PAGE).map((t, i) => (
                             <tr key={`${t.created_at}-${i}`}>
                               <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(t.created_at)}</td>
-                              <td>{t.reason || t.kind}</td>
+                              <td>{walletTxLabel(t)}</td>
                               <td style={{ textAlign: 'right', color: Number(t.amount_cents) < 0 ? '#ddd' : '#8fd694' }}>
                                 {Number(t.amount_cents) > 0 ? '+' : ''}{nzd(t.amount_cents)}
                               </td>
@@ -566,7 +567,7 @@ function ActivityPreview({ wallet, photos, onGo }) {
         {tx.map((t, i) => (
           <tr key={`tx-${t.created_at}-${i}`}>
             <td style={{ whiteSpace: 'nowrap' }}>{fmtDay(t.created_at)}</td>
-            <td>{t.reason || t.kind}</td>
+            <td>{walletTxLabel(t)}</td>
             <td style={{ textAlign: 'right' }}>
               <button type="button" onClick={() => onGo('wallet')} style={linkBtn}>
                 {Number(t.amount_cents) > 0 ? '+' : ''}{nzd(t.amount_cents)}

@@ -1,12 +1,22 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { nzdc, studio } from '../../../lib/studio';
 import { useAuthed } from '../../../lib/use-authed';
-import { Icon, SiteFooter, SiteHeader } from '../../../components/figma';
+import { SiteFooter, SiteHeader } from '../../../components/figma';
 import SearchSelect from '../../../components/SearchSelect';
-import ConfirmModal, { useConfirm } from '../../../components/ConfirmModal';
+import { useConfirm } from '../../../components/ConfirmModal';
+import OrganizerHeader from '../../../components/OrganizerHeader';
+import GrantDrawer from '../../../components/GrantDrawer';
 import { useDocumentTitle } from '../../../lib/use-document-title';
+import { fmtRange } from '../../../lib/format';
+import { fmtDay } from '../../../lib/studio-format.mjs';
+import { eventStatus } from '../../../lib/organizer-events.mjs';
+import { defaultEventId, initialOf, volunteerError } from '../../../lib/volunteers.mjs';
+import s from '../../../components/Organizer.module.css';
+
+const ROLE_MAX = 200;
+const STATUS_LABEL = { live: 'Live now', upcoming: 'Upcoming', past: 'Finished' };
 
 export default function VolunteersPage() {
   useDocumentTitle('Volunteers');
@@ -25,203 +35,225 @@ export default function VolunteersPage() {
         <h1>{state === 'login' ? 'Sign in first.' : 'Not your dashboard.'}</h1>
         <p>{state === 'login'
           ? <>This page needs an organizer account. <Link href="/register/organizer">Apply here</Link>.</>
-          : <>Signed in as {user?.email} — this needs an organizer account.</>}</p>
+          : <>Signed in as {user?.email}. This needs an organizer account.</>}</p>
         {state === 'login' && <p style={{ marginTop: 20 }}><Link href="/login?next=/organizer/volunteers" className="st-btn">Sign in</Link></p>}
       </main></div>
     );
   }
-  return (
-    <div className="studio-page">
-      <SiteHeader />
-      <main className="section-gutter">
-        <div className="st-hero">
-          <p className="eyebrow">Boss Media · Organizer</p>
-          <h1>Volunteers.</h1>
-          <p>Share your event commission with the crew. Volunteer balance is spend-only — it buys photos, never cash.</p>
-        </div>
-        <VolunteersBody />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+  return <Crew />;
 }
 
-function VolunteersBody() {
+function Crew() {
   const [events, setEvents] = useState(null);
   const [eventId, setEventId] = useState('');
   const [roster, setRoster] = useState(null);
   const [history, setHistory] = useState(null);
-  const [email, setEmail] = useState('');
-  const [volunteerId, setVolunteerId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [wallet, setWallet] = useState(undefined);
   const [msg, setMsg] = useState(null);
+  const [grantTo, setGrantTo] = useState(null);
+  const [allEvents, setAllEvents] = useState(false);
   const [confirmUI, dialog] = useConfirm();
+
+  const loadWallet = useCallback(() => {
+    studio.get('/api/my/wallet').then(setWallet).catch(() => setWallet(null));
+  }, []);
+  const loadHistory = useCallback(() => {
+    studio.get('/api/organizer/grants').then((r) => setHistory(r || [])).catch(() => setHistory([]));
+  }, []);
+  const loadRoster = useCallback((id) => {
+    setRoster(null);
+    studio.get(`/api/organizer/events/${id}/volunteers`).then((r) => setRoster(r || []))
+      .catch((e) => { setRoster([]); setMsg({ err: true, text: volunteerError(e.message) }); });
+  }, []);
 
   useEffect(() => {
     studio.get('/api/organizer/events').then((r) => {
       setEvents(r || []);
-      if ((r || []).length === 1) setEventId(r[0].id);
-    }).catch((e) => setMsg({ err: true, text: e.message }));
-    studio.get('/api/organizer/grants').then(setHistory).catch(() => setHistory([]));
-  }, []);
+      setEventId(defaultEventId(r || []));
+    }).catch((e) => { setEvents([]); setMsg({ err: true, text: volunteerError(e.message) }); });
+    loadHistory();
+    loadWallet();
+  }, [loadHistory, loadWallet]);
+  useEffect(() => { if (eventId) loadRoster(eventId); }, [eventId, loadRoster]);
 
-  useEffect(() => {
-    if (!eventId) { setRoster(null); return; }
-    setRoster(null);
-    studio.get(`/api/organizer/events/${eventId}/volunteers`)
-      .then(setRoster).catch((e) => setMsg({ err: true, text: e.message }));
-  }, [eventId]);
+  const event = (events || []).find((e) => e.id === eventId) || null;
+  const balance = wallet === undefined ? undefined : Number(wallet?.balance_cents || 0);
+  const options = useMemo(() => (events || []).map((ev) => ({
+    id: ev.id, label: ev.name, sub: `${fmtRange(ev.date_start, ev.date_end)} · ${STATUS_LABEL[eventStatus(ev)]}`,
+  })), [events]);
 
-  const reload = () => {
-    studio.get(`/api/organizer/events/${eventId}/volunteers`).then((r) => {
-      setRoster(r || []); setVolunteerId('');
-    }).catch((e) => setMsg({ err: true, text: e.message }));
-    studio.get('/api/organizer/grants').then(setHistory).catch(() => {});
-  };
+  async function removeVolunteer(v) {
+    const ok = await dialog.confirm({
+      title: `Remove ${v.name || v.email} from the crew?`,
+      message: 'Balance you already gave stays with them. This only stops new grants for this event.',
+      confirmLabel: 'Remove',
+    });
+    if (!ok) return;
+    try {
+      await studio.del(`/api/organizer/events/${eventId}/volunteers/${v.user_id}`);
+      setRoster((xs) => (xs || []).filter((x) => x.user_id !== v.user_id));
+      setMsg({ text: `${v.name || v.email} is off the crew.` });
+    } catch (e) { setMsg({ err: true, text: volunteerError(e.message) }); }
+  }
 
-  async function addVolunteer(e) {
+  function onGranted(result, cents) {
+    const v = grantTo;
+    setGrantTo(null);
+    setRoster((xs) => (xs || []).map((x) => (x.user_id === v.user_id ? { ...x, granted_cents: Number(x.granted_cents || 0) + cents } : x)));
+    if (result?.balance_cents !== undefined) setWallet((w) => ({ ...(w || {}), balance_cents: result.balance_cents }));
+    setMsg({ text: `${nzdc(cents)} sent to ${v.name || v.email}. We emailed them.` });
+    loadHistory();
+  }
+
+  const crewTotal = (roster || []).reduce((t, v) => t + Number(v.granted_cents || 0), 0);
+  const shownHistory = (history || []).filter((h) => allEvents || h.event_id === eventId);
+
+  return (
+    <div className="studio-page">
+      <SiteHeader />
+      <main className="section-gutter">
+        <OrganizerHeader active="volunteers" title="Volunteers."
+          lead="Share your event commission with the crew. It buys photos, never cash."
+          action={(
+            <div className={s.balancePill}>
+              <span>Your balance</span>
+              <strong>{balance === undefined ? '…' : nzdc(balance)}</strong>
+            </div>
+          )} />
+        {confirmUI}
+        {msg && <p className={msg.err ? s.alert : s.notice} role={msg.err ? 'alert' : 'status'}>{msg.text}</p>}
+
+        {events === null ? <div className={s.skeleton} aria-busy="true" aria-label="Loading events" /> : !events.length ? (
+          <section className={s.empty}>
+            <p className={s.emptyEyebrow}>No events yet</p>
+            <h2>Crew belongs to an event.</h2>
+            <p className={s.emptyLead}>List your show first, then add the people helping run it.</p>
+            <Link href="/organizer" className="st-btn">Go to My events</Link>
+          </section>
+        ) : (
+          <>
+            <div className={s.eventBar}>
+              <div className={s.field}>
+                <span id="crew-event-label">Event</span>
+                <SearchSelect options={options} value={eventId || null} onChange={(id) => { setEventId(id || ''); setMsg(null); }}
+                  placeholder="Pick an event…" clearable={false} labelId="crew-event-label" />
+              </div>
+              {event && (
+                <dl className={s.eventFacts}>
+                  <div><dt>Crew</dt><dd>{roster ? roster.length : '…'}</dd></div>
+                  <div><dt>Shared here</dt><dd>{roster ? nzdc(crewTotal) : '…'}</dd></div>
+                </dl>
+              )}
+            </div>
+
+            <div className={s.crewLayout}>
+              <section className={s.card} aria-labelledby="crew-title">
+                <div className={s.cardHead}>
+                  <div>
+                    <h3 id="crew-title">Crew</h3>
+                    <p>Add people by the email they use on Boss Media. We email them when you add them.</p>
+                  </div>
+                </div>
+                {event && <AddVolunteer eventId={eventId} onAdded={(v) => { setRoster((xs) => [...(xs || []), v]); setMsg({ text: `${v.name || v.email} is on the crew. We emailed them.` }); }} />}
+                {roster === null ? <div className={s.skeletonSmall} aria-busy="true" aria-label="Loading crew" /> : !roster.length ? (
+                  <p className={s.crewEmpty}>No one on this event’s crew yet. Add your gate crew, ring stewards and scorers above.</p>
+                ) : (
+                  <ul className={s.crewList}>
+                    {roster.map((v) => (
+                      <li key={v.user_id} className={s.crewRow}>
+                        <span className={s.avatar} aria-hidden="true">{initialOf(v.name, v.email)}</span>
+                        <div className={s.crewWho}>
+                          <strong>{v.name || v.email}</strong>
+                          <span>{[v.note, v.name ? v.email : null].filter(Boolean).join(' · ')}</span>
+                        </div>
+                        <div className={s.crewShared}><span>Given</span><strong>{nzdc(v.granted_cents || 0)}</strong></div>
+                        <div className={s.crewActions}>
+                          <button type="button" className={`${s.action} ${s.actionPrimary}`} onClick={() => setGrantTo(v)}
+                            disabled={balance !== undefined && balance < 100}>Give balance</button>
+                          <button type="button" className={s.action} onClick={() => removeVolunteer(v)}
+                            aria-label={`Remove ${v.name || v.email}`}>Remove</button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className={s.card} aria-labelledby="history-title">
+                <div className={s.cardHead}>
+                  <div>
+                    <h3 id="history-title">Given so far</h3>
+                    <p>{allEvents ? 'All your events' : 'This event'}</p>
+                  </div>
+                  <div className={s.segment} role="group" aria-label="Show grants for">
+                    <button type="button" aria-pressed={!allEvents} onClick={() => setAllEvents(false)}>This event</button>
+                    <button type="button" aria-pressed={allEvents} onClick={() => setAllEvents(true)}>All</button>
+                  </div>
+                </div>
+                {history === null ? <div className={s.skeletonSmall} aria-busy="true" aria-label="Loading grants" /> : !shownHistory.length ? (
+                  <p className={s.crewEmpty}>Nothing given yet. Use Give balance next to a crew member.</p>
+                ) : (
+                  <ul className={s.historyList}>
+                    {shownHistory.map((h, i) => (
+                      <li key={`${h.created_at}-${i}`}>
+                        <div>
+                          <strong>{h.name || h.email}</strong>
+                          <span>{[allEvents ? h.event_name : null, h.reason, fmtDay(h.created_at)].filter(Boolean).join(' · ')}</span>
+                        </div>
+                        <b>{nzdc(Math.abs(Number(h.amount_cents)))}</b>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </>
+        )}
+      </main>
+      <SiteFooter />
+      {grantTo && event && (
+        <GrantDrawer volunteer={grantTo} event={event} balanceCents={balance}
+          onClose={() => setGrantTo(null)} onGranted={onGranted} />
+      )}
+    </div>
+  );
+}
+
+function AddVolunteer({ eventId, onAdded }) {
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function add(e) {
     e.preventDefault();
-    if (busy || !eventId) return;
-    setBusy(true); setMsg(null);
+    if (busy) return;
+    const em = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { setError('Enter their email, like name@example.nz.'); return; }
+    setBusy(true); setError('');
     try {
-      await studio.post(`/api/organizer/events/${eventId}/volunteers`, { email: email.trim() });
-      setEmail('');
-      setMsg({ text: 'Volunteer added to the roster.' });
-      reload();
-    } catch (err) { setMsg({ err: true, text: err.message }); }
-    setBusy(false);
-  }
-
-  async function removeVolunteer(u) {
-    const ok = await dialog.confirm({
-      title: `Remove ${u.name || u.email} from the roster?`,
-      message: 'Past grants stay in history — this only stops future ones.',
-    });
-    if (!ok) return;
-    try {
-      await studio.del(`/api/organizer/events/${eventId}/volunteers/${u.user_id}`);
-      setMsg({ text: 'Removed from roster.' });
-      reload();
-    } catch (err) { setMsg({ err: true, text: err.message }); }
-  }
-
-  async function grant() {
-    const cents = Math.round(Number(amount) * 100);
-    const v = (roster || []).find((x) => x.user_id === volunteerId);
-    if (!v || !Number.isInteger(cents) || cents < 1) { setMsg({ err: true, text: 'Pick a volunteer and enter at least NZ$1.' }); return; }
-    const ok = await dialog.confirm({
-      title: `Grant ${nzdc(cents)} to ${v.name} (${v.email})?`,
-      message: 'Spend-only balance — it buys photos, never cash. This cannot be undone.',
-      danger: true,
-    });
-    if (!ok) return;
-    setBusy(true); setMsg(null);
-    try {
-      const r = await studio.post('/api/wallet/grant', {
-        to_user_id: v.user_id, amount_cents: cents,
-        reason: reason.trim() || undefined, event_id: eventId,
-      });
-      const g = r.data || r;
-      setMsg({ text: `Granted ${nzdc(g.granted_cents)}. Your new balance ${nzdc(g.balance_cents)}.` });
-      setVolunteerId(''); setAmount(''); setReason('');
-      reload();
-    } catch (err) { setMsg({ err: true, text: err.message }); }
+      const r = await studio.post(`/api/organizer/events/${eventId}/volunteers`, { email: em, note: role.trim() || undefined });
+      onAdded({ granted_cents: 0, ...(r?.data || r) });
+      setEmail(''); setRole('');
+    } catch (err) { setError(volunteerError(err.message)); }
     setBusy(false);
   }
 
   return (
-    <>
-      {confirmUI}
-      {msg && <p className={msg.err ? 'auth-error' : 'empty-note'} role={msg.err ? 'alert' : undefined}>{msg.text}</p>}
-      <div className="st-card" style={{ padding: 18, marginBottom: 16 }}>
-        <div className="st-form">
-          <label><span>Event</span>
-            <SearchSelect
-              options={(events || []).map((ev) => ({ id: ev.id, label: ev.name }))}
-              value={eventId || null}
-              onChange={(id) => setEventId(id || '')}
-              placeholder={events === null ? 'Loading events…' : 'Pick an event…'}
-              clearable={false} />
-          </label>
-        </div>
-      </div>
-      {!eventId ? <p className="empty-note">Pick an event above to manage its crew.</p> : (
-        <>
-          <div className="st-card" style={{ padding: 18, marginBottom: 16 }}>
-            <h3 style={{ margin: '0 0 4px' }}>Roster</h3>
-            <p className="st-csub">Only rostered volunteers can receive event grants.</p>
-            <form className="st-form-row" style={{ gridTemplateColumns: '2fr 1fr auto', marginTop: 12 }} onSubmit={addVolunteer}>
-              <label><span>Email</span>
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="volunteer@example.nz" autoComplete="off" /></label>
-              <span />
-              <span style={{ alignSelf: 'end' }}><button className="st-btn-ghost" disabled={busy}>Add</button></span>
-            </form>
-            {roster === null ? <p className="empty-note">Loading roster…</p> : !roster.length ? (
-              <p className="empty-note">Roster is empty — add the crew by email.</p>
-            ) : (
-              <table className="st-table" style={{ marginTop: 12 }}>
-                <thead><tr><th>Volunteer</th><th style={{ textAlign: 'right' }}>Granted</th><th></th></tr></thead>
-                <tbody>
-                  {roster.map((v) => (
-                    <tr key={v.user_id}>
-                      <td><div style={{ fontWeight: 600 }}>{v.name || '—'}</div>
-                        <div style={{ color: '#777', fontSize: 11 }}>{v.email}</div></td>
-                      <td style={{ textAlign: 'right' }}>{nzdc(v.granted_cents || 0)}</td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button className="st-btn-ghost" style={{ minHeight: 34 }} onClick={() => removeVolunteer(v)}>Remove</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-          <div className="st-card" style={{ padding: 18, marginBottom: 16 }}>
-            <h3 style={{ margin: '0 0 4px' }}>Grant balance</h3>
-            <p className="st-csub">Spend-only credit from your commission. It buys photos, never cash.</p>
-            <div className="st-form" style={{ marginTop: 12 }}>
-              <label><span>Volunteer</span>
-                <SearchSelect
-                  options={(roster || []).map((v) => ({ id: v.user_id, label: `${v.name || v.email} · ${nzdc(v.granted_cents || 0)} so far` }))}
-                  value={volunteerId || null}
-                  onChange={(id) => setVolunteerId(id || '')}
-                  placeholder={roster === null ? 'Loading…' : 'Pick from roster…'}
-                  clearable={false} />
-              </label>
-              <div className="st-form-row">
-                <label><span>Amount (NZ$)</span>
-                  <input type="text" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 25" /></label>
-                <label><span>Note (optional)</span>
-                  <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Gate crew, Saturday" maxLength={200} /></label>
-              </div>
-              <div><button className="st-btn" disabled={busy} onClick={grant}>{busy ? 'Granting…' : 'Grant balance'}</button></div>
-            </div>
-          </div>
-          <div className="st-card" style={{ padding: '6px 22px' }}>
-            <h3 style={{ margin: '18px 0 4px' }}>Grant history</h3>
-            {history === null ? <p className="empty-note">Loading…</p> : !history.length ? (
-              <p className="empty-note">No grants yet.</p>
-            ) : (
-              <table className="st-table">
-                <thead><tr><th>To</th><th>Event</th><th style={{ textAlign: 'right' }}>Amount</th><th>Date</th></tr></thead>
-                <tbody>
-                  {history.map((h, i) => (
-                    <tr key={`${h.created_at}-${i}`}>
-                      <td><div style={{ fontWeight: 600 }}>{h.name || '—'}</div>
-                        <div style={{ color: '#777', fontSize: 11 }}>{[h.email, h.reason].filter(Boolean).join(' · ')}</div></td>
-                      <td style={{ fontSize: 12 }}>{h.event_name || '—'}</td>
-                      <td style={{ textAlign: 'right' }}>{nzdc(h.amount_cents)}</td>
-                      <td style={{ fontSize: 12 }}>{(h.created_at || '').slice(0, 16).replace('T', ' ')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </>
-      )}
-    </>
+    <form className={s.addRow} onSubmit={add} noValidate>
+      <label className={s.field} htmlFor="crew-email">
+        <span>Email</span>
+        <input id="crew-email" type="email" value={email} autoComplete="off" placeholder="volunteer@example.nz"
+          onChange={(e) => { setEmail(e.target.value); setError(''); }}
+          aria-invalid={error ? true : undefined} aria-describedby={error ? 'crew-email-err' : undefined} />
+      </label>
+      <label className={s.field} htmlFor="crew-role">
+        <span>Role <em>Optional</em></span>
+        <input id="crew-role" type="text" value={role} maxLength={ROLE_MAX} placeholder="e.g. Gate, Ring steward"
+          onChange={(e) => setRole(e.target.value)} />
+      </label>
+      <button type="submit" className={`st-btn ${s.press}`} disabled={busy}>{busy ? 'Adding…' : 'Add to crew'}</button>
+      {error && <p id="crew-email-err" className={s.fieldError} role="alert">{error}</p>}
+    </form>
   );
 }

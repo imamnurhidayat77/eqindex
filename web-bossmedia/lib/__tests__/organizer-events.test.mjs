@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  changedFields, daysUntil, eventSaveError, eventDays, eventStatus, splitEvents, validateEvent, walletKindLabel,
+  changedFields, daysUntil, eventSaveError, eventDays, eventStatus, splitEvents, validateEvent,
 } from '../organizer-events.mjs';
 
 const NOW = Date.parse('2026-11-28T00:00:00Z'); // 1 PM 28 Nov in NZ
@@ -46,11 +46,6 @@ test('changedFields only returns edited, trimmed values', () => {
   const before = { name: 'Show', venue: 'Park', region: '', date_start: '2026-12-06', date_end: '2026-12-06', description: '' };
   assert.deepEqual(changedFields(before, { ...before, venue: ' Park ' }), {});
   assert.deepEqual(changedFields(before, { ...before, region: 'Auckland' }), { region: 'Auckland' });
-});
-
-test('walletKindLabel names known kinds and tidies unknown ones', () => {
-  assert.equal(walletKindLabel('organizer_share'), 'Photo sale share');
-  assert.equal(walletKindLabel('late_fee'), 'Late fee');
 });
 
 test('eventSaveError turns API errors into sentences', () => {

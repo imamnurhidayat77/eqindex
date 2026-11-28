@@ -1,18 +1,20 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { nzdc, studio } from '../../lib/studio';
 import { useAuthed } from '../../lib/use-authed';
 import { Icon, SiteFooter, SiteHeader } from '../../components/figma';
 import QrPosterModal from '../../components/QrPosterModal';
 import EventFormDrawer from '../../components/EventFormDrawer';
+import OrganizerHeader from '../../components/OrganizerHeader';
 import { useDocumentTitle } from '../../lib/use-document-title';
 import { fmtRange } from '../../lib/format';
 import { fmtDay } from '../../lib/studio-format.mjs';
-import { daysUntil, eventStatus, splitEvents, walletKindLabel } from '../../lib/organizer-events.mjs';
+import { daysUntil, eventStatus, splitEvents } from '../../lib/organizer-events.mjs';
+import { walletKindLabel, walletTxLabel } from '../../lib/wallet-labels.mjs';
 import s from '../../components/Organizer.module.css';
 
-const TABS = [['events', 'My events'], ['balance', 'Balance']];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function OrganizerPage() {
@@ -42,11 +44,13 @@ export default function OrganizerPage() {
       </main></div>
     );
   }
-  return <Dashboard user={user} />;
+  // useSearchParams needs a Suspense boundary in the app router.
+  return <Suspense fallback={null}><Dashboard user={user} /></Suspense>;
 }
 
 function Dashboard({ user }) {
-  const [tab, setTab] = useState('events');
+  const router = useRouter();
+  const tab = useSearchParams().get('tab') === 'balance' ? 'balance' : 'events';
   const [rows, setRows] = useState(null);
   const [wallet, setWallet] = useState(undefined);
   const [msg, setMsg] = useState(null);
@@ -66,7 +70,7 @@ function Dashboard({ user }) {
     setRows((xs) => (how === 'created' ? [ev, ...(xs || [])] : (xs || []).map((x) => (x.id === ev.id ? { ...x, ...ev } : x))));
     setDrawer(null);
     setFresh(ev.id);
-    setTab('events');
+    if (tab !== 'events') router.replace('/organizer', { scroll: false });
     setMsg({ text: how === 'created' ? `${ev.name} is listed. Riders can pre-book it now.` : 'Changes saved.' });
   }
 
@@ -75,27 +79,13 @@ function Dashboard({ user }) {
     <div className="studio-page">
       <SiteHeader />
       <main className="section-gutter">
-        <div className="st-hero">
-          <p className="eyebrow">Boss Media · Organizer</p>
-          <div className={s.heroRow}>
-            <div>
-              <h1>My events.</h1>
-              <p className={s.heroLead}>Kia ora, {firstName}. List your shows, and earn on every photo sold at them.</p>
-            </div>
+        <OrganizerHeader active={tab} title="My events."
+          lead={`Kia ora, ${firstName}. List your shows, and earn on every photo sold at them.`}
+          action={(
             <button type="button" className={`st-btn ${s.press}`} onClick={() => setDrawer({ event: null })}>
               <span className={s.plus} aria-hidden="true">+</span> New event
             </button>
-          </div>
-          <nav className="st-tabs" aria-label="Organizer sections">
-            {TABS.map(([key, label]) => (
-              <button key={key} type="button" className={`${s.tab} ${tab === key ? 'active' : ''}`}
-                aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
-                {label}
-              </button>
-            ))}
-            <Link href="/organizer/volunteers" className={s.tab}>Volunteers</Link>
-          </nav>
-        </div>
+          )} />
 
         {msg && <p className={msg.err ? s.alert : s.notice} role={msg.err ? 'alert' : 'status'}>{msg.text}</p>}
 
@@ -264,7 +254,7 @@ function BalanceTab({ wallet }) {
               return (
                 <tr key={`${t.created_at}-${i}`}>
                   <td>{walletKindLabel(t.kind)}</td>
-                  <td className={s.muted}>{t.reason || '—'}</td>
+                  <td className={s.muted}>{t.kind === 'grant' || t.kind === 'grant_received' ? walletTxLabel(t) : (t.reason || '—')}</td>
                   <td className={s.muted}>{fmtDay(t.created_at)}</td>
                   <td className={s.num} data-neg={cents < 0 || undefined}>{cents < 0 ? '−' : '+'}{nzdc(Math.abs(cents))}</td>
                 </tr>

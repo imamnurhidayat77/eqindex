@@ -88,14 +88,3 @@ export function eventSaveError(message) {
   if (/no organizer profile/i.test(m)) return 'Your organizer account is still waiting for approval. You can list events once it is approved.';
   return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Something went wrong. Try again.';
 }
-
-const KIND_LABELS = {
-  organizer_share: 'Photo sale share',
-  grant: 'Shared with volunteer',
-  grant_received: 'Received',
-  adjust: 'Adjustment',
-  refund: 'Refund',
-  topup: 'Top-up',
-};
-export const walletKindLabel = (kind) => KIND_LABELS[kind]
-  || String(kind || 'Movement').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());

@@ -8,6 +8,7 @@ const { recordPurchaseSplit, markPurchasesPaid, reserveBalance, releaseHold, exp
 const { resolveId } = require('../lib/resolve');
 const { sendMail } = require('../lib/mailer');
 const { notifyPurchases, notifyReelUpdated } = require('../lib/orderNotify');
+const { notifyVolunteer } = require('../lib/volunteerNotify');
 const { reelMediaError } = require('../lib/reelOrders');
 const { APP_URL } = require('../config');
 const crypto = require('crypto');
@@ -3763,9 +3764,15 @@ module.exports = function mountMediaRoutes(app) {
     const [bal, tx, holds] = await Promise.all([
       pool.query('SELECT balance_cents FROM users WHERE id = $1', [req.authUser.id]),
       pool.query(
-        `SELECT kind, amount_cents, balance_after_cents, purchase_id, reason, created_at
-           FROM wallet_transactions WHERE user_id = $1
-          ORDER BY created_at DESC LIMIT 20`,
+        `SELECT w.kind, w.amount_cents, w.balance_after_cents, w.purchase_id, w.reason, w.created_at,
+            COALESCE(o.name, cp.name) AS counterparty_name, e.name AS event_name
+           FROM wallet_transactions w
+           LEFT JOIN users cp ON cp.id = w.counterparty_user_id
+           LEFT JOIN LATERAL (SELECT name FROM organizers
+             WHERE user_id = w.counterparty_user_id AND is_active LIMIT 1) o ON true
+           LEFT JOIN events e ON e.id = w.event_id
+          WHERE w.user_id = $1
+          ORDER BY w.created_at DESC LIMIT 20`,
         [req.authUser.id]
       ),
       pool.query(
@@ -3945,6 +3952,10 @@ module.exports = function mountMediaRoutes(app) {
           VALUES ($1, $2, $3, $4) RETURNING *`,
         [found.event.id, u.rows[0].id, String(req.body?.note || '').trim().slice(0, 200) || null, req.authUser.id]);
       audit(req, 'event.volunteer.add', 'event', found.event.id, { user_id: u.rows[0].id });
+      notifyVolunteer('added', {
+        userId: u.rows[0].id, eventId: found.event.id,
+        organizer: found.org?.name || req.authUser.name, event: found.event.name,
+      });
       res.status(201).json({ data: { ...rows[0], name: u.rows[0].name, email: u.rows[0].email } });
     } catch (e) {
       if (e.code === '23505') return res.status(409).json({ error: 'already on the roster' });
@@ -3972,17 +3983,6 @@ module.exports = function mountMediaRoutes(app) {
         ORDER BY w.created_at DESC LIMIT 100`,
       [req.authUser.id]);
     res.json({ data: rows });
-  }));
-
-  // Look up a volunteer by email before granting (avoids typo'd money).
-  app.get('/api/organizer/lookup', needRole('ORGANIZER'), asyncH(async (req, res) => {
-    const email = String(req.query.email || '').trim().toLowerCase();
-    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'need a valid ?email=' });
-    const { rows } = await pool.query(
-      'SELECT id, name, email, role FROM users WHERE lower(email) = $1', [email]);
-    if (!rows.length) return res.status(404).json({ error: 'no user with that email' });
-    if (rows[0].id === req.authUser.id) return res.status(400).json({ error: 'cannot grant to yourself' });
-    res.json({ data: rows[0] });
   }));
 
   // Move balance to a volunteer. Double-entry ledger in one transaction;
@@ -4025,6 +4025,19 @@ module.exports = function mountMediaRoutes(app) {
       return res.status(403).json({ error: 'volunteer is not on this event roster' });
     }
     const reason = String(b.reason || '').trim().slice(0, 200) || null;
+    // Idempotency: the browser sends one key per grant it means to make, so a
+    // retried request (lost response, double submit) returns the first result.
+    const clientRef = b.client_ref ? String(b.client_ref) : null;
+    if (clientRef && !UUID_RE.test(clientRef)) return res.status(400).json({ error: 'bad client_ref' });
+    const priorGrant = async () => {
+      if (!clientRef) return null;
+      const r = await pool.query(
+        `SELECT amount_cents, balance_after_cents FROM wallet_transactions
+          WHERE user_id = $1 AND client_ref = $2 AND kind = 'grant'`, [req.authUser.id, clientRef]);
+      return r.rows[0] ? { granted_cents: -Number(r.rows[0].amount_cents), balance_cents: Number(r.rows[0].balance_after_cents), repeated: true } : null;
+    };
+    const earlier = await priorGrant();
+    if (earlier) return res.json({ data: earlier });
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -4038,9 +4051,9 @@ module.exports = function mountMediaRoutes(app) {
       await client.query('UPDATE users SET balance_cents = $2 WHERE id = $1', [req.authUser.id, fromAfter]);
       await client.query('UPDATE users SET balance_cents = $2 WHERE id = $1', [toId, toAfter]);
       await client.query(
-        `INSERT INTO wallet_transactions (user_id, kind, amount_cents, balance_after_cents, counterparty_user_id, reason, created_by, event_id, cashable)
-         VALUES ($1, 'grant', $2, $3, $4, $5, $1, $6, FALSE)`,
-        [req.authUser.id, -amount, fromAfter, toId, reason, grantEventId]);
+        `INSERT INTO wallet_transactions (user_id, kind, amount_cents, balance_after_cents, counterparty_user_id, reason, created_by, event_id, cashable, client_ref)
+         VALUES ($1, 'grant', $2, $3, $4, $5, $1, $6, FALSE, $7)`,
+        [req.authUser.id, -amount, fromAfter, toId, reason, grantEventId, clientRef]);
       await client.query(
         `INSERT INTO wallet_transactions (user_id, kind, amount_cents, balance_after_cents, counterparty_user_id, reason, created_by, event_id, cashable)
          VALUES ($1, 'grant_received', $2, $3, $4, $5, $6, $7, $8)`,
@@ -4048,8 +4061,17 @@ module.exports = function mountMediaRoutes(app) {
       await client.query('COMMIT');
       audit(req, 'wallet.grant', 'user', toId, { amount_cents: amount, event_id: grantEventId, spend_only: true });
       res.status(201).json({ data: { granted_cents: amount, balance_cents: fromAfter } });
+      notifyVolunteer('grant', {
+        userId: toId, eventId: grantEventId, amountCents: amount, note: reason,
+        organizer: found.org?.name || req.authUser.name, event: found.event.name,
+      });
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
+      // Same key raced in twice: the other request made the grant.
+      if (e.code === '23505' && clientRef) {
+        const first = await priorGrant();
+        if (first) return res.json({ data: first });
+      }
       throw e;
     } finally {
       client.release();
