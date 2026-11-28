@@ -88,3 +88,12 @@ export function eventSaveError(message) {
   if (/no organizer profile/i.test(m)) return 'Your organizer account is still waiting for approval. You can list events once it is approved.';
   return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Something went wrong. Try again.';
 }
+
+// The organizer share as shown in copy ("10%", "12.5%"), from the live admin
+// rate the wallet API returns. 'a share' while unknown, so copy never
+// promises a number the admin has changed.
+export function sharePercent(rate) {
+  const n = Number(rate);
+  if (rate === null || rate === undefined || rate === '' || !Number.isFinite(n) || n < 0 || n > 1) return 'a share';
+  return `${Math.round(n * 1000) / 10}%`;
+}

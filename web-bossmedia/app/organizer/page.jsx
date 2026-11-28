@@ -11,7 +11,7 @@ import OrganizerHeader from '../../components/OrganizerHeader';
 import { useDocumentTitle } from '../../lib/use-document-title';
 import { fmtRange } from '../../lib/format';
 import { fmtDay } from '../../lib/studio-format.mjs';
-import { daysUntil, eventStatus, splitEvents } from '../../lib/organizer-events.mjs';
+import { daysUntil, eventStatus, sharePercent, splitEvents } from '../../lib/organizer-events.mjs';
 import { walletKindLabel, walletTxLabel } from '../../lib/wallet-labels.mjs';
 import s from '../../components/Organizer.module.css';
 
@@ -57,6 +57,7 @@ function Dashboard({ user }) {
   const [drawer, setDrawer] = useState(null); // { event } (event null = new)
   const [fresh, setFresh] = useState(null);
 
+  const share = sharePercent(wallet?.organizer_share_rate);
   const loadWallet = useCallback(() => {
     studio.get('/api/my/wallet').then(setWallet).catch(() => setWallet(null));
   }, []);
@@ -90,17 +91,17 @@ function Dashboard({ user }) {
         {msg && <p className={msg.err ? s.alert : s.notice} role={msg.err ? 'alert' : 'status'}>{msg.text}</p>}
 
         {tab === 'events' && (
-          <EventsTab rows={rows} wallet={wallet} fresh={fresh}
+          <EventsTab rows={rows} wallet={wallet} fresh={fresh} share={share}
             onNew={() => setDrawer({ event: null })}
             onEdit={(ev) => setDrawer({ event: ev })}
             onQrMinted={(id, code) => setRows((xs) => xs.map((x) => (x.id === id ? { ...x, upload_code: code } : x)))}
             onError={(text) => setMsg({ err: true, text })} />
         )}
-        {tab === 'balance' && <BalanceTab wallet={wallet} />}
+        {tab === 'balance' && <BalanceTab wallet={wallet} share={share} />}
       </main>
       <SiteFooter />
       {drawer && (
-        <EventFormDrawer key={drawer.event?.id || 'new'} event={drawer.event}
+        <EventFormDrawer key={drawer.event?.id || 'new'} event={drawer.event} share={share}
           onClose={() => setDrawer(null)} onSaved={onSaved} />
       )}
     </div>
@@ -108,13 +109,13 @@ function Dashboard({ user }) {
 }
 
 /* ---------------- events ---------------- */
-function EventsTab({ rows, wallet, fresh, onNew, onEdit, onQrMinted, onError }) {
+function EventsTab({ rows, wallet, fresh, share, onNew, onEdit, onQrMinted, onError }) {
   const [view, setView] = useState(null);
   const [qr, setQr] = useState(null);
   const [qrBusy, setQrBusy] = useState(null);
 
   if (rows === null) return <div className={s.skeleton} aria-busy="true" aria-label="Loading events" />;
-  if (!rows.length) return <EmptyState onNew={onNew} />;
+  if (!rows.length) return <EmptyState onNew={onNew} share={share} />;
 
   const { current, past } = splitEvents(rows);
   const active = view || (current.length ? 'current' : 'past');
@@ -212,7 +213,7 @@ function EventCard({ ev, fresh, qrBusy, onQr, onEdit }) {
   );
 }
 
-function EmptyState({ onNew }) {
+function EmptyState({ onNew, share }) {
   return (
     <section className={s.empty} aria-labelledby="empty-title">
       <p className={s.emptyEyebrow}>No events yet</p>
@@ -220,8 +221,8 @@ function EmptyState({ onNew }) {
       <p className={s.emptyLead}>It takes about a minute. Here is what happens next.</p>
       <ol className={s.steps}>
         <li><b>1</b><div><strong>List the show</strong><span>Name, venue and dates. You can edit it any time.</span></div></li>
-        <li><b>2</b><div><strong>Riders pre-book</strong><span>They book photo and video coverage before the day.</span></div></li>
-        <li><b>3</b><div><strong>You earn 10%</strong><span>Of every photo sold at the event, to share with your volunteers.</span></div></li>
+        <li><b>2</b><div><strong>Riders pre-book</strong><span>Once Boss Media opens pre-book for your show, riders book photo and video coverage before the day.</span></div></li>
+        <li><b>3</b><div><strong>You earn {share}</strong><span>Of every photo, video and credit sale at the event, to share with your volunteers.</span></div></li>
       </ol>
       <button type="button" className={`st-btn ${s.press}`} onClick={onNew}>
         <span className={s.plus} aria-hidden="true">+</span> Create your first event
@@ -231,7 +232,7 @@ function EmptyState({ onNew }) {
 }
 
 /* ---------------- balance: organizer share ledger ---------------- */
-function BalanceTab({ wallet }) {
+function BalanceTab({ wallet, share }) {
   if (wallet === undefined) return <div className={s.skeleton} aria-busy="true" aria-label="Loading balance" />;
   if (wallet === null) return <p className={s.alert} role="alert">Could not load your balance. Refresh to try again.</p>;
   const tx = wallet.transactions || [];
@@ -241,7 +242,7 @@ function BalanceTab({ wallet }) {
         <div>
           <p className={s.balanceLabel}>Available balance</p>
           <strong className={s.balanceValue}>{nzdc(wallet.balance_cents)}</strong>
-          <p className={s.balanceNote}>10% of every photo sale at your events lands here. It can’t be cashed out. Share it with your crew so they can buy photos.</p>
+          <p className={s.balanceNote}>{share === 'a share' ? 'Your share' : share} of every sale at your events lands here. It can’t be cashed out. Share it with your crew so they can buy photos.</p>
         </div>
         <Link href="/organizer/volunteers" className="st-btn">Share with volunteers <Icon name="arrow" size={15} /></Link>
       </div>

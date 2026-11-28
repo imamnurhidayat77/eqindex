@@ -4,7 +4,7 @@ const { asyncH } = require('../lib/async');
 const { EMAIL_RE, needRole } = require('../lib/auth');
 const { throttled } = require('../lib/ratelimit');
 const { audit } = require('../lib/audit');
-const { recordPurchaseSplit, markPurchasesPaid, reserveBalance, releaseHold, expireHolds, cappedSponsorDiscount, SPONSOR_BUDGET_LIVE_SQL, notOwnSponsorSql, PHOTO_BUDGET_LEFT_SQL, reserveSponsorDiscounts, reversePurchase, recordStripeFee, STRIPE_FEE_SQL, STRIPE_FEE_ESTIMATED_SQL, photographerNetCents } = require('../lib/wallet');
+const { recordPurchaseSplit, markPurchasesPaid, reserveBalance, releaseHold, expireHolds, cappedSponsorDiscount, SPONSOR_BUDGET_LIVE_SQL, notOwnSponsorSql, PHOTO_BUDGET_LEFT_SQL, reserveSponsorDiscounts, reversePurchase, getRates, recordStripeFee, STRIPE_FEE_SQL, STRIPE_FEE_ESTIMATED_SQL, photographerNetCents } = require('../lib/wallet');
 const { resolveId } = require('../lib/resolve');
 const { sendMail } = require('../lib/mailer');
 const { notifyPurchases, notifyReelUpdated } = require('../lib/orderNotify');
@@ -3802,8 +3802,11 @@ module.exports = function mountMediaRoutes(app) {
       ).catch(() => ({ rows: [] })),
     ]);
     if (!bal.rows.length) return res.status(404).json({ error: 'user not found' });
+    // Organizers see their live share rate, so the page never promises a
+    // hardcoded percentage the admin has since changed.
+    const shareRate = ['ORGANIZER', 'ADMIN'].includes(req.authUser.role) ? (await getRates(pool)).organizer : undefined;
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json({ data: { balance_cents: bal.rows[0].balance_cents, transactions: tx.rows, holds: holds.rows } });
+    res.json({ data: { balance_cents: bal.rows[0].balance_cents, transactions: tx.rows, holds: holds.rows, organizer_share_rate: shareRate } });
   }));
   // Buyer cancels their own unpaid balance hold (abandoned Stripe redirect).
   // Releases the reserved cents; completed payments stay final (no refunds).
@@ -3826,6 +3829,14 @@ module.exports = function mountMediaRoutes(app) {
   }
   const ORG_EVENT_FIELDS = ['name', 'venue', 'region', 'date_start', 'date_end', 'arena_type', 'description', 'image_url'];
   const ORG_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  // YYYY-MM-DD from a body string or a pg DATE (parsed to local midnight), '' when unknown.
+  const orgDay = (v) => {
+    if (v instanceof Date && !Number.isNaN(v.getTime())) {
+      return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+    }
+    const d = String(v || '').slice(0, 10);
+    return ORG_DATE_RE.test(d) ? d : '';
+  };
   const orgSlug = (name, date) => String(name || '').toLowerCase().normalize('NFD')
     .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
     + `-${String(date || '').slice(0, 4)}`;
@@ -3907,6 +3918,12 @@ module.exports = function mountMediaRoutes(app) {
       sets.push(`${f} = $${vals.length}`);
     }
     if (!sets.length) return res.status(400).json({ error: 'nothing to update' });
+    // Same rule as create: the event cannot end before it starts.
+    const nextStart = orgDay(b.date_start !== undefined ? String(b.date_start || '').trim() : cur.rows[0].date_start);
+    const nextEnd = orgDay(b.date_end !== undefined ? String(b.date_end || '').trim() : cur.rows[0].date_end);
+    if (nextStart && nextEnd && nextEnd < nextStart) {
+      return res.status(400).json({ error: 'date_end is before date_start' });
+    }
     vals.push(req.params.id);
     const { rows } = await pool.query(
       `UPDATE events SET ${sets.join(', ')} WHERE id = $${vals.length} RETURNING *`, vals);

@@ -53,3 +53,13 @@ test('eventSaveError turns API errors into sentences', () => {
   assert.equal(eventSaveError('need {name}'), 'Need {name}');
   assert.equal(eventSaveError(''), 'Something went wrong. Try again.');
 });
+
+test('sharePercent shows the live organizer rate, never a guessed number', async () => {
+  const { sharePercent } = await import('../organizer-events.mjs');
+  assert.equal(sharePercent(0.1), '10%');
+  assert.equal(sharePercent(0.125), '12.5%');
+  assert.equal(sharePercent(0), '0%');
+  assert.equal(sharePercent(undefined), 'a share');
+  assert.equal(sharePercent('junk'), 'a share');
+  assert.equal(sharePercent(2), 'a share');
+});

@@ -17,7 +17,7 @@ import s from './Organizer.module.css';
 const REGION_OPTIONS = NZ_REGIONS.map((r) => ({ id: r, label: r }));
 const FIELD_ORDER = ['name', 'venue', 'date_start', 'date_end', 'description'];
 
-export default function EventFormDrawer({ event = null, onClose, onSaved }) {
+export default function EventFormDrawer({ event = null, share = 'a share', onClose, onSaved }) {
   const editing = !!event;
   const initial = useMemo(() => (event ? formFromEvent(event) : EMPTY_EVENT), [event]);
   const [form, setForm] = useState(initial);
@@ -114,7 +114,7 @@ export default function EventFormDrawer({ event = null, onClose, onSaved }) {
           <header className={s.drawerHead}>
             <p className={s.drawerEyebrow}>{editing ? 'Edit event' : 'New event'}</p>
             <h2 id="ev-title">{editing ? event.name : 'List a show'}</h2>
-            {!editing && <p>Riders can pre-book coverage as soon as it is listed. You earn 10% of every photo sold at it.</p>}
+            {!editing && <p>Boss Media opens pre-book for listed shows. You earn {share} of every photo, video and credit sale at it.</p>}
           </header>
 
           <div className={s.drawerBody}>
