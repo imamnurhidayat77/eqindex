@@ -45,7 +45,7 @@ module.exports = function mountAuthRoutes(app) {
   // ---- Auth: register / login / logout / me ----
   app.post('/auth/register', asyncH(async (req, res) => {
     if (req.authUser) return res.status(409).json({ error: 'already logged in — log out first' });
-    if (await throttled(pool, req.ip || 'x')) return res.status(429).json({ error: 'too many attempts, try later' });
+    if (await throttled(pool, req.ip || 'x', 'register-ip', 20)) return res.status(429).json({ error: 'too many attempts, try later' });
     const { name, email, password, role } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
     if (!name || !String(name).trim() || !EMAIL_RE.test(cleanEmail)) {
@@ -99,9 +99,13 @@ module.exports = function mountAuthRoutes(app) {
 
   app.post('/auth/login', asyncH(async (req, res) => {
     if (req.authUser) return res.status(409).json({ error: 'already logged in — log out first' });
-    if (await throttled(pool, req.ip || 'x')) return res.status(429).json({ error: 'too many attempts, try later' });
+    if (await throttled(pool, req.ip || 'x', 'login-ip', 30)) return res.status(429).json({ error: 'too many attempts, try later' });
     const { email, password } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
+    // Behind the Vercel proxy req.ip is a shared, rotating egress IP, so one
+    // account's logins are also locked per email: 10 tries / 15 min. Tradeoff
+    // accepted: anyone can trigger a temporary lockout for a target email.
+    if (cleanEmail && await throttled(pool, sha256(cleanEmail), 'login-email', 10, 15 * 60e3)) return res.status(429).json({ error: 'too many attempts, try later' });
     const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
     const u = rows[0];
     const ok = u && u.password_hash && await bcrypt.compare(String(password || ''), u.password_hash);
@@ -229,7 +233,7 @@ module.exports = function mountAuthRoutes(app) {
   }));
 
   app.post('/auth/verify-email', asyncH(async (req, res) => {
-    if (await throttled(pool, req.ip || 'x')) return res.status(429).json({ error: 'too many attempts, try later' });
+    if (await throttled(pool, req.ip || 'x', 'verify-ip')) return res.status(429).json({ error: 'too many attempts, try later' });
     const token = req.body?.token;
     if (!token || typeof token !== 'string' || token.length > 256) {
       return res.status(400).json({ error: 'this link is invalid or expired — request a new one' });
@@ -246,7 +250,7 @@ module.exports = function mountAuthRoutes(app) {
 
   app.post('/auth/verify-email/resend', asyncH(async (req, res) => {
     if (!req.authUser) return res.status(401).json({ error: 'login required' });
-    if (await throttled(pool, req.ip || 'x')) return res.status(429).json({ error: 'too many attempts, try later' });
+    if (await throttled(pool, req.ip || 'x', 'verify-resend-ip')) return res.status(429).json({ error: 'too many attempts, try later' });
     const { rows } = await pool.query('SELECT id, name, email, email_verified_at FROM users WHERE id = $1', [req.authUser.id]);
     if (rows[0]?.email_verified_at) return res.json({ ok: true, already: true });
     try {
@@ -280,9 +284,11 @@ module.exports = function mountAuthRoutes(app) {
   // ---- Password reset via email (Resend). Responses are identical whether
   // the address exists or not, so accounts can't be enumerated.
   app.post('/auth/forgot', asyncH(async (req, res) => {
-    if (await throttled(pool, req.ip || 'x')) return res.status(429).json({ error: 'too many attempts, try later' });
+    if (await throttled(pool, req.ip || 'x', 'forgot-ip')) return res.status(429).json({ error: 'too many attempts, try later' });
     const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
     if (!EMAIL_RE.test(cleanEmail)) return res.status(400).json({ error: 'need a valid email' });
+    // Per-email cap; same reply as success so the address isn't revealed.
+    if (await throttled(pool, sha256(cleanEmail), 'forgot-email', 5, 60 * 60e3)) return res.json({ ok: true });
     if (!APP_URL) {
       console.error('[forgot] APP_URL unset — cannot build reset link');
       return res.status(503).json({ error: 'email not configured yet — contact support' });
@@ -318,7 +324,7 @@ module.exports = function mountAuthRoutes(app) {
   }));
 
   app.post('/auth/reset', asyncH(async (req, res) => {
-    if (await throttled(pool, req.ip || 'x')) return res.status(429).json({ error: 'too many attempts, try later' });
+    if (await throttled(pool, req.ip || 'x', 'reset-ip')) return res.status(429).json({ error: 'too many attempts, try later' });
     const { token, password } = req.body || {};
     if (!token || typeof token !== 'string' || token.length > 256) {
       return res.status(400).json({ error: 'need a valid reset token' });

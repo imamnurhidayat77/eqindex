@@ -151,3 +151,34 @@ test('H5: merch sponsor holds need an account and can be cancelled', () => {
   assert.ok(merch.includes("UPDATE merch_sponsor_holds SET status = 'released', updated_at = NOW() WHERE order_id = $1 AND status = 'held'"), 'cancel releases holds');
   assert.ok(merch.includes("app.post('/api/merch/orders/:ref/cancel'") && merch.includes("app.post('/admin/merch/orders/:ref/cancel', needRole('ADMIN')"));
 });
+
+// In-memory stand-in for the rate_limits upsert (one row per bucket+key).
+function fakeRateStore() {
+  const rows = new Map();
+  return {
+    query: async (sql, params) => {
+      if (!sql.includes('INSERT INTO rate_limits')) return { rows: [] };
+      const id = `${params[0]}|${params[1]}`;
+      rows.set(id, (rows.get(id) || 0) + 1);
+      return { rows: [{ count: rows.get(id) }] };
+    },
+  };
+}
+
+test('P3: repeated logins for one email lock out whatever the IP', async () => {
+  const { throttled } = require('./src/lib/ratelimit.js');
+  const pool = fakeRateStore();
+  const hits = [];
+  for (let i = 0; i < 11; i++) hits.push(await throttled(pool, 'hash-of-email', 'login-email', 10, 15 * 60e3));
+  assert.deepEqual(hits, [...Array(10).fill(false), true], '11th try in the window is refused');
+  assert.equal(await throttled(pool, 'other-email', 'login-email', 10, 15 * 60e3), false, 'other accounts unaffected');
+
+  const auth = src('src/routes/auth.js');
+  assert.ok(!auth.includes("throttled(pool, req.ip || 'x')"), 'no auth route uses the shared default bucket');
+  for (const b of ["'login-ip', 30", "'register-ip', 20", "'verify-ip'", "'verify-resend-ip'", "'forgot-ip'", "'reset-ip'"]) {
+    assert.ok(auth.includes(`throttled(pool, req.ip || 'x', ${b})`), `bucket ${b}`);
+  }
+  assert.ok(auth.includes("throttled(pool, sha256(cleanEmail), 'login-email', 10, 15 * 60e3)) return res.status(429)"));
+  assert.ok(auth.includes("throttled(pool, sha256(cleanEmail), 'forgot-email', 5, 60 * 60e3)) return res.json({ ok: true })"), 'forgot cap does not reveal the address');
+  assert.ok(auth.indexOf("'login-email'") < auth.indexOf("SELECT * FROM users WHERE email = $1"), 'email lock runs before the DB lookup');
+});
