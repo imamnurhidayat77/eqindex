@@ -56,6 +56,7 @@ function Dashboard({ user }) {
   const [msg, setMsg] = useState(null);
   const [drawer, setDrawer] = useState(null); // { event } (event null = new)
   const [fresh, setFresh] = useState(null);
+  const [claims, setClaims] = useState([]);
 
   const share = sharePercent(wallet?.organizer_share_rate);
   const loadWallet = useCallback(() => {
@@ -64,6 +65,7 @@ function Dashboard({ user }) {
   useEffect(() => {
     studio.get('/api/organizer/events').then((r) => setRows(r || []))
       .catch((e) => { setRows([]); setMsg({ err: true, text: e.message }); });
+    studio.get('/api/organizer/claims').then((r) => setClaims(Array.isArray(r) ? r : [])).catch(() => setClaims([]));
     loadWallet();
   }, [loadWallet]);
 
@@ -72,7 +74,13 @@ function Dashboard({ user }) {
     setDrawer(null);
     setFresh(ev.id);
     if (tab !== 'events') router.replace('/organizer', { scroll: false });
-    setMsg({ text: how === 'created' ? `${ev.name} is listed. Riders can pre-book it now.` : 'Changes saved.' });
+    setMsg({ text: SAVED_MESSAGE[how]?.(ev) || 'Changes saved.' });
+  }
+
+  function onClaimed(c) {
+    setDrawer(null);
+    if (c?.id) setClaims((xs) => [{ ...c, status: 'pending' }, ...xs.filter((x) => x.id !== c.id)]);
+    setMsg({ text: `Claim sent for ${c?.event_name || 'that event'}. Boss Media will link it to you, usually within a day.` });
   }
 
   const firstName = user?.name?.split(' ')[0] || 'organizer';
@@ -89,6 +97,7 @@ function Dashboard({ user }) {
           )} />
 
         {msg && <p className={msg.err ? s.alert : s.notice} role={msg.err ? 'alert' : 'status'}>{msg.text}</p>}
+        {tab === 'events' && <ClaimList claims={claims} />}
 
         {tab === 'events' && (
           <EventsTab rows={rows} wallet={wallet} fresh={fresh} share={share}
@@ -102,7 +111,7 @@ function Dashboard({ user }) {
       <SiteFooter />
       {drawer && (
         <EventFormDrawer key={drawer.event?.id || 'new'} event={drawer.event} share={share}
-          onClose={() => setDrawer(null)} onSaved={onSaved} />
+          onClose={() => setDrawer(null)} onSaved={onSaved} onClaimed={onClaimed} />
       )}
     </div>
   );
@@ -174,12 +183,43 @@ function EventsTab({ rows, wallet, fresh, share, onNew, onEdit, onQrMinted, onEr
   );
 }
 
+const SAVED_MESSAGE = {
+  created: (ev) => `${ev.name} is submitted. Boss Media will check it, usually within a day, and it goes public once approved.`,
+  resubmitted: (ev) => `${ev.name} is sent for review again.`,
+};
+
 function statusChip(ev) {
+  if (ev.review_status === 'pending') return { status: 'review', label: 'Waiting for review' };
+  if (ev.review_status === 'rejected') return { status: 'rejected', label: 'Not approved' };
   const status = eventStatus(ev);
   if (status === 'live') return { status, label: 'Live now' };
   if (status === 'past') return { status, label: 'Finished' };
   const n = daysUntil(ev.date_start);
   return { status, label: n === 1 ? 'Tomorrow' : `In ${n} days` };
+}
+
+// Claims on existing events: waiting ones, plus decisions from the last 30 days.
+const CLAIM_LABEL = { pending: 'Waiting for review', approved: 'Approved', rejected: 'Not approved' };
+function ClaimList({ claims }) {
+  const shown = (claims || []).filter((c) => c.status !== 'approved');
+  if (!shown.length) return null;
+  return (
+    <section className={s.claims} aria-labelledby="claims-title">
+      <h2 id="claims-title">Your claims</h2>
+      <ul>
+        {shown.map((c) => (
+          <li key={c.id}>
+            <div>
+              <strong>{c.event_name}</strong>
+              <span>{[c.venue, c.date_start && fmtRange(c.date_start, c.date_end || c.date_start)].filter(Boolean).join(' · ')}</span>
+              {c.status === 'rejected' && c.decided_note && <span>Boss Media: {c.decided_note}</span>}
+            </div>
+            <span className={s.chip} data-status={c.status === 'pending' ? 'review' : 'rejected'}>{CLAIM_LABEL[c.status]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function EventCard({ ev, fresh, qrBusy, onQr, onEdit }) {
@@ -198,15 +238,18 @@ function EventCard({ ev, fresh, qrBusy, onQr, onEdit }) {
           <span className={s.chip} data-status={chip.status}>{chip.label}</span>
         </div>
         <p className={s.eventMeta}>{fmtRange(ev.date_start, ev.date_end)}{where && <> · {where}</>}</p>
+        {ev.review_status === 'rejected' && ev.review_note && <p className={s.eventMeta}>Boss Media: {ev.review_note}</p>}
       </div>
       <dl className={s.eventStats}>
         <div><dt>Photos</dt><dd>{Number(ev.photo_count || 0).toLocaleString('en-NZ')}</dd></div>
         <div><dt>Sales</dt><dd>{nzdc(ev.gross_cents || 0)}</dd></div>
       </dl>
       <div className={s.eventActions}>
-        {ev.slug && <Link href={`/events/${ev.slug}`} className={s.action}>View page</Link>}
-        <button type="button" className={s.action} onClick={onQr} disabled={qrBusy}
-          title="Printable QR so spectators can upload their photos">{qrBusy ? 'Making QR…' : 'Venue QR'}</button>
+        {!ev.review_status && ev.slug && <Link href={`/events/${ev.slug}`} className={s.action}>View page</Link>}
+        {!ev.review_status && (
+          <button type="button" className={s.action} onClick={onQr} disabled={qrBusy}
+            title="Printable QR so spectators can upload their photos">{qrBusy ? 'Making QR…' : 'Venue QR'}</button>
+        )}
         <button type="button" className={s.action} onClick={onEdit}>Edit</button>
       </div>
     </li>
@@ -220,7 +263,7 @@ function EmptyState({ onNew, share }) {
       <h2 id="empty-title">List your first show.</h2>
       <p className={s.emptyLead}>It takes about a minute. Here is what happens next.</p>
       <ol className={s.steps}>
-        <li><b>1</b><div><strong>List the show</strong><span>Name, venue and dates. You can edit it any time.</span></div></li>
+        <li><b>1</b><div><strong>List the show</strong><span>Name, venue and dates. Boss Media checks it, usually within a day. Already listed? Claim it instead.</span></div></li>
         <li><b>2</b><div><strong>Riders pre-book</strong><span>Once Boss Media opens pre-book for your show, riders book photo and video coverage before the day.</span></div></li>
         <li><b>3</b><div><strong>You earn {share}</strong><span>Of every photo, video and credit sale at the event, to share with your volunteers.</span></div></li>
       </ol>

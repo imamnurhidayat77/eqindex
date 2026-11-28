@@ -9,6 +9,8 @@ const { resolveId } = require('../lib/resolve');
 const { sendMail } = require('../lib/mailer');
 const { notifyPurchases, notifyReelUpdated } = require('../lib/orderNotify');
 const { notifyVolunteer } = require('../lib/volunteerNotify');
+const { alertAdminsToReview } = require('../lib/organizerNotify');
+const { rankEventMatches, nameTokens, MATCH_DAYS } = require('../lib/eventMatch');
 const { reelMediaError } = require('../lib/reelOrders');
 const { APP_URL } = require('../config');
 const crypto = require('crypto');
@@ -3828,6 +3830,11 @@ module.exports = function mountMediaRoutes(app) {
     return rows[0] || null;
   }
   const ORG_EVENT_FIELDS = ['name', 'venue', 'region', 'date_start', 'date_end', 'arena_type', 'description', 'image_url'];
+  // Once Boss Media approves an event, these identify it (results, series,
+  // pre-book, commission), so only an admin changes them (Imam, 2026-11-29).
+  const ORG_LOCKED_FIELDS = ['name', 'venue', 'date_start', 'date_end'];
+  // How far apart a same-named show still counts as a possible duplicate.
+  const ORG_NAME_MATCH_DAYS = 45;
   const ORG_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   // YYYY-MM-DD from a body string or a pg DATE (parsed to local midnight), '' when unknown.
   const orgDay = (v) => {
@@ -3837,6 +3844,11 @@ module.exports = function mountMediaRoutes(app) {
     const d = String(v || '').slice(0, 10);
     return ORG_DATE_RE.test(d) ? d : '';
   };
+  // True when a body value really changes a stored field (dates compare as days,
+  // so resending the same date from the form is not an edit).
+  const orgFieldChanged = (f, next, stored) => (f.startsWith('date_')
+    ? orgDay(String(next || '').trim()) !== orgDay(stored)
+    : String(next ?? '').trim() !== String(stored ?? '').trim());
   const orgSlug = (name, date) => String(name || '').toLowerCase().normalize('NFD')
     .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
     + `-${String(date || '').slice(0, 4)}`;
@@ -3860,6 +3872,81 @@ module.exports = function mountMediaRoutes(app) {
     res.json({ data: rows });
   }));
 
+  // Events that may already be the show the organizer is about to list, so
+  // they claim it instead of creating a copy. ?name=&date_start=&venue=&region=
+  app.get('/api/organizer/events/match', needRole('ORGANIZER'), asyncH(async (req, res) => {
+    const org = await myOrganizer(pool, req.authUser.id);
+    const name = String(req.query.name || '').trim().slice(0, 120);
+    const ds = orgDay(req.query.date_start);
+    const venue = String(req.query.venue || '').trim().slice(0, 120);
+    const region = String(req.query.region || '').trim().slice(0, 60);
+    const likes = nameTokens(name).map((t) => `%${t}%`);
+    if (!likes.length && !ds) return res.json({ data: [] });
+    const { rows } = await pool.query(
+      `SELECT e.id, e.name, e.venue, e.region, e.date_start, e.date_end, e.organizer_id,
+          ((e.region IS NOT NULL AND $4 <> '' AND lower(e.region) = lower($4))
+            OR (e.venue IS NOT NULL AND $5 <> '' AND lower(e.venue) LIKE '%' || lower($5) || '%')) AS near,
+          EXISTS (SELECT 1 FROM event_claims c WHERE c.event_id = e.id AND c.organizer_id = $6 AND c.status = 'pending') AS claim_pending
+         FROM events e
+        WHERE e.is_active IS NOT FALSE AND e.review_status IS NULL
+          AND (($1::DATE IS NOT NULL AND e.date_start BETWEEN $1::DATE - $2::INT AND $1::DATE + $2::INT)
+            OR (cardinality($3::TEXT[]) > 0 AND e.name ILIKE ANY($3::TEXT[])
+                AND ($1::DATE IS NULL OR e.date_start BETWEEN $1::DATE - $7::INT AND $1::DATE + $7::INT)
+                AND ($1::DATE IS NOT NULL OR e.date_start >= CURRENT_DATE - $7::INT)))
+        ORDER BY e.date_start LIMIT 80`,
+      [ds || null, MATCH_DAYS, likes, region, venue, org?.id || null, ORG_NAME_MATCH_DAYS]);
+    const ranked = rankEventMatches(name, ds, rows).map((r) => ({
+      id: r.id, name: r.name, venue: r.venue, region: r.region, date_start: r.date_start, date_end: r.date_end,
+      // Never name another organizer, only say the event is taken.
+      linked: !r.organizer_id ? null : (org && r.organizer_id === org.id ? 'you' : 'other'),
+      claim_pending: r.claim_pending,
+    }));
+    res.json({ data: ranked });
+  }));
+
+  // Ask Boss Media to link an existing event to your organization. An admin
+  // approves it in Studio > Admin > Events, which also pays the late share.
+  app.post('/api/organizer/events/:id/claim', needRole('ORGANIZER'), asyncH(async (req, res) => {
+    const org = await myOrganizer(pool, req.authUser.id);
+    if (!org) return res.status(403).json({ error: 'no organizer profile — wait for approval' });
+    if (!UUID_RE.test(String(req.params.id))) return res.status(400).json({ error: 'bad event id' });
+    const ev = await pool.query(
+      'SELECT id, name, organizer_id, review_status, is_active FROM events WHERE id = $1', [req.params.id]);
+    const e = ev.rows[0];
+    if (!e || e.review_status || e.is_active === false) return res.status(404).json({ error: 'event not found' });
+    if (e.organizer_id === org.id) return res.status(409).json({ error: 'this event is already yours' });
+    const note = String(req.body?.note || '').trim().slice(0, 500) || null;
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO event_claims (event_id, organizer_id, requested_by, note)
+         VALUES ($1, $2, $3, $4) RETURNING id, event_id, status, note, created_at`,
+        [e.id, org.id, req.authUser.id, note]);
+      audit(req, 'event.claim', 'event', e.id, { organizer_id: org.id });
+      alertAdminsToReview({
+        title: `Claim: ${org.name} says they run ${e.name}`,
+        body: `${org.name} asked to link ${e.name} to their organization${e.organizer_id ? ', which is already linked to another organizer' : ''}.${note ? ` Their note: ${note}` : ''}`,
+      });
+      res.status(201).json({ data: { ...rows[0], event_name: e.name } });
+    } catch (err) {
+      if (err.code === '23505') return res.status(409).json({ error: 'you already asked for this event — Boss Media will get back to you' });
+      throw err;
+    }
+  }));
+
+  // Your claims, newest first, so My events can show what is waiting.
+  app.get('/api/organizer/claims', needRole('ORGANIZER'), asyncH(async (req, res) => {
+    const org = await myOrganizer(pool, req.authUser.id);
+    if (!org) return res.json({ data: [] });
+    const { rows } = await pool.query(
+      `SELECT c.id, c.status, c.note, c.decided_note, c.created_at, c.decided_at,
+          e.id AS event_id, e.name AS event_name, e.venue, e.date_start, e.date_end
+         FROM event_claims c JOIN events e ON e.id = c.event_id
+        WHERE c.organizer_id = $1
+          AND (c.status = 'pending' OR c.decided_at > NOW() - INTERVAL '30 days')
+        ORDER BY c.created_at DESC LIMIT 50`, [org.id]);
+    res.json({ data: rows });
+  }));
+
   app.post('/api/organizer/events', needRole('ORGANIZER'), asyncH(async (req, res) => {
     const org = await myOrganizer(pool, req.authUser.id);
     if (!org) return res.status(403).json({ error: 'no organizer profile — wait for approval' });
@@ -3874,13 +3961,13 @@ module.exports = function mountMediaRoutes(app) {
     }
     if (de < ds) return res.status(400).json({ error: 'date_end is before date_start' });
     // Anti-collision with results events: same name + same start date means
-    // the event already exists — ask an admin to link it instead of cloning.
+    // the event already exists, so claim it instead of cloning it.
     const dupe = await pool.query(
       'SELECT id, name FROM events WHERE lower(name) = lower($1) AND date_start = $2 LIMIT 1',
       [name, ds]);
     if (dupe.rows.length) {
       return res.status(409).json({
-        error: 'this event already exists — ask an admin to link it to your organization',
+        error: 'this event already exists — claim it instead of creating a copy',
         event_id: dupe.rows[0].id, event_name: dupe.rows[0].name,
       });
     }
@@ -3889,13 +3976,23 @@ module.exports = function mountMediaRoutes(app) {
     let slug = orgSlug(name, ds);
     const taken = await pool.query('SELECT 1 FROM events WHERE slug = $1', [slug]);
     if (taken.rows.length) slug += `-${Math.random().toString(36).slice(2, 6)}`;
+    // A new organizer event waits hidden (is_active FALSE, so no public
+    // listing, no uploads, no sales, no commission) until an admin approves
+    // it. Admins skip the queue.
+    const review = req.authUser.role === 'ADMIN' ? null : 'pending';
     const { rows } = await pool.query(
-      `INSERT INTO events (name, venue, region, date_start, date_end, season, description, image_url, arena_type, slug, organizer_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      `INSERT INTO events (name, venue, region, date_start, date_end, season, description, image_url, arena_type, slug, organizer_id, review_status, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
       [name, venue, String(b.region || '').trim() || null, ds, de, season,
        String(b.description || '').trim() || null, String(b.image_url || '').trim() || null,
-       String(b.arena_type || '').trim() || null, slug, org.id]);
-    audit(req, 'event.create', 'event', rows[0].id, { name });
+       String(b.arena_type || '').trim() || null, slug, org.id, review, !review]);
+    audit(req, 'event.create', 'event', rows[0].id, { name, review });
+    if (review) {
+      alertAdminsToReview({
+        title: `New event to review: ${name}`,
+        body: `${org.name} submitted ${name} at ${venue}, ${ds}${de !== ds ? ` to ${de}` : ''}. It stays hidden until you approve it.`,
+      });
+    }
     res.status(201).json({ data: rows[0] });
   }));
 
@@ -3906,9 +4003,18 @@ module.exports = function mountMediaRoutes(app) {
     if (!cur.rows.length) return res.status(404).json({ error: 'event not found' });
     if (org && cur.rows[0].organizer_id !== org.id) return res.status(403).json({ error: 'not your event' });
     const b = req.body || {};
+    const approved = !cur.rows[0].review_status;
+    const isAdmin = req.authUser.role === 'ADMIN';
+    if (approved && !isAdmin) {
+      const locked = ORG_LOCKED_FIELDS.filter((f) => b[f] !== undefined && orgFieldChanged(f, b[f], cur.rows[0][f]));
+      if (locked.length) {
+        return res.status(409).json({ error: 'name, venue and dates are locked once Boss Media approves the event — contact us to change them', fields: locked });
+      }
+    }
     const sets = [], vals = [];
     for (const f of ORG_EVENT_FIELDS) {
       if (b[f] === undefined) continue;
+      if (approved && !isAdmin && ORG_LOCKED_FIELDS.includes(f)) continue;
       const v = String(b[f] ?? '').trim();
       if ((f === 'date_start' || f === 'date_end') && v && !ORG_DATE_RE.test(v)) {
         return res.status(400).json({ error: `${f} must be YYYY-MM-DD` });
@@ -3924,16 +4030,26 @@ module.exports = function mountMediaRoutes(app) {
     if (nextStart && nextEnd && nextEnd < nextStart) {
       return res.status(400).json({ error: 'date_end is before date_start' });
     }
+    // Editing a rejected event sends it back for review.
+    const resubmit = cur.rows[0].review_status === 'rejected';
+    if (resubmit) sets.push(`review_status = 'pending'`, 'review_note = NULL');
     vals.push(req.params.id);
     const { rows } = await pool.query(
       `UPDATE events SET ${sets.join(', ')} WHERE id = $${vals.length} RETURNING *`, vals);
-    audit(req, 'event.edit', 'event', req.params.id, { fields: sets.length });
+    audit(req, 'event.edit', 'event', req.params.id, { fields: sets.length, resubmit });
+    if (resubmit) {
+      alertAdminsToReview({
+        title: `Event resubmitted: ${rows[0].name}`,
+        body: `${org?.name || 'An organizer'} changed ${rows[0].name} after it was not approved. It is waiting for review again.`,
+      });
+    }
     res.json({ data: rows[0] });
   }));
 
   app.post('/api/organizer/events/:id/upload-code', needRole('ORGANIZER'), asyncH(async (req, res) => {
     const found = await orgEventOr403(pool, req, res, req.params.id);
     if (!found) return;
+    if (found.event.review_status) return res.status(409).json({ error: 'the venue QR code is ready once Boss Media approves this event' });
     if (found.event.upload_code) return res.json({ data: { upload_code: found.event.upload_code } });
     const code = await mintUploadCode(pool, found.event);
     const { rows } = await pool.query(

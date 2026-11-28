@@ -466,6 +466,106 @@ function Applications() {
   );
 }
 
+/* ---------- events: organizer review queue (new events + claims) ---------- */
+// New organizer events wait hidden until approved, and claims ask to link an
+// existing event to an organizer (Imam, 2026-11-29).
+function ReviewQueue({ onDecided }) {
+  const notify = useNotify();
+  const [confirmUI, dialog] = useConfirm();
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(null);
+
+  const load = useCallback(() => {
+    studio.get('/admin/event-reviews').then((d) => setData(d || { events: [], claims: [] }))
+      .catch((e) => { setData({ events: [], claims: [] }); notify(e.message, true); });
+  }, [notify]);
+  useEffect(() => { load(); }, [load]);
+
+  async function decide(kind, item, action, mergeInto = null) {
+    if (busy) return;
+    const what = kind === 'event' ? item.name : item.event_name;
+    let note = '';
+    if (action === 'reject') {
+      note = await dialog.prompt({
+        title: mergeInto ? `Link ${item.organizer_name || 'the organizer'} to the existing event instead?` : `Reject ${what}?`,
+        placeholder: 'Note the organizer will see (optional)',
+        confirmLabel: mergeInto ? 'Link instead' : 'Reject', danger: !mergeInto,
+      });
+      if (note === null) return;
+    } else if (!await dialog.confirm({
+      title: kind === 'event' ? `Approve ${what}?` : `Give ${what} to ${item.organizer_name}?`,
+      message: kind === 'event'
+        ? 'It goes public now, and the organizer earns their share of its sales.'
+        : `${item.current_organizer_name ? `It is linked to ${item.current_organizer_name} now. ` : ''}Their dashboard and share follow this event, including sales from the last 90 days.`,
+    })) return;
+    setBusy(item.id);
+    try {
+      const path = kind === 'event' ? `/admin/events/${item.id}/review` : `/admin/event-claims/${item.id}`;
+      await studio.post(path, { action, note: note || undefined, merge_into: mergeInto || undefined });
+      notify(action === 'approve' ? 'Approved' : mergeInto ? 'Linked to the existing event' : 'Rejected');
+      load();
+      onDecided?.();
+    } catch (e) { notify(e.message, true); }
+    setBusy(null);
+  }
+
+  if (!data || (!data.events.length && !data.claims.length)) return confirmUI;
+  const range = (a, b) => (b && String(b).slice(0, 10) !== String(a).slice(0, 10) ? `${fmtDay(a)} to ${fmtDay(b)}` : fmtDay(a));
+  return (
+    <div className="st-card" style={{ padding: '16px 22px', marginBottom: 16, borderColor: '#8a7a3a' }}>
+      <h3 style={{ margin: '0 0 4px' }}>Waiting for review ({data.events.length + data.claims.length})</h3>
+      <p className="st-csub" style={{ margin: '0 0 8px' }}>New organizer events stay hidden until approved. Claims link an existing event to an organizer.</p>
+      {data.events.map((ev) => (
+        <div key={ev.id} style={{ padding: '12px 0', borderTop: '1px solid #262626', display: 'grid', gap: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ color: '#9a9a9a', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em' }}>New event</div>
+              <div style={{ fontWeight: 600 }}>{ev.name}</div>
+              <div style={{ color: '#9a9a9a', fontSize: 12 }}>{[ev.venue, ev.region, range(ev.date_start, ev.date_end)].filter(Boolean).join(' · ')}</div>
+              <div style={{ color: '#9a9a9a', fontSize: 12 }}>By {ev.organizer_name || '—'} {ev.organizer_email ? `(${ev.organizer_email})` : ''}</div>
+              {ev.description && <div style={{ color: '#bdbdbd', fontSize: 12, marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{ev.description}</div>}
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'start', flexWrap: 'wrap' }}>
+              <button className="st-btn-ghost st-btn-danger" disabled={!!busy} onClick={() => decide('event', ev, 'reject')}>Reject</button>
+              <button className="st-btn" disabled={!!busy} onClick={() => decide('event', ev, 'approve')}>Approve</button>
+            </div>
+          </div>
+          {ev.matches?.length > 0 && (
+            <div style={{ fontSize: 12, color: '#e8d68a' }}>
+              Possible duplicate of:
+              {ev.matches.map((m) => (
+                <div key={m.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4, color: '#bdbdbd' }}>
+                  <span>{m.name} · {[m.venue, fmtDay(m.date_start)].filter(Boolean).join(' · ')}</span>
+                  <button className="st-btn-ghost" style={{ minHeight: 30, fontSize: 12 }} disabled={!!busy}
+                    onClick={() => decide('event', ev, 'reject', m.id)}>Link organizer to this one instead</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+      {data.claims.map((c) => (
+        <div key={c.id} style={{ padding: '12px 0', borderTop: '1px solid #262626', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ color: '#9a9a9a', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em' }}>Claim</div>
+            <div style={{ fontWeight: 600 }}>{c.organizer_name} wants {c.event_name}</div>
+            <div style={{ color: '#9a9a9a', fontSize: 12 }}>{[c.venue, range(c.date_start, c.date_end)].filter(Boolean).join(' · ')} · {c.organizer_email}</div>
+            <div style={{ color: c.current_organizer_name ? '#e8d68a' : '#9a9a9a', fontSize: 12 }}>
+              {c.current_organizer_name ? `Linked now to ${c.current_organizer_name}` : 'No organizer yet'}
+            </div>
+            {c.note && <div style={{ color: '#bdbdbd', fontSize: 12, marginTop: 4, overflowWrap: 'anywhere' }}>“{c.note}”</div>}
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'start', flexWrap: 'wrap' }}>
+            <button className="st-btn-ghost st-btn-danger" disabled={!!busy} onClick={() => decide('claim', c, 'reject')}>Reject</button>
+            <button className="st-btn" disabled={!!busy} onClick={() => decide('claim', c, 'approve')}>Approve</button>
+          </div>
+        </div>
+      ))}
+      {confirmUI}
+    </div>
+  );
+}
+
 /* ---------- events: link results events to organizers (claim) ---------- */
 function Events() {
   const notify = useNotify();
@@ -538,6 +638,7 @@ function Events() {
         <label><span>Search events</span>
           <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type event name…" autoComplete="off" /></label>
       </form>
+      <ReviewQueue onDecided={() => search(q)} />
       <NewEventForm onCreated={(ev) => { setRows((xs) => [ev, ...(xs || [])]); search(''); }} />
       {rows === null ? <p className="empty-note">Loading…</p> : !rows.length ? (
         <p className="empty-note">No events found.</p>
@@ -548,7 +649,7 @@ function Events() {
             <tbody>
               {rows.slice(safe, safe + PAGE).map((ev) => (
                 <tr key={ev.id}>
-                  <td><div style={{ fontWeight: 600 }}>{ev.name}</div>
+                  <td><div style={{ fontWeight: 600 }}>{ev.name}{ev.review_status && <span style={{ marginLeft: 8, fontSize: 11, color: ev.review_status === 'pending' ? '#e8d68a' : '#f0b4b4' }}>{ev.review_status === 'pending' ? 'Waiting for review' : 'Not approved'}</span>}</div>
                     <div style={{ color: '#777', fontSize: 11 }}>{[ev.venue, ev.region].filter(Boolean).join(' · ')}</div></td>
                   <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{fmtDay(ev.date_start)}</td>
                   <td style={{ fontSize: 12, color: '#9a9a9a' }}>

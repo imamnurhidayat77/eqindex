@@ -1825,19 +1825,142 @@ module.exports = function mountAdminRoutes(app) {
       const org = await pool.query('SELECT id FROM organizers WHERE id = $1 AND is_active', [String(organizer_id)]);
       if (!org.rows.length) return res.status(404).json({ error: 'organizer not found or inactive' });
     }
+    const { row, lateShare } = await linkEventOrganizer(req.params.id, organizer_id || null);
+    audit(req, 'event.link_organizer', 'event', req.params.id, { organizer_id: organizer_id || null, late_share: lateShare });
+    res.json({ data: { ...row, late_share: lateShare } });
+  }));
+
+  // Link (or unlink with null) and pay the share of sales made before the
+  // link if still inside the claim window (wallet.releaseLateOrganizerShares).
+  async function linkEventOrganizer(eventId, organizerId) {
     const { rows } = await pool.query(
       'UPDATE events SET organizer_id = $2 WHERE id = $1 RETURNING id, name, organizer_id',
-      [req.params.id, organizer_id || null]);
-    // Sales made before this link: pay the organizer share now if we're
-    // still inside the claim window (see wallet.releaseLateOrganizerShares).
+      [eventId, organizerId]);
     let lateShare = null;
-    if (organizer_id) {
+    if (organizerId) {
       try {
-        lateShare = await require('../lib/wallet').releaseLateOrganizerShares(pool, req.params.id);
+        lateShare = await require('../lib/wallet').releaseLateOrganizerShares(pool, eventId);
       } catch (e) { console.error('[organizer] late share release failed:', e.message); }
     }
-    audit(req, 'event.link_organizer', 'event', req.params.id, { organizer_id: organizer_id || null, late_share: lateShare });
-    res.json({ data: { ...rows[0], late_share: lateShare } });
+    return { row: rows[0], lateShare };
+  }
+
+  // ---- Organizer event review (Imam, 2026-11-29): new organizer events
+  // wait hidden as review_status 'pending', and claims on existing events
+  // wait in event_claims. Both are decided here. ----
+  const REVIEW_ACTIONS = ['approve', 'reject'];
+  const REVIEW_NOTE_MAX = 500;
+  const reviewNote = (v) => String(v || '').trim().slice(0, REVIEW_NOTE_MAX) || null;
+
+  app.get('/admin/event-reviews', needRole('ADMIN'), asyncH(async (req, res) => {
+    const { rankEventMatches, MATCH_DAYS } = require('../lib/eventMatch');
+    const [events, claims] = await Promise.all([
+      pool.query(
+        `SELECT e.id, e.name, e.venue, e.region, e.date_start, e.date_end, e.description, e.created_at,
+            o.id AS organizer_id, o.name AS organizer_name, u.email AS organizer_email
+           FROM events e LEFT JOIN organizers o ON o.id = e.organizer_id LEFT JOIN users u ON u.id = o.user_id
+          WHERE e.review_status = 'pending' ORDER BY e.created_at LIMIT 100`),
+      pool.query(
+        `SELECT c.id, c.note, c.created_at, e.id AS event_id, e.name AS event_name, e.venue, e.date_start, e.date_end,
+            o.id AS organizer_id, o.name AS organizer_name, u.email AS organizer_email,
+            cur.name AS current_organizer_name
+           FROM event_claims c JOIN events e ON e.id = c.event_id
+           JOIN organizers o ON o.id = c.organizer_id LEFT JOIN users u ON u.id = o.user_id
+           LEFT JOIN organizers cur ON cur.id = e.organizer_id
+          WHERE c.status = 'pending' ORDER BY c.created_at LIMIT 100`),
+    ]);
+    // Possible duplicates for each new event: approved events in the same
+    // date window, ranked by shared name words.
+    const out = [];
+    for (const ev of events.rows) {
+      const near = await pool.query(
+        `SELECT id, name, venue, date_start, (lower(COALESCE(region, '')) = lower(COALESCE($3, '-'))) AS near
+           FROM events WHERE review_status IS NULL AND id <> $1
+            AND date_start BETWEEN $2::DATE - $4::INT AND $2::DATE + $4::INT LIMIT 40`,
+        [ev.id, ev.date_start, ev.region, MATCH_DAYS]);
+      out.push({ ...ev, matches: rankEventMatches(ev.name, ev.date_start, near.rows).map((m) => ({ id: m.id, name: m.name, venue: m.venue, date_start: m.date_start })) });
+    }
+    res.json({ data: { events: out, claims: claims.rows } });
+  }));
+
+  // Approve: the event goes public. Reject: it stays hidden, with a note the
+  // organizer sees. An optional merge_into (approved event id) links the
+  // organizer to that event instead, for a submitted copy of a real show.
+  app.post('/admin/events/:id/review', needRole('ADMIN'), asyncH(async (req, res) => {
+    const { action, note, merge_into: mergeInto } = req.body || {};
+    if (!REVIEW_ACTIONS.includes(action)) return res.status(400).json({ error: 'action must be approve|reject' });
+    if (mergeInto && (action !== 'reject' || !UUID_RE.test(String(mergeInto)))) {
+      return res.status(400).json({ error: 'merge_into needs action reject and an event id' });
+    }
+    const ev = await pool.query(`SELECT id, name, organizer_id, review_status FROM events WHERE id = $1`, [req.params.id]);
+    const e = ev.rows[0];
+    if (!e) return res.status(404).json({ error: 'event not found' });
+    if (e.review_status !== 'pending') return res.status(409).json({ error: 'this event is not waiting for review' });
+    const why = reviewNote(note);
+    const { notifyOrganizer } = require('../lib/organizerNotify');
+    if (action === 'approve') {
+      const { rows } = await pool.query(
+        `UPDATE events SET review_status = NULL, review_note = NULL, is_active = TRUE
+          WHERE id = $1 AND review_status = 'pending' RETURNING id, name, review_status, is_active`, [e.id]);
+      if (!rows.length) return res.status(409).json({ error: 'this event is not waiting for review' });
+      audit(req, 'event.review.approve', 'event', e.id, {});
+      bustPublic();
+      notifyOrganizer('event-approved', { organizerId: e.organizer_id, refKey: e.id, event: e.name, note: why });
+      return res.json({ data: rows[0] });
+    }
+    let merged = null;
+    if (mergeInto) {
+      const target = await pool.query(`SELECT id, name FROM events WHERE id = $1 AND review_status IS NULL`, [String(mergeInto)]);
+      if (!target.rows.length) return res.status(404).json({ error: 'merge target not found or not approved' });
+      if (e.organizer_id) merged = await linkEventOrganizer(target.rows[0].id, e.organizer_id);
+    }
+    const mergeNote = mergeInto && merged ? `We linked you to the existing event instead.` : null;
+    const { rows } = await pool.query(
+      `UPDATE events SET review_status = 'rejected', review_note = $2
+        WHERE id = $1 AND review_status = 'pending' RETURNING id, name, review_status, review_note`,
+      [e.id, [why, mergeNote].filter(Boolean).join(' ') || null]);
+    if (!rows.length) return res.status(409).json({ error: 'this event is not waiting for review' });
+    audit(req, 'event.review.reject', 'event', e.id, { merge_into: mergeInto || null, late_share: merged?.lateShare || null });
+    notifyOrganizer('event-rejected', { organizerId: e.organizer_id, refKey: e.id, event: e.name, note: rows[0].review_note });
+    res.json({ data: { ...rows[0], merged_into: merged?.row || null } });
+  }));
+
+  // Approve links the event to the claiming organizer (replacing any
+  // current one) and pays the late share. Other open claims on the same
+  // event are rejected with it.
+  app.post('/admin/event-claims/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    const { action, note } = req.body || {};
+    if (!REVIEW_ACTIONS.includes(action)) return res.status(400).json({ error: 'action must be approve|reject' });
+    if (!UUID_RE.test(String(req.params.id))) return res.status(400).json({ error: 'bad claim id' });
+    const why = reviewNote(note);
+    const status = action === 'approve' ? 'approved' : 'rejected';
+    const { rows } = await pool.query(
+      `UPDATE event_claims SET status = $2, decided_by = $3, decided_note = $4, decided_at = NOW()
+        WHERE id = $1 AND status = 'pending' RETURNING id, event_id, organizer_id, status`,
+      [req.params.id, status, req.authUser.id, why]);
+    if (!rows.length) return res.status(409).json({ error: 'this claim is not waiting for review' });
+    const c = rows[0];
+    const ev = await pool.query('SELECT name FROM events WHERE id = $1', [c.event_id]);
+    const { notifyOrganizer } = require('../lib/organizerNotify');
+    let link = null;
+    if (action === 'approve') {
+      const org = await pool.query('SELECT id FROM organizers WHERE id = $1 AND is_active', [c.organizer_id]);
+      if (!org.rows.length) {
+        await pool.query(`UPDATE event_claims SET status = 'pending', decided_by = NULL, decided_note = NULL, decided_at = NULL WHERE id = $1`, [c.id]);
+        return res.status(409).json({ error: 'this organizer is no longer active' });
+      }
+      link = await linkEventOrganizer(c.event_id, c.organizer_id);
+      const others = await pool.query(
+        `UPDATE event_claims SET status = 'rejected', decided_by = $3, decided_note = 'Another organizer was confirmed for this event.', decided_at = NOW()
+          WHERE event_id = $1 AND id <> $2 AND status = 'pending' RETURNING organizer_id`,
+        [c.event_id, c.id, req.authUser.id]);
+      for (const o of others.rows) {
+        notifyOrganizer('claim-rejected', { organizerId: o.organizer_id, refKey: c.event_id, event: ev.rows[0]?.name, note: 'Another organizer was confirmed for this event.' });
+      }
+    }
+    audit(req, `event.claim.${action}`, 'event', c.event_id, { claim_id: c.id, organizer_id: c.organizer_id, late_share: link?.lateShare || null });
+    notifyOrganizer(action === 'approve' ? 'claim-approved' : 'claim-rejected', { organizerId: c.organizer_id, refKey: c.event_id, event: ev.rows[0]?.name, note: why });
+    res.json({ data: { ...c, late_share: link?.lateShare || null } });
   }));
 
   // Mint a venue-QR upload code for any event (idempotent — an event that

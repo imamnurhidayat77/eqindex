@@ -2,6 +2,9 @@
 // New / edit event form for organizers, in a side drawer (bottom sheet on
 // phones). Validates per field before calling the API so the organizer sees
 // what is missing next to the field, not as one red line above the form.
+// A new show first checks for events that already exist (claim instead of a
+// copy) and is submitted for Boss Media review. Once approved, name, venue
+// and dates are locked (Imam, 2026-11-29).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { studio } from '../lib/studio';
 import { useFocusTrap } from '../lib/focus-trap';
@@ -16,15 +19,22 @@ import s from './Organizer.module.css';
 
 const REGION_OPTIONS = NZ_REGIONS.map((r) => ({ id: r, label: r }));
 const FIELD_ORDER = ['name', 'venue', 'date_start', 'date_end', 'description'];
+const LOCKED_FIELDS = ['name', 'venue', 'date_start', 'date_end'];
+const MATCH_DEBOUNCE_MS = 400;
+const MATCH_MIN_NAME = 3;
 
-export default function EventFormDrawer({ event = null, share = 'a share', onClose, onSaved }) {
+export default function EventFormDrawer({ event = null, share = 'a share', onClose, onSaved, onClaimed }) {
   const editing = !!event;
+  // Approved events keep their identity: name, venue and dates are read-only.
+  const locked = editing && !event.review_status;
   const initial = useMemo(() => (event ? formFromEvent(event) : EMPTY_EVENT), [event]);
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
   const [askDiscard, setAskDiscard] = useState(false);
+  const [matches, setMatches] = useState([]);
+  const [claiming, setClaiming] = useState(null);
   const rootRef = useRef(null);
   const dirty = Object.keys(changedFields(initial, form)).length > 0;
 
@@ -48,6 +58,33 @@ export default function EventFormDrawer({ event = null, share = 'a share', onClo
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = prev; };
   }, []);
+
+  // Look for the same show before the organizer creates a copy of it.
+  useEffect(() => {
+    if (editing) return undefined;
+    const name = form.name.trim();
+    if (name.length < MATCH_MIN_NAME && !form.date_start) { setMatches([]); return undefined; }
+    let live = true;
+    const t = setTimeout(() => {
+      const q = new URLSearchParams({ name, date_start: form.date_start || '', venue: form.venue.trim(), region: form.region || '' });
+      studio.get(`/api/organizer/events/match?${q}`)
+        .then((rows) => { if (live) setMatches(Array.isArray(rows) ? rows : []); })
+        .catch(() => { if (live) setMatches([]); });
+    }, MATCH_DEBOUNCE_MS);
+    return () => { live = false; clearTimeout(t); };
+  }, [editing, form.name, form.date_start, form.venue, form.region]);
+
+  async function claim(m) {
+    if (claiming) return;
+    setClaiming(m.id); setServerError('');
+    try {
+      const r = await studio.post(`/api/organizer/events/${m.id}/claim`, {});
+      onClaimed?.(r?.data || r);
+    } catch (err) {
+      setServerError(err.message || 'Could not send your claim. Try again.');
+      setClaiming(null);
+    }
+  }
 
   const set = (key, value) => {
     setForm((f) => {
@@ -89,7 +126,7 @@ export default function EventFormDrawer({ event = null, share = 'a share', onClo
         const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v).trim()]));
         saved = await studio.post('/api/organizer/events', body);
       }
-      onSaved(saved?.data || saved, editing ? 'updated' : 'created');
+      onSaved(saved?.data || saved, editing ? (event.review_status === 'rejected' ? 'resubmitted' : 'updated') : 'created');
     } catch (err) {
       setServerError(eventSaveError(err.message));
       setBusy(false);
@@ -101,6 +138,7 @@ export default function EventFormDrawer({ event = null, share = 'a share', onClo
     name: key,
     id: `ev-${key}`,
     value: form[key],
+    readOnly: locked && LOCKED_FIELDS.includes(key) ? true : undefined,
     onChange: (e) => set(key, e.target.value),
     'aria-invalid': errors[key] ? true : undefined,
     'aria-describedby': errors[key] ? `ev-${key}-err` : undefined,
@@ -114,11 +152,13 @@ export default function EventFormDrawer({ event = null, share = 'a share', onClo
           <header className={s.drawerHead}>
             <p className={s.drawerEyebrow}>{editing ? 'Edit event' : 'New event'}</p>
             <h2 id="ev-title">{editing ? event.name : 'List a show'}</h2>
-            {!editing && <p>Boss Media opens pre-book for listed shows. You earn {share} of every photo, video and credit sale at it.</p>}
+            {!editing && <p>Boss Media checks new shows before they go public, usually within a day. Once live, you earn {share} of every photo, video and credit sale at it.</p>}
+            {event?.review_status === 'rejected' && <p>Not approved{event.review_note ? `: ${event.review_note}` : '.'} Saving your changes sends it for review again.</p>}
           </header>
 
           <div className={s.drawerBody}>
             {serverError && <p className={s.formAlert} role="alert">{serverError}</p>}
+            {locked && <p className={s.lockNote}>Name, venue and dates are locked now that Boss Media has approved this event. Email us if they need to change.</p>}
 
             <fieldset className={s.group}>
               <legend>The show</legend>
@@ -160,6 +200,31 @@ export default function EventFormDrawer({ event = null, share = 'a share', onClo
               </p>
             </fieldset>
 
+            {!editing && matches.length > 0 && (
+              <section className={s.matchBox} aria-labelledby="ev-match-title">
+                <h3 id="ev-match-title">Already on Boss Media?</h3>
+                <p>If your show is listed, claim it instead of creating a copy. Its earlier sales count too, up to 90 days after the show.</p>
+                <ul className={s.matchList}>
+                  {matches.map((m) => (
+                    <li key={m.id} className={s.matchItem}>
+                      <div>
+                        <strong>{m.name}</strong>
+                        <span>{[m.venue, fmtRange(m.date_start, m.date_end || m.date_start)].filter(Boolean).join(' · ')}</span>
+                        {m.linked === 'other' && <span>Linked to another organizer. Claim it if you run this show.</span>}
+                      </div>
+                      {m.linked === 'you' ? <span className={s.chip}>Yours</span>
+                        : m.claim_pending ? <span className={s.chip}>Claim sent</span>
+                        : (
+                          <button type="button" className={s.action} onClick={() => claim(m)} disabled={!!claiming}>
+                            {claiming === m.id ? 'Sending…' : 'This is my show'}
+                          </button>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <fieldset className={s.group}>
               <legend>For riders <em>Optional</em></legend>
               <label className={s.field} htmlFor="ev-description">
@@ -183,7 +248,7 @@ export default function EventFormDrawer({ event = null, share = 'a share', onClo
               <>
                 <button type="button" className="st-btn-ghost" onClick={requestClose} disabled={busy}>Cancel</button>
                 <button type="submit" className={`st-btn ${s.press}`} disabled={busy}>
-                  {busy ? (editing ? 'Saving…' : 'Creating…') : (editing ? 'Save changes' : 'Create event')}
+                  {busy ? (editing ? 'Saving…' : 'Submitting…') : (editing ? 'Save changes' : 'Submit for review')}
                 </button>
               </>
             )}

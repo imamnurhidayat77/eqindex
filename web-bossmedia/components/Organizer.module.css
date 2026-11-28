@@ -122,6 +122,20 @@
 .dateRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .dateSummary { margin: 0; color: #9a9a9a; font-size: 12px; }
 
+/* Existing-event matches in the new-event drawer, and the lock note when editing */
+.matchBox { display: grid; gap: 10px; padding: 16px; border: 1px solid #3a3a3a; background: #141414; }
+.matchBox h3 { margin: 0; color: #fff; font-size: 14px; font-weight: 600; }
+.matchBox > p { margin: 0; color: #9a9a9a; font-size: 12px; line-height: 1.5; }
+.matchList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.matchItem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 0; border-top: 1px solid #262626; }
+.matchItem div { display: grid; gap: 3px; min-width: 0; }
+.matchItem strong { color: #fff; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.matchItem span { color: #9a9a9a; font-size: 12px; line-height: 1.4; }
+.lockNote { margin: 0; padding: 12px 14px; border: 1px solid #2c2c2c; background: #121212; color: #bdbdbd; font-size: 13px; line-height: 1.5; }
+.field input[readonly] { border-style: dashed; color: #9a9a9a; cursor: not-allowed; }
+.chip[data-status='review'] { border-color: #8a7a3a; color: #e8d68a; }
+.chip[data-status='rejected'] { border-color: #5a2a2a; color: #f0b4b4; }
+
 @keyframes fadeIn { from { opacity: 0; } }
 @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } }
 @keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } }
@@ -239,3 +253,13 @@
   .skeletonSmall { animation: none; }
   .quick button { transition: none; }
 }
+
+/* Claims on existing events, above the event list */
+.claims { margin: 24px 0 0; padding: 16px 20px; border: 1px solid #2c2c2c; background: #121212; }
+.claims h2 { margin: 0 0 6px; color: #fff; font-size: 14px; font-weight: 600; }
+.claims ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.claims li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid #222; }
+.claims li:first-child { border-top: 0; }
+.claims li div { display: grid; gap: 3px; min-width: 0; }
+.claims strong { color: #fff; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.claims li div span { color: #9a9a9a; font-size: 12px; line-height: 1.4; }
