@@ -1,21 +1,23 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { nzdc, studio } from '../../lib/studio';
 import { useAuthed } from '../../lib/use-authed';
 import { Icon, SiteFooter, SiteHeader } from '../../components/figma';
 import QrPosterModal from '../../components/QrPosterModal';
-
+import EventFormDrawer from '../../components/EventFormDrawer';
 import { useDocumentTitle } from '../../lib/use-document-title';
 import { fmtRange } from '../../lib/format';
-import formRow from '../../components/FormRow.module.css';
+import { fmtDay } from '../../lib/studio-format.mjs';
+import { daysUntil, eventStatus, splitEvents, walletKindLabel } from '../../lib/organizer-events.mjs';
+import s from '../../components/Organizer.module.css';
 
 const TABS = [['events', 'My events'], ['balance', 'Balance']];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function OrganizerPage() {
   useDocumentTitle('Organizer');
   const { user, loading } = useAuthed();
-  const [tab, setTab] = useState('events');
   const state = loading ? 'loading'
     : !user ? 'login'
     : (user.role === 'ORGANIZER' || user.role === 'ADMIN' ? 'ok' : 'denied');
@@ -36,237 +38,242 @@ export default function OrganizerPage() {
     return (
       <div className="studio-page"><main className="section-gutter st-hero">
         <p className="eyebrow">Organizers</p><h1>Not your dashboard.</h1>
-        <p>Signed in as {user?.email} — this needs an organizer account. <Link href="/register/organizer">Apply here</Link>.</p>
+        <p>Signed in as {user?.email}. This needs an organizer account. <Link href="/register/organizer">Apply here</Link>.</p>
       </main></div>
     );
   }
+  return <Dashboard user={user} />;
+}
 
+function Dashboard({ user }) {
+  const [tab, setTab] = useState('events');
+  const [rows, setRows] = useState(null);
+  const [wallet, setWallet] = useState(undefined);
+  const [msg, setMsg] = useState(null);
+  const [drawer, setDrawer] = useState(null); // { event } (event null = new)
+  const [fresh, setFresh] = useState(null);
+
+  const loadWallet = useCallback(() => {
+    studio.get('/api/my/wallet').then(setWallet).catch(() => setWallet(null));
+  }, []);
+  useEffect(() => {
+    studio.get('/api/organizer/events').then((r) => setRows(r || []))
+      .catch((e) => { setRows([]); setMsg({ err: true, text: e.message }); });
+    loadWallet();
+  }, [loadWallet]);
+
+  function onSaved(ev, how) {
+    setRows((xs) => (how === 'created' ? [ev, ...(xs || [])] : (xs || []).map((x) => (x.id === ev.id ? { ...x, ...ev } : x))));
+    setDrawer(null);
+    setFresh(ev.id);
+    setTab('events');
+    setMsg({ text: how === 'created' ? `${ev.name} is listed. Riders can pre-book it now.` : 'Changes saved.' });
+  }
+
+  const firstName = user?.name?.split(' ')[0] || 'organizer';
   return (
     <div className="studio-page">
       <SiteHeader />
       <main className="section-gutter">
         <div className="st-hero">
           <p className="eyebrow">Boss Media · Organizer</p>
-          <h1>My events.</h1>
-          <p>Kia ora, {user?.name?.split(' ')[0] || 'organizer'} — run the show, earn on every photo.</p>
+          <div className={s.heroRow}>
+            <div>
+              <h1>My events.</h1>
+              <p className={s.heroLead}>Kia ora, {firstName}. List your shows, and earn on every photo sold at them.</p>
+            </div>
+            <button type="button" className={`st-btn ${s.press}`} onClick={() => setDrawer({ event: null })}>
+              <span className={s.plus} aria-hidden="true">+</span> New event
+            </button>
+          </div>
           <nav className="st-tabs" aria-label="Organizer sections">
             {TABS.map(([key, label]) => (
-              <button key={key} type="button" className={tab === key ? 'active' : undefined}
-                style={{ background: 'none', border: 0, cursor: 'pointer' }} onClick={() => setTab(key)}>
+              <button key={key} type="button" className={`${s.tab} ${tab === key ? 'active' : ''}`}
+                aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
                 {label}
               </button>
             ))}
+            <Link href="/organizer/volunteers" className={s.tab}>Volunteers</Link>
           </nav>
         </div>
-        {tab === 'events' && <EventsTab />}
-        {tab === 'balance' && <BalanceTab />}
-        <div className="st-card" style={{ padding: 18, marginTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-          <div>
-            <strong>Volunteers</strong>
-            <p className="st-csub" style={{ margin: '4px 0 0' }}>Roster the crew per event and share commission as spend-only balance.</p>
-          </div>
-          <Link href="/organizer/volunteers" className="st-btn" style={{ textDecoration: 'none' }}>Open volunteers <Icon name="arrow" size={15} /></Link>
-        </div>
+
+        {msg && <p className={msg.err ? s.alert : s.notice} role={msg.err ? 'alert' : 'status'}>{msg.text}</p>}
+
+        {tab === 'events' && (
+          <EventsTab rows={rows} wallet={wallet} fresh={fresh}
+            onNew={() => setDrawer({ event: null })}
+            onEdit={(ev) => setDrawer({ event: ev })}
+            onQrMinted={(id, code) => setRows((xs) => xs.map((x) => (x.id === id ? { ...x, upload_code: code } : x)))}
+            onError={(text) => setMsg({ err: true, text })} />
+        )}
+        {tab === 'balance' && <BalanceTab wallet={wallet} />}
       </main>
       <SiteFooter />
+      {drawer && (
+        <EventFormDrawer key={drawer.event?.id || 'new'} event={drawer.event}
+          onClose={() => setDrawer(null)} onSaved={onSaved} />
+      )}
     </div>
   );
 }
 
-function Note({ msg }) {
-  if (!msg) return null;
-  return <p className={msg.err ? 'auth-error' : 'empty-note'} role={msg.err ? 'alert' : undefined}>{msg.text}</p>;
-}
+/* ---------------- events ---------------- */
+function EventsTab({ rows, wallet, fresh, onNew, onEdit, onQrMinted, onError }) {
+  const [view, setView] = useState(null);
+  const [qr, setQr] = useState(null);
+  const [qrBusy, setQrBusy] = useState(null);
 
-/* ---------------- events: list + create + edit (own organization only) ---------------- */
-const EMPTY_EVENT = { name: '', venue: '', region: '', date_start: '', date_end: '', arena_type: '', description: '' };
-function EventsTab() {
-  const [rows, setRows] = useState(null);
-  const [form, setForm] = useState(EMPTY_EVENT);
-  const [editing, setEditing] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);
-  const [qr, setQr] = useState(null); // { event, code }
-  const [qrBusy, setQrBusy] = useState(false);
+  if (rows === null) return <div className={s.skeleton} aria-busy="true" aria-label="Loading events" />;
+  if (!rows.length) return <EmptyState onNew={onNew} />;
 
-  const load = () => studio.get('/api/organizer/events').then(setRows).catch((e) => setMsg({ err: true, text: e.message }));
-  useEffect(() => { load(); }, []);
-  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+  const { current, past } = splitEvents(rows);
+  const active = view || (current.length ? 'current' : 'past');
+  const list = active === 'current' ? current : past;
+  const totals = rows.reduce((t, ev) => ({
+    photos: t.photos + (Number(ev.photo_count) || 0),
+    gross: t.gross + (Number(ev.gross_cents) || 0),
+  }), { photos: 0, gross: 0 });
 
-  async function create(e) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true); setMsg(null);
-    try {
-      await studio.post('/api/organizer/events', form);
-      setForm(EMPTY_EVENT);
-      setMsg({ text: 'Event created.' });
-      load();
-    } catch (err) { setMsg({ err: true, text: err.message }); }
-    setBusy(false);
-  }
-
-  async function save(id) {
-    if (busy || !editing) return;
-    setBusy(true); setMsg(null);
-    try {
-      const updated = await studio.patch(`/api/organizer/events/${id}`, editing);
-      setRows((xs) => (xs || []).map((x) => (x.id === id ? updated : x)));
-      setEditing(null);
-      setMsg({ text: 'Event updated.' });
-    } catch (err) { setMsg({ err: true, text: err.message }); }
-    setBusy(false);
-  }
-
-  // Venue QR: mints the event's upload code on first use (idempotent),
-  // then shows a printable poster code linking to /upload/<CODE>.
+  // Venue QR: mints the event's upload code on first use (idempotent).
   async function showQr(ev) {
     if (qrBusy) return;
-    if (ev.upload_code) return setQr({ event: ev, code: ev.upload_code });
-    setQrBusy(true);
+    if (ev.upload_code) { setQr({ event: ev, code: ev.upload_code }); return; }
+    setQrBusy(ev.id);
     try {
       const j = await studio.post(`/api/organizer/events/${ev.id}/upload-code`, {});
-      const code = j?.upload_code || j?.data?.upload_code;
-      if (!code) throw new Error('no code returned');
-      setRows((xs) => (xs || []).map((x) => (x.id === ev.id ? { ...x, upload_code: code } : x)));
+      const code = j?.data?.upload_code || j?.upload_code;
+      if (!code) throw new Error('Could not make a QR code. Try again.');
+      onQrMinted(ev.id, code);
       setQr({ event: ev, code });
-    } catch (e2) { setMsg({ err: true, text: e2.message }); }
-    setQrBusy(false);
+    } catch (e) { onError(e.message); }
+    setQrBusy(null);
   }
 
-  if (rows === null) return <p className="empty-note">Loading…</p>;
   return (
     <>
-      <Note msg={msg} />
-      <div className="st-card" style={{ padding: 18, marginBottom: 16 }}>
-        <h3 style={{ margin: '0 0 4px' }}>New event</h3>
-        <p className="st-csub">List a show to open pre-book coverage and earn 10% of every photo sale.</p>
-        <form className="st-form" onSubmit={create}>
-          <div className="st-form-row">
-            <label><span>Event name</span>
-              <input type="text" required value={form.name} onChange={(e) => set('name')(e.target.value)} placeholder="e.g. Brookby Show Jumping" /></label>
-            <label><span>Venue</span>
-              <input type="text" required value={form.venue} onChange={(e) => set('venue')(e.target.value)} placeholder="e.g. Brookby Equestrian" /></label>
-          </div>
-          <div className={`st-form-row ${formRow.row3}`}>
-            <label><span>Region</span>
-              <input type="text" value={form.region} onChange={(e) => set('region')(e.target.value)} placeholder="e.g. Auckland" /></label>
-            <label><span>Start date</span>
-              <input type="date" required value={form.date_start} onChange={(e) => set('date_start')(e.target.value)} /></label>
-            <label><span>End date</span>
-              <input type="date" required value={form.date_end} onChange={(e) => set('date_end')(e.target.value)} /></label>
-          </div>
-          <label><span>Description (optional)</span>
-            <input type="text" value={form.description} onChange={(e) => set('description')(e.target.value)} placeholder="Anything riders should know" /></label>
-          <div><button className="st-btn" disabled={busy}>{busy ? 'Creating…' : 'Create event'}</button></div>
-        </form>
+      <dl className={s.kpis}>
+        <div className={s.kpi}><dt>Upcoming</dt><dd>{current.length}</dd><span>{current.length === 1 ? 'event' : 'events'} live or ahead</span></div>
+        <div className={s.kpi}><dt>Photos published</dt><dd>{totals.photos.toLocaleString('en-NZ')}</dd><span>across all your events</span></div>
+        <div className={s.kpi}><dt>Photo sales</dt><dd>{nzdc(totals.gross)}</dd><span>gross at your events</span></div>
+        <div className={s.kpi}><dt>Your balance</dt><dd>{wallet === undefined ? '…' : nzdc(wallet?.balance_cents || 0)}</dd>
+          <Link href="/organizer/volunteers" className={s.kpiLink}>Share with crew <Icon name="arrow" size={13} /></Link></div>
+      </dl>
+
+      <div className={s.listHead}>
+        <div className={s.segment} role="group" aria-label="Show events">
+          <button type="button" aria-pressed={active === 'current'} onClick={() => setView('current')}>Upcoming <b>{current.length}</b></button>
+          <button type="button" aria-pressed={active === 'past'} onClick={() => setView('past')}>Past <b>{past.length}</b></button>
+        </div>
       </div>
-      {!rows.length ? (
-        <div className="event-media-empty">
-          <p className="eyebrow">No events yet</p>
-          <h3>Create your first event above.</h3>
-          <p>It takes a minute — riders can pre-book as soon as it’s listed.</p>
-        </div>
+
+      {!list.length ? (
+        <p className={s.listEmpty}>
+          {active === 'current' ? <>Nothing coming up. <button type="button" onClick={onNew}>List your next show</button></> : 'No past events yet.'}
+        </p>
       ) : (
-        <div className="st-card table-scroll" style={{ padding: '6px 22px' }}>
-          <table className="st-table">
-            <thead><tr><th>Event</th><th>Dates</th><th>Photos</th><th>Gross</th><th></th></tr></thead>
-            <tbody>
-              {rows.map((ev) => (
-                <tr key={ev.id}>
-                  <td><div style={{ fontWeight: 600 }}>{ev.name}</div>
-                    <div style={{ color: '#777', fontSize: 11 }}>{[ev.venue, ev.region].filter(Boolean).join(' · ')}</div></td>
-                  <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{fmtRange(ev.date_start, ev.date_end)}</td>
-                  <td>{ev.photo_count ?? '—'}</td>
-                  <td>{ev.gross_cents != null ? nzdc(ev.gross_cents) : '—'}</td>
-                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    <button className="st-btn-ghost" style={{ minHeight: 36, marginRight: 6 }}
-                      onClick={() => showQr(ev)} disabled={qrBusy} title="Venue QR poster for spectator uploads">
-                      {qrBusy ? '…' : 'QR'}
-                    </button>
-                    <button className="st-btn-ghost" style={{ minHeight: 36 }} onClick={() => setEditing(editing?.id === ev.id ? null : {
-                      id: ev.id, name: ev.name || '', venue: ev.venue || '', region: ev.region || '',
-                      date_start: (ev.date_start || '').slice(0, 10), date_end: (ev.date_end || '').slice(0, 10),
-                      arena_type: ev.arena_type || '', description: ev.description || '',
-                    })}>Edit</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className={s.events}>
+          {list.map((ev) => (
+            <EventCard key={ev.id} ev={ev} fresh={fresh === ev.id} qrBusy={qrBusy === ev.id}
+              onQr={() => showQr(ev)} onEdit={() => onEdit(ev)} />
+          ))}
+        </ul>
       )}
       {qr && <QrPosterModal qr={qr} onClose={() => setQr(null)} />}
-      {editing && (
-        <div className="st-card" style={{ padding: 18, marginTop: 16 }}>
-          <form className="st-form" onSubmit={(e) => { e.preventDefault(); save(editing.id); }}>
-            <div className="st-form-row">
-              <label><span>Event name</span>
-                <input type="text" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
-              <label><span>Venue</span>
-                <input type="text" required value={editing.venue} onChange={(e) => setEditing({ ...editing, venue: e.target.value })} /></label>
-            </div>
-            <div className={`st-form-row ${formRow.row3}`}>
-              <label><span>Region</span>
-                <input type="text" value={editing.region} onChange={(e) => setEditing({ ...editing, region: e.target.value })} /></label>
-              <label><span>Start date</span>
-                <input type="date" value={editing.date_start} onChange={(e) => setEditing({ ...editing, date_start: e.target.value })} /></label>
-              <label><span>End date</span>
-                <input type="date" value={editing.date_end} onChange={(e) => setEditing({ ...editing, date_end: e.target.value })} /></label>
-            </div>
-            <label><span>Description</span>
-              <input type="text" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button className="st-btn" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
-              <button type="button" className="st-btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
-            </div>
-          </form>
-        </div>
-      )}
     </>
+  );
+}
+
+function statusChip(ev) {
+  const status = eventStatus(ev);
+  if (status === 'live') return { status, label: 'Live now' };
+  if (status === 'past') return { status, label: 'Finished' };
+  const n = daysUntil(ev.date_start);
+  return { status, label: n === 1 ? 'Tomorrow' : `In ${n} days` };
+}
+
+function EventCard({ ev, fresh, qrBusy, onQr, onEdit }) {
+  const start = String(ev.date_start || '').slice(0, 10);
+  const chip = statusChip(ev);
+  const where = [ev.venue, ev.region].filter(Boolean).join(' · ');
+  return (
+    <li className={s.event} data-fresh={fresh || undefined}>
+      <div className={s.dateTile} aria-hidden="true">
+        <span>{MONTHS[Number(start.slice(5, 7)) - 1] || '—'}</span>
+        <strong>{Number(start.slice(8, 10)) || '—'}</strong>
+      </div>
+      <div className={s.eventMain}>
+        <div className={s.eventTitle}>
+          <h3>{ev.name}</h3>
+          <span className={s.chip} data-status={chip.status}>{chip.label}</span>
+        </div>
+        <p className={s.eventMeta}>{fmtRange(ev.date_start, ev.date_end)}{where && <> · {where}</>}</p>
+      </div>
+      <dl className={s.eventStats}>
+        <div><dt>Photos</dt><dd>{Number(ev.photo_count || 0).toLocaleString('en-NZ')}</dd></div>
+        <div><dt>Sales</dt><dd>{nzdc(ev.gross_cents || 0)}</dd></div>
+      </dl>
+      <div className={s.eventActions}>
+        {ev.slug && <Link href={`/events/${ev.slug}`} className={s.action}>View page</Link>}
+        <button type="button" className={s.action} onClick={onQr} disabled={qrBusy}
+          title="Printable QR so spectators can upload their photos">{qrBusy ? 'Making QR…' : 'Venue QR'}</button>
+        <button type="button" className={s.action} onClick={onEdit}>Edit</button>
+      </div>
+    </li>
+  );
+}
+
+function EmptyState({ onNew }) {
+  return (
+    <section className={s.empty} aria-labelledby="empty-title">
+      <p className={s.emptyEyebrow}>No events yet</p>
+      <h2 id="empty-title">List your first show.</h2>
+      <p className={s.emptyLead}>It takes about a minute. Here is what happens next.</p>
+      <ol className={s.steps}>
+        <li><b>1</b><div><strong>List the show</strong><span>Name, venue and dates. You can edit it any time.</span></div></li>
+        <li><b>2</b><div><strong>Riders pre-book</strong><span>They book photo and video coverage before the day.</span></div></li>
+        <li><b>3</b><div><strong>You earn 10%</strong><span>Of every photo sold at the event, to share with your volunteers.</span></div></li>
+      </ol>
+      <button type="button" className={`st-btn ${s.press}`} onClick={onNew}>
+        <span className={s.plus} aria-hidden="true">+</span> Create your first event
+      </button>
+    </section>
   );
 }
 
 /* ---------------- balance: organizer share ledger ---------------- */
-function BalanceTab() {
-  const [data, setData] = useState(null);
-  const [msg, setMsg] = useState(null);
-  useEffect(() => {
-    studio.get('/api/my/wallet').then(setData).catch((e) => setMsg({ err: true, text: e.message }));
-  }, []);
-  if (!data && !msg) return <p className="empty-note">Loading…</p>;
+function BalanceTab({ wallet }) {
+  if (wallet === undefined) return <div className={s.skeleton} aria-busy="true" aria-label="Loading balance" />;
+  if (wallet === null) return <p className={s.alert} role="alert">Could not load your balance. Refresh to try again.</p>;
+  const tx = wallet.transactions || [];
   return (
     <>
-      <Note msg={msg} />
-      {data && (
-        <>
-          <div className="st-card" style={{ padding: 18, marginBottom: 16 }}>
-            <p className="st-klabel">Available balance</p>
-            <strong className="st-kval">{nzdc(data.balance_cents)}</strong>
-            <p><small style={{ color: '#777' }}>10% of every photo sale at your events lands here automatically. It can’t be cashed out: share it with your event crew on the Volunteers page so they can buy photos.</small></p>
-          </div>
-          <div className="st-card table-scroll" style={{ padding: '6px 22px' }}>
-            <table className="st-table">
-              <thead><tr><th>Type</th><th>Amount</th><th>Note</th><th>Date</th></tr></thead>
-              <tbody>
-                {(data.transactions || []).map((t, i) => (
-                  <tr key={i}>
-                    <td>{String(t.kind).replace(/_/g, ' ')}</td>
-                    <td style={{ color: Number(t.amount_cents) < 0 ? '#e08a8a' : undefined }}>
-                      {Number(t.amount_cents) < 0 ? '−' : '+'}{nzdc(Math.abs(Number(t.amount_cents)))}
-                    </td>
-                    <td style={{ fontSize: 12 }}>{t.reason || '—'}</td>
-                    <td style={{ fontSize: 12 }}>{(t.created_at || '').slice(0, 16).replace('T', ' ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!(data.transactions || []).length && <p className="empty-note">No movements yet.</p>}
-          </div>
-        </>
-      )}
+      <div className={s.balance}>
+        <div>
+          <p className={s.balanceLabel}>Available balance</p>
+          <strong className={s.balanceValue}>{nzdc(wallet.balance_cents)}</strong>
+          <p className={s.balanceNote}>10% of every photo sale at your events lands here. It can’t be cashed out. Share it with your crew so they can buy photos.</p>
+        </div>
+        <Link href="/organizer/volunteers" className="st-btn">Share with volunteers <Icon name="arrow" size={15} /></Link>
+      </div>
+      <div className={`st-card table-scroll ${s.ledger}`}>
+        <table className="st-table">
+          <thead><tr><th>What</th><th>Note</th><th>Date</th><th className={s.num}>Amount</th></tr></thead>
+          <tbody>
+            {tx.map((t, i) => {
+              const cents = Number(t.amount_cents);
+              return (
+                <tr key={`${t.created_at}-${i}`}>
+                  <td>{walletKindLabel(t.kind)}</td>
+                  <td className={s.muted}>{t.reason || '—'}</td>
+                  <td className={s.muted}>{fmtDay(t.created_at)}</td>
+                  <td className={s.num} data-neg={cents < 0 || undefined}>{cents < 0 ? '−' : '+'}{nzdc(Math.abs(cents))}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!tx.length && <p className={s.ledgerEmpty}>No movements yet. Your share appears here after the first photo sale at one of your events.</p>}
+      </div>
     </>
   );
 }
-
-

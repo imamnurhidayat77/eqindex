@@ -6,13 +6,9 @@ import { API } from '../lib/api';
 import { Icon } from './figma';
 import { isValidEmail, normalizeEmail } from '../lib/validation.mjs';
 import SearchSelect from './SearchSelect';
+import { NZ_REGIONS as REGIONS } from '../lib/nz-regions.mjs';
 import SmartImage from './SmartImage';
 
-const REGIONS = [
-  'Northland', 'Auckland', 'Waikato', 'Bay of Plenty', 'Gisborne', 'Hawke’s Bay',
-  'Taranaki', 'Manawatū-Whanganui', 'Wellington', 'Tasman', 'Nelson', 'Marlborough',
-  'West Coast', 'Canterbury', 'Otago', 'Southland', 'Nationwide',
-];
 
 function OrganizerInner({ visual }) {
   const src =
