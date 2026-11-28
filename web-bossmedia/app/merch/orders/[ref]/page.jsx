@@ -7,6 +7,7 @@ import { SiteFooter, SiteHeader } from '../../../../components/figma';
 import SmartImage from '../../../../components/SmartImage';
 import { API } from '../../../../lib/api';
 import { merchColorName, merchProduct } from '../../../../lib/merch.mjs';
+import { payPlan } from '../../../../lib/merch-balance.mjs';
 import { orderComplete, orderStatusLabel, orderStepIndex, orderSteps, shipmentInfo } from '../../../../lib/merch-order-status.mjs';
 import { useDocumentTitle } from '../../../../lib/use-document-title';
 import s from '../orders.module.css';
@@ -371,6 +372,8 @@ function PayCard({ order, onConfirmed }) {
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [checked, setChecked] = useState(false); // a check ran and found no payment yet
+  const [useBalance, setUseBalance] = useState(true);
+  const plan = payPlan(order, useBalance);
   const check = useCallback(() => {
     setConfirming(true);
     setChecked(false);
@@ -394,17 +397,20 @@ function PayCard({ order, onConfirmed }) {
     try {
       const r = await fetch(`${API}/api/merch/orders/${encodeURIComponent(order.ref)}/checkout`, {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ t: linkToken() }),
+        body: JSON.stringify({ t: linkToken(), use_balance: plan.choice && useBalance }),
       });
       const j = await r.json().catch(() => ({}));
+      if (r.ok && j.data?.paid) { await onConfirmed(); return; }
       if (!r.ok || !j.data?.url) throw new Error(j.error || 'Could not open the payment page, try again.');
       window.location.assign(j.data.url);
     } catch (e) {
       setError(e.message.charAt(0).toUpperCase() + e.message.slice(1));
       setBusy(false);
+      onConfirmed(); // balance may already be on the order
     }
   }
 
+  const payLabel = plan.card === 0 ? `Pay ${nzd(order.totalCents)} with balance` : `Pay ${nzd(plan.card)}${plan.balance ? ' by card' : ''}`;
   return (
     <div className={`${s.card} ${s.proof}`}>
       <h2 className={s.h2}>Pay for your order</h2>
@@ -413,13 +419,38 @@ function PayCard({ order, onConfirmed }) {
         : (
           <>
             <p className={s.muted}>Your proof is approved. Pay {nzd(order.totalCents)} (incl. GST) and we start production.</p>
+            {plan.choice && (
+              <button type="button" role="switch" aria-checked={useBalance} className={s.balanceSwitch}
+                onClick={() => setUseBalance((v) => !v)} disabled={busy}>
+                <span className={s.switchTrack} aria-hidden="true"><span className={s.switchThumb} /></span>
+                <span className={s.switchText}>
+                  <strong>Use my balance</strong>
+                  <span>{nzd(plan.available)} available{plan.available > plan.balance && useBalance ? `, ${nzd(plan.balance)} goes on this order` : ''}</span>
+                </span>
+              </button>
+            )}
+            {(plan.balance > 0) && (
+              <dl className={s.payBreak}>
+                <div><dt>Order total</dt><dd>{nzd(order.totalCents)}</dd></div>
+                <div><dt>{plan.locked ? 'Paid from your balance' : 'From your balance'}</dt><dd>−{nzd(plan.balance)}</dd></div>
+                <div className={s.payDue}><dt>{plan.card === 0 ? 'Left to pay' : 'To pay by card'}</dt><dd>{nzd(plan.card)}</dd></div>
+              </dl>
+            )}
             {error && <p className={s.err} role="alert">{error}</p>}
             <div className={s.actions}>
-              <button type="button" className={s.primary} disabled={busy} onClick={pay}>{busy ? 'Opening payment…' : `Pay ${nzd(order.totalCents)}`}</button>
+              <button type="button" className={s.primary} disabled={busy} onClick={pay}>
+                {busy ? (plan.card === 0 ? 'Paying…' : 'Opening payment…') : payLabel}
+              </button>
             </div>
-            <p className={s.muted}>Secure card payment by Stripe.</p>
+            <p className={s.muted}>
+              {plan.card === 0 ? 'Your balance pays the whole order. Balance can’t be cashed out.'
+                : plan.balance > 0 ? (plan.locked
+                  ? 'Your balance is held for this order. If the order is cancelled it goes back to you.'
+                  : 'The balance is held for this order when you continue. Secure card payment by Stripe.')
+                  : 'Secure card payment by Stripe.'}
+            </p>
             {checked && <p className={s.muted}>We could not see your payment yet. If you paid, it shows here within a few minutes.</p>}
-            <button type="button" className={s.linkBtn} onClick={check}>Already paid? Check payment</button>
+            {plan.card > 0 && <button type="button" className={s.linkBtn} onClick={check}>Already paid? Check payment</button>}
           </>
         )}
     </div>

@@ -177,3 +177,24 @@
 .trackBtn:active { transform: scale(0.98); }
 .trackBtn:focus-visible { outline: 2px solid #FFC400; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .copyBtn, .trackBtn { transition: none; } .copyBtn:active, .trackBtn:active { transform: none; } }
+/* Pay card: use account balance switch and the split */
+.balanceSwitch { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; background: #141414; border: 1px solid #2c2c2c; border-radius: 10px; color: #eee; font: inherit; text-align: left; cursor: pointer; transition: border-color 150ms ease-out, transform 150ms ease-out; }
+.balanceSwitch:hover { border-color: #555; }
+.balanceSwitch:active { transform: scale(0.99); }
+.balanceSwitch:focus-visible { outline: 2px solid #FFC400; outline-offset: 2px; }
+.balanceSwitch:disabled { opacity: 0.6; cursor: default; }
+.switchTrack { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: #333; transition: background 150ms ease-out; }
+.switchThumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1); }
+.balanceSwitch[aria-checked='true'] .switchTrack { background: #FFC400; }
+.balanceSwitch[aria-checked='true'] .switchThumb { transform: translateX(16px); background: #101010; }
+.switchText { display: grid; gap: 2px; min-width: 0; }
+.switchText strong { font-size: 14px; color: #fff; }
+.switchText span { font-size: 12px; color: #999; }
+.payBreak { display: grid; gap: 6px; margin: 0; padding: 12px 14px; background: #0c0c0c; border: 1px solid #222; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.payBreak div { display: flex; justify-content: space-between; gap: 12px; }
+.payBreak dt { color: #999; }
+.payBreak dd { margin: 0; color: #eee; font-weight: 700; }
+.payDue { padding-top: 6px; border-top: 1px solid #2c2c2c; }
+.payDue dt { color: #fff; font-weight: 800; }
+.payDue dd { color: #FFC400; font-size: 16px; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .balanceSwitch, .switchTrack, .switchThumb { transition: none; } .balanceSwitch:active { transform: none; } }

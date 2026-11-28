@@ -232,7 +232,8 @@ function publicOrder(o, lines) {
   return {
     ref: o.ref, status: o.status, productId: o.product_id, color: o.color, design: o.design,
     delivery: o.delivery, address: o.address, notes: o.notes, quote: o.quote,
-    totalCents: o.total_cents, currency: o.currency, createdAt: o.created_at, updatedAt: o.updated_at,
+    totalCents: o.total_cents, balanceUsedCents: Number(o.balance_used_cents || 0),
+    currency: o.currency, createdAt: o.created_at, updatedAt: o.updated_at,
     contact: { name: o.buyer_name, email: o.buyer_email, phone: o.buyer_phone, club: o.club_name },
     lines: lines.map((l) => ({ size: l.size, qty: l.qty })),
     shipment: o.shipping_carrier ? { carrier: o.shipping_carrier, carrierName: o.shipping_carrier_name, tracking: o.tracking_code } : null,
@@ -372,8 +373,82 @@ function paymentProblem(o, session) {
   if (!o) return 'order_missing';
   if (session.payment_status !== 'paid') return 'not_paid';
   if (String(session.currency || '').toLowerCase() !== String(o.currency || 'NZD').toLowerCase()) return 'currency_mismatch';
-  if (session.amount_total !== o.total_cents) return 'amount_mismatch';
+  if (session.amount_total !== amountDue(o)) return 'amount_mismatch';
   return null;
+}
+
+// What is left to pay by card after account balance.
+const amountDue = (o) => Number(o.total_cents) - Number(o.balance_used_cents || 0);
+
+// How much of the buyer's balance an order takes: all of it up to the
+// total, but never leave a card remainder below Stripe's minimum (then
+// balance covers a bit less and the card pays NZ$0.50).
+function balanceToApply(balanceCents, totalCents) {
+  const total = Math.max(0, Math.round(Number(totalCents) || 0));
+  const bal = Math.max(0, Math.round(Number(balanceCents) || 0));
+  if (bal >= total) return total;
+  return total - bal >= STRIPE_MIN_CENTS ? bal : Math.max(0, total - STRIPE_MIN_CENTS);
+}
+
+// Take the buyer's balance for an approved order, in one transaction with
+// the order row locked. Balance is taken once: a second call reuses what
+// the order already holds. When balance covers everything the order is
+// paid right here. Returns { o, paid } or null when the order moved on.
+async function applyMerchBalance(orderId, userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const o = (await client.query('SELECT * FROM merch_orders WHERE id = $1 FOR UPDATE', [orderId])).rows[0];
+    if (!o || o.status !== 'approved' || o.buyer_user_id !== userId) { await client.query('ROLLBACK'); return null; }
+    let used = Number(o.balance_used_cents) || 0;
+    if (used === 0) {
+      const bal = (await client.query('SELECT balance_cents FROM users WHERE id = $1 FOR UPDATE', [userId])).rows[0];
+      const take = balanceToApply(bal?.balance_cents, o.total_cents);
+      if (take > 0) {
+        const after = Number(bal.balance_cents) - take;
+        await client.query('UPDATE users SET balance_cents = $2 WHERE id = $1', [userId, after]);
+        await client.query(
+          `INSERT INTO wallet_transactions (user_id, kind, amount_cents, balance_after_cents, reason, merch_order_id)
+           VALUES ($1, 'spend', $2, $3, $4, $5)`,
+          [userId, -take, after, `Merch order ${o.ref}`, o.id]);
+        await client.query('UPDATE merch_orders SET balance_used_cents = $2, updated_at = NOW() WHERE id = $1', [o.id, take]);
+        used = take;
+      }
+    }
+    let paid = false;
+    if (used > 0 && used >= Number(o.total_cents)) {
+      await client.query(`UPDATE merch_orders SET status = 'paid', updated_at = NOW() WHERE id = $1`, [o.id]);
+      await client.query(`INSERT INTO merch_order_events (order_id, status, note) VALUES ($1, 'paid', $2)`,
+        [o.id, 'Paid with account balance']);
+      await spendSponsorHolds(client, o.id);
+      paid = true;
+    }
+    await client.query('COMMIT');
+    return { o: { ...o, balance_used_cents: used }, paid };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// Unpaid order cancelled: whatever balance it took goes back to the buyer.
+// Runs inside the caller's transaction.
+async function returnMerchBalance(client, orderId) {
+  const o = (await client.query('SELECT ref, buyer_user_id, balance_used_cents FROM merch_orders WHERE id = $1', [orderId])).rows[0];
+  const amt = Number(o?.balance_used_cents) || 0;
+  if (!o || amt <= 0 || !o.buyer_user_id) return 0;
+  const bal = (await client.query('SELECT balance_cents FROM users WHERE id = $1 FOR UPDATE', [o.buyer_user_id])).rows[0];
+  if (!bal) return 0;
+  const after = Number(bal.balance_cents) + amt;
+  await client.query('UPDATE users SET balance_cents = $2 WHERE id = $1', [o.buyer_user_id, after]);
+  await client.query(
+    `INSERT INTO wallet_transactions (user_id, kind, amount_cents, balance_after_cents, reason, merch_order_id)
+     VALUES ($1, 'refund', $2, $3, $4, $5)`,
+    [o.buyer_user_id, amt, after, `Back from cancelled merch order ${o.ref}`, orderId]);
+  await client.query('UPDATE merch_orders SET balance_used_cents = 0 WHERE id = $1', [orderId]);
+  return amt;
 }
 
 // Paid: each held discount moves into its budget's spent_cents. A hold
@@ -412,6 +487,7 @@ async function cancelMerchOrder(order, { isAdmin, note, actorId }) {
       [order.id, 'cancelled', note || (isAdmin ? 'Cancelled by Boss Media' : 'Cancelled by the buyer'), actorId || null]);
     await client.query(
       `UPDATE merch_sponsor_holds SET status = 'released', updated_at = NOW() WHERE order_id = $1 AND status = 'held'`, [order.id]);
+    await returnMerchBalance(client, order.id);
     await client.query('COMMIT');
     return true;
   } catch (e) {
@@ -488,6 +564,12 @@ async function markMerchOrderPaid(req, session) {
     return; // already paid (repeated webhook) or no longer approved
   }
   audit(req, 'merch.order.paid', 'merch_order', o.id, { ref, session: session.id, total_cents: o.total_cents });
+  await announceMerchPaid(o);
+}
+
+// Paid: email the buyer and the admins, and ring the bell.
+async function announceMerchPaid(o) {
+  const ref = o.ref;
   const t = require('../lib/emailTemplates');
   const { sendMail } = require('../lib/mailer');
   const facts = { ref, productLabel: productLabelOf(o), totalText: nzdText(o.total_cents) };
@@ -806,6 +888,10 @@ module.exports = function mountMerchRoutes(app) {
     const legacy = proofs.filter((e) => !files[String(e.id)]);
     const kinds = Object.fromEntries(await Promise.all(legacy.map(async (e) => [String(e.id), await proofKind(o.id, e.id)])));
     const data = { ...publicOrder(o, lines.rows), events: publicEvents(o, events.rows, { files, kinds }) };
+    if (o.status === 'approved' && req.authUser && req.authUser.id === o.buyer_user_id) {
+      const me = (await pool.query('SELECT balance_cents FROM users WHERE id = $1', [req.authUser.id])).rows[0];
+      data.yourBalanceCents = Number(me?.balance_cents || 0);
+    }
     if (isAdmin) {
       const logos = await pool.query(`SELECT id, r2_key, width, height FROM merch_order_logos WHERE order_id = $1 AND r2_key <> ''`, [o.id]);
       data.artwork = await Promise.all(logos.rows.map(async (l) => ({
@@ -1000,20 +1086,38 @@ module.exports = function mountMerchRoutes(app) {
     if (!found) return res.status(404).json({ error: 'order not found' });
     const { o } = found;
     if (o.status !== 'approved') return res.status(409).json({ error: 'this order is not ready for payment' });
-    if (o.total_cents < STRIPE_MIN_CENTS) return res.status(409).json({ error: 'this order cannot be paid online, contact us' });
+    let order = o;
+    if (req.body?.use_balance === true) {
+      if (!req.authUser || req.authUser.id !== o.buyer_user_id) {
+        return res.status(403).json({ error: 'log in with the account you ordered with to use your balance' });
+      }
+      const applied = await applyMerchBalance(o.id, req.authUser.id);
+      if (!applied) return res.status(409).json({ error: 'the order changed, reload and try again' });
+      order = applied.o;
+      if (applied.paid) {
+        audit(req, 'merch.order.paid', 'merch_order', o.id, { ref: o.ref, via: 'balance', total_cents: o.total_cents });
+        await announceMerchPaid(order);
+        return res.status(201).json({ data: { paid: true, balanceUsedCents: order.balance_used_cents } });
+      }
+      if (order.balance_used_cents > 0) {
+        audit(req, 'merch.order.balance_applied', 'merch_order', o.id, { ref: o.ref, cents: order.balance_used_cents });
+      }
+    }
+    const due = amountDue(order);
+    if (due < STRIPE_MIN_CENTS) return res.status(409).json({ error: 'this order cannot be paid online, contact us' });
     const back = `${APP_URL}/merch/orders/${o.ref}?t=${mailToken(o)}`;
     const session = await stripe().checkout.sessions.create({
       mode: 'payment',
       customer_email: o.buyer_email,
       line_items: [{
-        price_data: { currency: String(o.currency || 'NZD').toLowerCase(), product_data: { name: `${productLabelOf(o)}, order ${o.ref}`.slice(0, 120) }, unit_amount: o.total_cents },
+        price_data: { currency: String(o.currency || 'NZD').toLowerCase(), product_data: { name: `${productLabelOf(o)}, order ${o.ref}`.slice(0, 120) }, unit_amount: due },
         quantity: 1,
       }],
       success_url: `${back}&paid=1`,
       cancel_url: back,
       metadata: { merch_order_ref: o.ref },
       payment_intent_data: { metadata: { merch_order_ref: o.ref } },
-    }, { idempotencyKey: `merch-${o.id}-${o.total_cents}` });
+    }, { idempotencyKey: `merch-${o.id}-${o.total_cents}-${order.balance_used_cents || 0}` });
     audit(req, 'merch.order.checkout', 'merch_order', o.id, { ref: o.ref, session: session.id });
     res.status(201).json({ data: { url: session.url } });
   }));
@@ -1191,6 +1295,7 @@ module.exports.tokenOpens = tokenOpens;
 module.exports.mailToken = mailToken;
 module.exports.parseProofUpload = parseProofUpload;
 module.exports.paymentProblem = paymentProblem;
+module.exports.balanceToApply = balanceToApply;
 module.exports.markMerchOrderPaid = markMerchOrderPaid;
 module.exports.markMerchOrderRefunded = markMerchOrderRefunded;
 module.exports.perItemSponsorCaps = perItemSponsorCaps;

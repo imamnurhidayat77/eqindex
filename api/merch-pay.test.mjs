@@ -44,7 +44,7 @@ const sent = [];
 stub('./src/lib/mailer.js', { sendMail: async (m) => { sent.push(m.to); } });
 stub('./src/lib/audit.js', { audit: () => {} });
 
-const { markMerchOrderPaid, paymentProblem } = require('./src/routes/merch.js');
+const { markMerchOrderPaid, paymentProblem, balanceToApply } = require('./src/routes/merch.js');
 const session = (over = {}) => ({ id: 'cs_1', payment_intent: 'pi_1', payment_status: 'paid', currency: 'nzd', amount_total: 60000, metadata: { merch_order_ref: 'BM-ABC234' }, ...over });
 
 test('paymentProblem rejects unpaid, wrong amount and wrong currency', () => {
@@ -73,4 +73,21 @@ test('paying spends the held sponsor discount once, never past the budget', () =
   assert.equal(holds[0].status, 'spent');
   assert.equal(holds[0].cents, 2500, 'only what was left is spent, the platform carries the rest');
   assert.equal(budget.spent, budget.agreed);
+});
+
+test('balanceToApply uses the balance but never leaves Stripe less than NZ$0.50', () => {
+  assert.equal(balanceToApply(0, 60000), 0);
+  assert.equal(balanceToApply(2500, 60000), 2500);
+  assert.equal(balanceToApply(90000, 60000), 60000, 'balance covers it all');
+  assert.equal(balanceToApply(60000, 60000), 60000);
+  assert.equal(balanceToApply(59990, 60000), 59950, 'card pays the NZ$0.50 minimum');
+  assert.equal(balanceToApply(40, 60), 10);
+  assert.equal(balanceToApply(40, 30), 30);
+  assert.equal(balanceToApply(-5, 1000), 0);
+});
+
+test('paymentProblem expects only the part balance did not cover', () => {
+  const part = { ...order, status: 'approved', balance_used_cents: 2500 };
+  assert.equal(paymentProblem(part, session({ amount_total: 57500 })), null);
+  assert.equal(paymentProblem(part, session({ amount_total: 60000 })), 'amount_mismatch');
 });
