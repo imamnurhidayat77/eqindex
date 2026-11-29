@@ -1,4 +1,6 @@
 const { revalidateWeb } = require('../lib/webRevalidate');
+const pool = require('../db');
+const { ensureModelbFresh, markModelbStale } = require('../lib/modelbFresh');
 
 // ---- Public GET cache (60s, anonymous only): repeat page loads skip Postgres.
 // Never caches admin/auth/user-scoped routes; logged-in traffic always bypasses.
@@ -41,6 +43,10 @@ const PUBLIC_PREFIXES = ['/rankings', '/classes', '/trends', '/stats', '/arenas'
 // Public data changed: drop this API's cache and the web app's fetch cache.
 function bustPublic() {
   for (const p of PUBLIC_PREFIXES) bustCache(p);
+  // Rebuild the stored Model B scores now, so the first visitor after an
+  // import or edit doesn't wait for it. Never throws (see modelbFresh).
+  markModelbStale();
+  ensureModelbFresh(pool);
   revalidateWeb();
 }
 
