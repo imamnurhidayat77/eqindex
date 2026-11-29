@@ -14,6 +14,7 @@ const budgetLeftSql = (kind) => (kind === 'merch' ? MERCH_BUDGET_LEFT_SQL : PHOT
 const { resolveId } = require('../lib/resolve');
 const { canonCategoryKey, masterCategoryKeys } = require('../lib/categories');
 const { seriesCountFor } = require('./scoring');
+const { ensureModelbFresh } = require('../lib/modelbFresh');
 
 // Active ESNZ series config (mode='esnz' version), cached 60s.
 let esnzCache = { t: 0, cfg: null };
@@ -65,6 +66,12 @@ async function loadWeekendCats() {
 }
 
 module.exports = function mountPublicRoutes(app) {
+  // Every route that reads Model B scores (profile history, form guide,
+  // Model B rankings) rebuilds the stored scores first when data changed.
+  app.use(['/horses/:id', '/riders/:id', '/formguide', '/rankings/modelb'], (req, _res, next) => {
+    ensureModelbFresh(pool).then(() => next());
+  });
+
   app.get('/health', asyncH(async (req, res) => {
     await pool.query('SELECT 1');
     res.json({ ok: true });
