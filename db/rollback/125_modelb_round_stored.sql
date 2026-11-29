@@ -97,3 +97,4 @@ DROP FUNCTION IF EXISTS modelb_mark_dirty();
 DROP TABLE IF EXISTS modelb_state;
 DROP MATERIALIZED VIEW IF EXISTS modelb_round_mat;
 DROP VIEW IF EXISTS modelb_round_calc;
+ALTER FUNCTION modelb_cfg() RESET search_path;

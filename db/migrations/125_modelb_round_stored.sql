@@ -15,6 +15,11 @@
 --   it before Model B reads (at most every few seconds, see lib/modelbFresh).
 -- Safe to re-run.
 
+-- Postgres 17 runs CREATE/REFRESH MATERIALIZED VIEW with search_path set to
+-- pg_catalog only, so modelb_cfg() must name its schema itself or it can't
+-- find scoring_versions while the stored scores are built.
+ALTER FUNCTION modelb_cfg() SET search_path = public;
+
 CREATE OR REPLACE VIEW modelb_round_calc AS
 WITH k AS MATERIALIZED (
   SELECT c,
@@ -127,7 +132,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION modelb_mark_dirty() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
   UPDATE modelb_state SET dirty = TRUE WHERE NOT dirty;
   RETURN NULL;
@@ -148,7 +153,7 @@ END $$;
 -- waits on this row lock and sets dirty again, so the next call catches it.
 -- A second caller skips instead of queueing a duplicate rebuild.
 CREATE OR REPLACE FUNCTION modelb_refresh_if_dirty() RETURNS BOOLEAN
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM modelb_state WHERE dirty) THEN RETURN FALSE; END IF;
   IF NOT pg_try_advisory_xact_lock(hashtext('modelb_refresh')) THEN RETURN FALSE; END IF;
