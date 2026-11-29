@@ -97,7 +97,7 @@ function OrderRow({ row: r }) {
     <li>
       <Link className={s.order} href={`/merch/orders/${r.ref}${r.token ? `?t=${encodeURIComponent(r.token)}` : ''}`}>
         <span className={s.thumb}>
-          <SmartImage src={merchCutoutSrc(r.product_id)} alt={product?.label || r.product_id} width={160} height={160} unoptimized
+          <SmartImage src={merchCutoutSrc(r.product_id)} alt={product?.label || r.product_id} width={160} height={160}
             style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </span>
         <span className={s.orderMain}>

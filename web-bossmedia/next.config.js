@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+const STATIC_ASSET_CACHE = 'public, max-age=86400, stale-while-revalidate=604800';
 const API_URL = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 module.exports = {
@@ -58,6 +59,13 @@ module.exports = {
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       ],
+    }, {
+      // 3D models and storefront cutouts keep their file names (the merch
+      // catalog in the DB points at them), so no immutable caching. One
+      // day fresh, then served stale while the browser re-checks: repeat
+      // visits skip a round trip per model instead of revalidating each time.
+      source: '/:dir(models|merch)/:path*',
+      headers: [{ key: 'Cache-Control', value: STATIC_ASSET_CACHE }],
     }, {
       // A merch proof (PDF) is shown inside its own order page, so only this
       // path may be framed, and only by this site. Later rules win.
