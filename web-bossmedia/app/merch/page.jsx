@@ -85,7 +85,8 @@ export default function MerchPage() {
                     aria-label={`${p.label}, from ${nzd(p.baseCents)}. Customise`}>
                     <span className={s.media}>
                       {p.badge && <span className={s.badge}>{p.badge}</span>}
-                      <SmartImage src={merchCutoutSrc(p.id)} alt={p.label} width={800} height={800} unoptimized
+                      <SmartImage src={merchCutoutSrc(p.id)} alt={p.label} width={800} height={800}
+                        sizes="(max-width: 760px) 50vw, (max-width: 1680px) 33vw, 25vw"
                         className={s.img} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                     </span>
                     <span className={s.body}>

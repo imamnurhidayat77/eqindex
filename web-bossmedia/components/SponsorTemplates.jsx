@@ -6,6 +6,9 @@ import { MAX_SPONSOR_LOGOS } from '../lib/sponsor-logos.mjs';
 import localFont from 'next/font/local';
 
 // Same TTF files as api/src/lib/fonts, so the bake measures identical glyphs.
+// preload: false because this module sits in the shared bundle, and preloading made
+// every page download ~200 KB of sponsor fonts it never draws. The browser
+// now fetches them only where a sponsor template actually renders text.
 const condFont = localFont({
   src: [
     { path: './sponsor-fonts/BarlowCondensed-SemiBold.ttf', weight: '600', style: 'normal' },
@@ -13,8 +16,9 @@ const condFont = localFont({
     { path: './sponsor-fonts/BarlowCondensed-ExtraBoldItalic.ttf', weight: '800', style: 'italic' },
   ],
   display: 'swap',
+  preload: false,
 });
-const serifFont = localFont({ src: './sponsor-fonts/DMSerifDisplay-Regular.ttf', weight: '400', display: 'swap' });
+const serifFont = localFont({ src: './sponsor-fonts/DMSerifDisplay-Regular.ttf', weight: '400', display: 'swap', preload: false });
 
 // Sponsor photo templates, drawn over any photo (preview, cart, owned
 // versions). api/src/lib/logoBake.js re-draws the exact same layout on the
