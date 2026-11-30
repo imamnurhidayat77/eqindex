@@ -3,213 +3,131 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { API } from '../lib/api';
+import { ADMIN_NAV, activeAdminHref } from '../lib/admin-nav';
+import { useAuth } from './auth';
+import AdminIcon from './AdminIcon';
 import CommandPalette, { useCommandPalette } from './CommandPalette';
 
-// Top-level entry, always visible.
-const MANAGE_TOP = [
-  ['/admin', '◈', 'Overview'],
-];
+const COLOR_EASE = 'transition-colors duration-150 ease-out';
+const ICON_BTN = `w-8 h-8 shrink-0 rounded-md text-faint hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center cursor-pointer ${COLOR_EASE}`;
 
-// Long MANAGE list, grouped into collapsibles so the sidebar stays tidy.
-const MANAGE_GROUPS = [
-  { title: 'Import', items: [
-    ['/admin/import', '⇪', 'CSV Import'],
-    ['/admin/assistant', '✨', 'Import Assistant'],
-    ['/admin/results/review', '☑', 'Results Review', 'drafts'],
-    ['/admin/results/add', '＋', 'Add Result'],
-  ]},
-  { title: 'Records', items: [
-    ['/admin/horses', '♞', 'Horses'],
-    ['/admin/horses/merge', '⇄', 'Merge horses'],
-    ['/admin/riders', '◉', 'Riders'],
-    ['/admin/events', '▦', 'Events'],
-    ['/admin/classes', '◫', 'Classes'],
-  ]},
-  { title: 'Setup', items: [
-    ['/admin/seasons', '◑', 'Seasons'],
-    ['/admin/series', '★', 'Series'],
-    ['/admin/categories', '⛉', 'Categories'],
-    ['/admin/scoring', '✦', 'Scoring'],
-    ['/admin/rating', '◎', 'Rating'],
-  ]},
-];
+function Brand() {
+  return (
+    <Link href="/admin" className="flex items-center gap-2 no-underline font-extrabold text-[15px] whitespace-nowrap">
+      <span className="text-gold border-[1.5px] border-gold rounded-full w-[20px] h-[20px] inline-flex items-center justify-center text-[11px]" aria-hidden="true">✕</span>
+      <span><span className="text-white">EQ</span><span className="text-gold">Index</span></span>
+      <span className="hidden sm:inline rounded border border-line px-1.5 py-px text-[11px] font-semibold text-muted">Admin</span>
+    </Link>
+  );
+}
 
-// Short sections stay flat — no need to collapse.
-const FLAT_GROUPS = [
-  { title: 'Curate', items: [
-    ['/admin/review', '◐', 'Naming Review', 'review'],
-    ['/admin/claims', '✔', 'Rider Claims', 'claims'],
-    ['/admin/corrections', '✉', 'Corrections', 'corrections'],
-    ['/admin/series-review', '◈', 'Series Review'],
-  ]},
-  { title: 'System', items: [
-    ['/admin/users', '●', 'Users'],
-    ['/admin/activity', '☰', 'Audit Log'],
-    ['/admin/data', '▣', 'Data Tools'],
-    ['/admin/settings', '⚙', 'Settings'],
-  ]},
-];
-
-const STORE_KEY = 'eqindex-adminnav-open-v1';
-
-const startsWithPath = (pathname, href) =>
-  href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
-
-// All nav hrefs, for longest-prefix-wins active state.
-const ALL_HREFS = [
-  ...MANAGE_TOP.map(([href]) => href),
-  ...MANAGE_GROUPS.flatMap((g) => g.items.map(([href]) => href)),
-  ...FLAT_GROUPS.flatMap((g) => g.items.map(([href]) => href)),
-];
-
-const groupOf = (pathname) =>
-  MANAGE_GROUPS.find((g) => g.items.some(([href]) => startsWithPath(pathname, href)))?.title;
+function CountPill({ n }) {
+  if (!n) return null;
+  return (
+    <span className="ml-auto min-w-[20px] h-5 rounded-full bg-white/10 px-1.5 text-[11px] font-semibold text-white tabular-nums inline-flex items-center justify-center">
+      {n > 999 ? '999+' : n}
+    </span>
+  );
+}
 
 export default function AdminNav({ user }) {
   const pathname = usePathname() || '/admin';
   const router = useRouter();
+  const { logout } = useAuth();
   const [counts, setCounts] = useState({});
   const [palOpen, setPalOpen] = useCommandPalette();
-  // Photographers work in Boss Media studio now — no photo/media pages
-  // remain in this console, so they get an empty nav (the API blocks
-  // them from every console page anyway).
-  const isPhoto = user?.role === 'PHOTOGRAPHER';
-  const top = isPhoto ? [] : MANAGE_TOP;
-  const groups = isPhoto ? [] : MANAGE_GROUPS;
-  const flat = isPhoto ? [] : FLAT_GROUPS;
-  // Collapsed state only affects desktop (lg+); on mobile the headers are
-  // hidden and every item stays visible in the horizontal scroll row.
-  const [open, setOpen] = useState(() => {
-    const defaults = Object.fromEntries(
-      MANAGE_GROUPS.map((g) => [g.title, g.title === groupOf(pathname)]),
-    );
-    if (typeof window === 'undefined') return defaults;
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (saved && typeof saved === 'object') return { ...defaults, ...saved };
-    } catch { /* corrupted storage — fall back to defaults */ }
-    return defaults;
-  });
+  // Photographers work in Boss Media studio now: no console pages remain for
+  // them (the API blocks them from every one anyway), so the nav is empty.
+  const sections = user?.role === 'PHOTOGRAPHER' ? [] : ADMIN_NAV;
+  const current = activeAdminHref(pathname);
+
   useEffect(() => {
+    if (!sections.length) return;
     (async () => {
       try {
         const res = await fetch(`${API}/admin/overview`, { credentials: 'include' });
         if (!res.ok) return;
         const c = (await res.json()).data.counts;
-        setCounts({ review: c.pendingReview, claims: c.pendingClaims, drafts: c.pendingDrafts });
-        const corr = await fetch(`${API}/admin/corrections?status=open`, { credentials: 'include' });
-        if (corr.ok) {
-          const cj = await corr.json();
-          setCounts((p) => ({ ...p, corrections: (cj.data || []).length }));
-        }
-      } catch { /* badges optional */ }
+        setCounts({ drafts: c.pendingDrafts, review: c.pendingReview, claims: c.pendingClaims, corrections: c.openCorrections });
+      } catch { /* counts are optional */ }
     })();
-  }, []);
-  // Deep links / palette jumps into a collapsed group force it open.
-  useEffect(() => {
-    const t = groupOf(pathname);
-    if (!t) return;
-    setOpen((p) => {
-      if (p[t]) return p;
-      const next = { ...p, [t]: true };
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(next)); } catch {}
-      return next;
-    });
-  }, [pathname]);
-  const toggle = (title) => setOpen((p) => {
-    const next = { ...p, [title]: !p[title] };
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(next)); } catch {}
-    return next;
-  });
-  const active = (href) => {
-    if (!startsWithPath(pathname, href)) return false;
-    if (href === '/admin') return true;
-    // Longest matching href wins.
-    return ALL_HREFS.every((h) =>
-      h.length <= href.length || !(pathname === h || pathname.startsWith(`${h}/`)));
+  }, [sections.length]);
+
+  const signOut = async () => {
+    try { await logout(); } finally { router.push('/'); }
   };
-  const currentHref = ALL_HREFS.find((h) => active(h)) || '/admin';
-  const row = ([href, icon, label, badgeKey], sub = false) => {
-    const on = active(href);
-    const n = badgeKey ? counts[badgeKey] : null;
-    return (
-      <Link key={href} href={href}
-        className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] no-underline whitespace-nowrap transition-colors ${sub ? 'lg:pl-6' : ''} ${
-            on ? 'bg-white/[0.07] text-white font-semibold' : 'text-muted hover:bg-white/5 hover:text-white'
-          }`}>
-        <span className="w-4 text-center text-[13px]">{icon}</span>
-        {label}
-        {!!n && (
-          <span className="ml-auto bg-redbg text-blood text-[11px] font-bold rounded-full min-w-[18px] h-[18px] inline-flex items-center justify-center px-1">{n}</span>
-        )}
-      </Link>
-    );
-  };
+
   return (
-    <aside className="rounded-lg border border-line bg-card lg:sticky lg:top-[76px] overflow-hidden">
-      <div className="px-4 pt-3.5 pb-1 flex items-center gap-2.5">
-        <span className="w-8 h-8 rounded bg-gold text-black font-extrabold inline-flex items-center justify-center text-[15px]">E</span>
-        <div className="min-w-0">
-          <div className="text-[13px] font-bold text-white leading-tight">Admin Console</div>
-          <div className="text-[11px] text-muted truncate">{user.name} · {user.role}</div>
-        </div>
-      </div>
-      <div className="px-4 pb-2">
-        <button onClick={() => setPalOpen(true)}
-          className="flex w-full items-center gap-2 rounded border border-line bg-ink px-2.5 py-[7px] text-[12px] text-faint hover:text-muted hover:border-faint cursor-pointer transition-colors">
-          <span aria-hidden="true">⌕</span> Jump to…
-          <kbd className="ml-auto hidden lg:inline rounded border border-line bg-card2 px-1.5 py-px text-[11px] text-muted font-sans">⌘K</kbd>
-        </button>
-      </div>
-      {/* Phones/tablets: one compact section picker instead of the full
-          sidebar, so the page content starts on the first screen. */}
-      <div className="px-4 pb-3 lg:hidden">
+    <aside className="sticky top-0 z-20 border-b border-line bg-navbg lg:h-screen lg:border-b-0 lg:border-r lg:flex lg:flex-col">
+      {/* Phones/tablets: one compact bar with a section picker, so the page
+          content starts on the first screen. */}
+      <div className="lg:hidden px-4 py-2.5 flex items-center gap-3">
+        <Brand />
         <label htmlFor="admin-section" className="sr-only">Admin section</label>
-        <select id="admin-section" value={currentHref}
-          onChange={(e) => router.push(e.target.value)}
-          className="w-full rounded border border-line bg-ink px-2.5 py-2 text-[13px] text-body focus:border-gold/60 focus:outline-none">
-          {top.map(([href, , label]) => <option key={href} value={href}>{label}</option>)}
-          {[...groups, ...flat].map((g) => (
-            <optgroup key={g.title} label={g.title}>
-              {g.items.map(([href, , label, badgeKey]) => (
-                <option key={href} value={href}>
-                  {label}{badgeKey && counts[badgeKey] ? ` (${counts[badgeKey]})` : ''}
+        <select id="admin-section" value={current} onChange={(e) => router.push(e.target.value)}
+          className="min-w-0 flex-1 rounded-md border border-line bg-card px-2.5 py-2 text-[13px] text-body focus:border-gold/60 focus:outline-none">
+          {sections.map((s) => (
+            <optgroup key={s.title || 'home'} label={s.title || 'Console'}>
+              {s.items.map((it) => (
+                <option key={it.href} value={it.href}>
+                  {it.label}{it.badge && counts[it.badge] ? ` (${counts[it.badge]})` : ''}
                 </option>
               ))}
             </optgroup>
           ))}
         </select>
+        <button type="button" onClick={() => setPalOpen(true)} aria-label="Search the console"
+          className="shrink-0 w-9 h-9 rounded-md border border-line bg-card text-muted inline-flex items-center justify-center hover:text-white">
+          <AdminIcon name="search" />
+        </button>
       </div>
-      <nav aria-label="Admin" className="p-2 hidden lg:flex lg:flex-col gap-0.5">
-        <div className="min-w-fit">
-          <div className="hidden lg:block px-2.5 pt-3 pb-1 text-[12px] text-faint font-semibold">Manage</div>
-          {top.map((item) => row(item))}
-          {groups.map((g) => {
-            const isOpen = !!open[g.title];
-            const hasActive = g.items.some(([href]) => active(href));
-            return (
-              <div key={g.title} className="contents lg:block">
-                <button onClick={() => toggle(g.title)} aria-expanded={isOpen}
-                  className={`hidden lg:flex w-full items-center gap-1.5 rounded-md px-2.5 pt-2.5 pb-1 text-[12px] font-semibold cursor-pointer transition-colors ${hasActive ? 'text-white' : 'text-faint hover:text-muted'}`}>
-                  <span aria-hidden="true" className="text-[10px] w-3">{isOpen ? '▾' : '▸'}</span>
-                  {g.title}
-                </button>
-                <div className={`contents ${isOpen ? 'lg:block' : 'lg:hidden'}`}>
-                  {g.items.map((item) => row(item, true))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {flat.map((g) => (
-          <div key={g.title} className="min-w-fit">
-            <div className="hidden lg:block px-2.5 pt-3 pb-1 text-[12px] text-faint font-semibold">{g.title}</div>
-            {g.items.map((item) => row(item))}
+
+      <div className="hidden lg:block px-4 pt-5 pb-3">
+        <Brand />
+        <button type="button" onClick={() => setPalOpen(true)}
+          className={`mt-4 flex w-full items-center gap-2 rounded-md border border-line bg-card px-2.5 py-[7px] text-[13px] text-faint hover:text-muted hover:border-faint cursor-pointer ${COLOR_EASE}`}>
+          <AdminIcon name="search" className="w-3.5 h-3.5" /> Jump to…
+          <kbd className="ml-auto rounded border border-line bg-card2 px-1.5 py-px text-[11px] text-muted font-sans">⌘K</kbd>
+        </button>
+      </div>
+
+      <nav aria-label="Admin" className="hidden lg:block flex-1 overflow-y-auto px-2.5 pb-4">
+        {sections.map((s) => (
+          <div key={s.title || 'home'}>
+            {s.title && (
+              <div className="px-2.5 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">{s.title}</div>
+            )}
+            {s.items.map((it) => {
+              const on = it.href === current;
+              return (
+                <Link key={it.href} href={it.href} aria-current={on ? 'page' : undefined}
+                  className={`flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] no-underline whitespace-nowrap ${COLOR_EASE} ${
+                    on ? 'bg-white/[0.08] text-white font-semibold' : 'text-muted hover:bg-white/[0.04] hover:text-white'
+                  }`}>
+                  <AdminIcon name={it.icon} className={`w-4 h-4 ${on ? 'text-gold' : ''}`} />
+                  <span className="truncate">{it.label}</span>
+                  {it.badge && <CountPill n={counts[it.badge]} />}
+                </Link>
+              );
+            })}
           </div>
         ))}
       </nav>
-      <div className="p-2 border-t border-rowline hidden lg:block">
-        <Link href="/" className="flex items-center gap-2.5 rounded px-2.5 py-2 text-[13px] text-faint no-underline hover:text-white">← Back to site</Link>
+
+      <div className="hidden lg:flex items-center gap-2.5 border-t border-line px-4 py-3">
+        <span className="w-8 h-8 shrink-0 rounded-full bg-card2 border border-line inline-flex items-center justify-center text-[13px] font-bold text-gold" aria-hidden="true">
+          {(user?.name || '?').trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-semibold text-white" title={user?.name}>{user?.name}</div>
+          <div className="text-[11px] text-faint">{user?.role === 'ADMIN' ? 'Administrator' : 'Photographer'}</div>
+        </div>
+        <Link href="/" title="View site" aria-label="View site" className={ICON_BTN}>
+          <AdminIcon name="external" />
+        </Link>
+        <button type="button" onClick={signOut} title="Log out" aria-label="Log out" className={ICON_BTN}>
+          <AdminIcon name="logout" />
+        </button>
       </div>
       <CommandPalette open={palOpen} onClose={() => setPalOpen(false)} role={user?.role} />
     </aside>

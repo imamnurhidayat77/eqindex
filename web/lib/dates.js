@@ -37,3 +37,30 @@ export function fmtRange(start, end) {
   if (a.m !== b.m) return `${a.d} ${MONTHS[a.m - 1]} – ${b.d} ${MONTHS[b.m - 1]} ${b.y}`;
   return `${a.d}–${b.d} ${MONTHS[b.m - 1]} ${b.y}`;
 }
+
+const NZ_TIME = new Intl.DateTimeFormat('en-NZ', {
+  timeZone: NZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: false,
+});
+
+// '30 Nov, 10:22' in NZ time, or '' when missing/invalid.
+export function nzDateTime(v) {
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? NZ_TIME.format(d) : '';
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+// 'just now', '5m ago', '3h ago', '2d ago'; older than a week falls back
+// to the NZ calendar day. '' when missing/invalid.
+export function timeAgo(v, now = Date.now()) {
+  const t = v ? new Date(v).getTime() : NaN;
+  if (Number.isNaN(t)) return '';
+  const ms = Math.max(0, now - t);
+  if (ms < MINUTE) return 'just now';
+  if (ms < HOUR) return `${Math.floor(ms / MINUTE)}m ago`;
+  if (ms < DAY) return `${Math.floor(ms / HOUR)}h ago`;
+  if (ms < 7 * DAY) return `${Math.floor(ms / DAY)}d ago`;
+  return fmtDay(v);
+}

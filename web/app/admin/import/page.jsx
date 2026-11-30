@@ -2,10 +2,10 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, BTN, badge, BADGE } from '../../../lib/tokens';
+import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, BTN, badge, BADGE } from '../../../lib/tokens';
 import { SOURCE_OPTIONS } from '../../../lib/resultDrafts';
 import Dropdown from '../../../components/Dropdown';
-import { nzDay } from '../../../lib/dates';
+import { fmtDay, nzDateTime } from '../../../lib/dates';
 import ImportBatches from './ImportBatches';
 
 const SPEC = 'class_name, class_type, class_date, rider_name, horse_name, placing, faults, time, time_faults, height_cm, format, status, notes, series_key, breed, age, gender, sire, dam, breeder, country, region, rider_region, series_category, nationality, venue, venue_country, arena_type, event_name, date_start, date_end';
@@ -162,7 +162,7 @@ export default function AdminImport() {
 
   return (
     <>
-      <h1 className={H1}>Results import</h1>
+      <h1 className={H1}>CSV import</h1>
       <p className={SUB}>Paste a show link or file → Assistant maps it → validate → send to Results review, where each class is approved before it goes public.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <section className={CARD}>
@@ -193,7 +193,7 @@ export default function AdminImport() {
         <div className="flex gap-1 rounded bg-card2 p-1 text-[13px] w-fit mb-3">
           {[['csv', 'CSV'], ['json', 'JSON']].map(([v, l]) => (
             <button key={v} onClick={() => { setMode(v); setPreview(null); }}
-              className={`rounded-md px-4 py-1.5 font-semibold ${mode === v ? 'bg-[#2a3342] text-gold' : 'text-muted hover:text-white'}`}>{l}</button>
+              className={`rounded px-4 py-1.5 font-semibold cursor-pointer transition-colors duration-150 ease-out ${mode === v ? 'bg-white/10 text-white' : 'text-muted hover:text-white'}`}>{l}</button>
           ))}
           <span className="flex-1" />
         </div>
@@ -201,7 +201,7 @@ export default function AdminImport() {
           <label className="text-xs text-muted flex flex-col gap-1">Target event <span className="text-faint">(optional if rows carry event_name + date_start)</span>
             <Dropdown ariaLabel="Target event" value={eventId} searchable placeholder="— select —"
               options={[{ value: '', label: '— select —' }, { value: '__new__', label: '＋ New event…' },
-                ...events.map((e) => ({ value: e.id, label: `${e.name} · ${nzDay(e.date_start)}` }))]}
+                ...events.map((e) => ({ value: e.id, label: `${e.name} · ${fmtDay(e.date_start)}` }))]}
               onSelect={(o) => setEventId(o.value)} /></label>
           <label className="text-xs text-muted flex flex-col gap-1">…or {mode.toUpperCase()} file
             <input type="file" accept={mode === 'csv' ? '.csv,text/csv' : '.json,application/json'} onChange={onFile} className="text-[13px] text-muted" /></label>
@@ -250,8 +250,13 @@ export default function AdminImport() {
         )}
       </section>
 
-      <section className={CARD}>
-        <h2 className="text-[15px] font-bold mb-2">Canonical format reference <span className="text-[11px] text-faint font-semibold">· the benchmark every organiser file is mapped to</span></h2>
+      <details className={`${CARD} group`}>
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-[15px] font-bold">
+          <span>Format reference <span className="text-[12px] text-faint font-normal">· every column the importer understands</span></span>
+          <span className="text-faint text-[12px] font-normal group-open:hidden">Show</span>
+          <span className="text-faint text-[12px] font-normal hidden group-open:inline">Hide</span>
+        </summary>
+        <div className="mt-3">
         <div className={TABLEWRAP}>
         <table className={TABLE}>
           <thead><tr><th className={TH}>Field (* required)</th><th className={TH}>Rules</th></tr></thead>
@@ -263,7 +268,8 @@ export default function AdminImport() {
         </table>
         </div>
         <p className="text-[12px] text-faint mt-2">Identity: rider/horse matched on normalised name (accents stripped, uppercased); new names auto-created and flagged. Points computed by the database trigger — never by the uploader.</p>
-      </section>
+        </div>
+      </details>
 
       {preview && (
         <section className={CARD}>
@@ -327,10 +333,10 @@ export default function AdminImport() {
             <tbody>
               {history.map((h) => (
                 <tr key={h.id}>
-                  <td className={`${TD} text-muted`}>{(h.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+                  <td className={`${TD} text-muted whitespace-nowrap tabular-nums`}>{nzDateTime(h.created_at)}</td>
                   <td className={TD}>{h.actor}</td>
                   <td className={TD}>{h.event_name || '–'}</td>
-                  <td className={`${TD} ${NUM} text-moss`}>{h.rows_ok}</td>
+                  <td className={`${TD} ${NUM}`}>{h.rows_ok}</td>
                   <td className={`${TD} ${NUM} ${h.rows_failed ? 'text-blood' : 'text-muted'}`}>{h.rows_failed}</td>
                 </tr>
               ))}
@@ -339,7 +345,6 @@ export default function AdminImport() {
           </div>
         </section>
       )}
-      {!preview && <section className={CARD}><p className={EMPTY}>No preview yet — paste CSV and validate.</p></section>}
     </>
   );
 }

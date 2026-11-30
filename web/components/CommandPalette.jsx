@@ -3,28 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { API } from '../lib/api';
 import { nzDay } from '../lib/dates';
+import { ADMIN_ITEMS } from '../lib/admin-nav';
+import AdminIcon from './AdminIcon';
 
 // Admin command palette (Ctrl/⌘+K): jump to pages + fuzzy-find
 // horses, riders, events and classes via /admin/lookup.
-const COMMANDS = [
-  ['Overview', '/admin', '◈', 'Console home'],
-  ['CSV Import', '/admin/import', '⇪', 'Upload organiser results'],
-  ['Add Result', '/admin/results/add', '＋', 'Manual single entry'],
-  ['Manage Horses', '/admin/horses', '♞', 'Profiles & visibility'],
-  ['Manage Riders', '/admin/riders', '◉', 'Regions & visibility'],
-  ['Manage Events', '/admin/events', '▦', 'Details & on/off'],
-  ['Classes', '/admin/classes', '◫', 'Per-class tracking switches'],
-  ['Series', '/admin/series', '★', 'Qual rules & labelling'],
-  ['Categories', '/admin/categories', '⛉', 'Rider category titles & matching'],
-  ['Scoring', '/admin/scoring', '✦', 'Rules versions & preview'],
-  ['Naming Review', '/admin/review', '◐', 'Resolve ambiguous names'],
-  ['Rider Claims', '/admin/claims', '✔', 'Approve ownership'],
-  ['Corrections', '/admin/corrections', '✉', 'Triage public reports'],
-  ['Users', '/admin/users', '●', 'Roles & sessions'],
-  ['Audit Log', '/admin/activity', '☰', 'Every change'],
-  ['Data Tools', '/admin/data', '▣', 'Backup & wipe'],
-  ['Settings', '/admin/settings', '⚙', 'Workspace'],
-];
+const COMMANDS = ADMIN_ITEMS.map((it) => [it.label, it.href, it.icon, it.hint]);
 
 const LOOKUPS = [
   ['horse', 'Horses', '/horses'],
@@ -125,7 +109,7 @@ export default function CommandPalette({ open, onClose, role }) {
         style={{ backgroundColor: '#1E1E1E' }}>
         <div className="h-[3px] bg-gold" aria-hidden="true" />
         <div className="flex items-center gap-2 border-b border-line px-4">
-          <span className="text-faint text-[15px]" aria-hidden="true">⌘</span>
+          <AdminIcon name="search" className="w-4 h-4 text-faint" />
           <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(items[hi]); } }}
             placeholder="Jump to a page, horse, rider or event… (min 2 chars for search)"
@@ -141,7 +125,7 @@ export default function CommandPalette({ open, onClose, role }) {
                 {head && <div className="px-2.5 pt-2 pb-1 text-[12px] text-faint font-semibold">{head}</div>}
                 <button onClick={() => go(it)} onMouseEnter={() => setHi(i)}
                   className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] cursor-pointer border-0 ${i === hi ? 'bg-white/10' : 'bg-transparent'}`}>
-                  {it.icon && <span className="w-4 text-center text-gold">{it.icon}</span>}
+                  {it.icon && <AdminIcon name={it.icon} className="w-4 h-4 text-gold" />}
                   <span className="truncate font-semibold text-white">{it.label}</span>
                   {it.sub && <span className="ml-auto shrink-0 text-[11px] text-faint truncate max-w-[45%]">{it.sub}</span>}
                 </button>

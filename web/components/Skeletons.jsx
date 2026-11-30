@@ -320,9 +320,6 @@ export function AdminSk() {
     <div className="min-w-0">
       <div className="mb-1"><Sk className="h-8 w-56 !rounded-md" /></div>
       <p className={SUB}><Sk className="h-3.5 w-80 max-w-full" /></p>
-      <section className="rounded border border-gold/50 bg-goldbg/20 px-5 py-3.5 mb-5">
-        <Sk className="h-4 w-72 max-w-full" />
-      </section>
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="bg-card border border-line rounded p-4">
@@ -331,7 +328,7 @@ export function AdminSk() {
           </div>
         ))}
       </div>
-      <div className="grid gap-5 lg:grid-cols-[2fr_1fr] items-start mb-5">
+      <div className="grid gap-5 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px] items-start mb-5">
         <section className="rounded-lg border border-line bg-card p-4">
           <Sk className="h-5 w-48 mb-3" />
           <Sk className="h-44 w-full !rounded-lg" />

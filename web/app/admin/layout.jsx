@@ -27,26 +27,24 @@ export default async function AdminLayout({ children }) {
   const allowed = user && (user.role === 'ADMIN' || user.role === 'PHOTOGRAPHER');
   if (!allowed) {
     return (
-      <section className={CARD}>
-        <h1 className="font-display text-[24px] font-bold uppercase tracking-tight">Restricted</h1>
-        <p className="text-muted text-sm mt-2">
-          The admin console requires an <b className="text-body">ADMIN</b> or photographer account.
-          {user ? ` You are signed in as ${user.name} (${user.role}).` : ' You are not signed in.'}{' '}
-          <Link className={LINK} href="/login?next=/admin">Log in →</Link>
-        </p>
-      </section>
+      <div className="max-w-shell mx-auto px-4 md:px-7 py-10">
+        <section className={CARD}>
+          <h1 className="font-display text-[24px] font-bold uppercase tracking-tight">Restricted</h1>
+          <p className="text-muted text-sm mt-2">
+            The admin console requires an <b className="text-body">ADMIN</b> or photographer account.
+            {user ? ` You are signed in as ${user.name} (${user.role}).` : ' You are not signed in.'}{' '}
+            <Link className={LINK} href="/login?next=/admin">Log in →</Link>
+            {' · '}<Link className={LINK} href="/">Back to site</Link>
+          </p>
+        </section>
+      </div>
     );
   }
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div className="text-[11px] uppercase tracking-[0.8px] text-faint font-bold">
-          EQIndex <span className="text-gold">/</span> Administration
-        </div>
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[220px_1fr] items-start">
-        <AdminNav user={user} />
-        <div className="min-w-0">{children}</div>
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <AdminNav user={user} />
+      <div className="min-w-0 px-4 md:px-8 py-6 md:py-8">
+        <div className="max-w-[1200px] mx-auto">{children}</div>
       </div>
     </div>
   );

@@ -5,9 +5,10 @@
 import { useEffect, useState } from 'react';
 import { CARD, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
+import { nzDateTime } from '../../../lib/dates';
 
 const LIST_LIMIT = 20;
-const when = (t) => (t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–');
+const when = (t) => nzDateTime(t) || '–';
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const ENTITY_LABEL = { horses: ['horse', 'horses'], riders: ['rider', 'riders'], classes: ['class', 'classes'], events: ['event', 'events'], venues: ['venue', 'venues'] };
 

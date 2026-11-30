@@ -5,6 +5,7 @@ import RouteProgress from '../components/RouteProgress';
 import { SeasonProvider } from '../components/global';
 import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
+import { PublicChrome, MainArea } from '../components/SiteChrome';
 
 export const metadata = {
   title: { default: 'EQIndex · NZ show jumping results and ratings', template: '%s · EQIndex' },
@@ -27,6 +28,7 @@ export default function RootLayout({ children }) {
         <RouteProgress />
         <SeasonProvider>
         <AuthProvider>
+        <PublicChrome>
         <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
           <div className="w-full max-w-shell mx-auto px-4 md:px-7 flex items-center gap-3 md:gap-5 h-[60px]">
             <Link href="/" className="font-extrabold text-lg text-white no-underline flex items-center gap-2 whitespace-nowrap">
@@ -39,9 +41,11 @@ export default function RootLayout({ children }) {
             <UserMenu />
           </div>
         </header>
-        <main className="flex-1 w-full max-w-shell mx-auto px-4 md:px-7 py-5 md:py-7">{children}</main>
+        </PublicChrome>
+        <MainArea>{children}</MainArea>
         </AuthProvider>
         </SeasonProvider>
+        <PublicChrome>
         <footer className="border-t border-rowline mt-12 flex justify-center">
           <div className="w-full max-w-shell mx-auto px-4 md:px-7 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
@@ -57,6 +61,7 @@ export default function RootLayout({ children }) {
             </nav>
           </div>
         </footer>
+        </PublicChrome>
       </body>
     </html>
   );

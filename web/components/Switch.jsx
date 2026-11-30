@@ -20,11 +20,11 @@ export default function Switch({ on, onFlip, label, disabled = false, size = 'md
 }
 
 // Switch with a small ON/OFF caption — for table cells and settings rows.
-export function LabeledSwitch({ on, onFlip, label, disabled = false, size = 'md', onText = 'ON', offText = 'OFF' }) {
+export function LabeledSwitch({ on, onFlip, label, disabled = false, size = 'md', onText = 'On', offText = 'Off' }) {
   return (
     <span className="inline-flex items-center gap-2">
       <Switch on={on} onFlip={onFlip} label={label} disabled={disabled} size={size} />
-      <span className={`text-[11px] font-bold tabular-nums ${on ? 'text-moss' : 'text-faint'}`}>
+      <span className={`text-[12px] tabular-nums ${on ? 'text-muted' : 'text-faint'}`}>
         {disabled ? '…' : on ? onText : offText}
       </span>
     </span>

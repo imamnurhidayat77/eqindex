@@ -5,6 +5,8 @@ import Dropdown from '../../../components/Dropdown';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { RowBtn, Count } from '../../../components/TableBits';
+import { actionLabel, actorName, detailText } from '../../../lib/admin-nav';
+import { nzDateTime } from '../../../lib/dates';
 
 const ACT_CLS = { review: 'goldfill', claim: 'blue', training: 'green', health: 'green', watchlist: 'gray', comparison: 'gray', coach: 'blue' };
 const ENTITIES = ['', 'horse', 'rider', 'event', 'series', 'user', 'combination', 'entity'];
@@ -36,16 +38,15 @@ export default function AdminActivity() {
     return () => clearTimeout(t);
   }, [f.action, f.entity, f.actor, f.since, f.until]);
   const set = (k) => (v) => setF((prev) => ({ ...prev, [k]: typeof v === 'object' && v?.value !== undefined ? v.value : v }));
-  const fmt = (d) => { try { return new Date(d).toLocaleString('en-NZ', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return d; } };
   const dirty = Object.values(f).some(Boolean);
   return (
     <>
-      <h1 className={H1}>Activity audit</h1>
+      <h1 className={H1}>Audit log</h1>
       <p className={SUB}>Every material change, who made it, and when.</p>
       <div className="mb-4 rounded-lg border border-line bg-card p-4 flex flex-wrap gap-2.5 items-end">
         <label className="text-xs text-muted flex flex-col gap-1.5">Action
           <Dropdown ariaLabel="Action filter" value={f.action} placeholder="All actions" searchable
-            options={[{ value: '', label: 'All actions' }, ...actions.map((a) => ({ value: a.action, label: `${a.action} (${a.n})` }))]}
+            options={[{ value: '', label: 'All actions' }, ...actions.map((a) => ({ value: a.action, label: `${actionLabel(a.action)} (${a.n})` }))]}
             onSelect={(o) => setF((p) => ({ ...p, action: o.value }))} buttonClassName="min-w-[190px]" menuClassName="min-w-[220px]" /></label>
         <label className="text-xs text-muted flex flex-col gap-1.5">Entity
           <Dropdown ariaLabel="Entity filter" value={f.entity} placeholder="All entities"
@@ -68,11 +69,11 @@ export default function AdminActivity() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className={`${TD} text-muted whitespace-nowrap`}>{fmt(r.created_at)}</td>
-                <td className={TD}>{r.actor}</td>
-                <td className={TD}><span className={badge(BADGE[ACT_CLS[r.action.split('.')[0]] || 'gray'])}>{r.action}</span></td>
-                <td className={TD}>{r.entity_type}{r.entity_id ? <span className="text-faint"> · {String(r.entity_id).slice(0, 8)}</span> : ''}</td>
-                <td className={`${TD} text-muted`}><code>{JSON.stringify(r.detail)}</code></td>
+                <td className={`${TD} text-muted whitespace-nowrap tabular-nums`}>{nzDateTime(r.created_at)}</td>
+                <td className={`${TD} whitespace-nowrap`} title={r.actor}>{actorName(r.actor)}</td>
+                <td className={TD}><span className={`${badge(BADGE[ACT_CLS[r.action.split('.')[0]] || 'gray'])} whitespace-nowrap`} title={r.action}>{actionLabel(r.action)}</span></td>
+                <td className={`${TD} text-muted whitespace-nowrap`}>{actionLabel(r.entity_type)}</td>
+                <td className={`${TD} text-[12px] text-faint [overflow-wrap:anywhere]`} title={r.entity_id ? `id ${r.entity_id}` : undefined}>{detailText(r.detail) || '—'}</td>
               </tr>
             ))}
             {!rows.length && !loading && !err && <tr><td colSpan={5} className={EMPTY}>No audit entries match these filters.</td></tr>}

@@ -4,7 +4,8 @@ import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, 
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import Modal, { ConfirmDialog } from '../../../components/Modal';
-import { PencilIcon, TrashIcon } from '../../../components/AdminTable';
+import { PencilIcon, TrashIcon, ROW_ACTION } from '../../../components/AdminTable';
+import Switch from '../../../components/Switch';
 
 const csvGet = (arr) => (arr || []).join(', ');
 
@@ -82,7 +83,7 @@ export default function AdminCategories() {
 
   return (
     <>
-      <h1 className={H1}>Rider categories</h1>
+      <h1 className={H1}>Categories</h1>
       <p className={SUB}>Titles and matching rules for Weekend Best buckets. A rider's own category wins; otherwise the class field, otherwise these name/type rules. Changes apply within a minute.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
@@ -94,7 +95,7 @@ export default function AdminCategories() {
         <table className={TABLE}>
           <thead><tr>
             <th className={TH}>Title</th><th className={TH}>Matches</th>
-            <th className={`${TH} ${NUM}`}>Order</th><th className={TH}>Status</th><th className={TH}><span className="sr-only">Actions</span></th>
+            <th className={`${TH} ${NUM}`}>Order</th><th className={TH}>Active</th><th className={TH}><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -108,17 +109,14 @@ export default function AdminCategories() {
                 </td>
                 <td className={`${TD} ${NUM} text-muted`}>{r.sort}</td>
                 <td className={TD}>
-                  <button onClick={() => flip(r)} aria-pressed={!!r.is_active} title={r.is_active ? 'Switch off' : 'Switch on'}
-                    className={`text-[11px] font-bold rounded-md px-2 py-[3px] border cursor-pointer transition-colors ${r.is_active ? 'bg-greenbg text-moss border-moss/30' : 'bg-redbg text-blood border-blood/40'}`}>
-                    {r.is_active ? 'ON' : 'OFF'}
-                  </button>
+                  <Switch on={!!r.is_active} onFlip={() => flip(r)} label={`${r.title} active`} size="sm" />
                 </td>
                 <td className={`${TD} whitespace-nowrap text-right`}>
-                  <span className="inline-flex gap-1.5">
+                  <span className="inline-flex gap-0.5">
                     <button title={`Edit ${r.key}`} aria-label={`Edit ${r.key}`} onClick={() => startEdit(r)}
-                      className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-line bg-card2 text-sky hover:text-white hover:border-sky/60 cursor-pointer transition-colors"><PencilIcon /></button>
+                      className={ROW_ACTION}><PencilIcon /></button>
                     <button title={`Delete ${r.key}`} aria-label={`Delete ${r.key}`} onClick={() => setDeleting(r)}
-                      className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-line bg-card2 text-blood hover:border-blood/70 cursor-pointer transition-colors"><TrashIcon /></button>
+                      className={`${ROW_ACTION} hover:!text-blood hover:!bg-redbg/60`}><TrashIcon /></button>
                   </span>
                 </td>
               </tr>

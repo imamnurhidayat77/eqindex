@@ -10,6 +10,18 @@ import { TableEmpty } from './EmptyState';
 import Switch, { LabeledSwitch } from './Switch';
 import { nzDay } from '../lib/dates';
 
+// Quiet row actions: neutral until hovered, so a 15-row table isn't a
+// column of blue and red buttons.
+export const ROW_ACTION = 'w-8 h-8 inline-flex items-center justify-center rounded-md text-faint hover:text-white hover:bg-white/[0.06] cursor-pointer disabled:opacity-40 transition-colors duration-150 ease-out';
+
+function DensityIcon({ compact }) {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+      {compact ? <path d="M2 3h12M2 6.3h12M2 9.7h12M2 13h12" /> : <path d="M2 4h12M2 8h12M2 12h12" />}
+    </svg>
+  );
+}
+
 // Small outline action glyphs (replacing ✎/🗑 text glyphs).
 export function PencilIcon({ className = 'h-3.5 w-3.5' }) {
   return (
@@ -98,7 +110,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
   const toggleOf = (col) => {
     if (col.toggle) return col.toggle;
     if (col.bool && col.toggle !== false) {
-      return { field: col.k, on: true, off: false, onLabel: 'ON', offLabel: 'OFF' };
+      return { field: col.k, on: true, off: false, onLabel: 'On', offLabel: 'Off' };
     }
     return null;
   };
@@ -116,7 +128,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
   const togglePill = (row, col, t) => {
     // bool toggles treat NULL as ON (matches the `IS NOT FALSE` public rule).
     const isOn = t.on === true && t.off === false ? row[t.field] !== false : row[t.field] === t.on;
-    const label = isOn ? (t.onLabel || 'ON') : (t.offLabel || 'OFF');
+    const label = isOn ? (t.onLabel || 'On') : (t.offLabel || 'Off');
     return (
       <LabeledSwitch
         on={isOn}
@@ -124,8 +136,8 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
         label={`${typeof col.label === 'string' ? col.label : 'Tracked'} — ${label}`}
         disabled={busyId === row[idKey]}
         size="sm"
-        onText={t.onLabel || 'ON'}
-        offText={t.offLabel || 'OFF'}
+        onText={t.onLabel || 'On'}
+        offText={t.offLabel || 'Off'}
       />
     );
   };
@@ -201,7 +213,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       return (
         <span className="inline-flex items-center gap-2.5 py-1">
           <Switch on={!!on} onFlip={() => setForm({ ...form, [fld.k]: !on })} label={fld.label} />
-          <span className={`text-[12px] font-bold ${on ? 'text-moss' : 'text-faint'}`}>{on ? 'ON' : 'OFF'}</span>
+          <span className={`text-[12px] ${on ? 'text-muted' : 'text-faint'}`}>{on ? 'On' : 'Off'}</span>
         </span>
       );
     }
@@ -238,8 +250,8 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
     const t = toggleOf(c);
     if (t) return togglePill(r, c, t);
     if (c.render) return c.render(r);
-    if (c.k === 'name' && profile && profile(r)) return <Link className="text-sky hover:text-white text-[13px] font-semibold no-underline" href={profile(r)}><b>{r.name}</b></Link>;
-    if (c.k === 'name') return <b>{r.name}</b>;
+    if (c.k === 'name' && profile && profile(r)) return <Link className="text-white font-semibold no-underline hover:text-gold hover:underline underline-offset-2" href={profile(r)}>{r.name}</Link>;
+    if (c.k === 'name') return <span className="text-white font-semibold">{r.name}</span>;
     if (Array.isArray(r[c.k])) return r[c.k].join(', ') || '–';
     return String(r[c.k] ?? '–');
   };
@@ -254,18 +266,18 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
           <input className={INP} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…" style={{ maxWidth: 320, width: '100%' }} />
         )}
         <span className="flex-1" />
-        <span className="inline-flex rounded border border-line overflow-hidden" role="group" aria-label="Row density">
+        <span className="inline-flex rounded-md border border-line overflow-hidden" role="group" aria-label="Row density">
           {['comfortable', 'compact'].map((d) => (
             <button key={d} onClick={() => setDensityPersist(d)} aria-pressed={density === d} title={`${d} rows`}
-              className={`px-2.5 py-[7px] text-[12px] cursor-pointer border-0 ${density === d ? 'bg-goldbg text-gold font-bold' : 'bg-card2 text-muted hover:text-white'}`}>
-              {d === 'comfortable' ? '☰' : '≣'}
+              className={`px-2.5 py-[7px] cursor-pointer border-0 transition-colors duration-150 ease-out ${density === d ? 'bg-white/10 text-white' : 'bg-card2 text-faint hover:text-white'}`}>
+              <DensityIcon compact={d === 'compact'} />
             </button>
           ))}
         </span>
         <span className="relative">
           <button onClick={() => setColsOpen((o) => !o)} aria-expanded={colsOpen}
-            className="rounded border border-line bg-card2 px-2.5 py-[7px] text-[12px] text-muted hover:text-white cursor-pointer">
-            Columns ▾
+            className="rounded-md border border-line bg-card2 px-3 py-[7px] text-[12px] text-muted hover:text-white cursor-pointer transition-colors duration-150 ease-out">
+            Columns
           </button>
           {colsOpen && (
             <span className="absolute right-0 top-full mt-1 z-30 block min-w-[180px] rounded border border-line bg-card2 py-1 shadow-xl">
@@ -341,13 +353,13 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
                   <td key={c.k} className={`${TD} ${c.num ? `${NUM} text-muted` : ''}`}>{cellContent(r, c)}</td>
                 ))}
                 <td className={`${TD} whitespace-nowrap text-right`}>
-                  <span className="inline-flex gap-1.5">
+                  <span className="inline-flex gap-0.5">
                     <button title={`Edit ${rowName(r)}`} aria-label={`Edit ${rowName(r)}`}
                       onClick={() => startEdit(r)}
-                      className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-line bg-card2 text-sky hover:text-white hover:border-sky/60 cursor-pointer transition-colors"><PencilIcon /></button>
+                      className={ROW_ACTION}><PencilIcon /></button>
                     <button title={`Delete ${rowName(r)}`} aria-label={`Delete ${rowName(r)}`}
                       disabled={busy} onClick={() => { setConfirming(r); setErr(''); }}
-                      className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-line bg-card2 text-blood hover:border-blood/70 cursor-pointer disabled:opacity-40 transition-colors"><TrashIcon /></button>
+                      className={`${ROW_ACTION} hover:!text-blood hover:!bg-redbg/60`}><TrashIcon /></button>
                   </span>
                 </td>
               </tr>

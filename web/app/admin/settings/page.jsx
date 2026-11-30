@@ -74,7 +74,8 @@ export default function AdminSettings() {
       <p className={SUB}>Workspace security and session control.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {msg && <section className={CARD}><p className="text-moss text-sm">{msg}</p></section>}
-      <section className={CARD} style={{ maxWidth: 460 }}>
+      <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] items-start">
+      <section className={`${CARD} !mb-0`}>
         <h2 className={H2}>Change password</h2>
         <form onSubmit={changePw} className="flex flex-col gap-3 mt-2">
           <label className="text-xs text-muted flex flex-col gap-1">Current password
@@ -86,7 +87,7 @@ export default function AdminSettings() {
           <button className={BTN_PRIMARY} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
         </form>
       </section>
-      <section className={CARD}>
+      <section className={`${CARD} !mb-0`}>
         <h2 className={H2}>Tracked class categories</h2>
         <p className="text-muted text-sm mt-1 mb-3">
           Switch a whole category off (e.g. Pony) to exclude it from rankings, trends and analytics.
@@ -121,9 +122,7 @@ export default function AdminSettings() {
                         {n ? `${n.classes} classes · ${Number(n.rounds).toLocaleString()} rounds` : 'No classes yet'}
                       </div>
                     </div>
-                    <span className={`ml-auto text-[11px] font-bold ${isOff ? 'text-blood' : 'text-moss'}`}>
-                      {isOff ? 'OFF' : 'ON'}
-                    </span>
+                    {isOff && <span className="ml-auto text-[12px] text-faint">Not tracked</span>}
                   </div>
                 );
               })}
@@ -134,6 +133,7 @@ export default function AdminSettings() {
           <EmptyState icon="⚙" title="Visibility settings unavailable" hint="Reload the page or check the API connection." compact />
         )}
       </section>
+      </div>
     </>
   );
 }

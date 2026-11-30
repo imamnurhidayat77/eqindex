@@ -57,12 +57,12 @@ export default function AdminData() {
         <button className={BTN_PRIMARY} onClick={download}>Download backup</button>
       </section>
       <section className={CARD}>
-        <h2 className={H2}>Maintenance — retention & reminders</h2>
+        <h2 className={H2}>Maintenance: retention & reminders</h2>
         <p className="text-muted text-sm mt-1 mb-3">Deletes storage files of unpublished drafts older than 90 days (published work never touched) and sends one checkout reminder per stale pending order. For automation, schedule Cloud Scheduler against <code>/admin/maintenance/run</code> with header <code>x-maintenance-secret</code> = MAINTENANCE_SECRET.</p>
         <button className={BTN} disabled={busy} onClick={() => setAskMaintenance(true)}>{busy ? 'Running…' : 'Run maintenance now'}</button>
       </section>
-      <section className={CARD}>
-        <h2 className={H2}>Danger zone — wipe competition data</h2>
+      <section className={`${CARD} !border-blood/40`}>
+        <h2 className={`${H2} text-blood`}>Danger zone: wipe competition data</h2>
         <p className="text-muted text-sm mt-1 mb-3">Deletes rounds, classes, events, series standings, raw results and weather cache. Masters stay. Type <code>WIPE COMPETITION DATA</code> to arm.</p>
         <input className={INP} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="WIPE COMPETITION DATA" style={{ maxWidth: 320, width: '100%' }} />
         <div className="mt-3">

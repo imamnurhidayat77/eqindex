@@ -1,14 +1,18 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_DANGER } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, badge, BADGE } from '../../../lib/tokens';
 import Dropdown from '../../../components/Dropdown';
 import { ConfirmDialog } from '../../../components/Modal';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
-import { nzDay } from '../../../lib/dates';
+import { fmtDay } from '../../../lib/dates';
 
-const ROLES = ['PUBLIC', 'RIDER', 'COACH', 'OWNER', 'BREEDER', 'PHOTOGRAPHER', 'ADMIN'];
+// Roles this page may set (the API allowlist on PATCH /admin/users/:id).
+// Photographer, organiser and sponsor accounts are made by their own
+// approval flows, so they show as a fixed badge instead of a picker.
+const ROLES = ['PUBLIC', 'RIDER', 'COACH', 'OWNER', 'BREEDER', 'ADMIN'];
+const roleName = (r) => r.charAt(0) + r.slice(1).toLowerCase();
 
 export default function AdminUsers() {
   const [rows, setRows] = useState([]);
@@ -48,7 +52,7 @@ export default function AdminUsers() {
       const res = await fetch(`${API}/admin/users/${u.id}/sessions`, { method: 'DELETE', credentials: 'include' });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `Failed (${res.status})`);
-      setNotice(`Revoked ${j.revoked ?? '?'} session(s) for ${u.name} — logged out everywhere.`);
+      setNotice(`${u.name} was signed out of ${j.revoked ?? '?'} session(s).`);
       setRevoking(null);
       await load(q.trim());
     } catch (e) { setErr(e.message); }
@@ -66,25 +70,34 @@ export default function AdminUsers() {
       <section className={CARD}>
         <div className={TABLEWRAP}>
         <table className={TABLE}>
-          <thead><tr><th className={TH}>Name</th><th className={TH}>Email</th><th className={TH}>Role</th><th className={`${TH} ${NUM}`}>Sessions</th><th className={TH}>Since</th><th className={TH}></th></tr></thead>
+          <thead><tr><th className={TH}>User</th><th className={TH}>Role</th><th className={`${TH} ${NUM}`}>Sessions</th><th className={TH}>Joined</th><th className={TH}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td className={TD}><b>{u.name}</b></td>
-                <td className={`${TD} text-muted`}>{u.email}</td>
-                <td className={TD}>
-                  <Dropdown ariaLabel="Role" value={u.role} size="sm"
-                    options={ROLES.map((r) => ({ value: r, label: r }))}
-                    onSelect={(o) => { if (o.value !== u.role) setRoleChange({ u, role: o.value }); }} />
+                <td className={`${TD} min-w-[200px]`}>
+                  <div className="font-semibold text-white">{u.name}</div>
+                  <div className="text-[12px] text-faint [overflow-wrap:anywhere]">{u.email}</div>
                 </td>
-                <td className={`${TD} ${NUM} ${u.active_sessions ? 'text-moss font-bold' : 'text-faint'}`}>{u.active_sessions}</td>
-                <td className={`${TD} text-muted`}>{nzDay(u.created_at)}</td>
                 <td className={TD}>
-                  <button className={`${BTN_DANGER} disabled:opacity-40 disabled:cursor-not-allowed`} disabled={!u.active_sessions} onClick={() => { setRevoking(u); setErr(''); setNotice(''); }}>Revoke sessions</button>
+                  {ROLES.includes(u.role) ? (
+                    <Dropdown ariaLabel={`Role for ${u.name}`} value={u.role} size="sm"
+                      options={ROLES.map((r) => ({ value: r, label: roleName(r) }))}
+                      onSelect={(o) => { if (o.value !== u.role) setRoleChange({ u, role: o.value }); }} />
+                  ) : (
+                    <span className={badge(BADGE.gray)} title="Set by its own approval flow, not here">{roleName(u.role)}</span>
+                  )}
+                </td>
+                <td className={`${TD} ${NUM} ${u.active_sessions ? 'text-body' : 'text-faint'}`}>{u.active_sessions}</td>
+                <td className={`${TD} text-muted whitespace-nowrap`}>{fmtDay(u.created_at)}</td>
+                <td className={`${TD} text-right`}>
+                  {!!u.active_sessions && (
+                    <button className="rounded-md px-2.5 py-1.5 text-[12px] text-muted hover:text-blood hover:bg-redbg/60 cursor-pointer whitespace-nowrap transition-colors duration-150 ease-out"
+                      onClick={() => { setRevoking(u); setErr(''); setNotice(''); }}>Sign out everywhere</button>
+                  )}
                 </td>
               </tr>
             ))}
-            {!rows.length && !loading && <tr><td colSpan={6} className={EMPTY}>No users found.</td></tr>}
+            {!rows.length && !loading && <tr><td colSpan={5} className={EMPTY}>No users found.</td></tr>}
             {loading && <TableRowsSk rows={6} />}
           </tbody>
         </table>
@@ -92,14 +105,14 @@ export default function AdminUsers() {
       </section>
       {roleChange && (
         <ConfirmDialog
-          title={`Change ${roleChange.u.name} to ${roleChange.role}?`}
+          title={`Change ${roleChange.u.name} to ${roleName(roleChange.role)}?`}
           body={<>
-            <p className="mb-2 text-body font-semibold">{roleChange.u.email} · now {roleChange.u.role}.</p>
+            <p className="mb-2 text-body font-semibold">{roleChange.u.email} · now {roleName(roleChange.u.role)}.</p>
             <p>{['ADMIN', 'PHOTOGRAPHER'].includes(roleChange.role)
               ? 'This grants console access. Only do this for people you trust.'
               : 'Their access changes on their next request.'}</p>
           </>}
-          confirmLabel={`Make ${roleChange.role}`}
+          confirmLabel={`Make ${roleName(roleChange.role)}`}
           danger={['ADMIN', 'PHOTOGRAPHER'].includes(roleChange.role) || roleChange.u.role === 'ADMIN'}
           busy={busy}
           onCancel={() => setRoleChange(null)}
@@ -108,12 +121,12 @@ export default function AdminUsers() {
       )}
       {revoking && (
         <ConfirmDialog
-          title={`Revoke sessions for ${revoking.name}?`}
+          title={`Sign ${revoking.name} out everywhere?`}
           body={<>
             <p className="mb-2 text-body font-semibold">{revoking.email} · {revoking.active_sessions} active session(s).</p>
             <p>They will be logged out everywhere immediately. They can log back in with their password.</p>
           </>}
-          confirmLabel="Revoke all sessions"
+          confirmLabel="Sign out everywhere"
           busy={busy}
           onCancel={() => setRevoking(null)}
           onConfirm={revoke}

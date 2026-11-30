@@ -9,7 +9,9 @@ export const SUB = 'text-muted text-sm mb-[18px]';
 export const H2 = 'font-display text-[16px] font-bold uppercase tracking-tight mb-0.5';
 export const H3 = 'font-display text-[13px] font-bold uppercase tracking-wide';
 export const TABLE = 'w-full border-collapse text-sm';
-export const TABLEWRAP = 'overflow-x-auto';
+// relative: keeps absolutely positioned bits (sr-only labels) inside the
+// scroller, so a wide table can't widen the whole page on phones.
+export const TABLEWRAP = 'overflow-x-auto relative';
 export const TH = 'text-left text-[13px] text-muted font-medium px-2 py-2.5 border-b border-line whitespace-nowrap';
 export const TD = 'px-2 py-[11px] border-b border-rowline';
 export const NUM = 'text-right tabular-nums';

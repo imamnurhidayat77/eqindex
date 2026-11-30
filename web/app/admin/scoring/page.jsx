@@ -8,6 +8,7 @@ import { RowBtn } from '../../../components/TableBits';
 import Modal, { ConfirmDialog } from '../../../components/Modal';
 import { Sec, Fld, Num, Txt, Check, csvGet, csvSet, parsePairs, fmtSliding, parseSliding, fmtMult, parseMult, fmtOverride, parseOverride, MODELB_DEFAULTS, ModelBSummary } from '../../../components/ScoringForms';
 import { TrashIcon } from '../../../components/AdminTable';
+import { nzDateTime } from '../../../lib/dates';
 
 const stBadge = (s) => s === 'active' ? badge(BADGE.green) : s === 'draft' ? badge(BADGE.goldfill) : badge(BADGE.gray);
 
@@ -350,10 +351,10 @@ export default function AdminScoring() {
   const liveBySeason = Object.fromEntries(
     seasons.map((s) => [s, rows.find((v) => v.season === s && v.status === 'active') || null])
   );
-  const fmtDate = (d) => (d || '').slice(0, 16).replace('T', ' ');
+  const fmtDate = nzDateTime;
   return (
     <>
-      <h1 className={H1}>Scoring rules</h1>
+      <h1 className={H1}>Scoring</h1>
       <p className={SUB}>Every scoring number lives here — series scales, rules and per-series setup, plus display divisions. Edit drafts, preview against the real season, then activate. Active versions lock; clone to change.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}

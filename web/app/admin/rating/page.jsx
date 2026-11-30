@@ -47,7 +47,7 @@ export default function AdminRating() {
 
   return (
     <>
-      <h1 className={H1}>EQIndex rating</h1>
+      <h1 className={H1}>Rating</h1>
       <p className={SUB}>Model B weights, live now{meta ? ` · ${meta.season} v${meta.version}` : ''}. Changes go live for every visitor when you save. Each save is kept as a version, so you can roll back under <Link className={LINK} href="/admin/scoring">Scoring</Link>.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
