@@ -99,7 +99,7 @@ export default function AdminCategories() {
           </tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.key} className={r.is_active ? '' : 'opacity-55'}>
+              <tr key={r.key} className={r.is_active ? '' : '[&_*]:!text-faint'}>
                 <td className={TD}><b>{r.title}</b><div className="text-faint text-[11px]">{r.key} · {r.label}</div></td>
                 <td className={`${TD} text-muted text-[12px]`}>
                   {r.nameContains?.length ? <>name: {r.nameContains.join(', ')}<br /></> : null}

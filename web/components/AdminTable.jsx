@@ -48,11 +48,14 @@ export function TrashIcon({ className = 'h-3.5 w-3.5' }) {
 //     toggle {field,on,off,onLabel,offLabel} → pill flipping any value pair
 //       (e.g. visibility public/anonymous) without opening the edit form.
 //   fields: [{k,label,hint?,wide?,type?('textarea'|'date'),bool?,options?}]
+//   filters: [{k,label,options:[{value,label}],match:(row,value)=>bool}] dropdowns over loaded rows
 //   singular: noun for the dialog title (default: title minus trailing s)
 //   hideSearch: true when the list endpoint has no ?q= support.
-export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular }) {
+export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular, filters = [], capped = 200 }) {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
+  // Client-side filters over the loaded rows: { [filter.k]: value } ('' = all).
+  const [fv, setFv] = useState({});
   const [editing, setEditing] = useState(null);
   const [confirming, setConfirming] = useState(null);
   const [form, setForm] = useState({});
@@ -104,9 +107,15 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
     return () => clearTimeout(t);
   }, [q]);
 
-  const pages = Math.max(1, Math.ceil(rows.length / perPage));
+  const filtered = filters.length
+    ? rows.filter((r) => filters.every((f) => !fv[f.k] || f.match(r, fv[f.k])))
+    : rows;
+  const activeFilters = filters.filter((f) => fv[f.k]).length;
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, pages);
-  const view = rows.slice((safePage - 1) * perPage, safePage * perPage);
+  const view = filtered.slice((safePage - 1) * perPage, safePage * perPage);
+  // The list endpoints return at most `capped` rows without a search.
+  const isCapped = !q.trim() && capped && rows.length >= capped;
 
   // ---- inline toggle (hide/show without opening the form) ----
   const toggleOf = (col) => {
@@ -265,7 +274,16 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {!hideSearch && (
-          <input className={INP} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…" style={{ maxWidth: 320, width: '100%' }} />
+          <input className={INP} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…" aria-label={`Search ${title.toLowerCase()}`} style={{ maxWidth: 320, width: '100%' }} />
+        )}
+        {filters.map((f) => (
+          <Dropdown key={f.k} ariaLabel={`Filter by ${f.label.toLowerCase()}`} value={fv[f.k] || ''}
+            options={[{ value: '', label: `${f.label}: All` }, ...f.options.map((o) => ({ value: o.value, label: `${f.label}: ${o.label}` }))]}
+            onSelect={(o) => { setFv((cur) => ({ ...cur, [f.k]: o.value })); setPage(1); }} />
+        ))}
+        {activeFilters > 0 && (
+          <button type="button" onClick={() => { setFv({}); setPage(1); }}
+            className="rounded-md px-2 py-[7px] text-[12px] text-muted hover:text-white bg-transparent border-0 cursor-pointer">Reset</button>
         )}
         <span className="flex-1" />
         <span className="inline-flex rounded-md border border-line overflow-hidden" role="group" aria-label="Row density">
@@ -366,11 +384,11 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
                 </td>
               </tr>
             ))}
-            {!rows.length && !loading && (
+            {!filtered.length && !loading && (
               <TableEmpty
                 icon="◌"
                 title="No records found"
-                hint="Try a different search."
+                hint={activeFilters ? 'Try another filter, or Reset.' : 'Try a different search.'}
               />
             )}
             {loading && <tr><td colSpan={shownColumns.length + 2} className={EMPTY}>
@@ -381,7 +399,10 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
           </tbody>
         </table>
         </div>
-        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={rows.length} />
+        {isCapped && (
+          <p className="mt-3 text-[12px] text-faint">Showing the first {capped}. Search by name to find the others.</p>
+        )}
+        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={filtered.length} perPageOptions={[15, 25, 50, 100]} />
       </section>
 
       {editing && (

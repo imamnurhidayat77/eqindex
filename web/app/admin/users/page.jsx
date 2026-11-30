@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../../lib/api';
 import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, badge, BADGE } from '../../../lib/tokens';
 import Dropdown from '../../../components/Dropdown';
@@ -7,6 +7,8 @@ import { ConfirmDialog } from '../../../components/Modal';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
+import { Pagination } from '../../../components/list-controls';
+import { usePaged } from '../../../components/usePaged';
 
 // Roles this page may set (the API allowlist on PATCH /admin/users/:id).
 // Photographer, organiser and sponsor accounts are made by their own
@@ -17,6 +19,7 @@ const roleName = (r) => r.charAt(0) + r.slice(1).toLowerCase();
 export default function AdminUsers() {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
+  const [roleF, setRoleF] = useState('');
   const [err, setErr] = useState('');
   const [notice, setNotice] = useState('');
   const [revoking, setRevoking] = useState(null);
@@ -58,21 +61,26 @@ export default function AdminUsers() {
     } catch (e) { setErr(e.message); }
     setBusy(false);
   }
+  const shown = useMemo(() => (roleF ? (rows || []).filter((u) => u.role === roleF) : rows || []), [rows, roleF]);
+  const { view, pager } = usePaged(shown);
   return (
     <>
       <h1 className={H1}>Users</h1>
       <p className={SUB}>Roles, sessions and access control. You cannot demote or lock yourself out.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
-      <div className="mb-4">
-        <input className={INP} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email…" style={{ maxWidth: 320, width: '100%' }} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input className={INP} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email…" aria-label="Search users" style={{ maxWidth: 320, width: '100%' }} />
+        <Dropdown ariaLabel="Filter by role" value={roleF}
+          options={[{ value: '', label: 'Role: All' }, ...ROLES.map((r) => ({ value: r, label: `Role: ${roleName(r)}` }))]}
+          onSelect={(o) => setRoleF(o.value)} />
       </div>
       <section className={CARD}>
         <div className={TABLEWRAP}>
         <table className={TABLE}>
           <thead><tr><th className={TH}>User</th><th className={TH}>Role</th><th className={`${TH} ${NUM}`}>Sessions</th><th className={TH}>Joined</th><th className={TH}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
-            {rows.map((u) => (
+            {view.map((u) => (
               <tr key={u.id}>
                 <td className={`${TD} min-w-[200px]`}>
                   <div className="font-semibold text-white">{u.name}</div>
@@ -102,6 +110,7 @@ export default function AdminUsers() {
           </tbody>
         </table>
         </div>
+        <Pagination {...pager} />
       </section>
       {roleChange && (
         <ConfirmDialog

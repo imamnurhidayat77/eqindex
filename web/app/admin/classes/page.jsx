@@ -19,6 +19,9 @@ import { PencilIcon, ROW_ACTION } from '../../../components/AdminTable';
 // aggregate. Category-wide switches live under Admin → Settings.
 export default function AdminClasses() {
   const [q, setQ] = useState('');
+  const [fTracked, setFTracked] = useState('');
+  const [fWC, setFWC] = useState('');
+  const [fCat, setFCat] = useState('');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -41,7 +44,7 @@ export default function AdminClasses() {
   async function load(query) {
     setLoading(true); setErr('');
     try {
-      const p = new URLSearchParams({ limit: '100' });
+      const p = new URLSearchParams({ limit: '200' });
       if (query.trim().length >= 2) p.set('q', query.trim());
       setRows(await call(`/admin/classes?${p}`) || []); setPage(1);
     } catch (e) { setErr(e.message); setRows([]); }
@@ -103,11 +106,21 @@ export default function AdminClasses() {
     } catch (e) { setFormErr(e.message); }
     setSaving(false);
   }
-  const pages = Math.max(1, Math.ceil(rows.length / perPage));
+  const filtered = rows.filter((r) => (!fTracked || (fTracked === 'on') === ((r.is_active ?? true) !== false))
+    && (!fWC || (fWC === 'yes') === !!r.is_world_cup)
+    && (!fCat || (fCat === 'open' ? !r.rider_category : r.rider_category === fCat)));
+  const anyFilter = !!(fTracked || fWC || fCat);
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, pages);
-  const view = rows.slice((safePage - 1) * perPage, safePage * perPage);
+  const view = filtered.slice((safePage - 1) * perPage, safePage * perPage);
+  const isCapped = q.trim().length < 2 && rows.length >= 200;
+  const filterSel = (label, value, set, options) => (
+    <Dropdown ariaLabel={`Filter by ${label.toLowerCase()}`} value={value}
+      options={[{ value: '', label: `${label}: All` }, ...options.map((o) => ({ ...o, label: `${label}: ${o.label}` }))]}
+      onSelect={(o) => { set(o.value); setPage(1); }} />
+  );
   const catList = cats === null ? FALLBACK_CATS : cats;
-  const offN = rows.filter((r) => r.is_active === false).length;
+  const offN = filtered.filter((r) => r.is_active === false).length;
 
   return (
     <>
@@ -117,9 +130,16 @@ export default function AdminClasses() {
         Category-wide switches live under Settings.
       </p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
-      <div className="mb-4">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search class or event…" aria-label="Search class or event (at least 2 characters)"
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search class or event…" aria-label="Search class or event (at least 2 characters)"
           className={`${INP} w-full max-w-[320px]`} />
+        {filterSel('Tracked', fTracked, setFTracked, [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }])}
+        {filterSel('Category', fCat, setFCat, [{ value: 'open', label: 'Open' }, ...keyOptions(cats === null ? FALLBACK_CATS : cats)])}
+        {filterSel('World Cup', fWC, setFWC, [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }])}
+        {anyFilter && (
+          <button type="button" onClick={() => { setFTracked(''); setFWC(''); setFCat(''); setPage(1); }}
+            className="rounded-md px-2 py-[7px] text-[12px] text-muted hover:text-white bg-transparent border-0 cursor-pointer">Reset</button>
+        )}
       </div>
       <section className={CARD}>
         <div className={TABLEWRAP}>
@@ -134,7 +154,7 @@ export default function AdminClasses() {
             {view.map((r) => {
               const on = r.is_active ?? true;
               return (
-                <tr key={r.id} className={on ? '' : 'opacity-55'}>
+                <tr key={r.id} className={on ? '' : '[&_*]:!text-faint'}>
                   <td className={`${TD} min-w-[280px]`}>
                     <button type="button" onClick={() => startEdit(r)}
                       className="text-left font-semibold text-white bg-transparent border-0 p-0 cursor-pointer hover:underline underline-offset-2 [overflow-wrap:anywhere]">
@@ -179,7 +199,7 @@ export default function AdminClasses() {
               );
             })}
             {!view.length && !loading && (
-              <TableEmpty icon="📋" title={q ? 'No classes match this search' : 'No classes recorded yet'} hint={q ? 'Try a different class or event name.' : 'Classes appear here once results are imported.'} />
+              <TableEmpty icon="📋" title={q || anyFilter ? 'No classes match' : 'No classes recorded yet'} hint={q || anyFilter ? 'Try a different search or filter.' : 'Classes appear here once results are imported.'} />
             )}
             {loading && <tr><td colSpan={10} className="px-2 py-4">
               <span className="flex flex-col gap-2 py-1" aria-hidden="true" aria-label="Loading">
@@ -189,7 +209,8 @@ export default function AdminClasses() {
           </tbody>
         </table>
         </div>
-        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={rows.length} />
+        {isCapped && <p className="mt-3 text-[12px] text-faint">Showing the latest 200 classes. Search by class or event to find older ones.</p>}
+        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={filtered.length} perPageOptions={[15, 25, 50, 100]} />
       </section>
 
       {editing && (
