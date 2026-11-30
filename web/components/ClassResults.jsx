@@ -138,7 +138,6 @@ export default function ClassResults({ groups }) {
               {(g.surface || g.arena_type) && (
                 <span className="text-[11px] text-muted">{[g.arena_type, g.surface].filter(Boolean).join(' · ')}</span>
               )}
-              {g.sponsor && <span className="text-[11px] text-gold">· {g.sponsor}</span>}
               <span className="flex-1" />
               <span className="text-[12px] text-muted">{g.rounds.length} rounds · {g.clears} clear</span>
             </button>
