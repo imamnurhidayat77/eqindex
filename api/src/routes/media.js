@@ -78,7 +78,7 @@ const SPONSOR_REPOST_ROLES = ['SPONSOR', 'ADMIN'];
 // pay for it. Returns a user-facing reason to refuse, or null.
 function sponsorRepostRefusal(tierId, row, authUser) {
   if (tierId !== SPONSOR_REPOST_TIER) return null;
-  if (!COMMUNITY_SOURCES.includes(row.source)) return 'The sponsor repost licence applies to community moments only.';
+  if (!COMMUNITY_SOURCES.includes(row.source)) return 'The sponsor repost licence applies to Raws only.';
   if (!authUser || !SPONSOR_REPOST_ROLES.includes(authUser.role)) {
     return 'The sponsor repost licence is for sponsor accounts only.';
   }
@@ -88,7 +88,7 @@ function sponsorRepostRefusal(tierId, row, authUser) {
 // A studio photo or reel can never default to the community-only licence.
 function licenseDefaultRefusal(tierId, source) {
   if (tierId !== SPONSOR_REPOST_TIER || COMMUNITY_SOURCES.includes(source)) return null;
-  return 'The sponsor repost licence can only be the default for community moments.';
+  return 'The sponsor repost licence can only be the default for Raws.';
 }
 
 // The public tier list hides the community-only sponsor repost licence so no
@@ -897,7 +897,7 @@ module.exports = function mountMediaRoutes(app) {
       try {
         const t = require('../lib/emailTemplates').momentsLive({
           name: f.name, eventName: f.event_name,
-          link: `${APP_URL}/moments?${qp}`, forEvent: !!f.event_name,
+          link: `${APP_URL}/raws?${qp}`, forEvent: !!f.event_name,
         });
         await sendMail({ to: f.email, subject: t.subject, text: t.text });
       } catch (e) { console.error('[moments.follow-mail] one failed:', e.message); }
@@ -1062,12 +1062,12 @@ module.exports = function mountMediaRoutes(app) {
         [media.event_id]
       );
       const evLink = isMoment
-        ? `/moments?event_id=${media.event_id}`
+        ? `/raws?event_id=${media.event_id}`
         : `/photos?event=${media.event_id}`;
       for (const w of ev.rows) {
         await upsertNotif(poolQ, w.uid, 'photos-live', `photos:${media.event_id}:event`,
-          isMoment ? 'New community moments at your event' : 'New photos at your event',
-          isMoment ? 'Fresh spectator moments just published' : 'Fresh photos just published', evLink);
+          isMoment ? 'New Raws at your event' : 'New photos at your event',
+          isMoment ? 'Fresh Raws from spectators just published' : 'Fresh photos just published', evLink);
       }
     }
     // 1. Buyers of affected auto packages ("your bundle grew").
@@ -1108,12 +1108,12 @@ module.exports = function mountMediaRoutes(app) {
     if (media.event_id) qp.set('event', media.event_id);
     if (media.horse_id) qp.set('horse', media.horse_id);
     else if (media.rider_id) qp.set('rider', media.rider_id);
-    const link = isMoment ? `/moments/${media.id}` : `/photos?${qp}`;
+    const link = isMoment ? `/raws/${media.id}` : `/photos?${qp}`;
     const subject = media.horse_id || media.rider_id;
     for (const w of watchers.rows) {
       await upsertNotif(poolQ, w.uid, 'photos-live', `photos:${media.event_id}:${subject}`,
-        isMoment ? 'New community moments' : 'New photos of your stable',
-        isMoment ? 'Fresh spectator moments just published' : 'Fresh photos just published', link);
+        isMoment ? 'New Raws' : 'New photos of your stable',
+        isMoment ? 'Fresh Raws from spectators just published' : 'Fresh photos just published', link);
     }
   }
 
@@ -1455,7 +1455,7 @@ module.exports = function mountMediaRoutes(app) {
           AND NOT (COALESCE(h.photo_hidden, FALSE) OR COALESCE(r.photo_hidden, FALSE))`,
       [req.params.id]
     );
-    if (!rows.length) return res.status(404).json({ error: 'moment not found' });
+    if (!rows.length) return res.status(404).json({ error: 'Raw not found' });
     withUrls(rows);
     delete rows[0].thumb_key; delete rows[0].preview_key;
     res.json({ data: rows[0] });

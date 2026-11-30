@@ -29,7 +29,7 @@ export default function MomentsActions({ id, horseId, riderId, horse, rider, eve
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Couldn’t send — try again.');
       setReported(true);
-      toast('Thanks — our team will review this moment.', { type: 'success' });
+      toast('Thanks — our team will review this Raw.', { type: 'success' });
     } catch (e2) { toast(e2.message, { type: 'error' }); } finally { setBusy(false); }
   }
 
@@ -55,7 +55,7 @@ export default function MomentsActions({ id, horseId, riderId, horse, rider, eve
           {horseId && <FollowButton kind="horse" id={horseId} name={horse} showName />}
         </div>
         {!riderId && !horseId && (
-          <small className={m.hint}>Follow riders and horses from tagged moments to get notified.</small>
+          <small className={m.hint}>Follow riders and horses from tagged Raws to get notified.</small>
         )}
       </section>
       {children && <div className={m.group}>{children}</div>}
@@ -63,7 +63,7 @@ export default function MomentsActions({ id, horseId, riderId, horse, rider, eve
         <p className="empty-note">Reported — thanks for keeping the gallery safe.</p>
       ) : (
         <details className={m.report}>
-          <summary className={m.toggle}>Report this moment</summary>
+          <summary className={m.toggle}>Report this Raw</summary>
           <form onSubmit={report} className={m.form}>
             <label>What’s wrong?
               <input type="text" className={m.field} value={reason} maxLength={500}

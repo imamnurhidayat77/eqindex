@@ -100,7 +100,7 @@ function unknownEvent({ uploadEmail, hint }) {
       `Please resend to ${uploadEmail} with the event code as the first word of the subject line.\n\n${hint || ''}`,
     html: layout({
       preheader: 'Resend with your event code as the first word of the subject.',
-      eyebrow: 'COMMUNITY UPLOAD',
+      eyebrow: 'RAWS UPLOAD',
       title: 'Which event is this for?',
       body: p(`We couldn't tell which event your photos belong to. Please resend to <strong>${escHtml(uploadEmail)}</strong> with the event code as the first word of the subject line.`) +
         (codes ? p(`Events currently accepting uploads:`) + codes : p(`No events are accepting email uploads right now.`)),
@@ -116,7 +116,7 @@ function noAttachments({ uploadEmail, eventName, maxFiles }) {
       `Videos can't travel by email — reply to this message and we'll send you an upload link for those.`,
     html: layout({
       preheader: `No usable photos in your email to ${eventName}.`,
-      eyebrow: 'COMMUNITY UPLOAD',
+      eyebrow: 'RAWS UPLOAD',
       title: `No photos found.`,
       body: p(`Your email about <strong>${escHtml(eventName)}</strong> had no photo attachments we could use. Please resend with JPEG or PNG photos attached (up to ${maxFiles} per email).`) +
         p(`Videos can't travel by email — just reply to this message and we'll send you an upload link for those.`),
@@ -130,7 +130,7 @@ function overLimits({ eventName, maxFiles }) {
     text: `Hi — please keep it to ${maxFiles} photos per email so everything arrives intact, then send the rest in a second email with the same subject code.`,
     html: layout({
       preheader: `Split your photos across multiple emails.`,
-      eyebrow: 'COMMUNITY UPLOAD',
+      eyebrow: 'RAWS UPLOAD',
       title: `Too much in one email.`,
       body: p(`Please keep it to <strong>${maxFiles} photos per email</strong> so everything arrives intact, then send the rest in a second email with the same subject code (<strong>${escHtml(eventName)}</strong>).`),
     }),
@@ -148,7 +148,7 @@ function verifySender({ noun, eventName, link, askClaims }) {
       `It expires in 48 hours. After that, ${askClaims ? 'future emails' : 'uploads'} from this address skip this step.\n\n— Boss Media`,
     html: layout({
       preheader: 'One tap confirms it’s really you — no account needed.',
-      eyebrow: 'COMMUNITY UPLOAD · FIRST TIME',
+      eyebrow: 'RAWS UPLOAD · FIRST TIME',
       title: `One tap to share your ${noun}.`,
       body: p(`Thanks for sharing from <strong>${escHtml(eventName)}</strong>! Because this is your first time, please confirm it's really you — one tap, no account needed.`) +
         btn(link, 'Confirm it’s me') +
@@ -173,17 +173,17 @@ function acceptedIntake({ count, eventName, skipped }) {
     text: `Hi — thanks for sharing from ${eventName}!\n\n` +
       (count
         ? `${count} photo${count > 1 ? 's' : ''} received and queued for a quick check. ` +
-          `Nothing is published yet — our team reviews every community photo, then followers of the rider get notified.\n`
+          `Nothing is published yet — our team reviews every photo, then followers of the rider get notified.\n`
         : `Nothing could be used this time.\n`) +
       (lines.length ? `\nSkipped:\n${lines.join('\n')}\n` : '') +
       `\n— Boss Media`,
     html: layout({
       preheader: `${count ? `${count} photo${count > 1 ? 's' : ''} queued for review` : 'Nothing usable this time'} — ${eventName}.`,
-      eyebrow: 'COMMUNITY UPLOAD',
+      eyebrow: 'RAWS UPLOAD',
       title: count ? `Got ${count} photo${count > 1 ? 's' : ''} — thank you!` : `Thanks for sharing!`,
       body: p(`Thanks for sharing from <strong>${escHtml(eventName)}</strong>!`) +
         (count
-          ? p(`Your ${count === 1 ? 'photo is' : 'photos are'} queued for a quick check. Nothing is published yet — our team reviews every community photo, then followers of the rider get notified.`)
+          ? p(`Your ${count === 1 ? 'photo is' : 'photos are'} queued for a quick check. Nothing is published yet — our team reviews every photo, then followers of the rider get notified.`)
           : p(`Nothing could be used this time — see the notes below and try again.`)) +
         skippedHtml,
     }),
@@ -199,7 +199,7 @@ function momentsReject({ eventName, count, reason, webHint }) {
       `\n\n— Boss Media`,
     html: layout({
       preheader: `We couldn't publish your photos this time — here's why.`,
-      eyebrow: 'COMMUNITY UPLOAD',
+      eyebrow: 'RAWS UPLOAD',
       title: `About your photos.`,
       body: p(`Thanks for sharing from <strong>${escHtml(eventName || 'the event')}</strong>. We couldn't publish ${count} photo${count > 1 ? 's' : ''} this time:`) +
         `<div style="background-color:#f4f3ef;border-radius:8px;padding:12px 16px;margin:0 0 14px 0;${FONT}font-size:14px;color:#101010;"><strong>${escHtml(reason)}</strong></div>` +
@@ -210,17 +210,17 @@ function momentsReject({ eventName, count, reason, webHint }) {
 
 function momentsLive({ name, eventName, link, forEvent }) {
   return {
-    subject: `New community moments${eventName ? ` — ${eventName}` : ''}`,
-    text: `Hi${name ? ` ${firstName(name)}` : ''} — fresh spectator moments were just published` +
+    subject: `New Raws${eventName ? ` — ${eventName}` : ''}`,
+    text: `Hi${name ? ` ${firstName(name)}` : ''} — fresh Raws from spectators were just published` +
       `${eventName ? ` from ${eventName}` : ''}.\n\nSee them here:\n${link}\n\n` +
       `You're getting this because you follow ${forEvent ? 'this event' : 'this horse or rider'} on Boss Media. ` +
       `Unfollow from your watchlist to stop these emails.\n\n— Boss Media`,
     html: layout({
-      preheader: `Fresh spectator moments just published${eventName ? ` from ${eventName}` : ''}.`,
+      preheader: `Fresh Raws from spectators just published${eventName ? ` from ${eventName}` : ''}.`,
       eyebrow: `FRESH FROM THE RAIL${eventName ? ` · ${escHtml(eventName).toUpperCase()}` : ''}`,
-      title: `New community moments${eventName ? ` at ${eventName}` : ''}.`,
-      body: p(`Hi ${escHtml(firstName(name))} — fresh spectator moments were just published${eventName ? ` from <strong>${escHtml(eventName)}</strong>` : ''}.`) +
-        btn(link, 'View the moments') +
+      title: `New Raws${eventName ? ` at ${eventName}` : ''}.`,
+      body: p(`Hi ${escHtml(firstName(name))} — fresh Raws from spectators were just published${eventName ? ` from <strong>${escHtml(eventName)}</strong>` : ''}.`) +
+        btn(link, 'View the Raws') +
         p(`<span style="color:#8a8a85;">You're getting this because you follow ${forEvent ? 'this event' : 'this horse or rider'} on Boss Media. Unfollow from your watchlist to stop these emails.</span>`) +
         fallbackLink(link),
     }),

@@ -58,7 +58,7 @@ function BuyRepostButton({ mediaId, email }) {
   const tier = useRepostTier(true);
   const [busy, setBusy] = useState(false);
   if (!tier) return null;
-  const momentPath = `/moments/${mediaId}`;
+  const momentPath = `/raws/${mediaId}`;
   const buy = async () => {
     if (busy) return;
     setBusy(true);
@@ -77,7 +77,7 @@ function BuyRepostButton({ mediaId, email }) {
       });
       const j = await res.json().catch(() => ({}));
       if (res.status === 409 && (j.owned || j.paid)) {
-        toast('You already hold the repost licence for this moment.', { type: 'info' });
+        toast('You already hold the repost licence for this Raw.', { type: 'info' });
         return;
       }
       if (!res.ok) throw new Error(j.error || 'Checkout failed. Please try again.');

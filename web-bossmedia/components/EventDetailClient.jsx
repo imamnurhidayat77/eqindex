@@ -95,7 +95,7 @@ export default function EventDetailClient({ event, initial, facets }) {
             <p>Select an image to preview. High-resolution downloads are available after purchase.</p>
             <p style={{ marginTop: 10 }}>
               <FollowButton kind="event" id={event.id} name={event.name} />
-              <span style={{ color: '#666', fontSize: 12, marginLeft: 8 }}>Get notified as new photos and moments drop.</span>
+              <span style={{ color: '#666', fontSize: 12, marginLeft: 8 }}>Get notified as new photos and Raws drop.</span>
             </p>
           </div>
           <div className="event-gallery-search">

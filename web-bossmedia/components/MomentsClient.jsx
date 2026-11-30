@@ -94,7 +94,7 @@ export default function MomentsClient() {
     return (
       <div className="event-media-empty">
         <p className="eyebrow">Restricted</p>
-        <h3>Moments review is for admins.</h3>
+        <h3>Raws review is for admins.</h3>
         <p>Community uploads are moderated by our team before anything goes live.</p>
       </div>
     );
@@ -209,7 +209,7 @@ export default function MomentsClient() {
   async function flipStatus(id, to) {
     if (to !== 'published') {
       const ok = await dialog.confirm({
-        title: 'Unpublish this moment?',
+        title: 'Unpublish this Raw?',
         message: 'It leaves the public pages now. It stays in Queue as a draft.',
         confirmLabel: 'Unpublish',
       });
@@ -230,7 +230,7 @@ export default function MomentsClient() {
 
   async function removeOne(id) {
     const ok = await dialog.confirm({
-      title: 'Delete this moment?',
+      title: 'Delete this Raw?',
       message: 'The files are removed permanently. This cannot be undone.',
       confirmLabel: 'Delete',
       danger: true,
@@ -276,7 +276,7 @@ export default function MomentsClient() {
   return (
     <div className={s.scope}>
       {confirmUI}
-      <div className="media-tabs-dark" role="group" aria-label="Moments sections" style={{ marginBottom: 12 }}>
+      <div className="media-tabs-dark" role="group" aria-label="Raws sections" style={{ marginBottom: 12 }}>
         {[['queue', `Queue${queueCount ? ` (${queueCount})` : ''}`], ['live', 'Published'], ['removed', 'Removed']].map(([k, label]) => (
           <button key={k} type="button" aria-pressed={tab === k}
             className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
@@ -416,7 +416,7 @@ export default function MomentsClient() {
       )}
       {tagging && (
         <TagModal m={tagging} events={events} tiers={tiers} notify={notify}
-          publishedNote="Published as a community moment ✓"
+          publishedNote="Published to Raws ✓"
           onClose={() => setTagId(null)}
           onSaved={() => { setTagId(null); load(); }} />
       )}
@@ -460,7 +460,7 @@ function HistoryList({ rows, live, onMore, onFlip, onDelete }) {
               <strong>{[m.horse, m.rider].filter(Boolean).join(' · ') || 'Untagged'}</strong>
               <span>{m.event_name || 'No event'}</span>
               <span style={{ display: 'flex', gap: 14, marginTop: 4 }}>
-                <Link href={`/moments/${m.id}`} style={{ borderBottom: '1px solid #555', paddingBottom: 3, color: '#bbb', fontSize: 12 }}>View</Link>
+                <Link href={`/raws/${m.id}`} style={{ borderBottom: '1px solid #555', paddingBottom: 3, color: '#bbb', fontSize: 12 }}>View</Link>
                 <button type="button" style={linkBtn} onClick={() => onFlip(m.id)}>
                   {live ? 'Unpublish' : 'Republish'}
                 </button>
@@ -475,7 +475,7 @@ function HistoryList({ rows, live, onMore, onFlip, onDelete }) {
         <div style={{ display: 'flex', justifyContent: 'center', margin: '16px 0' }}>
           <button type="button" className="st-btn-ghost" disabled={more} aria-busy={more}
             onClick={async () => { setMore(true); try { await onMore(); } finally { setMore(false); } }}>
-            {more ? 'Loading…' : 'Load older moments'}
+            {more ? 'Loading…' : 'Load older Raws'}
           </button>
         </div>
       )}

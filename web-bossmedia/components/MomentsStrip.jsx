@@ -1,5 +1,5 @@
 'use client';
-// "Moments from the crowd": community photos for one event. Vanishes when
+// "Raws": community photos for one event. Vanishes when
 // empty and stays compact when there are only a few (see momentsLayout).
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -21,36 +21,36 @@ export default function MomentsStrip({ eventId }) {
 
   const layout = momentsLayout(moments?.length);
   if (layout === 'hidden') return null;
-  const viewAll = <Link href={`/moments?event_id=${eventId}`} className="text-link">View all →</Link>;
+  const viewAll = <Link href={`/raws?event_id=${eventId}`} className="text-link">View all →</Link>;
   return (
-    <section className={`event-media-section section-gutter ${s.section}`} aria-label="Moments from the crowd">
+    <section className={`event-media-section section-gutter ${s.section}`} aria-label="Raws from the crowd">
       {layout === 'full' ? (
         <div className={`event-media-header ${s.header}`}>
           <div>
-            <p className="eyebrow">Community</p>
-            <h2>Moments from the crowd.</h2>
+            <p className="eyebrow">Raws</p>
+            <h2>Straight from the crowd.</h2>
           </div>
           <p>Shared by spectators and free to view. Sponsors can license them for reposting. {viewAll}</p>
         </div>
       ) : (
         <div className={s.compactHeader}>
           <div>
-            <p className={`eyebrow ${s.eyebrow}`}>Community</p>
-            <h2>Moments from the crowd</h2>
+            <p className={`eyebrow ${s.eyebrow}`}>Raws</p>
+            <h2>Straight from the crowd</h2>
           </div>
           <p className={s.compactNote}>Shared by spectators. {viewAll}</p>
         </div>
       )}
       <div className="event-media-grid">
         {moments.map((m) => (
-          <Link className="event-media-card photo" key={m.id} href={`/moments/${m.id}`}
-            aria-label={`${[m.horse, m.rider].filter(Boolean).join(' and ') || 'Community moment'}`}>
+          <Link className="event-media-card photo" key={m.id} href={`/raws/${m.id}`}
+            aria-label={`${[m.horse, m.rider].filter(Boolean).join(' and ') || 'Raw'}`}>
             {m.thumb_url || m.preview_url
-              ? <SmartImage src={m.thumb_url || m.preview_url} alt={[m.horse, m.rider].filter(Boolean).join(' and ') || 'Community moment photo'} width={800} height={600} sizes="(max-width: 768px) 100vw, 25vw" />
+              ? <SmartImage src={m.thumb_url || m.preview_url} alt={[m.horse, m.rider].filter(Boolean).join(' and ') || 'Raw photo'} width={800} height={600} sizes="(max-width: 768px) 100vw, 25vw" />
               : <span className="cover-fallback">{m.kind === 'reel' ? 'Rendering…' : 'No preview'}</span>}
             {m.kind === 'reel' && <span className="media-kind">▶</span>}
             <span className="media-card-footer">
-              <small title={m.event_name || ''}>{[m.horse, m.rider].filter(Boolean).join(' × ') || 'Untagged moment'}</small>
+              <small title={m.event_name || ''}>{[m.horse, m.rider].filter(Boolean).join(' × ') || 'Untagged Raw'}</small>
               <span className="media-card-title">
                 <strong>Shared by a spectator</strong>
                 <Icon name="arrow" size={15} />

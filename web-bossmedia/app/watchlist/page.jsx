@@ -166,7 +166,7 @@ function Section({ w, photos, lastSeen, onOpen, onUnfollow }) {
   const name = w.name || 'Unnamed';
   const fresh = countNew(photos, lastSeen);
   const viewAll = w.entity_type === 'event'
-    ? `/moments?event_id=${w.entity_id}`
+    ? `/raws?event_id=${w.entity_id}`
     : `/photos?q=${encodeURIComponent(w.name || '')}`;
   return (
     <section aria-label={`${name} photos`}>
@@ -198,7 +198,7 @@ function PhotoCard({ x, onOpen }) {
   const meta = [x.class_name, date ? fmtDay(date) : null].filter(Boolean).join(' · ');
   const src = x.thumb_url || x.preview_url;
   return (
-    <Link className={s.card} href={x.isCommunity ? `/moments/${x.id}` : `/p/${x.id}`}
+    <Link className={s.card} href={x.isCommunity ? `/raws/${x.id}` : `/p/${x.id}`}
       onClick={(e) => { e.preventDefault(); onOpen(x.id); }}>
       <span className={s.media}>
         {src
@@ -290,7 +290,7 @@ function Lightbox({ item, index, total, flatList, onJump, onPrev, onNext, onClos
   }, [onPrev, onNext, onClose]);
   if (!item) return null;
   const caption = cardCaption(item);
-  const href = item.isCommunity ? `/moments/${item.id}` : `/p/${item.id}`;
+  const href = item.isCommunity ? `/raws/${item.id}` : `/p/${item.id}`;
   return (
     <div role="dialog" aria-modal="true" aria-label={caption}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
@@ -334,7 +334,7 @@ function Lightbox({ item, index, total, flatList, onJump, onPrev, onNext, onClos
           <span style={{ color: '#777' }}>{index + 1} of {total}</span>
           {item.isCommunity && <span className="st-chip">Community</span>}
           <strong style={{ color: '#fff', fontWeight: 600 }}>{caption}</strong>
-          <Link href={href} className="text-link">{item.isCommunity ? 'View moment →' : 'View & buy →'}</Link>
+          <Link href={href} className="text-link">{item.isCommunity ? 'View Raw →' : 'View & buy →'}</Link>
         </figcaption>
         {item.isCommunity && (
           <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>

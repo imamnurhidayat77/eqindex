@@ -15,11 +15,11 @@ export async function generateMetadata(props) {
   const params = await props.params;
   const res = await getJSON(`/api/moments/${params.id}`).catch(() => null);
   const d = res?.data;
-  if (!d) return { title: 'Moment not found' };
+  if (!d) return { title: 'Raw not found' };
   const who = momentTitle(d);
   return {
     title: `${who} — ${d.event_name || 'a New Zealand show'}`,
-    description: `A spectator-shared community moment${d.event_name ? ` from ${d.event_name}` : ''} — free to view. Sponsors can license it for reposting.`,
+    description: `A spectator-shared Raw${d.event_name ? ` from ${d.event_name}` : ''} — free to view. Sponsors can license it for reposting.`,
     openGraph: {
       title: who,
       description: 'Shared by a spectator on Boss Media.',
@@ -59,33 +59,33 @@ export default async function MomentDetail(props) {
           <span aria-hidden="true">/</span>
           {d.event_slug
             ? <Link href={`/events/${d.event_slug}`}>{d.event_name}</Link>
-            : <strong>{d.event_name || 'Community moment'}</strong>}
+            : <strong>{d.event_name || 'Raws'}</strong>}
           <span aria-hidden="true">/</span>
-          <strong>Community moment</strong>
+          <Link href="/raws">Raws</Link>
         </div>
         <div className="media-purchase-title">
           <div>
-            <p className="eyebrow">Community moment</p>
+            <p className="eyebrow">Raw</p>
             <h1>{who}</h1>
             <p className={s.sub}>{[d.event_name || 'A spectator-shared snapshot', date].filter(Boolean).join(' · ')}</p>
             <p className={s.note}>Free to view. Sponsors can license it for reposting.</p>
           </div>
         </div>
         {(prev || next) && (
-          <nav className="media-neighbors" aria-label="Browse this event's moments">
+          <nav className="media-neighbors" aria-label="Browse this event's Raws">
             {prev
-              ? <Link href={`/moments/${prev}`} className={s.neighbor}><span aria-hidden="true">←</span> Prev</Link>
+              ? <Link href={`/raws/${prev}`} className={s.neighbor}><span aria-hidden="true">←</span> Prev</Link>
               : <span />}
             <span>{index} of {total}</span>
             {next
-              ? <Link href={`/moments/${next}`} className={s.neighbor}>Next <span aria-hidden="true">→</span></Link>
+              ? <Link href={`/raws/${next}`} className={s.neighbor}>Next <span aria-hidden="true">→</span></Link>
               : <span />}
           </nav>
         )}
         <div className="media-purchase-layout">
           <div className={`media-preview-column ${s.column}`}>
             {d.kind === 'reel' && d.preview_url ? (
-              <ReelPlayer src={d.preview_url} poster={d.thumb_url || null} label="Community moment" />
+              <ReelPlayer src={d.preview_url} poster={d.thumb_url || null} label="Raw" />
             ) : (d.preview_url || d.thumb_url) ? (
               <figure className={s.stage}>
                 <SmartImage src={d.preview_url || d.thumb_url} alt={who}
@@ -93,7 +93,7 @@ export default async function MomentDetail(props) {
               </figure>
             ) : null}
           </div>
-          <aside className="purchase-panel" aria-label="About this moment">
+          <aside className="purchase-panel" aria-label="About this Raw">
             <MomentsActions id={d.id} horseId={d.horse_id} riderId={d.rider_id} horse={d.horse} rider={d.rider} eventId={d.event_id} eventName={d.event_name} kind={d.kind} thumb={d.preview_url || d.thumb_url || null}>
               <h2 className="purchase-label">Details</h2>
               <dl className={s.details}>
@@ -107,13 +107,13 @@ export default async function MomentDetail(props) {
                 {d.horse && <div><dt>Horse</dt><dd>{d.horse}</dd></div>}
                 {d.class_name && <div><dt>Class</dt><dd>{d.class_name}</dd></div>}
                 {date && <div><dt>Shared</dt><dd>{date}</dd></div>}
-                <div><dt>Shared by</dt><dd>A spectator · <span className="st-chip">Community</span></dd></div>
+                <div><dt>Shared by</dt><dd>A spectator · <span className="st-chip">Raws</span></dd></div>
               </dl>
             </MomentsActions>
           </aside>
         </div>
         <p style={{ marginTop: 26 }}>
-          <Link href="/moments" className="text-link">More community moments →</Link>
+          <Link href="/raws" className="text-link">More Raws →</Link>
         </p>
       </main>
       <SiteFooter />

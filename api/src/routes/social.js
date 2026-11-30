@@ -233,7 +233,7 @@ module.exports = function mountSocialRoutes(app) {
       ? await ownsMedia(uid, media_id) : { ok: true, purchaseId: null };
     if (!own.ok) {
       return res.status(402).json({ error: isCommunity
-        ? 'Sponsors need the repost licence for this moment. Buy it on the moment page, then post.'
+        ? 'Sponsors need the repost licence for this Raw. Buy it on the Raw page, then post.'
         : 'purchase required' });
     }
     const acct = await pool.query(
