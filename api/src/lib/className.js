@@ -109,8 +109,13 @@ function cleanClassName(raw) {
   }
   const conj = s.match(CONJ_CLAUSE);
   if (conj) {
-    sponsors.push(tidy(conj[1]));
-    s = s.slice(0, conj.index) + s.slice(conj.index + conj[0].length);
+    // "in conj with River Gorge Cottages Amateur Rider Series": the sponsor
+    // ends where the class words start, and those words stay in the name.
+    const at = conj[1].search(CORE);
+    const sponsor = at > 0 ? conj[1].slice(0, at) : at === 0 ? '' : conj[1];
+    const keep = at >= 0 ? ` ${conj[1].slice(at)}` : '';
+    if (tidy(sponsor)) sponsors.push(tidy(sponsor));
+    s = s.slice(0, conj.index) + keep + s.slice(conj.index + conj[0].length);
   }
   for (const re of REMARKS) s = s.replace(re, ' ');
   s = tidy(s);

@@ -18,6 +18,8 @@ const CASES = [
     { name: 'Amateur Series 1.10-1.20', sponsor: 'Dunstan Horsefeeds / CSJ Horsetrucks' }],
   ['1015 HORSE BUSINESS Introductory Hack 80cm Two Phase Art 274.1.5.2',
     { name: 'Introductory Hack 80cm Two Phase', sponsor: 'HORSE BUSINESS' }],
+  ['9 Dunstan Horse feeds in conj with River Gorge Cottages Amateur Rider Series Art 238.2.2 1.10-1.20m',
+    { name: 'Amateur Rider Series 1.10-1.20m', sponsor: 'Dunstan Horse feeds / River Gorge Cottages', class_number: 9 }],
   ['7 Still Waters Sport Horses South Island Junior - Amateur Series 1.10m - 1.20m *EquiLise South Island Series* Article 238.2.2 A5',
     { name: 'South Island Junior - Amateur Series 1.10m - 1.20m', sponsor: 'Still Waters Sport Horses' }],
   ['18 Intro Horse 70cm Art 274.2.5.1 (Special 2 Phase)', { name: 'Intro Horse 70cm Special 2 Phase' }],
