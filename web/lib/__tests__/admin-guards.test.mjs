@@ -56,10 +56,23 @@ describe('import assistant: acks and edits keep the Validate preview', () => {
     assert.ok(effect, 'reset effect found');
     assert.doesNotMatch(effect[1], /seriesAck|namesAck/);
   });
-  test('row edits mark the preview stale and Commit waits for a new Validate', () => {
+  test('row edits mark the preview stale', () => {
     assert.match(s, /setRecords\([\s\S]*?\{ edit: true \}\)/);
+  });
+});
+
+describe('results go through review before they are public', () => {
+  test('the assistant and CSV import send drafts, never commit', () => {
+    for (const page of ['app/admin/assistant/page.jsx', 'app/admin/import/page.jsx']) {
+      const s = src(page);
+      assert.match(s, /\/admin\/result-drafts/, `${page} sends to review`);
+      assert.doesNotMatch(s, /dry: false|dry_run: false|Commit import/, `${page} has no direct commit`);
+    }
+  });
+  test('publish waits for a fresh check and every confirmation', () => {
+    const s = src('app/admin/results/review/[id]/page.jsx');
     // stale → locked is unit-tested in importReview.test.mjs (commitLockReason)
-    assert.match(s, /const commitBlocked = !!lockReason;/);
     assert.match(s, /commitLockReason\(\{[\s\S]*?preview,/);
+    assert.match(s, /disabled=\{!!busy \|\| !!lockReason\} onClick=\{\(\) => publish\(0\)\}/);
   });
 });

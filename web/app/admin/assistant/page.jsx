@@ -2,14 +2,17 @@
 // Import Assistant — ChatGPT-style chat, separate from CSV import.
 // History sidebar (persisted locally, resumable), centered chat column,
 // review panel docked right on wide screens / stacked below on small ones.
-// The assistant never writes anything itself: validate → preview → commit.
+// The assistant never writes results itself: validate → preview → send to
+// Results review, where they are approved and published.
 import { useEffect, useRef, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, SUB, BTN_PRIMARY, BTN_DANGER } from '../../../lib/tokens';
+import { CARD, H1, SUB, BTN_PRIMARY, BTN, BTN_DANGER } from '../../../lib/tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
 import Dropdown from '../../../components/Dropdown';
 import { nzDay } from '../../../lib/dates';
-import { withRecords, commitLockReason, renameClass } from '../../../lib/importReview';
+import { withRecords, renameClass } from '../../../lib/importReview';
+import { runImportChunks } from '../../../lib/importRun';
+import { SOURCE_OPTIONS, guessSource } from '../../../lib/resultDrafts';
 import ReviewTable from './ReviewTable';
 
 const LS_KEY = 'eq-assistant-chats';
@@ -92,15 +95,8 @@ export default function AdminAssistant() {
   const [eventId, setEventId] = useState('');
   const [evNew, setEvNew] = useState({ name: '', date_start: '', venue: '' });
   const [preview, setPreview] = useState(null);
-  // Admin confirmed the flagged series-like classes are not series classes.
-  const [seriesAck, setSeriesAck] = useState(false);
-  // Admin confirmed the AI-mapped names that were not found in the source.
-  const [namesAck, setNamesAck] = useState(false);
-  // Admin chose to import classes the organiser has not approved yet.
-  const [provisionalAck, setProvisionalAck] = useState(false);
-  // Partial commit: { from, saved, failed, error, batchId } — rows before `from` were committed.
-  // One batch id per Commit run (all chunks + Resume) so it can be undone as one import.
-  const [resume, setResume] = useState(null);
+  // Where the results came from, shown on Results review ('' = not picked yet).
+  const [source, setSource] = useState('');
   const [err, setErr] = useState('');
   const [drawer, setDrawer] = useState(true);
   const bottom = useRef(null);
@@ -131,8 +127,8 @@ export default function AdminAssistant() {
   const active = chats.find((c) => c.id === activeId) || null;
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [active?.msgs?.length, busy]);
   // A preview belongs to the records it checked. A new mapping, chat switch
-  // or row delete drops it (and the acks/resume); an in-place edit only
-  // marks it stale — issues stay visible, Commit waits for a new Validate.
+  // or row delete drops it; an in-place edit only marks it stale (issues
+  // stay visible until the next Validate).
   const keepStalePreview = useRef(false);
   useEffect(() => {
     if (keepStalePreview.current) {
@@ -140,8 +136,9 @@ export default function AdminAssistant() {
       setPreview((p) => (p ? { ...p, stale: true } : p));
       return;
     }
-    setPreview(null); setSeriesAck(false); setNamesAck(false); setProvisionalAck(false); setResume(null);
+    setPreview(null);
   }, [activeId, active?.analysis]);
+  useEffect(() => { setSource(''); }, [activeId]);
 
   function patchActive(fn) {
     setChats((prev) => prev.map((c) => (c.id === activeId ? fn(c) : c)));
@@ -300,93 +297,51 @@ export default function AdminAssistant() {
     patchMsg((m) => ({ ...m, content: 'Mapping is taking unusually long — it may still finish. Resend the file if no summary appears.', error: true }));
   }
 
-  // Chunked runs: the Vercel proxy kills requests past ~30s, and prod
-  // rows cost ~0.5s each over the ocean link — so big files go in ~50-row
-  // chunks with a progress readout. Each chunk is its own transaction, so
-  // a commit can stop part-way: it then returns failedAt (first unsaved
-  // record index) and the admin resumes from there. The server dup check
-  // reads committed rows, so a retried chunk never double-imports.
-  const CHUNK = 50;
   const [progress, setProgress] = useState(null);
-  async function runChunked(records, dry, from = 0, batchId = null) {
-    const rows = [];
-    const evAgg = {};
-    const blocking = new Map();
-    const phase = dry ? 'Validating' : 'Committing';
-    const result = (extra) => {
-      const ok = rows.filter((r) => r.ok).length;
-      return {
-        dry_run: dry, rows, ...extra,
-        summary: {
-          total: records.length - from, ok, failed: rows.length - ok, enriched: 0, events: Object.values(evAgg),
-          series_blocking: [...blocking].map(([name, n]) => ({ name, rows: n })),
-        },
-      };
-    };
-    for (let i = from; i < records.length; i += CHUNK) {
-      setProgress({ done: i, total: records.length, phase });
-      // `ungrounded` travels so the server can enforce the same name gate.
-      const body = { records: records.slice(i, i + CHUNK), dry_run: dry };
-      if (!dry) {
-        body.batch_id = batchId;
-        if (seriesAck) body.series_ack = true;
-        if (namesAck) body.names_ack = true;
-        if (provisionalAck) body.provisional_ack = true;
-      }
-      if (eventId === '__new__') {
-        body.event = { name: evNew.name.trim(), date_start: evNew.date_start, date_end: evNew.date_start, venue: evNew.venue.trim() };
-      } else {
-        body.event_id = eventId;
-      }
-      let d;
-      try {
-        d = await call('/admin/import', { method: 'POST', body: JSON.stringify(body) });
-      } catch (e) {
-        if (dry) throw e;
-        return result({ failedAt: i, error: e.message });
-      }
-      for (const r of d.rows) rows.push({ ...r, line: i + r.line - 1 });
-      for (const e of d.summary.events || []) {
-        (evAgg[e.id] ||= { ...e, ok: 0, failed: 0 }).ok += e.ok;
-        evAgg[e.id].failed += e.failed;
-      }
-      for (const b of d.summary.series_blocking || []) blocking.set(b.name, (blocking.get(b.name) || 0) + b.rows);
-    }
-    setProgress({ done: records.length, total: records.length, phase });
-    return result({});
+  const target = () => (eventId === '__new__'
+    ? { event: { name: evNew.name.trim(), date_start: evNew.date_start, date_end: evNew.date_start, venue: evNew.venue.trim() } }
+    : { event_id: eventId });
+  function checkReady() {
+    const analysis = active?.analysis;
+    if (!analysis?.records?.length) return 'Nothing to import yet — ask me to read a link or file first.';
+    if (analysis.blocking) return 'This file could not be read reliably — see the red message above.';
+    if (eventId !== '__new__' && !eventId) return 'Pick a target event (rows without their own event need one).';
+    if (eventId === '__new__' && (!evNew.name.trim() || !evNew.date_start)) return 'New event needs a name and start date.';
+    return '';
   }
 
-  async function run(dry, from = 0) {
+  async function validate() {
     setErr('');
-    const analysis = active?.analysis;
-    if (!analysis?.records?.length) { setErr('Nothing to import yet — ask me to read a link or file first.'); return; }
-    if (analysis.blocking) { setErr('This file could not be read reliably — see the red message above.'); return; }
-    if (eventId !== '__new__' && !eventId) { setErr('Pick a target event (rows without their own event need one).'); return; }
-    if (eventId === '__new__' && (!evNew.name.trim() || !evNew.date_start)) { setErr('New event needs a name and start date.'); return; }
-    setBusy(dry ? 'validate' : 'commit');
+    const problem = checkReady();
+    if (problem) { setErr(problem); return; }
+    setBusy('validate');
     try {
-      const batchId = dry ? null : (resume?.batchId || crypto.randomUUID());
-      const d = await runChunked(analysis.records, dry, from, batchId);
-      if (dry) {
-        setPreview(d);
-      } else {
-        // Saved/failed counts carry over from earlier partial runs.
-        const saved = (resume?.saved || 0) + d.summary.ok;
-        const failed = (resume?.failed || 0) + d.summary.failed;
-        if (d.failedAt !== undefined) {
-          setResume({ from: d.failedAt, saved, failed, error: d.error, batchId });
-        } else {
-          const evNames = (d.summary.events || []).map((e) => e.name).join(', ');
-          patchActive((c) => ({
-            ...c, updatedAt: Date.now(),
-            msgs: [...c.msgs, { id: uid(), role: 'assistant', content: `✅ Imported **${saved}** rounds${evNames ? ` into ${evNames}` : ''}${failed ? ` (${failed} failed and were not saved)` : ''}. The review form is cleared; send a new link or file whenever ready. Made a mistake? Undo this import from **Admin → Import → Undoable imports**.` }],
-            analysis: null,
-          }));
-        }
-      }
+      setPreview(await runImportChunks(call, active.analysis.records, { dry: true, target: target(), onProgress: setProgress }));
     } catch (e) { setErr(e.message); }
     setBusy(null);
     setProgress(null);
+  }
+
+  // Nothing goes live from here: the rows are saved as a draft and wait on
+  // Admin → Results review for approval, class by class.
+  async function sendToReview() {
+    setErr('');
+    const src = source || guessSource(active?.analysis?.detected?.type);
+    const problem = checkReady() || (src ? '' : 'Pick where these results came from.');
+    if (problem) { setErr(problem); return; }
+    setBusy('send');
+    try {
+      const d = await call('/admin/result-drafts', {
+        method: 'POST',
+        body: JSON.stringify({ records: active.analysis.records, source: src, filename: active.analysis.detected?.filename || null, ...target() }),
+      });
+      patchActive((c) => ({
+        ...c, updatedAt: Date.now(),
+        msgs: [...c.msgs, { id: uid(), role: 'assistant', content: `📋 Sent **${d.rows}** rows to **Admin → Results review**. Nothing is public yet: approve each class there, then publish. Open it at \`/admin/results/review/${d.id}\`.` }],
+        analysis: null,
+      }));
+    } catch (e) { setErr(e.message); }
+    setBusy(null);
   }
 
   const analysis = active?.analysis || null;
@@ -395,12 +350,6 @@ export default function AdminAssistant() {
   const provisionalClasses = analysis?.provisional || [];
   // Parser could not read the file reliably: nothing from it may be saved.
   const fileBlocked = analysis?.blocking || null;
-  const lockReason = commitLockReason({
-    fileBlocked, preview, resume, seriesBlockingCount: seriesBlocking.length, seriesAck,
-    ungroundedCount: ungroundedRows.length, namesAck,
-    provisionalCount: provisionalClasses.length, provisionalAck,
-  });
-  const commitBlocked = !!lockReason;
   // Edits keep the (now stale) preview; deletes shift row positions, so the
   // preview is dropped entirely (effect above).
   function setRecords(fn, { edit = false } = {}) {
@@ -442,7 +391,7 @@ export default function AdminAssistant() {
       <div className="mb-4 flex items-center gap-3">
         <div>
           <h1 className={H1}>Import Assistant</h1>
-          <p className={SUB}>Chat, link or upload results — I map them, you approve. Nothing saves until you commit.</p>
+          <p className={SUB}>Chat, link or upload results — I map them, you send them to Results review. Nothing is public until it is approved there.</p>
         </div>
         <span className="flex-1" />
         <button onClick={() => setDrawer((o) => !o)}
@@ -545,10 +494,7 @@ export default function AdminAssistant() {
                             {provisionalClasses.slice(0, 6).map((c) => <li key={c.name} className="[overflow-wrap:anywhere]">{c.name} · {c.rows} row(s)</li>)}
                             {provisionalClasses.length > 6 && <li>…and {provisionalClasses.length - 6} more</li>}
                           </ul>
-                          <label className="mt-2 flex items-center gap-2 text-body cursor-pointer">
-                            <input type="checkbox" checked={provisionalAck} onChange={(e) => setProvisionalAck(e.target.checked)} className="h-4 w-4 accent-gold" />
-                            Import provisional results anyway
-                          </label>
+                          <p className="mt-1 text-faint">You confirm these on Results review before publishing.</p>
                         </div>
                       )}
                       {ungroundedRows.length > 0 && (
@@ -563,10 +509,7 @@ export default function AdminAssistant() {
                           </ul>
                           <div className="mt-2 flex flex-wrap items-center gap-3">
                             <button className={BTN_DANGER} disabled={!!busy} onClick={removeUngrounded}>Remove these rows</button>
-                            <label className="flex items-center gap-2 text-body cursor-pointer">
-                              <input type="checkbox" checked={namesAck} onChange={(e) => setNamesAck(e.target.checked)} className="h-4 w-4 accent-gold" />
-                              I checked these names
-                            </label>
+                            <span className="text-faint">or check them on Results review</span>
                           </div>
                         </div>
                       )}
@@ -576,22 +519,14 @@ export default function AdminAssistant() {
                             options={[{ value: '', label: '— select —' }, { value: '__new__', label: '＋ New event…' },
                               ...events.map((e) => ({ value: e.id, label: `${e.name} · ${nzDay(e.date_start)}` }))]}
                             onSelect={(o) => setEventId(o.value)} /></label>
-                        <button className={BTN_PRIMARY} disabled={!!busy || !!fileBlocked} onClick={() => run(true)}>{busy === 'validate' ? `Validating… ${progress ? `${progress.done}/${progress.total}` : ''}` : 'Validate & preview →'}</button>
-                        <button className={BTN_DANGER} disabled={!!busy || commitBlocked} onClick={() => run(false)}>{busy === 'commit' ? `Committing… ${progress ? `${progress.done}/${progress.total}` : ''}` : 'Commit'}</button>
+                        <label className="text-xs text-muted flex flex-col gap-1 min-w-[150px]">Results source
+                          <Dropdown ariaLabel="Results source" value={source || guessSource(analysis.detected?.type)} placeholder="— select —"
+                            options={[{ value: '', label: '— select —' }, ...SOURCE_OPTIONS]}
+                            onSelect={(o) => setSource(o.value)} /></label>
+                        <button className={`${BTN} disabled:opacity-50`} disabled={!!busy || !!fileBlocked} onClick={validate}>{busy === 'validate' ? `Validating… ${progress ? `${progress.done}/${progress.total}` : ''}` : 'Validate & preview'}</button>
+                        <button className={BTN_PRIMARY} disabled={!!busy || !!fileBlocked} onClick={sendToReview}>{busy === 'send' ? 'Sending…' : 'Send to review →'}</button>
                       </div>
-                      {lockReason && !busy && (
-                        <p className="mt-1 text-right text-[12px] text-faint" aria-live="polite">Commit locked: {lockReason}</p>
-                      )}
-                      {resume && (
-                        <div role="alert" className="mt-2 rounded-md border border-blood/50 bg-ink p-2.5 text-[13px] text-body">
-                          <p><b className="text-blood">Commit stopped at row {resume.from + 1}.</b> {resume.error}</p>
-                          <p className="mt-1 text-muted">{resume.from === 0
-                            ? 'Nothing was saved.'
-                            : `${resume.saved} row(s) saved from rows 1–${resume.from}${resume.failed ? ` (${resume.failed} of those failed and were not saved)` : ''}. Nothing from row ${resume.from + 1} onward was saved. Resume to finish, or undo the saved part from Admin → Import → Undoable imports.`}</p>
-                          <button className={`${BTN_DANGER} mt-2`} disabled={!!busy} onClick={() => run(false, resume.from)}>
-                            {busy === 'commit' ? `Resuming… ${progress ? `${progress.done}/${progress.total}` : ''}` : `Resume commit from row ${resume.from + 1}`}</button>
-                        </div>
-                      )}
+                      <p className="mt-1 text-right text-[12px] text-faint">Nothing goes public until each class is approved and published on Results review.</p>
                       {!!progress && progress.total > 0 && (
                         <div className="mt-2 h-1.5 rounded bg-[#2A2A2A]"><div className="h-1.5 rounded bg-gold transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${Math.round((100 * progress.done) / progress.total)}%` }} /></div>
                       )}
@@ -607,12 +542,12 @@ export default function AdminAssistant() {
                   )}
                   {preview && (
                     <div className="mt-2 border-t border-gold/30 pt-2">
-                      <div className="mb-1 text-[14px] font-bold">{preview.dry_run ? 'Preview (nothing saved)' : 'Import result'}
+                      <div className="mb-1 text-[14px] font-bold">Preview (nothing saved)
                         <span className="ml-2 text-[12px] text-muted font-semibold">{preview.summary.ok} ok · {preview.summary.failed} failed</span></div>
                       {preview.stale && (
                         <p role="status" className="mb-1.5 rounded-md border border-gold/50 bg-ink px-2.5 py-1.5 text-[13px] text-gold">
-                          You changed rows since this preview — the checks below are from the last Validate. Validate again before Commit.{' '}
-                          <button type="button" className="font-bold underline underline-offset-2 bg-transparent border-0 p-0 text-gold cursor-pointer disabled:opacity-50" disabled={!!busy} onClick={() => run(true)}>Validate now</button>
+                          You changed rows since this preview — the checks below are from the last Validate.{' '}
+                          <button type="button" className="font-bold underline underline-offset-2 bg-transparent border-0 p-0 text-gold cursor-pointer disabled:opacity-50" disabled={!!busy} onClick={validate}>Validate now</button>
                         </p>
                       )}
                       {seriesBlocking.length > 0 && (
@@ -622,19 +557,14 @@ export default function AdminAssistant() {
                             {seriesBlocking.slice(0, 6).map((b) => <li key={b.name} className="[overflow-wrap:anywhere]">{b.name} · {b.rows} row(s)</li>)}
                             {seriesBlocking.length > 6 && <li>…and {seriesBlocking.length - 6} more</li>}
                           </ul>
-                          <p className="mt-1 text-faint">Pick a series for them in the table below and validate again, or confirm here.</p>
-                          <label className="mt-2 flex items-center gap-2 text-body cursor-pointer">
-                            <input type="checkbox" checked={seriesAck} onChange={(e) => setSeriesAck(e.target.checked)} className="h-4 w-4 accent-gold" />
-                            These classes are not series classes
-                          </label>
+                          <p className="mt-1 text-faint">Pick a series for them in the table below, or confirm on Results review that they are not series classes.</p>
                         </div>
                       )}
                     </div>
                   )}
                   {analysis?.records?.length > 0 && (
                     <ReviewTable key={activeId} records={analysis.records} preview={preview} seriesKeys={seriesKeys}
-                      disabled={!!busy} onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onDelete={deleteRecord}
-                      seriesAck={seriesAck} namesAck={namesAck} />
+                      disabled={!!busy} onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onDelete={deleteRecord} />
                   )}
                 </div>
               )}
@@ -668,7 +598,7 @@ export default function AdminAssistant() {
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold text-[16px] font-bold text-black cursor-pointer disabled:opacity-40">↑</button>
                 </div>
               </div>
-              <p className="mt-1.5 text-center text-[12px] text-faint">Assistant maps results only — Validate & preview, then Commit, before anything is saved.</p>
+              <p className="mt-1.5 text-center text-[12px] text-faint">Assistant maps results only. Send them to review, then approve and publish there.</p>
             </div>
           </div>
         </section>

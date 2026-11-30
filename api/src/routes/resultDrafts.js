@@ -1,0 +1,153 @@
+// Results review before publishing (migration 127). Imports land here as
+// drafts; admins edit and approve them class by class, then the browser
+// publishes approved classes through POST /admin/import (same matching,
+// series checks and undo as any import) and reports them back as published.
+const pool = require('../db');
+const { asyncH } = require('../lib/async');
+const { audit } = require('../lib/audit');
+const { needRole } = require('../lib/auth');
+const {
+  DraftError, UUID_RE, csvToRecords, cleanRecords, cleanTarget, cleanSource,
+  nextApprovals, cleanApproved, markPublished,
+} = require('../lib/resultDrafts');
+
+const LIST_STATUSES = ['open', 'published', 'discarded'];
+const LIST_LIMIT = 100;
+
+// List columns: counts only, never the rows themselves.
+const LIST_SQL = `
+  SELECT d.id, d.event_id, COALESCE(e.name, d.event->>'name') AS event_name,
+         COALESCE(e.date_start::TEXT, d.event->>'date_start') AS event_date,
+         d.source, d.filename, d.status, d.created_by_name, d.updated_by_name, d.created_at, d.updated_at,
+         jsonb_array_length(d.records) AS rows,
+         (SELECT COUNT(DISTINCT COALESCE(NULLIF(x->>'class_raw', ''), x->>'class_name', '') || '|' || COALESCE(x->>'class_date', ''))
+            FROM jsonb_array_elements(d.records) x)::INT AS classes,
+         jsonb_array_length(d.approved) AS approved, jsonb_array_length(d.published) AS published
+    FROM result_drafts d LEFT JOIN events e ON e.id = d.event_id`;
+
+function sendDraftError(res, e) {
+  if (e instanceof DraftError) return res.status(400).json({ error: e.message });
+  throw e;
+}
+
+module.exports = function mountResultDraftRoutes(app) {
+  app.get('/admin/result-drafts', needRole('ADMIN'), asyncH(async (req, res) => {
+    const status = LIST_STATUSES.includes(req.query.status) ? req.query.status : 'open';
+    const { rows } = await pool.query(
+      `${LIST_SQL} WHERE d.status = $1 ORDER BY d.created_at DESC LIMIT $2`, [status, LIST_LIMIT]);
+    res.json({ data: rows });
+  }));
+
+  app.post('/admin/result-drafts', needRole('ADMIN'), asyncH(async (req, res) => {
+    const b = req.body || {};
+    let records, target;
+    try {
+      records = cleanRecords(typeof b.csv === 'string' ? csvToRecords(b.csv) : b.records);
+      target = cleanTarget(b, records);
+    } catch (e) { return sendDraftError(res, e); }
+    if (target.event_id) {
+      const ev = await pool.query('SELECT 1 FROM events WHERE id = $1', [target.event_id]);
+      if (!ev.rows.length) return res.status(400).json({ error: 'That event no longer exists' });
+    }
+    const filename = b.filename ? String(b.filename).slice(0, 200) : null;
+    const { rows } = await pool.query(
+      `INSERT INTO result_drafts (event_id, event, source, filename, records, created_by, created_by_name, updated_by_name)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7) RETURNING id`,
+      [target.event_id, target.event ? JSON.stringify(target.event) : null, cleanSource(b.source), filename,
+        JSON.stringify(records), req.authUser?.id || null, req.authUser?.name || null]);
+    audit(req, 'result_draft.create', 'result_draft', rows[0].id, { rows: records.length, source: cleanSource(b.source) });
+    res.status(201).json({ data: { id: rows[0].id, rows: records.length } });
+  }));
+
+  app.get('/admin/result-drafts/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Draft not found' });
+    const { rows } = await pool.query(
+      `SELECT d.*, e.name AS event_name, e.date_start::TEXT AS event_date, e.slug AS event_slug
+         FROM result_drafts d LEFT JOIN events e ON e.id = d.event_id WHERE d.id = $1`, [req.params.id]);
+    if (!rows.length) return res.status(404).json({ error: 'Draft not found' });
+    res.json({ data: rows[0] });
+  }));
+
+  // Save edits and/or approvals. `version` must match the stored one, so two
+  // reviewers never overwrite each other's work silently.
+  app.put('/admin/result-drafts/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Draft not found' });
+    const b = req.body || {};
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const cur = (await client.query('SELECT * FROM result_drafts WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      if (!cur) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Draft not found' }); }
+      if (cur.status !== 'open') { await client.query('ROLLBACK'); return res.status(409).json({ error: `This draft is already ${cur.status}` }); }
+      if (Number(b.version) !== cur.version) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Someone else changed this draft. Reload to see their changes.' });
+      }
+      let records = cur.records, approved;
+      try {
+        if (b.records !== undefined) {
+          records = cleanRecords(b.records);
+          approved = nextApprovals(cur.records, records, b.approved ?? cur.approved, cur.published);
+        } else {
+          approved = cleanApproved(records, b.approved ?? cur.approved, cur.published);
+        }
+      } catch (e) { await client.query('ROLLBACK'); return sendDraftError(res, e); }
+      const { rows } = await client.query(
+        `UPDATE result_drafts SET records = $2, approved = $3, version = version + 1,
+                updated_by_name = $4, updated_at = NOW()
+          WHERE id = $1 RETURNING version, approved`,
+        [cur.id, JSON.stringify(records), JSON.stringify(approved), req.authUser?.name || null]);
+      await client.query('COMMIT');
+      const newly = approved.filter((k) => !cur.approved.includes(k));
+      if (newly.length) audit(req, 'result_draft.approve', 'result_draft', cur.id, { classes: newly });
+      if (b.records !== undefined) audit(req, 'result_draft.edit', 'result_draft', cur.id, { rows: records.length });
+      res.json({ data: rows[0] });
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  }));
+
+  // Called by the browser after POST /admin/import committed these classes.
+  app.post('/admin/result-drafts/:id/published', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Draft not found' });
+    const b = req.body || {};
+    if (b.batch_id != null && !UUID_RE.test(String(b.batch_id))) return res.status(400).json({ error: 'batch_id must be a UUID' });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const cur = (await client.query('SELECT * FROM result_drafts WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      if (!cur || cur.status !== 'open') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'This draft is not open' }); }
+      let next;
+      try { next = markPublished(cur.records, cur.approved, cur.published, b.keys); }
+      catch (e) { await client.query('ROLLBACK'); return sendDraftError(res, e); }
+      const { rows } = await client.query(
+        `UPDATE result_drafts SET approved = $2, published = $3, status = $4, batch_id = COALESCE($5, batch_id),
+                version = version + 1, updated_by_name = $6, updated_at = NOW()
+          WHERE id = $1 RETURNING version, approved, published, status`,
+        [cur.id, JSON.stringify(next.approved), JSON.stringify(next.published), next.status, b.batch_id || null, req.authUser?.name || null]);
+      await client.query('COMMIT');
+      audit(req, 'result_draft.publish', 'result_draft', cur.id, { classes: next.published.length - cur.published.length, batch: b.batch_id || null });
+      res.json({ data: rows[0] });
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  }));
+
+  // Throw a draft away. Classes already published stay live (undo those
+  // under Admin > Import > Undoable imports).
+  app.post('/admin/result-drafts/:id/discard', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Draft not found' });
+    const { rows } = await pool.query(
+      `UPDATE result_drafts SET status = 'discarded', version = version + 1, updated_by_name = $2, updated_at = NOW()
+        WHERE id = $1 AND status = 'open' RETURNING id`, [req.params.id, req.authUser?.name || null]);
+    if (!rows.length) return res.status(409).json({ error: 'This draft is not open' });
+    audit(req, 'result_draft.discard', 'result_draft', req.params.id, {});
+    res.json({ data: { id: rows[0].id } });
+  }));
+};

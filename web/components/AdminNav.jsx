@@ -15,6 +15,7 @@ const MANAGE_GROUPS = [
   { title: 'Import', items: [
     ['/admin/import', '⇪', 'CSV Import'],
     ['/admin/assistant', '✨', 'Import Assistant'],
+    ['/admin/results/review', '☑', 'Results Review', 'drafts'],
     ['/admin/results/add', '＋', 'Add Result'],
   ]},
   { title: 'Records', items: [
@@ -95,7 +96,7 @@ export default function AdminNav({ user }) {
         const res = await fetch(`${API}/admin/overview`, { credentials: 'include' });
         if (!res.ok) return;
         const c = (await res.json()).data.counts;
-        setCounts({ review: c.pendingReview, claims: c.pendingClaims });
+        setCounts({ review: c.pendingReview, claims: c.pendingClaims, drafts: c.pendingDrafts });
         const corr = await fetch(`${API}/admin/corrections?status=open`, { credentials: 'include' });
         if (corr.ok) {
           const cj = await corr.json();

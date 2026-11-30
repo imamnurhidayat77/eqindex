@@ -28,11 +28,14 @@ function resultText(r) {
   return parts.length ? parts.join(' · ') : '–';
 }
 
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false }) {
+// groupActions (optional): (group) => node, shown at the end of each class
+// header (Results review puts its Approve toggle there).
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null }) {
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
   // null = automatic: filter on whenever something needs a look.
-  const [onlyIssues, setOnlyIssues] = useState(null);
+  // Results review passes false: a reviewer reads every class.
+  const [onlyIssues, setOnlyIssues] = useState(defaultOnlyIssues);
   const filtered = (onlyIssues ?? issueRows > 0) && issueRows > 0;
   const failures = useMemo(() => failureSummary(preview?.dry_run ? preview : null), [preview]);
   const failedTotal = groups.reduce((n, g) => n + g.failedCount, 0);
@@ -120,6 +123,8 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-transparent border-0 cursor-pointer text-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
                         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
                       </button>
+                      {/* Next to the chevron on phones (the table scrolls sideways), at the end from sm up. */}
+                      {groupActions && <span className="sm:order-last sm:ml-auto">{groupActions(g)}</span>}
                       <div className={CLASS_NAME_BOX}>
                         <EditCell value={g.name} label={`Class name, ${g.raw || g.name || 'class'}`} keepIfEmpty disabled={disabled} className="font-bold text-white"
                           onSave={(v) => onRenameClass(g.rows.map((row) => row.index), v)} />
