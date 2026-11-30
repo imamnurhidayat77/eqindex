@@ -20,6 +20,9 @@ import { useDocumentTitle } from '../../lib/use-document-title';
 const TABS = [['photos', 'Photos'], ['reels', 'Reels'], ['credits', 'Credits']];
 const PAGE_SIZE = 12;
 const REEL_STATUS = { awaiting_payment: 'Waiting for payment', pending: 'Queued for production', in_production: 'Being filmed and edited', ready: 'Ready', delivered: 'Delivered', cancelled: 'Cancelled' };
+// A baked sponsor design is shown whole: cropping it to the 4:3 card would
+// cut the sponsor frame off portrait photos.
+const DESIGNED_THUMB = { objectFit: 'contain' };
 const dl = (x) => x?.purchase_id
   ? `${API}/api/media/${x.media_id}/download?purchase=${x.purchase_id}`
   : `${API}/api/media/${x?.media_id || x}/download`;
@@ -137,7 +140,8 @@ export default function MediaHub() {
                       <article key={`${x.purchase_id}-${x.media_id}`} className="my-card">
                         <span className="my-image">
                           {x.designed_url || x.thumb_url || x.preview_url
-                            ? <SmartImage src={x.designed_url || x.thumb_url || x.preview_url} alt={[x.horse, x.rider].filter(Boolean).join(' and ') || x.event_name || 'Purchased photo'} fill sizes="(max-width: 768px) 50vw, 25vw" />
+                            ? <SmartImage src={x.designed_url || x.thumb_url || x.preview_url} alt={[x.horse, x.rider].filter(Boolean).join(' and ') || x.event_name || 'Purchased photo'} fill sizes="(max-width: 768px) 50vw, 25vw"
+                                style={x.designed_url ? DESIGNED_THUMB : undefined} />
                             : <span className="cover-fallback">Boss Media</span>}
                         </span>
                         <div className="my-status"><i className="live" aria-hidden="true" /><span>{x.license_tier || 'Photo'}</span></div>

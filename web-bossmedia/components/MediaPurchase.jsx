@@ -14,7 +14,7 @@ import SponsorPhoto, { isVariant, isTheme, clearDesign, loadDesign, saveDesign, 
 import FollowButton from './FollowButton';
 import { safeError } from '../lib/errors';
 import { isValidEmail, normalizeEmail } from '../lib/validation.mjs';
-import { MAX_SPONSOR_LOGOS, designTagsSig, isWinningResult, normalizeTagDraft } from '../lib/sponsor-logos.mjs';
+import { HIDE_NAMES, MAX_SPONSOR_LOGOS, designTagsSig, isWinningResult, normalizeTagDraft, shownSubject } from '../lib/sponsor-logos.mjs';
 import { Icon } from './figma';
 import { useToast } from './Toaster';
 import ReelPlayer from './ReelPlayer';
@@ -26,6 +26,9 @@ import pm from './PurchaseMobile.module.css';
 // height plus max-width broke aspect-ratio on phones and cropped
 // landscape photos into a portrait box.
 const HERO_FRAME = { width: 'min(100%, calc(min(68vh, 720px) * var(--ar, 1.5)))' };
+// Owned design = the baked file itself, whole (portrait stays portrait),
+// capped so a tall photo never pushes the download button off screen.
+const OWNED_DESIGN = { display: 'block', width: '100%', height: 'auto', maxHeight: '62vh', objectFit: 'contain', background: '#0d0d0d' };
 
 // Honest per-tier subline when the DB has no custom description. Never
 // promises "full resolution" for small/medium renditions.
@@ -70,7 +73,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   // original class. These feed the template preview + baked file only —
   // the canonical media row (title, cart, gallery) is untouched.
   // Picking happens inside the modal; here only the SAVED draft lives.
-  const [tagDraft, setTagDraft] = useState({ class: '', result: '' });
+  const [tagDraft, setTagDraft] = useState({ class: '', result: '', names: true });
   useEffect(() => {
     setTagDraft(normalizeTagDraft(loadDesign(media.id)?.tags));
   }, [media.id]);
@@ -110,8 +113,10 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   // (without a design it renders nowhere).
   const tagClass = tagDraft.class.trim().slice(0, 100);
   const tagResult = tagDraft.result.trim().slice(0, 40);
-  const designTags = !isReel && logoIds.length && (tagClass || tagResult)
+  const hideNames = tagDraft.names === false;
+  const designTags = !isReel && logoIds.length && (tagClass || tagResult || hideNames)
     ? { ...(tagClass ? { class_name: tagClass } : {}),
+        ...(hideNames ? { subject: HIDE_NAMES } : {}),
         ...(tagResult ? { result: tagResult } : {}) }
     : null;
   const [discounts, setDiscounts] = useState([]); // sponsor budgets for Option 2
@@ -136,7 +141,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const removeDesign = () => {
     setLogoIds([]);
     setApplied(null);
-    setTagDraft({ class: '', result: '' });
+    setTagDraft({ class: '', result: '', names: true });
     setAdded(false);
     clearDesign(media.id);
   };
@@ -224,7 +229,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const horse = media.horse || (media.rider || media.other_people ? '' : 'Unknown horse');
   const subject = [horse, rider].filter(Boolean).join(' × ');
   // Design-effective tags (canonical identity above stays untouched).
-  const effSubject = designTags?.subject || subject;
+  const effSubject = shownSubject(designTags?.subject, subject);
   const effClass = tagClass || media.class_name || '';
   const effResult = tagResult;
 
@@ -518,7 +523,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                 frameStyle={HERO_FRAME}
                 sponsors={appliedLive.logoIds.map((id) => {
                   const l = logos.find((x) => String(x.id) === String(id));
-                  return { id, label: l?.label, src: `${API}/api/sponsor-logos/${id}/file` };
+                  return { id, label: l?.label, rider: !!l?.mine, src: `${API}/api/sponsor-logos/${id}/file` };
                 })}
                 positions={Object.fromEntries(appliedLive.logoIds.map((id, i) => [id, posOf(id, i)]))}
                 event={eventName} className={effClass} subject={effSubject} result={momentText(effResult, media.moment)} />
@@ -528,7 +533,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
               <SponsorPhoto photo={media.preview_url || media.thumb_url} alt={subject}
                 variant={heroOwned.variant} ratio={null} theme={heroOwned.logo_theme || 'light'}
                 frameStyle={HERO_FRAME}
-                sponsors={(heroOwned.logos || []).map((l) => ({ id: l.id, label: l.label, src: `${API}/api/sponsor-logos/${l.id}/file` }))}
+                sponsors={(heroOwned.logos || []).map((l) => ({ id: l.id, label: l.label, rider: !!(l.rider || l.mine), src: `${API}/api/sponsor-logos/${l.id}/file` }))}
                 positions={Object.fromEntries((heroOwned.logos || []).map((l) => [l.id, l.position || 'bottom-left']))}
                 event={eventName} className={heroOwned.design_class || effClass} subject={effSubject}
                 result={momentText(heroOwned.design_result, media.moment)} />
@@ -594,12 +599,15 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                 ))}
                 {designVersions.map((v) => (
                   <div key={v.purchase_id} style={{ marginTop: plainVersions.length ? 16 : 0 }}>
-                    {isVariant(v.logo_variant) ? (
+                    {v.designed_url ? (
+                      // The exact baked file the download serves (WYSIWYG).
+                      <SmartImage src={v.designed_url} alt={`${subject}, your sponsor design`} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 420px" style={OWNED_DESIGN} />
+                    ) : isVariant(v.logo_variant) ? (
                       <SponsorPhoto photo={media.preview_url || media.thumb_url} alt={subject}
-                        variant={v.logo_variant} ratio="16 / 10" theme={v.logo_theme || 'light'}
-                        sponsors={(v.logos || []).map((l) => ({ id: l.id, label: l.label, src: `${API}/api/sponsor-logos/${l.id}/file` }))}
+                        variant={v.logo_variant} ratio={null} theme={v.logo_theme || 'light'}
+                        sponsors={(v.logos || []).map((l) => ({ id: l.id, label: l.label, rider: !!(l.rider || l.mine), src: `${API}/api/sponsor-logos/${l.id}/file` }))}
                         positions={Object.fromEntries((v.logos || []).map((l) => [l.id, l.position || 'bottom-left']))}
-                        event={eventName} className={v.design_class || effClass} subject={effSubject}
+                        event={eventName} className={v.design_class || effClass} subject={shownSubject(v.design_subject, subject)}
                         result={momentText(v.design_result, media.moment)} />
                     ) : (
                       <div className="license-option selected">
@@ -711,7 +719,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                 )}
                 {quickLogos.length > 0 && (
                   <QuickStyles photo={media.preview_url || media.thumb_url}
-                    sponsors={quickLogos.map((l) => ({ id: l.id, label: l.label, src: `${API}/api/sponsor-logos/${l.id}/file` }))}
+                    sponsors={quickLogos.map((l) => ({ id: l.id, label: l.label, rider: !!(l.rider || l.mine), src: `${API}/api/sponsor-logos/${l.id}/file` }))}
                     discountCents={quickDiscount} current={appliedLive} theme={logoTheme} owned={quickOwned}
                     meta={{ event: eventName, className: effClass, subject: effSubject, result: momentText(effResult, media.moment) }}
                     onPick={applyQuick} onCustomize={() => setLogoOpen(true)} />
@@ -771,7 +779,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                 if (d?.tags) setTagDraft(normalizeTagDraft(d.tags));
                 setAdded(false);
               }}
-              meta={{ event: eventName, className: effClass, subject: effSubject, moment: isWinMoment ? 'win' : (media.moment || null), result: effResult }} />
+              meta={{ event: eventName, className: effClass, subject: shownSubject(designTags?.subject === HIDE_NAMES ? '' : designTags?.subject, subject), moment: isWinMoment ? 'win' : (media.moment || null), result: effResult }} />
             {draftOwnedVersion && (
               <p role="status" style={{ marginTop: 8, fontSize: 12, color: '#e08a8a' }}>
                 Already yours — <Link href="/media" style={{ color: '#fff', borderBottom: '1px solid #555' }}>download it from My photos</Link>.

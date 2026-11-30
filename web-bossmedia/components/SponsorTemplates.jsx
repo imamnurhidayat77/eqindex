@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SmartImage from './SmartImage';
 import s from './SponsorTemplates.module.css';
 import { MAX_SPONSOR_LOGOS } from '../lib/sponsor-logos.mjs';
@@ -130,7 +130,7 @@ export function momentText(result, moment) {
 // — Layout kit for the current templates. All values in s = 1% of the
 // photo's short edge. Mirrored by the KIT section of logoBake.js; the
 // drift test compares kitRow() tables. —
-export const KIT = { gapX: 2, gapY: 1.4, label: 1.4, labelGap: 0.9, cardPadV: 1.4, cardPadH: 2.2, infoGap: 0.8 };
+export const KIT = { gapX: 2, gapY: 1.4, label: 1.4, labelGap: 0.9, cardPadV: 1.4, cardPadH: 2.2, infoGap: 0.8, groupGap: 1.6 };
 export const INFO_SIZES = {
   base: { event: 1.7, moment: 4.2, cls: 2.4 },
   hero: { event: 1.9, moment: 5, cls: 2.6 },
@@ -146,25 +146,43 @@ export function kitRow(count) {
 const r1 = (n) => Math.round(n * 10) / 10;
 // Worst-case row count (every logo at max width). Used where a container
 // height must be known up front; real rows can only be fewer.
-export function kitRows(count, mw) {
-  const { w } = kitRow(count);
+export function kitRows(count, mw, total = count) {
+  const { w } = kitRow(total);
   const perRow = Math.max(1, Math.floor((mw + KIT.gapX) / (w + KIT.gapX)));
   return Math.ceil(count / perRow);
 }
 // Balanced rows: same row count as the worst case, logos spread evenly
 // (8 logos in 2 rows = 4 + 4, never 7 + 1).
-export function kitLines(list, mw) {
-  const rows = kitRows(list.length, mw);
+export function kitLines(list, mw, total = list.length) {
+  const rows = kitRows(list.length, mw, total);
   const per = Math.ceil(list.length / rows);
   const out = [];
   for (let i = 0; i < list.length; i += per) out.push(list.slice(i, i + per));
   return out;
 }
-export function kitSponsorH(count, mw) {
-  if (!count) return 0;
-  const { h } = kitRow(count);
-  const rows = kitRows(count, mw);
-  return KIT.label + KIT.labelGap + rows * h + (rows - 1) * KIT.gapY;
+// Event sponsors and rider sponsors sit in separate groups, each under
+// its own label. One kind only = one group, as before. A sponsor count
+// may be a number (one group) or the group sizes ([event, rider]).
+// Logo size follows the total so both groups match.
+export const SPONSOR_GROUPS = { all: 'Supported by', event: 'Event sponsors', rider: 'Rider sponsors' };
+export function kitGroups(list, isRider) {
+  const ev = list.filter((x, i) => !isRider(x, i));
+  const rd = list.filter((x, i) => isRider(x, i));
+  if (!rd.length) return [{ label: SPONSOR_GROUPS.all, list: ev }];
+  if (!ev.length) return [{ label: SPONSOR_GROUPS.rider, list: rd }];
+  return [{ label: SPONSOR_GROUPS.event, list: ev }, { label: SPONSOR_GROUPS.rider, list: rd }];
+}
+const groupSizes = (n) => (Array.isArray(n) ? n : [n]).filter((c) => c > 0);
+export const kitTotal = (n) => groupSizes(n).reduce((a, b) => a + b, 0);
+export function kitSponsorH(n, mw) {
+  const g = groupSizes(n);
+  if (!g.length) return 0;
+  const total = kitTotal(n);
+  const { h } = kitRow(total);
+  return g.reduce((a, c) => {
+    const rows = kitRows(c, mw, total);
+    return a + KIT.label + KIT.labelGap + rows * h + (rows - 1) * KIT.gapY;
+  }, 0) + (g.length - 1) * KIT.groupGap;
 }
 export function kitInfoH(info, size = 'base') {
   const z = INFO_SIZES[size];
@@ -196,8 +214,8 @@ export function kitLayout(variant, ar, count, info, theme = 'light') {
     return { mw, card, bandH: r1(6 + Math.max(kitInfoH(info), kitSponsorH(count, mw) + cardH, 8)) };
   }
   if (variant === 'side-column') {
-    const { w } = kitRow(count);
-    const mw = count > 4 ? w * 2 + KIT.gapX : w;
+    const { w } = kitRow(kitTotal(count));
+    const mw = kitTotal(count) > 4 ? w * 2 + KIT.gapX : w;
     return { mw, tagMax: r1(Ws - 10.5 - mw - 2 * KIT.cardPadH) };
   }
   if (variant === 'ribbon-tag') return { mw: r1(0.5 * Ws - 2 * KIT.cardPadH), ribMax: r1(0.62 * Ws) };
@@ -265,7 +283,9 @@ export const T_COLORS = {
 };
 export const ANGLE_T = 0.3249; // tan(18deg): the Angle slash lean
 // Logo rows without the "Supported by" label.
-export function kitLogosH(count, mw) {
+export function kitLogosH(n, mw) {
+  if (groupSizes(n).length > 1) return kitSponsorH(n, mw);
+  const count = kitTotal(n);
   if (!count) return 0;
   const rows = kitRows(count, mw);
   return rows * kitRow(count).h + (rows - 1) * KIT.gapY;
@@ -305,9 +325,16 @@ export function rosetteSvg(place, serif) {
     + `<circle cx="60" cy="60" r="38" fill="#ffffff" stroke="${pleat}" stroke-width="2"/>`
     + center;
 }
+// Horse × rider joins the class line on every template ("Bruno × Muzi
+// James · 1.20m Grand Prix"). The result card gives each its own cell.
+export function infoOf(event, moment, cls, who) {
+  const c = String(cls || ''), w = String(who || '');
+  return { event: event || '', moment: moment || '', cls: [w, c].filter(Boolean).join(' · '), who: w, clsOnly: c };
+}
 // Result card cells: one row, or on portrait the event alone on top.
 export function resultCells(info, ar) {
-  const all = [['Event', info.event, 1.3, false], ['Class', info.cls, 1, false], ['Result', info.moment, 1.2, true]]
+  const all = [['Event', info.event, 1.3, false], ['Horse & rider', info.who, 1.3, false],
+    ['Class', info.clsOnly ?? info.cls, 1, false], ['Result', info.moment, 1.2, true]]
     .filter((c) => c[1]).map(([key, text, wt, gold]) => ({ key, text, wt, gold }));
   if (!all.length) return [];
   if (ar < 1 && info.event && all.length > 1) return [all.slice(0, 1), all.slice(1)];
@@ -329,7 +356,7 @@ export function kitLayoutT(variant, ar, count, info, theme = 'light') {
     return { eventMax: r1(avail), textMax: r1(0.55 * avail), mw: r1(0.45 * avail - cardW) };
   }
   if (variant === 'result-card') {
-    const lab = 13;
+    const lab = 16; // fits "SUPPORTED BY" whole (13 clipped it to "SUPPORTED …")
     const mw = r1(Ws - 6 - lab - 2);
     const rows = resultCells(info, ar).length;
     const cellH = r1(3.6 + TYPE.rcKey.z * TYPE.rcKey.lh + 0.8 + TYPE.rcValue.z * TYPE.rcValue.lh);
@@ -522,31 +549,80 @@ function Info({ info, size = 'base', tone = 'dark' }) {
 
 const JUSTIFY = { start: 'flex-start', center: 'center', end: 'flex-end' };
 // "Supported by" + logos in balanced rows that fit mw (s units).
+// Event and rider sponsors in separate labelled groups (kitGroups);
+// logos flagged rider: true are the buyer's own sponsors.
 function Sponsors({ logos, mw, align = 'center', card = false, label = true, className = '' }) {
   const { h, w } = kitRow(logos.length);
+  const groups = kitGroups(logos, (l) => !!l.rider);
+  const split = groups.length > 1;
+  const rows = (list) => (
+    <span className={`${s["st-row"]}`}>
+      {kitLines(list, mw, logos.length).map((line, li) => (
+        <span key={li} className={`${s["st-line"]}`}>
+          {line.map((logo, i) => <LogoImg key={logo.id || i} logo={logo} />)}
+        </span>
+      ))}
+    </span>
+  );
   return (
-    <span className={`${s["st-sp"]}${card ? ` ${s["st-card"]}` : ''}${className ? ` ${className}` : ''}`}
+    <span className={`${s["st-sp"]}${split ? ` ${s["st-sp-split"]}` : ''}${card ? ` ${s["st-card"]}` : ''}${className ? ` ${className}` : ''}`}
       style={{ '--mw': mw, '--lh': h, '--lw': w, '--jc': JUSTIFY[align] }}>
-      {label && <small>Supported by</small>}
-      <span className={`${s["st-row"]}`}>
-        {kitLines(logos, mw).map((line, li) => (
-          <span key={li} className={`${s["st-line"]}`}>
-            {line.map((logo, i) => <LogoImg key={logo.id || i} logo={logo} />)}
-          </span>
-        ))}
-      </span>
+      {split ? groups.map((g) => (
+        <span key={g.label} className={`${s["st-grp"]}`}>
+          <small>{g.label}</small>
+          {rows(g.list)}
+        </span>
+      )) : (
+        <>
+          {label && <small>{groups[0].label}</small>}
+          {rows(groups[0].list)}
+        </>
+      )}
     </span>
   );
 }
 
 const FAM = { sans: 'inherit', cond: condFont.style.fontFamily, serif: serifFont.style.fontFamily };
-// One line of T-series text: single line, ellipsis past max (s units).
+const r1x = (n) => Math.round(n * 10000) / 10000;
+// Text longer than its max shrinks to fit, down to FIT_MIN of its size,
+// then ellipsis. The line box keeps the full size so layouts never move.
+// Same rule in api/src/lib/logoBake.js tLine (FIT_MIN must match).
+const FIT_MIN = 0.55;
+// Fitted text lands 0.5% inside its box: pixel snapping can add a hair of width.
+const FIT_SAFE = 0.995;
+// Width scales with font size (letter-spacing and pad are in em), so the
+// fit ratio is the same at every frame size: measure once per text.
+function useFit(ref, max, text, t) {
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || max == null) { setFit(1); return undefined; }
+    let live = true;
+    const measure = () => {
+      if (!live || !el.firstChild) return;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const cur = parseFloat(getComputedStyle(el).fontSize) || 1;
+      const base = cur / (Number(el.dataset.fit) || 1);
+      const natural = (range.getBoundingClientRect().width + (t.i ? 0.1 * cur : 0)) * (base / cur);
+      const room = parseFloat(getComputedStyle(el).maxWidth) || el.clientWidth;
+      setFit(natural > room ? Math.max(FIT_MIN, (room / natural) * FIT_SAFE) : 1);
+    };
+    measure();
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => { live = false; };
+  }, [ref, max, text, t]);
+  return fit;
+}
+// One line of T-series text: shrinks to fit past max (s units), then ellipsis.
 function Txt({ t, max, color, op, children }) {
+  const ref = useRef(null);
+  const fit = useFit(ref, max, children, t);
   if (!children) return null;
   return (
-    <span className={`${s["st-t"]}`} title={String(children)} style={{
+    <span ref={ref} data-fit={fit} className={`${s["st-t"]}`} title={String(children)} style={{
       fontFamily: FAM[t.f], fontWeight: t.w, fontStyle: t.i ? 'italic' : 'normal',
-      fontSize: `calc(var(--s) * ${t.z})`, letterSpacing: `${t.ls}em`, lineHeight: t.lh,
+      fontSize: `calc(var(--s) * ${r1x(t.z * fit)})`, letterSpacing: `${t.ls}em`, lineHeight: `calc(var(--s) * ${r1x(t.z * t.lh)})`,
       textTransform: t.up ? 'uppercase' : 'none', paddingRight: t.i ? '0.1em' : 0,
       maxWidth: max != null ? `calc(var(--s) * ${max})` : undefined, color, opacity: op,
     }}>{children}</span>
@@ -581,8 +657,10 @@ export default function SponsorPhoto({
   // Short-edge unit: 1cqw on portrait, 1cqw × h/w on landscape.
   const arNum = parseRatio(ar);
   const shortK = arNum ? Math.min(1, 1 / arNum) : 1;
-  const info = { event: event || '', moment: result || '', cls: classLabel || '' };
-  const L = kitLayout(variant, arNum || 1.5, logos.length, info, dark ? 'dark' : 'light');
+  const info = infoOf(event, result, classLabel, subject);
+  // Layout sizes from the group sizes ([event, rider] when both are on).
+  const shape = kitGroups(logos, (l) => !!l.rider).map((g) => g.list.length);
+  const L = kitLayout(variant, arNum || 1.5, shape, info, dark ? 'dark' : 'light');
   const tone = dark ? 'dark' : 'light';
   const C = T_COLORS[variant]?.[tone];
   const sv = (n) => `calc(var(--s) * ${n})`;
@@ -664,7 +742,7 @@ export default function SponsorPhoto({
       )}
 
       {variant === 'result-card' && (
-        <div className={`${s["st-rc"]}`} style={{ height: sv(L.F), borderTopColor: C.rule }}>
+        <div className={`${s["st-rc"]}`} style={{ height: sv(L.F), '--rule': C.rule }}>
           {resultCells(info, arNum || 1.5).map((row, ri) => {
             const sum = row.reduce((a, c) => a + c.wt, 0);
             return (

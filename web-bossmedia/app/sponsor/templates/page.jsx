@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../../../lib/use-document-title';
 // portrait photo, with live class / moment / sponsor-count controls.
 // ?land=<url>&port=<url> swaps in real photos (any host next/image allows).
 const EVENT = 'Auckland SJ & Waitemata SJ Spring Showjumping Festival';
+const SUBJECT = 'Bruno × Muzi James';
 const SAMPLE_LOGOS = [
   ['PAK’nSAVE', '#ffd200', '#111', 300, 90],
   ['VET', '#c0392b', '#fff', 120, 120],
@@ -30,6 +31,7 @@ const SHAPES = [['Landscape', '3 / 2', 'land'], ['Portrait', '2 / 3', 'port']];
 export default function SponsorTemplatesPage() {
   useDocumentTitle('Sponsor templates');
   const [count, setCount] = useState(1);
+  const [riders, setRiders] = useState(0);
   const [cls, setCls] = useState('1.20m Grand Prix');
   const [moment, setMoment] = useState('Winner');
   const [theme, setTheme] = useState('light');
@@ -37,15 +39,18 @@ export default function SponsorTemplatesPage() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     setPhotos({ land: q.get('land') || '', port: q.get('port') || '' });
+    if (q.get('sp')) setCount(Math.min(SAMPLE_LOGOS.length, Math.max(1, Number(q.get('sp')) || 1)));
+    if (q.get('rd')) setRiders(Math.max(0, Number(q.get('rd')) || 0));
   }, []);
-  const sponsors = SAMPLE_LOGOS.slice(0, count);
+  // The last `riders` logos play the rider's own sponsors (own group).
+  const sponsors = SAMPLE_LOGOS.slice(0, count).map((l, i) => ({ ...l, rider: i >= count - Math.min(riders, count) }));
   const card = (v) => (
     // Not .template-card: its global `span` rule would override template text sizes.
     <article key={v.id} aria-label={v.name} style={{ border: '1px solid #3a3a3a', background: '#101010', padding: 10 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: 10, alignItems: 'start' }}>
         {SHAPES.map(([label, ratio, key]) => (
           <SponsorPhoto key={key} variant={v.id} ratio={ratio} photo={photos[key] || undefined}
-            alt={`${v.name}, ${label}`} theme={theme} event={EVENT} className={cls} result={moment} sponsors={sponsors} />
+            alt={`${v.name}, ${label}`} theme={theme} event={EVENT} className={cls} result={moment} subject={SUBJECT} sponsors={sponsors} />
         ))}
       </div>
       <p style={{ margin: '8px 0 0', fontSize: 13 }}><strong>{v.name}</strong> <small style={{ color: '#888' }}>{v.desc}</small></p>
@@ -69,6 +74,9 @@ export default function SponsorTemplatesPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end', margin: '8px 0 16px' }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Sponsors: {count}
               <input type="range" min={1} max={SAMPLE_LOGOS.length} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+            </label>
+            <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Of which rider sponsors: {Math.min(riders, count)}
+              <input type="range" min={0} max={count} value={Math.min(riders, count)} onChange={(e) => setRiders(Number(e.target.value))} />
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>Style
               <select value={theme} onChange={(e) => setTheme(e.target.value === 'dark' ? 'dark' : 'light')}>
