@@ -8,7 +8,7 @@ const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
 const {
   DraftError, UUID_RE, csvToRecords, cleanRecords, cleanTarget, cleanSource,
-  nextApprovals, cleanApproved, markPublished,
+  nextApprovals, cleanApproved, draftStatus, markPublished,
 } = require('../lib/resultDrafts');
 
 const LIST_STATUSES = ['open', 'published', 'discarded'];
@@ -22,7 +22,8 @@ const LIST_SQL = `
          jsonb_array_length(d.records) AS rows,
          (SELECT COUNT(DISTINCT COALESCE(NULLIF(x->>'class_raw', ''), x->>'class_name', '') || '|' || COALESCE(x->>'class_date', ''))
             FROM jsonb_array_elements(d.records) x)::INT AS classes,
-         jsonb_array_length(d.approved) AS approved, jsonb_array_length(d.published) AS published
+         jsonb_array_length(d.approved) AS approved, jsonb_array_length(d.published) AS published,
+         jsonb_array_length(d.skipped) AS skipped
     FROM result_drafts d LEFT JOIN events e ON e.id = d.event_id`;
 
 function sendDraftError(res, e) {
@@ -83,7 +84,7 @@ module.exports = function mountResultDraftRoutes(app) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'Someone else changed this draft. Reload to see their changes.' });
       }
-      let records = cur.records, approved;
+      let records = cur.records, approved, skipped;
       try {
         if (b.records !== undefined) {
           records = cleanRecords(b.records);
@@ -91,15 +92,20 @@ module.exports = function mountResultDraftRoutes(app) {
         } else {
           approved = cleanApproved(records, b.approved ?? cur.approved, cur.published);
         }
+        skipped = cleanApproved(records, b.skipped ?? cur.skipped, cur.published);
+        approved = approved.filter((k) => !skipped.includes(k));
       } catch (e) { await client.query('ROLLBACK'); return sendDraftError(res, e); }
       const { rows } = await client.query(
-        `UPDATE result_drafts SET records = $2, approved = $3, version = version + 1,
-                updated_by_name = $4, updated_at = NOW()
-          WHERE id = $1 RETURNING version, approved`,
-        [cur.id, JSON.stringify(records), JSON.stringify(approved), req.authUser?.name || null]);
+        `UPDATE result_drafts SET records = $2, approved = $3, skipped = $4, status = $5, version = version + 1,
+                updated_by_name = $6, updated_at = NOW()
+          WHERE id = $1 RETURNING version, approved, skipped, status`,
+        [cur.id, JSON.stringify(records), JSON.stringify(approved), JSON.stringify(skipped),
+          draftStatus(records, cur.published, skipped), req.authUser?.name || null]);
       await client.query('COMMIT');
       const newly = approved.filter((k) => !cur.approved.includes(k));
       if (newly.length) audit(req, 'result_draft.approve', 'result_draft', cur.id, { classes: newly });
+      const newlySkipped = skipped.filter((k) => !cur.skipped.includes(k));
+      if (newlySkipped.length) audit(req, 'result_draft.skip', 'result_draft', cur.id, { classes: newlySkipped });
       if (b.records !== undefined) audit(req, 'result_draft.edit', 'result_draft', cur.id, { rows: records.length });
       res.json({ data: rows[0] });
     } catch (e) {
@@ -121,7 +127,7 @@ module.exports = function mountResultDraftRoutes(app) {
       const cur = (await client.query('SELECT * FROM result_drafts WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
       if (!cur || cur.status !== 'open') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'This draft is not open' }); }
       let next;
-      try { next = markPublished(cur.records, cur.approved, cur.published, b.keys); }
+      try { next = markPublished(cur.records, cur.approved, cur.published, b.keys, cur.skipped); }
       catch (e) { await client.query('ROLLBACK'); return sendDraftError(res, e); }
       const { rows } = await client.query(
         `UPDATE result_drafts SET approved = $2, published = $3, status = $4, batch_id = COALESCE($5, batch_id),

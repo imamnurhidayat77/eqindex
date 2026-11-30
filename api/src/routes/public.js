@@ -599,6 +599,8 @@ module.exports = function mountPublicRoutes(app) {
        LEFT JOIN users u ON u.id = h.owner_id WHERE h.id = $1`, [req.params.id]);
     if (!horse.rows.length) return res.status(404).json({ error: 'horse not found' });
     const stats = await pool.query('SELECT * FROM horse_stats WHERE horse_id = $1', [req.params.id]);
+    // A class an admin hid (classes.is_active FALSE) is taken out of the
+    // history too; category-wide exclusions only leave the stats.
     const history = await pool.query(
       `SELECT rr.*, COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm, c.name AS class_name, e.name AS event_name, COALESCE(c.class_date, e.date_start) AS class_date, c.is_world_cup, c.format AS class_format, e.tier AS event_tier, r.name AS rider, r.slug AS rider_slug,
           m.modelb AS modelb_score
@@ -607,7 +609,7 @@ module.exports = function mountPublicRoutes(app) {
        JOIN events e ON e.id = rr.event_id
        JOIN riders r ON r.id = rr.rider_id
        LEFT JOIN modelb_round m ON m.id = rr.id
-       WHERE rr.horse_id = $1 ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT 50`,
+       WHERE rr.horse_id = $1 AND c.is_active IS NOT FALSE ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT 50`,
       [req.params.id]
     );
     const partners = await pool.query(
@@ -679,7 +681,7 @@ module.exports = function mountPublicRoutes(app) {
        JOIN events e ON e.id = rr.event_id
        JOIN horses h ON h.id = rr.horse_id
        LEFT JOIN modelb_round m ON m.id = rr.id
-       WHERE rr.rider_id = $1 ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT 50`,
+       WHERE rr.rider_id = $1 AND c.is_active IS NOT FALSE ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT 50`,
       [req.params.id]
     );
     const partners = await pool.query(
@@ -849,7 +851,7 @@ module.exports = function mountPublicRoutes(app) {
          FROM round_results rr
          JOIN classes c ON c.id = rr.class_id
          JOIN events e ON e.id = rr.event_id
-         WHERE rr.horse_id = $1
+         WHERE rr.horse_id = $1 AND c.is_active IS NOT FALSE
        ) t ORDER BY date DESC NULLS LAST LIMIT 100`,
       [req.params.id]
     );

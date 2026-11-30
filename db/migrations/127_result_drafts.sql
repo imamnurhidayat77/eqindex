@@ -5,6 +5,7 @@
 --   records:   the mapped rows, same shape the import accepts
 --   approved:  class keys ("<original title>|<date>") approved for publishing
 --   published: class keys already published (read-only from then on)
+--   skipped:   class keys the reviewer chose not to publish
 --   version:   optimistic lock, bumped on every save
 -- Additive and safe to re-run. Rollback: db/rollback/127_result_drafts.sql
 CREATE TABLE IF NOT EXISTS result_drafts (
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS result_drafts (
   records JSONB NOT NULL DEFAULT '[]'::JSONB,
   approved JSONB NOT NULL DEFAULT '[]'::JSONB,
   published JSONB NOT NULL DEFAULT '[]'::JSONB,
+  skipped JSONB NOT NULL DEFAULT '[]'::JSONB,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'published', 'discarded')),
   batch_id UUID,
   version INT NOT NULL DEFAULT 1,

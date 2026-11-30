@@ -33,6 +33,7 @@ export default function ResultDraftReview() {
   const [draft, setDraft] = useState(null);
   const [records, setRecords] = useState([]);
   const [approved, setApproved] = useState([]);
+  const [skipped, setSkipped] = useState([]);
   const [seriesKeys, setSeriesKeys] = useState([]);
   const [preview, setPreview] = useState(null);
   const [seriesAck, setSeriesAck] = useState(false);
@@ -53,7 +54,7 @@ export default function ResultDraftReview() {
   async function load() {
     try {
       const d = await call(`/admin/result-drafts/${id}`);
-      setDraft(d); setRecords(d.records || []); setApproved(d.approved || []); version.current = d.version;
+      setDraft(d); setRecords(d.records || []); setApproved(d.approved || []); setSkipped(d.skipped || []); version.current = d.version;
     } catch (e) { setErr(/401|403/.test(e.message) ? 'Admin login required.' : e.message); }
   }
   useEffect(() => {
@@ -63,7 +64,9 @@ export default function ResultDraftReview() {
 
   const open = draft?.status === 'open';
   const published = draft?.published || [];
-  const { rows: visible, at } = useMemo(() => unpublishedRows(records, published), [records, published]);
+  // Skipped classes leave the table too; they are listed below with an undo.
+  const settled = useMemo(() => [...published, ...skipped], [published, skipped]);
+  const { rows: visible, at } = useMemo(() => unpublishedRows(records, settled), [records, settled]);
   const classCount = useMemo(() => new Set(visible.map(classKey)).size, [visible]);
   const approvedSet = useMemo(() => new Set(approved), [approved]);
   const toPublish = useMemo(() => approvedRows(records, approved), [records, approved]);
@@ -76,7 +79,8 @@ export default function ResultDraftReview() {
       try {
         const d = await call(`/admin/result-drafts/${id}`, { method: 'PUT', body: JSON.stringify({ ...change, version: version.current }) });
         version.current = d.version;
-        setApproved(d.approved);
+        setApproved(d.approved); setSkipped(d.skipped);
+        if (d.status !== 'open') await load();
       } catch (e) {
         setErr(e.message);
         await load();
@@ -102,12 +106,28 @@ export default function ResultDraftReview() {
   };
   const renameClassRows = (indexes, name) => changeRecords(renameClass(records, indexes.map((i) => at[i]), name));
   const deleteRecord = (i) => changeRecords(records.filter((_, k) => k !== at[i]), { stale: false });
+  // New row goes right after the last row of its class, with the class fields copied.
+  function addRow(group, fields) {
+    const last = at[group.rows[group.rows.length - 1].index];
+    const base = records[last];
+    const row = { class_name: base.class_name, ...(base.class_raw ? { class_raw: base.class_raw } : {}),
+      ...(base.class_date ? { class_date: base.class_date } : {}), ...(base.series_key ? { series_key: base.series_key } : {}), ...fields };
+    if (!row.placing) delete row.placing;
+    return changeRecords([...records.slice(0, last + 1), row, ...records.slice(last + 1)], { stale: false });
+  }
   function setApproval(keys) {
     setApproved(keys);
     setResume(null);
     return save({ approved: keys });
   }
   const toggleClass = (key) => setApproval(approvedSet.has(key) ? approved.filter((k) => k !== key) : [...approved, key]);
+  function setSkip(key, on) {
+    const next = on ? [...skipped, key] : skipped.filter((k) => k !== key);
+    setSkipped(next);
+    if (on) setApproved((a) => a.filter((k) => k !== key));
+    setResume(null);
+    return save({ skipped: next });
+  }
 
   async function validate() {
     setErr(''); setNotice('');
@@ -190,7 +210,7 @@ export default function ResultDraftReview() {
       {notice && <section className={CARD} role="status"><p className="text-moss text-sm">{notice}</p></section>}
       {!open && (
         <section className={CARD}>
-          <p className="text-sm text-body">This draft is <b>{draft.status}</b>.{draft.status === 'published' ? ' Every class is live.' : ' Nothing more can be published from it.'}</p>
+          <p className="text-sm text-body">This draft is <b>{draft.status}</b>.{draft.status === 'published' ? ' Every class is live or skipped.' : ' Nothing more can be published from it.'}</p>
         </section>
       )}
 
@@ -263,19 +283,41 @@ export default function ResultDraftReview() {
           {visible.length > 0 ? (
             <ReviewTable records={visible} preview={preview} seriesKeys={seriesKeys} disabled={!!busy}
               onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onDelete={deleteRecord}
-              seriesAck={seriesAck} namesAck={namesAck} defaultOnlyIssues={false}
+              seriesAck={seriesAck} namesAck={namesAck} defaultOnlyIssues={false} onAddRow={addRow}
               groupActions={(g) => {
                 const on = approvedSet.has(g.key);
                 return (
-                  <button type="button" aria-pressed={on} disabled={!!busy} onClick={() => toggleClass(g.key)}
-                    aria-label={`${on ? 'Unapprove' : 'Approve'} ${g.name || 'class'}`}
-                    className={`${APPROVE_BTN} ${on ? 'border-moss bg-greenbg text-moss' : 'border-line bg-transparent text-body hover:border-gold/60 hover:text-white'}`}>
-                    {on ? '✓ Approved' : 'Approve'}
-                  </button>
+                  <span className="inline-flex gap-1.5">
+                    <button type="button" aria-pressed={on} disabled={!!busy} onClick={() => toggleClass(g.key)}
+                      aria-label={`${on ? 'Unapprove' : 'Approve'} ${g.name || 'class'}`}
+                      className={`${APPROVE_BTN} ${on ? 'border-moss bg-greenbg text-moss' : 'border-line bg-transparent text-body hover:border-gold/60 hover:text-white'}`}>
+                      {on ? '✓ Approved' : 'Approve'}
+                    </button>
+                    <button type="button" disabled={!!busy} onClick={() => setSkip(g.key, true)}
+                      aria-label={`Skip ${g.name || 'class'}: do not publish it`} title="Do not publish this class"
+                      className={`${APPROVE_BTN} border-line bg-transparent text-muted hover:border-blood/60 hover:text-blood`}>
+                      Skip
+                    </button>
+                  </span>
                 );
               }} />
           ) : (
-            <p className="text-sm text-muted">Every class of this draft is published.</p>
+            <p className="text-sm text-muted">Every class of this draft is published or skipped.</p>
+          )}
+
+          {skipped.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3">
+              <h2 className="text-[14px] font-bold">Skipped, will not be published ({skipped.length})</h2>
+              <ul className="mt-1 text-[13px] text-muted">
+                {skipped.map((k) => (
+                  <li key={k} className="flex flex-wrap items-center gap-2 py-0.5">
+                    <span className="[overflow-wrap:anywhere]">{classLabel(records, k)}</span>
+                    <button type="button" disabled={!!busy} onClick={() => setSkip(k, false)}
+                      className="bg-transparent border-0 p-0 text-[12px] font-bold text-sky cursor-pointer hover:underline disabled:opacity-50">Undo skip</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
@@ -292,16 +334,19 @@ export default function ResultDraftReview() {
         <section className={CARD}>
           <h2 className="text-[15px] font-bold mb-1">Live classes ({published.length})</h2>
           <ul className="text-[13px] text-muted">
-            {published.map((k) => {
-              const row = records.find((r) => classKey(r) === k);
-              return <li key={k} className="[overflow-wrap:anywhere]">{row?.class_name || k.split('|')[0]}{row?.class_date ? ` · ${row.class_date}` : ''}</li>;
-            })}
+            {published.map((k) => <li key={k} className="[overflow-wrap:anywhere]">{classLabel(records, k)}</li>)}
           </ul>
           <p className="mt-1.5 text-[12px] text-faint">Fix a live class under Admin → Classes, or undo the whole publish under Admin → CSV Import → Undoable imports.</p>
         </section>
       )}
     </>
   );
+}
+
+// "Open Horse 1.10m · 2026-11-14" for a class key (shows the edited name).
+function classLabel(records, key) {
+  const row = records.find((r) => classKey(r) === key);
+  return `${row?.class_name || key.split('|')[0]}${row?.class_date ? ` · ${row.class_date}` : ''}`;
 }
 
 function targetOf(draft) {

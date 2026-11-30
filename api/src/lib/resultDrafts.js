@@ -116,27 +116,33 @@ function nextApprovals(oldRecords, newRecords, wanted, published) {
     && before.get(k) === after.get(k));
 }
 
-// Approving / un-approving without editing: only real, unpublished classes.
-function cleanApproved(records, wanted, published) {
+// Approving / skipping without editing: only real, unpublished classes.
+// `exclude` keeps a class out of the list (approved and skipped never overlap).
+function cleanApproved(records, wanted, published, exclude = []) {
   const keys = new Set(records.map(classKey));
-  const pub = new Set(published);
-  return [...new Set(wanted || [])].filter((k) => typeof k === 'string' && keys.has(k) && !pub.has(k));
+  const out = new Set([...published, ...exclude]);
+  return [...new Set(wanted || [])].filter((k) => typeof k === 'string' && keys.has(k) && !out.has(k));
+}
+
+// Done once every class is either live or skipped, and at least one is live.
+function draftStatus(records, published, skipped) {
+  const settled = new Set([...published, ...skipped]);
+  const all = new Set(records.map(classKey));
+  return published.length && [...all].every((k) => settled.has(k)) ? 'published' : 'open';
 }
 
 // Marking classes published after the import ran. Only approved classes;
 // the draft is done once every class is published.
-function markPublished(records, approved, published, keys) {
+function markPublished(records, approved, published, keys, skipped = []) {
   const ok = new Set(approved);
   const add = [...new Set(keys || [])].filter((k) => ok.has(k));
   if (!add.length) throw new DraftError('Nothing approved to mark as published');
   const nextPublished = [...new Set([...published, ...add])];
   const nextApproved = approved.filter((k) => !add.includes(k));
-  const allKeys = new Set(records.map(classKey));
-  const done = [...allKeys].every((k) => nextPublished.includes(k));
-  return { approved: nextApproved, published: nextPublished, status: done ? 'published' : 'open' };
+  return { approved: nextApproved, published: nextPublished, status: draftStatus(records, nextPublished, skipped) };
 }
 
 module.exports = {
   SOURCES, MAX_ROWS, DraftError, UUID_RE,
-  classKey, csvToRecords, cleanRecords, cleanTarget, cleanSource, nextApprovals, cleanApproved, markPublished,
+  classKey, csvToRecords, cleanRecords, cleanTarget, cleanSource, nextApprovals, cleanApproved, draftStatus, markPublished,
 };

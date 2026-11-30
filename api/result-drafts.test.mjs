@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {
-  classKey, csvToRecords, cleanRecords, cleanTarget, cleanSource, nextApprovals, cleanApproved, markPublished, MAX_ROWS,
+  classKey, csvToRecords, cleanRecords, cleanTarget, cleanSource, nextApprovals, cleanApproved, draftStatus, markPublished, MAX_ROWS,
 } = require('./src/lib/resultDrafts.js');
 
 const row = (cls, rider, horse, extra = {}) => ({ class_name: cls, rider_name: rider, horse_name: horse, class_date: '2026-11-14', ...extra });
@@ -74,4 +74,12 @@ test('publishing moves approved classes and closes the draft when all are live',
   const second = markPublished(recs, [B], first.published, [B]);
   assert.equal(second.status, 'published');
   assert.throws(() => markPublished(recs, [], [], [A]), /Nothing approved/);
+});
+
+test('skipped classes count as settled, but a draft with nothing live stays open', () => {
+  const recs = [row('Open 1.10m', 'Ann', 'Bolt'), row('Pony 1.00m', 'Kim', 'Dot')];
+  assert.deepEqual(cleanApproved(recs, [A, B], [], [B]), [A]);
+  assert.equal(draftStatus(recs, [], [A, B]), 'open');
+  assert.equal(draftStatus(recs, [A], [B]), 'published');
+  assert.equal(markPublished(recs, [A], [], [A], [B]).status, 'published');
 });
