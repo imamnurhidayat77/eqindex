@@ -116,6 +116,18 @@ describe('picker templates (short-edge sized, class + moment on all five)', () =
     assert.ok(!none.equals(fallback), 'photo moment is used when nothing is typed');
   });
 
+  test('the moment line is optional (result HIDE_NAMES)', async () => {
+    const base = {
+      photoBuf: await png(1200, 800, 20, 40, 60), logoBufs: await logos(1),
+      variant: 'broadcast', positions: [], ctx: { event: 'Spring Festival', className: '1.20m' }, theme: 'light',
+    };
+    const none = await bakeVariant(base);
+    const typed = await bakeVariant({ ...base, ctx: { ...base.ctx, moment: 'debut' } });
+    const hidden = await bakeVariant({ ...base, ctx: { ...base.ctx, moment: 'debut' }, designTags: { result: HIDE_NAMES } });
+    assert.ok(!none.equals(typed), 'photo moment prints by default');
+    assert.ok(none.equals(hidden), 'hidden moment bakes like a photo without one');
+  });
+
   test('rider sponsors bake in their own group (kinds)', async () => {
     const base = {
       photoBuf: await png(1200, 800, 20, 40, 60), logoBufs: await logos(3),

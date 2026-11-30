@@ -256,9 +256,11 @@
 @media (prefers-reduced-motion: reduce) {
   .tab, .segBtn, .emptyHint, .thumb, .pick { transition: none; }
 }
-/* Show/hide horse and rider names (Text tab). */
-.namesToggle { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 10px 12px; border: 1px solid #333; cursor: pointer; font-size: 13px; color: #ddd; }
-.namesToggle:hover { border-color: #555; }
-.namesToggle input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: #e3b341; flex: none; }
-.namesToggle span { display: grid; gap: 2px; }
-.namesToggle small { color: #999; font-size: 12px; }
+/* Horse and rider names (Text tab): show switch + editable names. */
+.names { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #262626; }
+.namesToggle { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; color: #ddd; min-height: 32px; }
+.namesToggle input { margin: 0; width: 16px; height: 16px; accent-color: #e3b341; flex: none; }
+.namesField { display: grid; gap: 6px; color: #999; font-size: 11px; text-transform: uppercase; letter-spacing: .09em; }
+.namesField input { width: 100%; min-height: 44px; padding: 0 12px; color: white; background: #0b0b0b; border: 1px solid #333; outline: 0; font-size: 13px; text-transform: none; letter-spacing: normal; transition: border-color .15s ease; }
+.namesField input:hover { border-color: #555; }
+.namesField input:focus { border-color: #777; }

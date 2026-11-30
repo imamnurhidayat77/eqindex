@@ -27,7 +27,7 @@ const serifFont = localFont({ src: './sponsor-fonts/DMSerifDisplay-Regular.ttf',
 //   <SponsorPhoto photo={url} variant="fade-footer" sponsors={[{ src, label }]}
 //     event="Auckland Spring Festival" className="1.20m Grand Prix" result="Winner" />
 //
-// TEMPLATE_VARIANTS is what buyers can pick: fourteen layouts, each light or dark, that all carry
+// TEMPLATE_VARIANTS is what buyers can pick: seven layouts, each light or dark, that all carry
 // the event, the buyer's class and moment, and 1-8 sponsors (rows wrap).
 // They are sized in % of the photo's SHORT edge, so landscape and portrait
 // photos look the same. LEGACY_VARIANTS are retired from the picker but
@@ -39,19 +39,20 @@ export const TEMPLATE_VARIANTS = [
   { id: 'result-card', group: 'Sponsor', name: 'Result card', short: 'Result card', desc: 'Event, class and result in clean cells under the photo, sponsors below.' },
   { id: 'rosette', group: 'Sponsor', name: 'Rosette', short: 'Rosette', desc: 'Show rosette coloured by placing, a plaque with the details, sponsors in the corner.' },
   { id: 'angle', group: 'Sponsor', name: 'Angle', short: 'Angle', desc: 'Diagonal slash with a big moment, sponsors on a card.' },
-  { id: 'fade-footer', group: 'Sponsor', name: 'Lower third', short: 'Lower third', desc: 'Soft fade at the bottom: event, moment and class on the left, sponsors on a white card.' },
   { id: 'sponsor-bar', group: 'Sponsor', name: 'Sponsor bar', short: 'Sponsor bar', desc: 'Clean white bar along the bottom with a gold rule. Text left, sponsors right.' },
-  { id: 'mat-frame', group: 'Sponsor', name: 'Gallery mat', short: 'Gallery mat', desc: 'White border around the photo, details in the bottom margin. Nothing covers the rider.' },
-  { id: 'poster-panel', group: 'Sponsor', name: 'Poster', short: 'Poster', desc: 'Navy panel beside (landscape) or under (portrait) the photo, built for big moments.' },
   { id: 'logo-plate', group: 'Sponsor', name: 'Logo plate', short: 'Logo plate', desc: 'Small white plates in the corners you choose, moment tag in a free corner.' },
-  { id: 'header-bar', group: 'Sponsor', name: 'Header bar', short: 'Header bar', desc: 'Bar across the top: event, moment and class left, sponsors right.' },
-  { id: 'side-column', group: 'Sponsor', name: 'Side column', short: 'Side column', desc: 'Sponsors stacked on a card at the right edge, details in a tag bottom left.' },
-  { id: 'ribbon-tag', group: 'Sponsor', name: 'Ribbon', short: 'Ribbon', desc: 'Award ribbon from the left edge with the moment, sponsors bottom right.' },
-  { id: 'split-footer', group: 'Sponsor', name: 'Split', short: 'Split', desc: 'Two-tone band under the photo: details on one half, sponsors on the other.' },
 ];
 
 // Retired: still rendered for purchases that already own them.
+// 2026-12-01: six look-alikes and Poster left the picker (Imam: fewer, only the best).
 export const LEGACY_VARIANTS = [
+  { id: 'poster-panel', group: 'Legacy', name: 'Poster', short: 'Poster', desc: 'Navy panel beside (landscape) or under (portrait) the photo, built for big moments.' },
+  { id: 'fade-footer', group: 'Legacy', name: 'Lower third', short: 'Lower third', desc: 'Soft fade at the bottom: event, moment and class on the left, sponsors on a white card.' },
+  { id: 'mat-frame', group: 'Legacy', name: 'Gallery mat', short: 'Gallery mat', desc: 'White border around the photo, details in the bottom margin. Nothing covers the rider.' },
+  { id: 'header-bar', group: 'Legacy', name: 'Header bar', short: 'Header bar', desc: 'Bar across the top: event, moment and class left, sponsors right.' },
+  { id: 'side-column', group: 'Legacy', name: 'Side column', short: 'Side column', desc: 'Sponsors stacked on a card at the right edge, details in a tag bottom left.' },
+  { id: 'ribbon-tag', group: 'Legacy', name: 'Ribbon', short: 'Ribbon', desc: 'Award ribbon from the left edge with the moment, sponsors bottom right.' },
+  { id: 'split-footer', group: 'Legacy', name: 'Split', short: 'Split', desc: 'Two-tone band under the photo: details on one half, sponsors on the other.' },
   { id: 'banner-wave', group: 'Legacy', name: 'Bottom wave', short: 'Bottom wave', desc: 'White wave with navy and gold lines.' },
   { id: 'portrait-swoosh', group: 'Legacy', name: 'Corner swoosh', short: 'Corner swoosh', desc: 'White swoosh bottom right.' },
   { id: 'square-bar', group: 'Legacy', name: 'Bottom bar', short: 'Bottom bar', desc: 'Straight white bar with gold divider.' },
@@ -76,9 +77,9 @@ const ALL_VARIANTS = [...TEMPLATE_VARIANTS, ...LEGACY_VARIANTS];
 // Picker order per photo shape, best fit first. Used by the design modal
 // and by the quick picks on the photo page.
 export const RECOMMENDED_BY_ASPECT = {
-  tall: ['angle', 'result-card', 'broadcast', 'rosette', 'keyline', 'logo-plate', 'side-column', 'fade-footer', 'ribbon-tag', 'split-footer', 'poster-panel', 'header-bar', 'sponsor-bar', 'mat-frame'],
-  wide: ['broadcast', 'result-card', 'rosette', 'keyline', 'angle', 'fade-footer', 'poster-panel', 'ribbon-tag', 'mat-frame', 'split-footer', 'sponsor-bar', 'header-bar', 'side-column', 'logo-plate'],
-  square: ['result-card', 'keyline', 'broadcast', 'rosette', 'angle', 'mat-frame', 'fade-footer', 'split-footer', 'logo-plate', 'ribbon-tag', 'sponsor-bar', 'header-bar', 'side-column', 'poster-panel'],
+  tall: ['angle', 'result-card', 'broadcast', 'rosette', 'keyline', 'logo-plate', 'sponsor-bar'],
+  wide: ['broadcast', 'result-card', 'rosette', 'keyline', 'angle', 'sponsor-bar', 'logo-plate'],
+  square: ['result-card', 'keyline', 'broadcast', 'rosette', 'angle', 'logo-plate', 'sponsor-bar'],
 };
 export function aspectKeyOf(w, h) {
   if (!w || !h) return 'wide';
@@ -118,12 +119,15 @@ export const variantGroup = (id) => ALL_VARIANTS.find((v) => v.id === id)?.group
 export const variantNeedsClass = (id) => !!ALL_VARIANTS.find((v) => v.id === id)?.needsClass;
 // Light/dark style, baked by the server too. Every picker template has
 // both; of the retired ones only the three strips do.
-export const THEMED_VARIANTS = [...TEMPLATE_VARIANTS.map((v) => v.id), 'banner-wave', 'square-bar', 'top-banner'];
+// Retired kit templates keep their light/dark look for owned designs.
+const RETIRED_KIT = ['poster-panel', 'fade-footer', 'mat-frame', 'header-bar', 'side-column', 'ribbon-tag', 'split-footer'];
+export const THEMED_VARIANTS = [...TEMPLATE_VARIANTS.map((v) => v.id), ...RETIRED_KIT, 'banner-wave', 'square-bar', 'top-banner'];
 export const isTheme = (t) => t === 'light' || t === 'dark';
 // Canonical photo moments (media.moment) shown when the buyer typed none.
 const MOMENT_LABELS = { win: 'Winner', clear: 'Clear round', debut: 'Debut', pb: 'Personal best' };
 export function momentText(result, moment) {
   const typed = String(result || '').trim();
+  if (typed === '-') return ''; // moment switched off (HIDE_NAMES)
   return typed || MOMENT_LABELS[moment] || '';
 }
 
