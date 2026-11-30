@@ -13,6 +13,7 @@ import { classKey, commitLockReason, renameClass, setClassSeries } from '../../.
 import { runImportChunks } from '../../../../../lib/importRun';
 import { approvedRows, sourceLabel, unpublishedRows } from '../../../../../lib/resultDrafts';
 import ReviewTable from '../../../assistant/ReviewTable';
+import LiveResults from '../../../../../components/LiveResults';
 import { useConfirm } from '../../../../../components/useConfirm';
 
 const APPROVE_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-bold cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
@@ -111,7 +112,6 @@ export default function ResultDraftReview() {
   const open = draft?.status === 'open';
   const published = draft?.published || [];
   const liveEventId = draft?.live_event_id || draft?.event_id;
-  const liveEdit = liveEventId && published.length ? `/admin/events/${liveEventId}/results` : null;
   // Classes marked Don't publish (skipped) leave the table too; they are listed below with an undo.
   const settled = useMemo(() => [...published, ...skipped], [published, skipped]);
   const { rows: visible, at } = useMemo(() => unpublishedRows(records, settled), [records, settled]);
@@ -205,7 +205,7 @@ export default function ResultDraftReview() {
         await call(`/admin/result-drafts/${id}/published`, { method: 'POST', body: JSON.stringify({ keys, batch_id: batchId }) });
         const failed = toPublish.length - saved;
         setResume(null); setPreview(null);
-        setNotice(`Published ${plural(saved, 'result', 'results')} in ${plural(keys.length, 'class', 'classes')}.${failed > 0 ? ` ${failed} row(s) failed checks and were not saved.` : ''} Spotted a mistake? Open Edit live results to fix it.`);
+        setNotice(`Published ${plural(saved, 'result', 'results')} in ${plural(keys.length, 'class', 'classes')}.${failed > 0 ? ` ${failed} row(s) failed checks and were not saved.` : ''} They now show under Live results below, where you can still fix them.`);
         await load();
       }
     } catch (e) { setErr(e.message); }
@@ -401,15 +401,14 @@ export default function ResultDraftReview() {
 
       {published.length > 0 && (
         <section className={CARD}>
-          <div className="mb-2 flex flex-wrap items-center gap-3">
-            <h2 className="text-[15px] font-bold">Live classes ({published.length})</h2>
-            <span className="flex-1" />
-            {liveEdit && <Link href={liveEdit} className={`${BTN_PRIMARY} no-underline`}>Edit live results</Link>}
-          </div>
-          <ul className="text-[13px] text-muted">
-            {published.map((k) => <li key={k} className="[overflow-wrap:anywhere]">{classLabel(records, k)}</li>)}
-          </ul>
-          <p className="mt-2 text-[12px] text-faint">Live classes can still be changed: names, series, dates, every result, and adding or removing riders. To take back the whole publish, use Undo under Admin → Import.</p>
+          <h2 className="text-[15px] font-bold">Live results</h2>
+          <p className="mb-3 mt-1 text-[13px] text-muted">
+            {plural(published.length, 'class is', 'classes are')} already on the site. Fix anything here, it saves at once and points are recalculated.
+            To take back the whole publish, use Undo under Admin → Import.
+          </p>
+          {liveEventId
+            ? <LiveResults eventId={liveEventId} key={`${liveEventId}-${published.length}`} />
+            : <ul className="text-[13px] text-muted">{published.map((k) => <li key={k} className="[overflow-wrap:anywhere]">{classLabel(records, k)}</li>)}</ul>}
         </section>
       )}
     </>
