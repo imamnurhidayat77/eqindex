@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SmartImage from './SmartImage';
 import s from './SponsorTemplates.module.css';
 import { MAX_SPONSOR_LOGOS } from '../lib/sponsor-logos.mjs';
@@ -540,13 +540,46 @@ function Sponsors({ logos, mw, align = 'center', card = false, label = true, cla
 }
 
 const FAM = { sans: 'inherit', cond: condFont.style.fontFamily, serif: serifFont.style.fontFamily };
-// One line of T-series text: single line, ellipsis past max (s units).
+const r1x = (n) => Math.round(n * 10000) / 10000;
+// Text longer than its max shrinks to fit, down to FIT_MIN of its size,
+// then ellipsis. The line box keeps the full size so layouts never move.
+// Same rule in api/src/lib/logoBake.js tLine (FIT_MIN must match).
+const FIT_MIN = 0.55;
+// Fitted text lands 0.5% inside its box: pixel snapping can add a hair of width.
+const FIT_SAFE = 0.995;
+// Width scales with font size (letter-spacing and pad are in em), so the
+// fit ratio is the same at every frame size: measure once per text.
+function useFit(ref, max, text, t) {
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || max == null) { setFit(1); return undefined; }
+    let live = true;
+    const measure = () => {
+      if (!live || !el.firstChild) return;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const cur = parseFloat(getComputedStyle(el).fontSize) || 1;
+      const base = cur / (Number(el.dataset.fit) || 1);
+      const natural = (range.getBoundingClientRect().width + (t.i ? 0.1 * cur : 0)) * (base / cur);
+      const room = parseFloat(getComputedStyle(el).maxWidth) || el.clientWidth;
+      setFit(natural > room ? Math.max(FIT_MIN, (room / natural) * FIT_SAFE) : 1);
+    };
+    measure();
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => { live = false; };
+  }, [ref, max, text, t]);
+  return fit;
+}
+// One line of T-series text: shrinks to fit past max (s units), then ellipsis.
 function Txt({ t, max, color, op, children }) {
+  const ref = useRef(null);
+  const fit = useFit(ref, max, children, t);
   if (!children) return null;
   return (
-    <span className={`${s["st-t"]}`} title={String(children)} style={{
+    <span ref={ref} data-fit={fit} className={`${s["st-t"]}`} title={String(children)} style={{
       fontFamily: FAM[t.f], fontWeight: t.w, fontStyle: t.i ? 'italic' : 'normal',
-      fontSize: `calc(var(--s) * ${t.z})`, letterSpacing: `${t.ls}em`, lineHeight: t.lh,
+      fontSize: `calc(var(--s) * ${r1x(t.z * fit)})`, letterSpacing: `${t.ls}em`, lineHeight: `calc(var(--s) * ${r1x(t.z * t.lh)})`,
       textTransform: t.up ? 'uppercase' : 'none', paddingRight: t.i ? '0.1em' : 0,
       maxWidth: max != null ? `calc(var(--s) * ${max})` : undefined, color, opacity: op,
     }}>{children}</span>

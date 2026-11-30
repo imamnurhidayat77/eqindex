@@ -1330,19 +1330,32 @@ function tFit(t, text, fs, maxPx) {
   while (cut.length > 1 && tWidth(t, cut + '…', fs) - t.ls * fs > maxPx * FIT_SLACK) cut = cut.slice(0, -1);
   return cut.length > 1 ? cut + '…' : '…';
 }
+// Text longer than its max shrinks to fit, down to FIT_MIN of its size,
+// then ellipsis. The line box keeps the full size so layouts never move.
+// Same rule as Txt/useFit in SponsorTemplates.jsx (FIT_MIN must match).
+const FIT_MIN = 0.55;
+// Fitted text lands 0.5% inside its box: pixel snapping can add a hair of width.
+const FIT_SAFE = 0.995;
 // Returns { svg, w, h } (px). maxS in s units or null.
 function tLine(t, text, s, x, y, maxS, color, op = 1, anchor = 'start') {
   if (!text) return { svg: '', w: 0, h: 0 };
-  const fs = t.z * s;
-  const str = tFit(t, text, fs, maxS == null ? null : maxS * s);
+  const base = t.z * s;
+  const maxPx = maxS == null ? null : maxS * s;
+  const upper = t.up ? String(text).toUpperCase() : String(text);
+  const natural = tWidth(t, upper, base) + (t.i ? 0.1 * base : 0);
+  const fit = maxPx != null && natural > maxPx * FIT_SLACK ? Math.max(FIT_MIN, ((maxPx * FIT_SLACK) / natural) * FIT_SAFE) : 1;
+  const fs = base * fit;
+  // Only text still too long at the smallest size gets an ellipsis.
+  const str = fit === FIT_MIN ? tFit(t, text, fs, maxPx) : upper;
   const w = tWidth(t, str, fs) + (t.i ? 0.1 * fs : 0);
   const font = tFont(t);
   const asc = font.tables.hhea.ascender / font.unitsPerEm, desc = -font.tables.hhea.descender / font.unitsPerEm;
-  const by = y + ((t.lh - asc - desc) / 2 + asc) * fs;
+  // CSS half-leading: glyphs centred in the full-size line box.
+  const by = y + (t.lh * base - (asc + desc) * fs) / 2 + asc * fs;
   const tx = anchor === 'end' ? x - w : x;
   const svg = `<text x="${r(tx)}" y="${r(by)}" font-family="${T_FAMILY[t.f]}" font-size="${r(fs)}" font-weight="${t.w}"`
     + `${t.i ? ' font-style="italic"' : ''} letter-spacing="${r(t.ls * fs)}" fill="${color}"${op < 1 ? ` fill-opacity="${op}"` : ''}>${esc(str)}</text>`;
-  return { svg, w, h: t.lh * fs };
+  return { svg, w, h: t.lh * base };
 }
 // Vertical stack of lines (empty ones skipped), gap in s. Returns { svg, w, h }.
 function tStack(items, s, x, y, gap) {

@@ -61,3 +61,12 @@ test('unknown variant throws', async () => {
   const photo = await sharp({ create: { width: 100, height: 100, channels: 3, background: '#000' } }).jpeg().toBuffer();
   await assert.rejects(() => bakeVariant({ photoBuf: photo, logoBufs: [], variant: 'nope', positions: [], ctx: {}, theme: 'light' }));
 });
+
+test('shrink-to-fit floor is the same in preview and bake (drift guard)', () => {
+  const bake = readFileSync(join(here, 'logoBake.js'), 'utf8');
+  for (const name of ['FIT_MIN', 'FIT_SAFE']) {
+    const pick = (src) => src.match(new RegExp(`const ${name} = ([\\d.]+);`))?.[1];
+    assert.ok(pick(bake), name);
+    assert.equal(pick(jsx), pick(bake), name);
+  }
+});
