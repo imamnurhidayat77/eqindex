@@ -93,10 +93,15 @@ export default function ResultDraftReview() {
   const [err, setErr] = useState('');
   const [notice, setNotice] = useState('');
   const [confirm, confirmDialog] = useConfirm();
-  // Saves run one after another, each with the version the previous one
+  // Saves run one at a time, each with the version the previous one
   // returned, so quick clicks never trip the two-reviewer conflict check.
+  // Clicks made while a save is in flight are merged into ONE next save, and
+  // the screen keeps the local choice until the queue is empty, so a burst of
+  // Approve clicks shows at once and never flickers back.
   const version = useRef(0);
   const saving = useRef(Promise.resolve());
+  const pending = useRef(null);
+  const flushing = useRef(false);
 
   async function load() {
     try {
@@ -123,17 +128,28 @@ export default function ResultDraftReview() {
   // overwriting each other (the server answers 409 and we reload).
   function save(change) {
     setErr(''); setNotice('');
-    saving.current = saving.current.then(async () => {
-      try {
-        const d = await call(`/admin/result-drafts/${id}`, { method: 'PUT', body: JSON.stringify({ ...change, version: version.current }) });
-        version.current = d.version;
-        setApproved(d.approved); setSkipped(d.skipped);
-        if (d.status !== 'open') await load();
-      } catch (e) {
-        setErr(e.message);
-        await load();
+    pending.current = { ...(pending.current || {}), ...change };
+    if (flushing.current) return saving.current;
+    flushing.current = true;
+    saving.current = (async () => {
+      while (pending.current) {
+        const body = pending.current;
+        pending.current = null;
+        try {
+          const d = await call(`/admin/result-drafts/${id}`, { method: 'PUT', body: JSON.stringify({ ...body, version: version.current }) });
+          version.current = d.version;
+          if (d.status !== 'open') { pending.current = null; await load(); break; }
+          // Newer clicks are still queued: keep showing them, not this older answer.
+          if (!pending.current) { setApproved(d.approved); setSkipped(d.skipped); }
+        } catch (e) {
+          pending.current = null;
+          setErr(e.message);
+          await load();
+          break;
+        }
       }
-    });
+      flushing.current = false;
+    })();
     return saving.current;
   }
   function changeRecords(next, { stale = true } = {}) {

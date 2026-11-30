@@ -98,10 +98,11 @@ module.exports = function mountResultDraftRoutes(app) {
         approved = approved.filter((k) => !skipped.includes(k));
       } catch (e) { await client.query('ROLLBACK'); return sendDraftError(res, e); }
       const { rows } = await client.query(
-        `UPDATE result_drafts SET records = $2, approved = $3, skipped = $4, status = $5, version = version + 1,
+        `UPDATE result_drafts SET records = COALESCE($2::jsonb, records), approved = $3, skipped = $4, status = $5, version = version + 1,
                 updated_by_name = $6, updated_at = NOW()
           WHERE id = $1 RETURNING version, approved, skipped, status`,
-        [cur.id, JSON.stringify(records), JSON.stringify(approved), JSON.stringify(skipped),
+        // An approve click sends no records: skip rewriting the big JSONB.
+        [cur.id, b.records !== undefined ? JSON.stringify(records) : null, JSON.stringify(approved), JSON.stringify(skipped),
           draftStatus(records, cur.published, skipped), req.authUser?.name || null]);
       await client.query('COMMIT');
       const newly = approved.filter((k) => !cur.approved.includes(k));
