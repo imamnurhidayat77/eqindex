@@ -132,7 +132,8 @@ function cleanClassName(raw) {
   s = tidy(s);
   const pre = prefixSponsor(s);
   if (pre && pre.rest.length >= MIN_NAME) {
-    sponsors.unshift(tidy(pre.sponsor));
+    // A stray mark before the name ("*Open Pony …") is not a sponsor.
+    if (/[a-z0-9]/i.test(pre.sponsor)) sponsors.unshift(tidy(pre.sponsor));
     s = pre.rest;
   }
   s = tidy(s.replace(/\(\s*([^)]*phase[^)]*)\)/i, '$1'));

@@ -48,6 +48,7 @@ const CASES = [
   ['2031 Future Focus 6-Year Old Futurity', { name: '6-Year Old Futurity', sponsor: 'Future Focus', class_number: 2031 }],
   ['Horse 1.40m (238.2.1) 1.30m & 1.40m will be run in conjunction over the same course - you may enter one or the other',
     { name: 'Horse 1.40m', rules: '238.2.1' }],
+  ['52 *Open Pony HOYQ 70cm Cat A', { name: 'Open Pony HOYQ 70cm Cat A', sponsor: null, class_number: 52 }],
   // Numbers that are part of the class stay.
   ['5 Year Old Young Horse Series', { name: '5 Year Old Young Horse Series', class_number: null }],
   // Clean input is untouched; an empty result falls back to the original.
