@@ -37,9 +37,10 @@ describe('cart: busyKey mutual exclusion (CartClient)', () => {
 
 describe('pre-book: no event-less cart items (PreBookClient)', () => {
   const s = src('components/PreBookClient.jsx');
-  test('cart path gates on event like buyNow does', () => {
-    const onSubmit = s.slice(s.indexOf('function onSubmit'));
-    assert.match(onSubmit, /if \(!event\) \{ setNeedEvent\(true\); return; \}/);
+  test('booking form only renders once an event is picked', () => {
+    const gate = s.indexOf('if (!event) {\n    return (');
+    assert.ok(gate > 0, 'event picker must early-return before the form');
+    assert.ok(gate < s.indexOf('<form'), 'form must sit after the event gate');
   });
   test('ghost button delegates the gate to onSubmit (single path)', () => {
     assert.ok(!s.includes("if (!event) { setNeedEvent(true); return; }\n              setNeedEvent(false);\n              formRef.current?.requestSubmit();"),

@@ -1,20 +1,21 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import SearchSelect from './SearchSelect';
+import { useRouter, useSearchParams } from 'next/navigation';
 import DateField from './DateField';
 import StepProgress from './StepProgress';
 import { API } from '../lib/api';
 import { addToCart } from '../lib/cart';
-import { checkoutBase, nzd, stripeCheckoutUrl } from '../lib/figma-data';
+import { checkoutBase, fmtDateRange, nzd, stripeCheckoutUrl } from '../lib/figma-data';
 import { Icon, SiteFooter, SiteHeader } from './figma';
 import { useToast } from './Toaster';
 import accent from './PayAccent.module.css';
+import css from './PreBook.module.css';
 import { useAuthed } from '../lib/use-authed';
 import { safeError } from '../lib/errors';
 
 // reel_products.coverage is 'ring' | 'full' (migration 060).
-const STEPS = ['01 Coverage', '02 Rider details', '03 Review'];
+const STEPS = ['01 Event', '02 Coverage & details', '03 Review'];
 // Mirrors the server caps in api prepareReelOrder, which truncate silently.
 const MAX_LEN = { name: 120, className: 160, backNumber: 40, phone: 40, musicTitle: 160 };
 const COVERAGE_LABEL = { ring: 'In the ring', full: 'Warm-up, ring and behind the scenes' };
@@ -29,11 +30,13 @@ const MUSIC = [
 export default function PreBookClient({ events, products }) {
   const toast = useToast();
   const { user } = useAuthed();
-  const [eventId, setEventId] = useState(null);
+  const router = useRouter();
+  // The chosen event lives in the URL (?event=) so the browser back button
+  // returns to the event list and a link can open the form preselected.
+  const eventId = useSearchParams().get('event');
   const [productId, setProductId] = useState(products[0]?.id || '');
   const [music, setMusic] = useState('choose_for_me');
   const [added, setAdded] = useState(false);
-  const [needEvent, setNeedEvent] = useState(false);
   const [buying, setBuying] = useState(false);
   const [buyErr, setBuyErr] = useState('');
   const [showcase, setShowcase] = useState(false);
@@ -46,11 +49,12 @@ export default function PreBookClient({ events, products }) {
       .filter((e) => { const en = e.date_end || e.date_start; return en && new Date(en).getTime() >= t; })
       .sort((a, b) => String(a.date_start || '').localeCompare(String(b.date_start || '')));
   }, [events]);
-  const options = useMemo(() => upcoming.map((e) => ({
-    id: e.id,
-    label: e.name,
-    sub: [e.date_start ? new Date(e.date_start).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '', e.venue].filter(Boolean).join(' · '),
-  })), [upcoming]);
+  const fromCents = products.length ? Math.min(...products.map((p) => p.price_cents)) : 0;
+
+  function pickEvent(id) {
+    setAdded(false); setBuyErr('');
+    router.push(id ? `/pre-book?event=${encodeURIComponent(id)}` : '/pre-book');
+  }
 
   const event = upcoming.find((e) => String(e.id) === String(eventId)) || null;
   const product = products.find((p) => String(p.id) === String(productId)) || products[0];
@@ -74,7 +78,7 @@ export default function PreBookClient({ events, products }) {
     const notes = String(fd.get('notes') || '');
     return {
       product_id: product?.id,
-      event_id: event?.id || undefined,
+      event_id: event.id,
       horse_name: String(fd.get('horse') || ''),
       class_name: String(fd.get('className') || ''),
       back_number: String(fd.get('backNumber') || ''),
@@ -91,21 +95,17 @@ export default function PreBookClient({ events, products }) {
 
   function onSubmit(e) {
     e.preventDefault();
-    // Single gate for the cart path: no event → no `reel:open` junk item
-    // (the cart rejects those as "Nothing here…"). Same check as buyNow.
-    if (!event) { setNeedEvent(true); return; }
-    setNeedEvent(false);
     const form = formRef.current;
     if (!form || !form.reportValidity()) return;
     const payload = collect(form);
     payload.rider_name = String(new FormData(form).get('rider') || '');
     addToCart({
-      key: `reel:${product.id}:${event?.id || 'open'}:${Date.now().toString(36)}`,
+      key: `reel:${product.id}:${event.id}:${Date.now().toString(36)}`,
       kind: 'reel',
       image: null,
       type: 'Pre-book coverage',
       name: product.name,
-      detail: `${event?.name || 'Open event'} · ${payload.rider_name || ''} ${payload.horse_name ? `/ ${payload.horse_name}` : ''}`.trim(),
+      detail: `${event.name} · ${payload.rider_name || ''} ${payload.horse_name ? `/ ${payload.horse_name}` : ''}`.trim(),
       priceCents: product.price_cents,
       reelPayload: payload,
     });
@@ -116,8 +116,6 @@ export default function PreBookClient({ events, products }) {
   // Skip the cart: create the reel order and go straight to Stripe.
   async function buyNow() {
     if (buying) return;
-    if (!event) { setNeedEvent(true); return; }
-    setNeedEvent(false);
     const form = formRef.current;
     if (!form || !form.reportValidity()) return;
     setBuying(true); setBuyErr('');
@@ -152,37 +150,80 @@ export default function PreBookClient({ events, products }) {
     );
   }
 
+  const heading = (
+    <div className="booking-heading">
+      <div>
+        <p className="eyebrow">Dedicated event coverage</p>
+        <h1>Pre-book your ride.</h1>
+      </div>
+      <p>Tell us where and when you’re riding. We’ll be there to capture the moments that matter.</p>
+    </div>
+  );
+
+  if (!event) {
+    return (
+      <div className="booking-page">
+        <SiteHeader />
+        <main className="booking-shell section-gutter">
+          {heading}
+          <section className={css.picker} aria-labelledby="prebook-events">
+            <div className={css.pickerHead}>
+              <h2 id="prebook-events">Choose your event</h2>
+              <p>Only events opened by Boss Media can be booked.</p>
+            </div>
+            {upcoming.length ? (
+              <ul className={css.grid}>
+                {upcoming.map((e) => (
+                  <li key={e.id}>
+                    <button type="button" className={css.card} onClick={() => pickEvent(e.id)}>
+                      <span className={css.date}>{fmtDateRange(e)}</span>
+                      <strong className={css.name}>{e.name}</strong>
+                      <span className={css.place}>{[e.venue, e.region].filter(Boolean).join(', ') || 'New Zealand'}</span>
+                      <span className={css.foot}>
+                        <span>From {nzd(fromCents)}</span>
+                        <span className={css.cta}>Book coverage <Icon name="arrow" size={15} /></span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className={css.empty}>
+                <p>No events are open for pre-book right now.</p>
+                <Link href="/contact">Ask us about your event</Link>
+              </div>
+            )}
+          </section>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+
   return (
     <div className="booking-page">
       <SiteHeader />
       <main className="booking-shell section-gutter">
-        <div className="booking-heading">
-          <div>
-            <p className="eyebrow">Dedicated event coverage</p>
-            <h1>Pre-book your ride.</h1>
-          </div>
-          <p>Tell us where and when you’re riding. We’ll be there to capture the moments that matter.</p>
-        </div>
-        <StepProgress label="Booking progress" steps={STEPS} current={!event ? 0 : added ? 2 : 1} />
+        <button type="button" className={css.back} onClick={() => pickEvent(null)}>
+          <Icon name="arrow" size={15} /> All events
+        </button>
+        {heading}
+        <StepProgress label="Booking progress" steps={STEPS} current={added ? 2 : 1} />
         <div className="booking-layout">
           <form className="booking-form" ref={formRef} onSubmit={onSubmit}>
             <section>
               <div className="booking-section-title">
                 <span>01</span>
-                <div><h2>Event &amp; coverage</h2><p>Choose an event and the coverage you need.</p></div>
+                <div><h2>Event &amp; coverage</h2><p>Choose the coverage you need.</p></div>
               </div>
-              <label className="booking-field full">
-                <span>Event</span>
-                <SearchSelect
-                  options={options}
-                  value={eventId}
-                  onChange={(id) => { setEventId(id); setAdded(false); setNeedEvent(false); }}
-                  placeholder={options.length ? 'Search events…' : 'No events open for pre-book right now'}
-                />
-                <span style={{ marginTop: 8, display: 'block', color: '#9a9a9a', fontSize: 12 }}>
-                  Only events opened by Boss Media can be booked.
-                </span>
-              </label>
+              <div className={css.chosen}>
+                <div>
+                  <span>Event</span>
+                  <strong>{event.name}</strong>
+                  <small>{[fmtDateRange(event), event.venue].filter(Boolean).join(' · ')}</small>
+                </div>
+                <button type="button" onClick={() => pickEvent(null)}>Change event</button>
+              </div>
               <div className="coverage-options">
                 {products.map((p) => (
                   <button type="button" key={p.id}
@@ -207,7 +248,7 @@ export default function PreBookClient({ events, products }) {
                 <label className="booking-field"><span>Horse</span><input name="horse" required maxLength={MAX_LEN.name} autoComplete="off" autoCapitalize="words" placeholder="e.g. Apollo" /></label>
                 <label className="booking-field"><span>Class</span><input name="className" maxLength={MAX_LEN.className} placeholder="e.g. 1.30m Grand Prix" /></label>
                 <label className="booking-field"><span>Back number</span><input name="backNumber" maxLength={MAX_LEN.backNumber} inputMode="numeric" autoComplete="off" placeholder="e.g. 214" /></label>
-                <label className="booking-field"><span>Competition date</span><DateField name="date" key={event?.id || 'none'} defaultValue={(event?.date_start || '').slice(0, 10)} /></label>
+                <label className="booking-field"><span>Competition date</span><DateField name="date" key={event.id} defaultValue={(event.date_start || '').slice(0, 10)} /></label>
                 <label className="booking-field"><span>Phone</span><input name="phone" required type="tel" maxLength={MAX_LEN.phone} autoComplete="tel" placeholder="+64" /></label>
                 {!user && <label className="booking-field"><span>Email for receipt</span><input name="email" required type="email" autoComplete="email" placeholder="you@example.nz" /></label>}
               </div>
@@ -272,7 +313,6 @@ export default function PreBookClient({ events, products }) {
               {added ? 'Booking added ✓' : 'Add booking to cart'}
               <Icon name="cart" size={15} />
             </button>
-            {needEvent && <p role="alert" style={{ marginTop: 10, color: '#ff9d9d', fontSize: 12 }}>Pick an event from the list first — coverage needs a date and venue.</p>}
             {buyErr && <p role="alert" style={{ marginTop: 10, color: '#ff9d9d', fontSize: 12 }}>{buyErr === 'login required' ? <Link href="/login?next=/pre-book" style={{ color: '#fff', borderBottom: '1px solid #555' }}>Sign in to book</Link> : safeError(buyErr)}</p>}
             <p className="summary-note">Full payment secures your coverage. We’ll confirm timing by email before the event.</p>
             {added && (
