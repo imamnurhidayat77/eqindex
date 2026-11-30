@@ -83,7 +83,7 @@ export default async function BreederProfile(props) {
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
             <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13px]">
-              <thead><tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+              <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
                 <th className="border-b border-line px-3 py-2.5 font-semibold"></th>
                 {divSummary.map((x) => (
                   <th key={x.key} className="border-b border-line px-3 py-2.5 font-semibold text-right">

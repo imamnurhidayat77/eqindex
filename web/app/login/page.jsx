@@ -83,7 +83,7 @@ function LoginForm() {
       <div className="hidden md:flex flex-col justify-between bg-gold p-8 text-black">
         <div>
           <div className="font-display text-[22px] font-bold uppercase tracking-tight">EQIndex</div>
-          <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.08em] opacity-70">New Zealand show jumping rankings</p>
+          <p className="mt-1 text-[13px] opacity-70">New Zealand show jumping rankings</p>
         </div>
         <div className="space-y-2.5 text-[13px] font-semibold leading-snug">
           <div className="border-l-2 border-black/70 pl-3">Placing-based points from every round</div>

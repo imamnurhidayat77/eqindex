@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { statusBadge } from '../lib/tokens';
 import DataTable from './DataTable';
-import { nzDay } from '../lib/dates';
+import { fmtDay } from '../lib/dates';
 
-const fmtDate = nzDay;
+const fmtDate = fmtDay;
 const num = (v, d = 0) => (v === null || v === undefined || v === '' ? d : Number(v));
 
 function placingBadge(place, status) {
@@ -26,7 +26,7 @@ function placingBadge(place, status) {
 // mode 'horse' → partner column is Rider; mode 'rider' → partner column is Horse.
 export default function HistoryTable({ rows, mode }) {
   const partnerKey = mode === 'horse' ? 'rider' : 'horse';
-  const cols = ['Date', 'Event Name', 'Class', 'Height', mode === 'horse' ? 'Rider' : 'Horse', 'Jump Faults', 'Time Faults', 'Total Faults', 'Placing', 'Points'];
+  const cols = ['Date', 'Event', 'Class', 'Height', mode === 'horse' ? 'Rider' : 'Horse', 'Jump faults', 'Time faults', 'Total faults', 'Placing', 'Points'];
   return (
     <DataTable
       rows={rows}
@@ -36,7 +36,7 @@ export default function HistoryTable({ rows, mode }) {
       colSpan={10}
       tableMinWidth="900px"
       thead={
-        <tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+        <tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           {cols.map((c, i) => (
             <th key={c} className={`border-b border-line px-3 py-2.5 font-semibold ${i >= 5 ? 'text-right' : ''}`}>{c}</th>
           ))}
@@ -45,8 +45,8 @@ export default function HistoryTable({ rows, mode }) {
       renderRow={(r) => (
         <tr key={r.id} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{fmtDate(r.class_date)}</td>
-          <td className="px-3 py-2.5 font-semibold">{r.event_name}</td>
-          <td className="px-3 py-2.5 text-slate-200">{r.class_name}</td>
+          <td className="px-3 py-2.5 font-medium">{r.event_name}</td>
+          <td className="px-3 py-2.5 text-body">{r.class_name}</td>
           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{r.height_cm ? `${(num(r.height_cm) / 100).toFixed(2)}m` : '—'}</td>
           <td className="whitespace-nowrap px-3 py-2.5">
             {mode === 'horse'

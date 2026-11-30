@@ -4,7 +4,11 @@ import { useEffect, useState } from 'react';
 import { API } from '../lib/api';
 import DataTable from './DataTable';
 import { INP, NUM, TD, TH } from '../lib/tokens';
-import { statusBadge } from '../lib/tokens';
+
+// Podium ranks in gold, the rest muted: quieter than a pill on every row.
+function RankNo({ n }) {
+  return <span className={`tabular-nums ${n <= 3 ? 'font-semibold text-gold' : 'text-muted'}`}>{n}</span>;
+}
 
 // Standings scale to any season length: one row per combination, rounds
 // expand on demand (a per-round matrix explodes past a handful of events).
@@ -21,7 +25,7 @@ export function SeriesStandingsTable({ table }) {
           className={`${INP} w-[240px]`} />
       </div>
       <table className="w-full border-collapse text-[13px]">
-        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+        <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           <th className="border-b border-line px-3 py-2.5 font-semibold">#</th>
           <th className="border-b border-line px-3 py-2.5 font-semibold">Combination</th>
           <th className="border-b border-line px-3 py-2.5 font-semibold text-right">Total</th>
@@ -37,13 +41,13 @@ export function SeriesStandingsTable({ table }) {
             return [
               <tr key={`${r.rider}-${r.horse}`} onClick={() => setOpen(isOpen ? null : `${r.rider}-${r.horse}`)}
                 className="border-b border-line/50 last:border-0 hover:bg-white/[0.02] cursor-pointer">
-                <td className="px-3 py-2.5"><span className={statusBadge(r.rank === 1 ? '1st' : r.rank === 2 ? '2nd' : r.rank === 3 ? '3rd' : 'stable')}>#{r.rank}</span></td>
+                <td className="px-3 py-2.5"><RankNo n={r.rank} /></td>
                 <td className="px-3 py-2.5 font-semibold">
                   {r.rd ? <Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.rider}</Link> : r.rider}
                   <span className="text-muted"> × </span>
                   {r.h ? <Link href={`/horses/${r.h.horse_slug || r.h.id}`} className="text-gold hover:underline" onClick={(e) => e.stopPropagation()}>{r.horse}</Link> : <span className="text-muted">{r.horse}</span>}
                 </td>
-                <td className="px-3 py-2.5 text-right font-extrabold">{r.total}</td>
+                <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{r.total}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-muted">{scores.length - nDrop}/{scores.length}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-muted">{nDrop || '–'}</td>
                 <td className="px-3 py-2.5 text-right text-muted text-[11px]">{isOpen ? '▴' : '▾'}</td>
@@ -85,7 +89,7 @@ export function SeriesMatrixTable({ table, evLabels, hasDropped }) {
       colSpan={99}
       tableMinWidth="720px"
       thead={
-        <tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+        <tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           <th className="border-b border-line px-3 py-2.5 font-semibold">#</th>
           <th className="border-b border-line px-3 py-2.5 font-semibold">Combination</th>
           {evLabels.map((e) => <th key={e} className="border-b border-line px-3 py-2.5 text-right font-semibold">{e}</th>)}
@@ -95,7 +99,7 @@ export function SeriesMatrixTable({ table, evLabels, hasDropped }) {
       }
       renderRow={(r) => (
         <tr key={`${r.rider}-${r.horse}`} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
-          <td className="px-3 py-2.5"><span className={statusBadge(r.rank === 1 ? '1st' : r.rank === 2 ? '2nd' : r.rank === 3 ? '3rd' : 'stable')}>#{r.rank}</span></td>
+          <td className="px-3 py-2.5"><RankNo n={r.rank} /></td>
           <td className="px-3 py-2.5 font-semibold">
             {r.rd ? <Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold">{r.rider}</Link> : r.rider}
             <span className="text-muted"> × </span>
@@ -104,7 +108,7 @@ export function SeriesMatrixTable({ table, evLabels, hasDropped }) {
           {evLabels.map((e) => (
             <td key={e} className="px-3 py-2.5 text-right tabular-nums text-muted">{r.events?.[e] ?? '–'}</td>
           ))}
-          <td className="px-3 py-2.5 text-right font-extrabold">{r.total}</td>
+          <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{r.total}</td>
           {hasDropped && <td className="px-3 py-2.5 text-right text-faint">{r.dropped ? `−${r.dropped_pts}` : '–'}</td>}
         </tr>
       )}
@@ -169,7 +173,7 @@ function RiderRoundsTable({ rider, horses, seriesKey }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-[13px] min-w-[640px]">
-        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+        <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           <th className="border-b border-line px-2 py-1.5 font-semibold">Class</th>
           <th className="border-b border-line px-2 py-1.5 font-semibold">Event</th>
           <th className="border-b border-line px-2 py-1.5 font-semibold">Height</th>
@@ -181,8 +185,8 @@ function RiderRoundsTable({ rider, horses, seriesKey }) {
                 {visible.map((r, i) => (
             <tr key={i}
               className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
-              <td className="px-2 py-1.5 text-slate-200">{r.class || '—'}</td>
-              <td className="px-2 py-1.5 text-slate-200">
+              <td className="px-2 py-1.5 text-body">{r.class || '—'}</td>
+              <td className="px-2 py-1.5 text-body">
                 {r.event_id
                   ? <Link href={`/events/${r.event_id}`} className="text-sky hover:underline">{r.event}</Link>
                   : (r.event || <span className="text-faint">—</span>)}
@@ -217,7 +221,7 @@ export function SeriesRiderTable({ riders, seriesKey }) {
           className={`${INP} w-[240px]`} />
       </div>
       <table className="w-full border-collapse text-[13px]">
-        <thead><tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+        <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           <th className="border-b border-line px-3 py-2.5 font-semibold">#</th>
           <th className="border-b border-line px-3 py-2.5 font-semibold">Rider</th>
           <th className="border-b border-line px-3 py-2.5 font-semibold text-right">Horses</th>
@@ -231,16 +235,17 @@ export function SeriesRiderTable({ riders, seriesKey }) {
             return [
               <tr key={r.rider} onClick={() => setOpen(isOpen ? null : r.rider)}
                 className="border-b border-line/50 last:border-0 hover:bg-white/[0.02] cursor-pointer">
-                <td className="px-3 py-2.5"><span className={statusBadge(rank === 1 ? '1st' : rank === 2 ? '2nd' : rank === 3 ? '3rd' : 'stable')}>#{rank}</span></td>
+                <td className="px-3 py-2.5"><RankNo n={rank} /></td>
                 <td className="px-3 py-2.5 font-semibold">
                   {r.rd ? <Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.rider}</Link> : r.rider}
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-muted">{r.horses.length}</td>
-                <td className="px-3 py-2.5 text-right font-extrabold">{r.total}</td>
+                <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{r.total}</td>
                 <td className="px-3 py-2.5 text-right">
                   <button onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : r.rider); }} aria-expanded={isOpen}
-                    className="text-[12px] text-muted hover:text-white bg-none border border-line rounded px-2.5 py-1 cursor-pointer whitespace-nowrap">
-                    {isOpen ? 'Hide ▲' : `Breakdown ▼`}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-muted hover:bg-card2 hover:text-white cursor-pointer whitespace-nowrap transition-colors">
+                    <span className="sr-only sm:not-sr-only">{isOpen ? 'Hide' : 'Breakdown'}</span>
+                    <svg viewBox="0 0 16 16" className={`h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
                   </button>
                 </td>
               </tr>,

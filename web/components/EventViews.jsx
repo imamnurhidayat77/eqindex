@@ -71,27 +71,27 @@ function EventCard({ e, today }) {
     e.round_count ? { v: String(e.round_count), l: 'rounds' } : null,
   ].filter(Boolean);
   return (
-    <article className="group flex h-full flex-col rounded-lg border border-line bg-ink p-5 transition-colors hover:border-gold/50">
+    <article className="group flex h-full flex-col rounded-xl border border-line bg-card p-5 transition-colors hover:border-faint/60">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[0.8px] text-gold">{eventRange(e)}</span>
+        <span className="text-[13px] font-medium text-gold">{eventRange(e)}</span>
         <Badges e={e} today={today} />
       </div>
-      <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="mt-2.5 block font-extrabold text-[16px] leading-[1.25] text-white no-underline hover:text-gold line-clamp-2 transition-colors">
+      <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="mt-2 block font-semibold text-[16px] tracking-tight leading-[1.3] text-white no-underline hover:text-gold line-clamp-2 transition-colors">
         {e.name}
       </Link>
       <div className="mt-1 truncate text-[13px] text-muted">{metaLine(e)}</div>
       {!!stats.length && (
-        <div className="mt-3 flex gap-6 rounded-md bg-card px-3.5 py-2.5">
+        <div className="mt-4 flex gap-6 border-t border-line pt-3.5">
           {stats.map((s) => (
             <span key={s.l}>
-              <span className="block text-[16px] font-extrabold leading-none tabular-nums text-white">{s.v}</span>
-              <span className="mt-1 block text-[11px] uppercase tracking-[0.6px] text-faint">{s.l}</span>
+              <span className="block text-[18px] font-semibold tracking-tight leading-none tabular-nums text-white">{s.v}</span>
+              <span className="mt-1 block text-[12px] text-muted">{s.l}</span>
             </span>
           ))}
         </div>
       )}
-      <div className="mt-auto pt-3">
-        <Link href={hrefOf(e)} className="text-[13px] font-bold text-gold no-underline hover:brightness-110">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
+      <div className="mt-auto pt-4">
+        <Link href={hrefOf(e)} className="text-[13px] font-semibold text-gold no-underline hover:brightness-110">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
       </div>
     </article>
   );
@@ -102,7 +102,7 @@ function EventRow({ e, today }) {
     <article className="group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-2 py-3.5 last:border-0 transition-colors hover:bg-white/[0.02]">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Link href={hrefOf(e)} className="font-bold text-[14px] text-white no-underline hover:text-gold">{e.name}</Link>
+          <Link href={hrefOf(e)} className="font-semibold text-[14px] text-white no-underline hover:text-gold">{e.name}</Link>
           <Badges e={e} today={today} />
         </div>
         <div className="mt-1 text-[13px] text-muted">
@@ -110,7 +110,7 @@ function EventRow({ e, today }) {
           {statLine(e) ? ` · ${statLine(e)}` : ''}
         </div>
       </div>
-      <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="shrink-0 text-[13px] font-bold text-gold no-underline hover:brightness-110">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
+      <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="shrink-0 text-[13px] font-semibold text-gold no-underline hover:brightness-110">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
     </article>
   );
 }
@@ -191,7 +191,7 @@ export default function EventViews() {
 
   const segBtn = (active) =>
     `flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold no-underline border-0 cursor-pointer transition-colors ${
-      active ? 'bg-card2 text-gold' : 'bg-transparent text-muted hover:text-white'}`;
+      active ? 'bg-card2 text-white' : 'bg-transparent text-muted hover:text-white'}`;
 
   return (
     <>
@@ -216,7 +216,7 @@ export default function EventViews() {
       </div>
 
       {mode === 'calendar' ? (
-        <section className="rounded-lg border border-line bg-card px-5 py-[18px] mb-6">
+        <section className="rounded-xl border border-line bg-card px-5 py-5 mb-6">
           <div className="mb-4 flex items-center justify-between">
             <button onClick={() => { setYm(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 })); setSel(null); }}
               aria-label="Previous month"
@@ -259,7 +259,7 @@ export default function EventViews() {
           </div>
         </section>
       ) : (
-        <section className="rounded-lg border border-line bg-card px-5 py-[18px] mb-6">
+        <section className={mode === 'cards' ? 'mb-6' : 'rounded-xl border border-line bg-card px-5 py-5 mb-6'}>
           {loading ? (
             <div className="flex flex-col gap-2 py-2" aria-label="Loading">
               {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="sk h-14 w-full" />)}

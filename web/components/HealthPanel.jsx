@@ -78,7 +78,7 @@ export default function HealthPanel({ horseId, compact = false }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-[13px]">
           <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+            <tr className="text-left text-[13px] text-muted [&>th]:font-medium">
               <th className="border-b border-line px-4 py-2.5 font-semibold">Date</th>
               <th className="border-b border-line px-4 py-2.5 font-semibold">Category</th>
               <th className="border-b border-line px-4 py-2.5 font-semibold">Description</th>
@@ -91,7 +91,7 @@ export default function HealthPanel({ horseId, compact = false }) {
               <tr key={x.id} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted">{nzDay(x.date)}</td>
                 <td className="px-4 py-2.5"><span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${CAT_STYLE[x.category] || CAT_STYLE.OTHER}`}>{x.category}</span></td>
-                <td className="px-4 py-2.5 text-slate-200">{x.description}</td>
+                <td className="px-4 py-2.5 text-body">{x.description}</td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted">{x.provider || '—'}</td>
                 <td className="px-4 py-2.5 text-right">{canDelete(x) && <button onClick={() => setConfirming(x.id)} className="text-[12px] text-faint hover:text-danger">Delete</button>}</td>
               </tr>

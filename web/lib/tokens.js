@@ -3,10 +3,10 @@
 // Type: 5 steps (display 28 / title 17 / label 13 / body 14 / meta 11-12).
 // Radius: surfaces 8px, controls 6px, pills only for status. One accent (gold)
 // reserved for the primary action and the key figure on a screen.
-export const CARD = 'bg-card border border-line rounded-lg px-5 py-[18px] mb-6';
+export const CARD = 'bg-card border border-line rounded-xl px-5 py-5 mb-6';
 export const H1 = 'font-display text-[20px] md:text-[24px] font-bold uppercase tracking-tight mb-1';
 export const SUB = 'text-muted text-sm mb-[18px]';
-export const H2 = 'font-display text-[16px] font-bold uppercase tracking-tight mb-0.5';
+export const H2 = 'font-display text-[16px] font-semibold tracking-tight mb-1';
 export const H3 = 'font-display text-[13px] font-bold uppercase tracking-wide';
 export const TABLE = 'w-full border-collapse text-sm';
 // relative: keeps absolutely positioned bits (sr-only labels) inside the
@@ -21,13 +21,13 @@ export const BTN_PRIMARY = 'bg-gold text-black font-bold rounded-md px-4 py-2 te
 export const BTN_DANGER = 'bg-redbg border border-blood/40 text-blood rounded-md px-3.5 py-2 text-sm hover:brightness-125 transition-colors';
 export const BTN_GHOST = 'rounded-md px-2 py-2 text-[13px] text-sky hover:underline';
 export const BTN_SECONDARY = 'border border-ember/60 text-ember rounded-md px-3.5 py-2 text-sm hover:bg-emberbg transition-colors';
-export const INP = 'bg-ink border border-line text-body rounded-md px-3 py-2 text-sm placeholder:text-faint focus:border-gold/60 focus:outline-none';
+export const INP = 'bg-ink border border-line text-body rounded-md px-3 py-2 text-sm placeholder:text-faint transition-[border-color,box-shadow] duration-150 ease-out hover:border-faint/40 focus:outline-none focus-visible:border-muted focus-visible:ring-[3px] focus-visible:ring-white/10';
 export const MUT = 'text-muted';
 export const LINK = 'text-sky no-underline hover:underline';
 export const badge = (color) =>
   `inline-block text-[11px] font-bold rounded-md px-2 py-[3px] ${color}`;
 export const BADGE = {
-  gold: 'border border-gold text-gold',
+  gold: 'border border-gold/40 text-gold',
   goldfill: 'bg-goldbg text-gold',
   green: 'bg-greenbg text-moss',
   gray: 'bg-line text-muted',

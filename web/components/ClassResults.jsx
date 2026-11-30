@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { CARD, LINK, NUM, TABLE, TABLEWRAP, TD, TH, badge, BADGE } from '../lib/tokens';
+import { CARD, INP, LINK, NUM, TABLE, TABLEWRAP, TD, TH, badge, BADGE } from '../lib/tokens';
 import { ordinal } from '../lib/eq';
 import { Pagination } from './list-controls';
 import { EmptyState, TableEmpty } from './EmptyState';
@@ -94,15 +94,15 @@ export default function ClassResults({ groups }) {
           value={gq} onChange={(e) => { setGq(e.target.value); setGpage(1); }}
           placeholder="Search classes… (name, number, height)"
           aria-label="Search classes"
-          className="w-full max-w-[280px] rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none"
+          className={`${INP} w-full max-w-[280px]`}
         />
         {gs && <span className="text-[12px] text-muted">{matched.length} of {visible.length} classes</span>}
       </div>
       {showTabs && (
-        <div className="inline-flex gap-1 bg-card border border-line rounded p-1">
+        <div className="inline-flex gap-1 bg-card border border-line rounded-lg p-1">
           {[['horse', `Horses (${groups.length - nPony})`], ['pony', `Ponies (${nPony})`]].map(([k, lbl]) => (
             <button key={k} onClick={() => pickTab(k)}
-              className={`px-4 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${activeTab === k ? 'bg-card2 text-gold font-semibold' : 'bg-transparent text-muted hover:text-white'}`}>
+              className={`px-4 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${activeTab === k ? 'bg-card2 text-white font-medium' : 'bg-transparent text-muted hover:text-white'}`}>
               {lbl}
             </button>
           ))}
@@ -117,19 +117,21 @@ export default function ClassResults({ groups }) {
           />
         </section>
       )}
+      {gview.length > 0 && (
+      <div className="overflow-hidden rounded-xl border border-line bg-card divide-y divide-line">
       {gview.map((g) => {
         const isOpen = open === g.class_id;
         return (
-          <section key={g.class_id} ref={isOpen ? openRef : null} className={`${CARD} scroll-mt-20`} style={{ marginBottom: 0 }}>
+          <section key={g.class_id} ref={isOpen ? openRef : null} className="scroll-mt-20 px-4 py-3.5 md:px-5">
             <button onClick={() => selectClass(isOpen ? null : g.class_id)}
               className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 text-left bg-none border-0 p-0 cursor-pointer">
-              <span className="text-muted text-xs w-4">{isOpen ? '▾' : '▸'}</span>
+              <span className={`text-muted text-xs w-4 inline-block transition-transform duration-150 motion-reduce:transition-none ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true">▸</span>
               {g.class_number && <span className="text-[11px] text-faint font-bold">#{g.class_number}</span>}
-              <span className="font-bold text-[14px] text-white">{g.name}</span>
-              {g.height_cm && <span className={badge(BADGE.goldfill)}>{(Number(g.height_cm) / 100).toFixed(2)}m</span>}
+              <span className="font-semibold text-[14px] text-white">{g.name}</span>
+              {g.height_cm && <span className={badge(BADGE.gray)}>{(Number(g.height_cm) / 100).toFixed(2)}m</span>}
               {g.format && <span className={badge(g.format === 'Two-phase' ? BADGE.goldfill : BADGE.gray)}>{g.format}</span>}
               {g.series_key
-                ? <span className={badge(BADGE.gold)} title={`Series: ${g.series_key}`}>{seriesLabel(g.series_key)}</span>
+                ? <span className={badge(BADGE.goldfill)} title={`Series: ${g.series_key}`}>{seriesLabel(g.series_key)}</span>
                 : g.class_type && g.class_type !== 'Standard' && (
                   <span className={badge(BADGE.blue)}>{g.class_type}</span>
                 )}
@@ -164,9 +166,9 @@ export default function ClassResults({ groups }) {
                   ['Avg faults', avgF.toFixed(2)],
                   ['Best time', bestTime.length ? `${Math.min(...bestTime)}s` : '–'],
                 ].map(([l, v]) => (
-                    <div key={l} className="rounded-md bg-card2 px-3 py-2">
-                    <div className="text-[11px] uppercase tracking-wide text-faint">{l}</div>
-                    <div className="text-[15px] font-extrabold text-white">{v}</div>
+                    <div key={l} className="rounded-lg border border-line px-3 py-2">
+                    <div className="text-[12px] text-muted">{l}</div>
+                    <div className="text-[15px] font-semibold text-white">{v}</div>
                   </div>
                 ))}
               </div>
@@ -174,7 +176,7 @@ export default function ClassResults({ groups }) {
                 <input
                   value={cq} onChange={(e) => { setCq(e.target.value); setCpage(1); }} placeholder="Filter by rider or horse…"
                   aria-label="Filter rounds by rider or horse"
-                  className="w-full max-w-[280px] rounded-md border border-line bg-ink px-2.5 py-1.5 text-[13px] text-white placeholder:text-faint focus:border-gold/60 focus:outline-none"
+                  className={`${INP} w-full max-w-[280px]`}
                 />
               </div>
               <table className={TABLE}>
@@ -244,6 +246,8 @@ export default function ClassResults({ groups }) {
           </section>
         );
       })}
+      </div>
+      )}
       {matched.length > 0 && (
         <Pagination page={gsafe} pages={gpages} setPage={setGpage} perPage={gper} setPerPage={setGper} total={matched.length} />
       )}
