@@ -4,12 +4,14 @@ import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, BTN_PRIMARY, BTN_DANGER
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
+import { useConfirm } from '../../../components/useConfirm';
 
 export default function AdminClaims() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const call = useAdminApi();
   async function load() {
     setErr('');
@@ -20,6 +22,7 @@ export default function AdminClaims() {
   }
   useEffect(() => { load(); }, []);
   async function decide(id, approve) {
+    if (!approve && !(await confirm({ title: 'Reject this claim?', body: 'The claimant is told the claim was declined. They would have to claim the rider again.', confirmLabel: 'Reject claim' }))) return;
     setBusy(true); setErr('');
     try {
       await call(`/claims/${id}`, {
@@ -59,6 +62,7 @@ export default function AdminClaims() {
         </table>
         </div>
       </section>
+      {confirmDialog}
     </>
   );
 }

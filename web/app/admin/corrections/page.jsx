@@ -6,6 +6,7 @@ import { AdminCardsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
 import { Pagination } from '../../../components/list-controls';
 import { usePaged } from '../../../components/usePaged';
+import { useConfirm } from '../../../components/useConfirm';
 
 const STATUSES = ['open', 'in_review', 'resolved', 'rejected'];
 const statusLabel = (s) => { const t = s.replace('_', ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -20,6 +21,7 @@ export default function AdminCorrections() {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
   const seq = useRef(0);
   const call = useAdminApi();
   async function load() {
@@ -36,6 +38,7 @@ export default function AdminCorrections() {
   }
   useEffect(() => { load(); }, [status]);
   async function decide(id, st) {
+    if (st === 'rejected' && !(await confirm({ title: 'Reject this report?', body: 'It moves to Rejected with your note in the audit log.', confirmLabel: 'Reject report' }))) return;
     if (busyId) return;
     setBusyId(id); setErr('');
     try {
@@ -88,6 +91,7 @@ export default function AdminCorrections() {
       {shown.length > 0 && <Pagination {...pager} />}
       {!shown.length && !loading && <section className={CARD}><p className={EMPTY}>{q.trim() ? 'No reports match this search.' : `No ${statusLabel(status).toLowerCase()} reports.`}</p></section>}
       {loading && <AdminCardsSk n={3} />}
+      {confirmDialog}
     </>
   );
 }

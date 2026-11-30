@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { API } from '../../../lib/api';
 import { CARD, H1, H2, SUB, INP, BTN, BTN_PRIMARY, BTN_DANGER } from '../../../lib/tokens';
 import { ConfirmDialog } from '../../../components/Modal';
+import { useConfirm } from '../../../components/useConfirm';
 
 export default function AdminData() {
   const [confirm, setConfirm] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [askConfirm, confirmDialog] = useConfirm();
   const [askMaintenance, setAskMaintenance] = useState(false);
   function download() {
     window.location.href = `${API}/admin/export`;
@@ -31,7 +33,7 @@ export default function AdminData() {
   async function wipe() {
     setErr(''); setMsg('');
     if (confirm !== 'WIPE COMPETITION DATA') { setErr('Type the exact phrase to confirm.'); return; }
-    if (!window.confirm('Final check: delete ALL competition data? Masters (horses/riders/users) stay.')) return;
+    if (!(await askConfirm({ title: 'Delete ALL competition data?', body: 'Events, classes and results are removed. Horses, riders and users stay. Export first if you may need it back.', confirmLabel: 'Wipe competition data' }))) return;
     setBusy(true);
     try {
       const res = await fetch(`${API}/admin/export`.replace('/export', '/wipe'), {
@@ -78,6 +80,7 @@ export default function AdminData() {
           onConfirm={maintenance}
         />
       )}
+      {confirmDialog}
     </>
   );
 }

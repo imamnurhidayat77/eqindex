@@ -5,6 +5,7 @@ import { BTN_SECONDARY, BTN_DANGER, BTN_PRIMARY, CARD, EMPTY, H1, H2, INP, MUT, 
 import Dropdown from '../../../components/Dropdown';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminCardsSk } from '../../../components/Skeletons';
+import { useConfirm } from '../../../components/useConfirm';
 
 export default function ReviewQueue() {
   const [items, setItems] = useState([]);
@@ -12,6 +13,7 @@ export default function ReviewQueue() {
   const [match, setMatch] = useState({});
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [confirm, confirmDialog] = useConfirm();
   const call = useAdminApi();
   async function load() {
     setErr('');
@@ -29,6 +31,8 @@ export default function ReviewQueue() {
   }
   useEffect(() => { load(); }, []);
   async function act(id, action, match_id) {
+    if (action === 'reject' && !(await confirm({ title: 'Reject this name?', body: 'The pending name is dropped from the queue.', confirmLabel: 'Reject' }))) return;
+    if (action === 'merge' && !(await confirm({ title: 'Merge into the existing record?', body: 'The results of this name move to the record you picked. This cannot be undone here.', confirmLabel: 'Merge' }))) return;
     setErr('');
     try {
       await call(`/review/${id}`, {
@@ -70,6 +74,7 @@ export default function ReviewQueue() {
         </section>
       ))}
       {!loading && !items.length && !err && <section className={CARD}><p className={EMPTY}>Queue empty — all names resolved.</p></section>}
+      {confirmDialog}
     </>
   );
 }

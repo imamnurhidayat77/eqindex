@@ -73,6 +73,7 @@ describe('results go through review before they are public', () => {
     const s = src('app/admin/results/review/[id]/page.jsx');
     // stale → locked is unit-tested in importReview.test.mjs (commitLockReason)
     assert.match(s, /commitLockReason\(\{[\s\S]*?preview,/);
-    assert.match(s, /disabled=\{!!busy \|\| !!lockReason\} onClick=\{\(\) => publish\(0\)\}/);
+    // Publish stays locked until checked, and asks for a confirmation first.
+    assert.match(s, /disabled=\{!!busy \|\| !!lockReason\} onClick=\{async \(\) => \{\s*if \(await confirm\([\s\S]*?\)\) publish\(0\);/);
   });
 });

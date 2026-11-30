@@ -13,6 +13,7 @@ import { classKey, commitLockReason, renameClass, setClassSeries } from '../../.
 import { runImportChunks } from '../../../../../lib/importRun';
 import { approvedRows, sourceLabel, unpublishedRows } from '../../../../../lib/resultDrafts';
 import ReviewTable from '../../../assistant/ReviewTable';
+import { useConfirm } from '../../../../../components/useConfirm';
 
 const APPROVE_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-bold cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 const ACK_BOX = 'mb-2 rounded-md border border-gold/50 bg-ink p-2.5 text-[13px]';
@@ -90,7 +91,7 @@ export default function ResultDraftReview() {
   const [progress, setProgress] = useState(null);
   const [err, setErr] = useState('');
   const [notice, setNotice] = useState('');
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   // Saves run one after another, each with the version the previous one
   // returned, so quick clicks never trip the two-reviewer conflict check.
   const version = useRef(0);
@@ -210,13 +211,12 @@ export default function ResultDraftReview() {
   }
 
   async function discard() {
-    if (!confirmDiscard) { setConfirmDiscard(true); return; }
+    if (!(await confirm({ title: 'Discard this draft?', body: 'Classes that are not published yet are thrown away. Classes already live stay live. To bring the rest back you would import the file again.', confirmLabel: 'Discard draft' }))) return;
     setBusy('discard');
     try {
       await call(`/admin/result-drafts/${id}/discard`, { method: 'POST', body: '{}' });
       await load();
     } catch (e) { setErr(e.message); }
-    setConfirmDiscard(false);
     setBusy(null);
   }
 
@@ -244,6 +244,7 @@ export default function ResultDraftReview() {
 
   return (
     <>
+      {confirmDialog}
       <BackLink />
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{eventName}</h1>
       <div className={`${SUB} flex flex-wrap items-center gap-x-2 gap-y-1.5`}>
@@ -327,15 +328,16 @@ export default function ResultDraftReview() {
             <ReviewTable records={visible} preview={preview} seriesKeys={seriesKeys} disabled={!!busy}
               onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onClassSeries={classSeries} onDelete={deleteRecord}
               seriesAck={seriesAck} namesAck={namesAck} defaultOnlyIssues={false} onAddRow={addRow}
-              pageScroll collapsed={approvedSet} groupTone={(g) => (approvedSet.has(g.key) ? 'border-l-moss bg-greenbg/40' : null)}
+              pageScroll startCollapsed collapsed={approvedSet} groupTone={(g) => (approvedSet.has(g.key) ? 'border-l-moss bg-greenbg/40' : null)}
               groupActions={(g) => {
                 const on = approvedSet.has(g.key);
                 return (
                   <span className="inline-flex gap-1.5">
                     <button type="button" aria-pressed={on} disabled={!!busy} onClick={() => toggleClass(g.key)}
-                      aria-label={`${on ? 'Unapprove' : 'Approve'} ${g.name || 'class'}`}
-                      className={`${APPROVE_BTN} ${on ? 'border-moss bg-moss text-black' : 'border-moss/60 bg-transparent text-moss hover:bg-greenbg'}`}>
-                      {on ? '✓ Approved' : 'Approve'}
+                      aria-label={`${on ? 'Undo approval of' : 'Approve'} ${g.name || 'class'}`}
+                      title={on ? 'Approved. Click to undo, the class goes back to waiting.' : 'Approve this class for publishing'}
+                      className={`group ${APPROVE_BTN} ${on ? 'border-moss bg-moss text-black' : 'border-moss/60 bg-transparent text-moss hover:bg-greenbg'}`}>
+                      {on ? (<><span className="group-hover:hidden group-focus-visible:hidden">✓ Approved</span><span className="hidden group-hover:inline group-focus-visible:inline">Undo approval</span></>) : 'Approve'}
                     </button>
                     <button type="button" disabled={!!busy} onClick={() => setSkip(g.key, true)}
                       aria-label={`Don't publish ${g.name || 'class'}`} title="Keep this class off the site. You can undo this below the table."
@@ -352,12 +354,14 @@ export default function ResultDraftReview() {
           {skipped.length > 0 && (
             <div className="mt-4 border-t border-line pt-3">
               <h2 className="text-[14px] font-bold">Not publishing ({skipped.length})</h2>
+              <p className="mt-0.5 text-[12px] text-faint">Changed your mind? Bring a class back and approve it. Until you publish, every choice can be changed.</p>
               <ul className="mt-2 flex flex-wrap gap-2 text-[13px] text-muted">
                 {skipped.map((k) => (
                   <li key={k} className="inline-flex max-w-full items-center gap-2 rounded-md border border-line bg-ink px-2.5 py-1">
                     <span className="line-through decoration-faint [overflow-wrap:anywhere]">{classLabel(records, k)}</span>
                     <button type="button" disabled={!!busy} onClick={() => setSkip(k, false)}
-                      className="whitespace-nowrap bg-transparent border-0 p-0 text-[12px] font-bold text-sky cursor-pointer hover:underline disabled:opacity-50">Undo</button>
+                      title="Put this class back in the table to approve it after all"
+                      className="whitespace-nowrap bg-transparent border-0 p-0 text-[12px] font-bold text-sky cursor-pointer hover:underline disabled:opacity-50">Bring back</button>
                   </li>
                 ))}
               </ul>
@@ -365,10 +369,7 @@ export default function ResultDraftReview() {
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-            <button className={`${BTN_DANGER} disabled:opacity-50`} disabled={!!busy} onClick={discard}
-              onBlur={() => setConfirmDiscard(false)}>
-              {confirmDiscard ? 'Click again to discard' : 'Discard draft'}
-            </button>
+            <button className={`${BTN_DANGER} disabled:opacity-50`} disabled={!!busy} onClick={discard}>Discard draft</button>
             <span className="text-[12px] text-faint">Discarding never removes classes that are already live.</span>
           </div>
         </section>
@@ -388,7 +389,9 @@ export default function ResultDraftReview() {
               <p className="text-body"><b className="text-moss">Ready.</b> {plural(approvedToPublish, 'class', 'classes')}, {plural(toPublish.length, 'result', 'results')} will go live.</p>
             )}
           </div>
-          <button className={`${BTN_PRIMARY} shrink-0`} disabled={!!busy || !!lockReason} onClick={() => publish(0)}>
+          <button className={`${BTN_PRIMARY} shrink-0`} disabled={!!busy || !!lockReason} onClick={async () => {
+            if (await confirm({ title: `Publish ${plural(approvedToPublish, 'class', 'classes')}?`, body: `${plural(toPublish.length, 'result', 'results')} go live on the public site and count in rankings. You can undo the whole import later under CSV import.`, confirmLabel: 'Publish', danger: false })) publish(0);
+          }}>
             {busy === 'publish' ? 'Publishing…' : approvedToPublish ? `Publish ${plural(approvedToPublish, 'approved class', 'approved classes')}` : 'Publish'}
           </button>
         </div>
