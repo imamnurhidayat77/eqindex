@@ -10,7 +10,7 @@ import { CARD, H1, SUB, BTN_PRIMARY, BTN, BTN_DANGER } from '../../../lib/tokens
 import { useAdminApi } from '../../../components/useAdminApi';
 import Dropdown from '../../../components/Dropdown';
 import { nzDay } from '../../../lib/dates';
-import { withRecords, renameClass } from '../../../lib/importReview';
+import { withRecords, renameClass, setClassSeries } from '../../../lib/importReview';
 import { runImportChunks } from '../../../lib/importRun';
 import { SOURCE_OPTIONS, guessSource } from '../../../lib/resultDrafts';
 import ReviewTable from './ReviewTable';
@@ -371,6 +371,9 @@ export default function AdminAssistant() {
     setRecords((records) => records.map((r) => (r[field] === from ? { ...r, [field]: to } : r)), { edit: true });
   }
   // Rename a class in the review table (all its rows); the original title is kept.
+  function classSeries(indexes, key) {
+    setRecords((records) => setClassSeries(records, indexes, key), { edit: true });
+  }
   function renameClassRows(indexes, name) {
     setRecords((records) => renameClass(records, indexes, name), { edit: true });
   }
@@ -564,7 +567,7 @@ export default function AdminAssistant() {
                   )}
                   {analysis?.records?.length > 0 && (
                     <ReviewTable key={activeId} records={analysis.records} preview={preview} seriesKeys={seriesKeys}
-                      disabled={!!busy} onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onDelete={deleteRecord} />
+                      disabled={!!busy} onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onClassSeries={classSeries} onDelete={deleteRecord} />
                   )}
                 </div>
               )}

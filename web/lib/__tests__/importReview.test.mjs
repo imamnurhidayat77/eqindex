@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placingsLookWrong, oddPlacings, reviewGroups, withRecords, failureSummary, commitLockReason, renameClass } from '../importReview.js';
+import { placingsLookWrong, oddPlacings, reviewGroups, withRecords, failureSummary, commitLockReason, renameClass, setClassSeries } from '../importReview.js';
 
 test('placingsLookWrong: ties allowed, gaps and impossible ties flagged', () => {
   assert.equal(placingsLookWrong([3, 1, 1]), false);
@@ -141,4 +141,18 @@ test('renameClass renames only the picked rows and keeps the original title', ()
     records[2],
   ]);
   assert.equal(renameClass(records, [0], '   '), records); // empty name: no change
+});
+
+test('setClassSeries tags every picked row and clears with an empty key', () => {
+  const records = [
+    { class_name: 'A', rider_name: 'x', series_key: 'old' },
+    { class_name: 'A', rider_name: 'y' },
+    { class_name: 'B', rider_name: 'z', series_key: 'keep' },
+  ];
+  const tagged = setClassSeries(records, [0, 1], 'pro-am-series');
+  assert.deepEqual(tagged.map((r) => r.series_key), ['pro-am-series', 'pro-am-series', 'keep']);
+  const cleared = setClassSeries(tagged, [0, 1], '');
+  assert.equal('series_key' in cleared[0], false);
+  assert.equal('series_key' in cleared[1], false);
+  assert.equal(cleared[2].series_key, 'keep');
 });
