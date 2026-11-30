@@ -297,8 +297,10 @@
 .st-kl-text { position: absolute; z-index: 2; left: calc(var(--s) * 5.5); bottom: calc(var(--s) * 5.5); display: flex; flex-direction: column; gap: calc(var(--s) * 1); }
 .st-kl-sp { position: absolute; z-index: 2; right: calc(var(--s) * 5.5); bottom: calc(var(--s) * 5.5); }
 
+/* Rule = inset shadow + padding, not border: fractional borders snap to
+   whole pixels and shifted the card against the server bake. */
 .st-rc { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column;
-  border-top: calc(var(--s) * 0.6) solid; }
+  padding-top: calc(var(--s) * 0.6); box-shadow: inset 0 calc(var(--s) * 0.6) 0 var(--rule); }
 .st-rc-row { display: grid; flex: none; }
 .st-rc-cell { box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--s) * 0.8); padding: calc(var(--s) * 1.8) calc(var(--s) * 3); }
 .st-rc-sp { flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--s) * 3); }

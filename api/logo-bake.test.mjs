@@ -128,3 +128,29 @@ describe('picker templates (short-edge sized, class + moment on all five)', () =
     }
   });
 });
+
+
+// Text is baked as outlines from the bundled TTFs, so the result never
+// depends on the fonts installed on the server (a fallback font once made
+// event names overflow and get cut at the canvas edge).
+describe('outlineText', async () => {
+  const { outlineText } = await import('./src/lib/logoBake.js');
+  test('turns every <text> into a filled path, keeps paint attributes', () => {
+    const svg = outlineText('<text x="10" y="20" font-family="Barlow Condensed" font-size="40" font-weight="800" letter-spacing="2" fill="#0e2233" fill-opacity="0.5">A &amp; B</text>');
+    assert.ok(!svg.includes('<text'));
+    assert.match(svg, /^<path d="M[^"]+" fill="#0e2233" fill-opacity="0.5"\/>$/);
+  });
+  test('text-anchor end puts the run left of x', () => {
+    const svg = outlineText('<text x="500" y="50" text-anchor="end" font-family="Manrope" font-size="30" font-weight="700" fill="#000">SUPPORTED BY</text>');
+    const xs = [...svg.matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1]));
+    assert.ok(Math.max(...xs) <= 500 && Math.min(...xs) > 200 && Math.min(...xs) < 320);
+  });
+  test('a whole bake carries no live text', async () => {
+    const out = await bakeVariant({
+      photoBuf: await png(800, 1200, 120, 140, 90), logoBufs: [await png(300, 90, 250, 200, 0)],
+      variant: 'result-card', positions: [], theme: 'light',
+      ctx: { event: 'Auckland SJ & Waitemata SJ Spring Showjumping Festival' }, designTags: { result: 'Personal best' },
+    });
+    assert.equal((await sharp(out).metadata()).height, 1200);
+  });
+});

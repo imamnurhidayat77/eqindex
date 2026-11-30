@@ -26,6 +26,9 @@ import pm from './PurchaseMobile.module.css';
 // height plus max-width broke aspect-ratio on phones and cropped
 // landscape photos into a portrait box.
 const HERO_FRAME = { width: 'min(100%, calc(min(68vh, 720px) * var(--ar, 1.5)))' };
+// Owned design = the baked file itself, whole (portrait stays portrait),
+// capped so a tall photo never pushes the download button off screen.
+const OWNED_DESIGN = { display: 'block', width: '100%', height: 'auto', maxHeight: '62vh', objectFit: 'contain', background: '#0d0d0d' };
 
 // Honest per-tier subline when the DB has no custom description. Never
 // promises "full resolution" for small/medium renditions.
@@ -594,9 +597,12 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                 ))}
                 {designVersions.map((v) => (
                   <div key={v.purchase_id} style={{ marginTop: plainVersions.length ? 16 : 0 }}>
-                    {isVariant(v.logo_variant) ? (
+                    {v.designed_url ? (
+                      // The exact baked file the download serves (WYSIWYG).
+                      <SmartImage src={v.designed_url} alt={`${subject}, your sponsor design`} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 420px" style={OWNED_DESIGN} />
+                    ) : isVariant(v.logo_variant) ? (
                       <SponsorPhoto photo={media.preview_url || media.thumb_url} alt={subject}
-                        variant={v.logo_variant} ratio="16 / 10" theme={v.logo_theme || 'light'}
+                        variant={v.logo_variant} ratio={null} theme={v.logo_theme || 'light'}
                         sponsors={(v.logos || []).map((l) => ({ id: l.id, label: l.label, src: `${API}/api/sponsor-logos/${l.id}/file` }))}
                         positions={Object.fromEntries((v.logos || []).map((l) => [l.id, l.position || 'bottom-left']))}
                         event={eventName} className={v.design_class || effClass} subject={effSubject}

@@ -5,8 +5,8 @@
 // Canvas is always the photo W×H: the preview frame follows the photo's
 // natural aspect with object-fit cover, so overlays sit at the same
 // relative coordinates. Frame border-radius is ignored (square output).
-// Fonts render via the platform sans-serif (preview uses the site font;
-// layout, colors and content match, letterforms may differ slightly).
+// Text is baked as outlines from the preview's own TTFs (outlineText), so
+// letterforms match the preview on any server, with or without fontconfig.
 const sharp = require('sharp');
 const opentype = require('opentype.js');
 const fpath = require('path');
@@ -48,6 +48,10 @@ function tw(str, fs, lsEm = 0, upper = false, weight = 800) {
   }
   return w + s.length * lsEm * fs;
 }
+// Chrome snaps each glyph advance to 1/64 px, so its text runs a little
+// narrower than the exact font metrics (about 0.2 to 0.3%). Fit tests allow
+// that much so line breaks and ellipsis cut points land where the preview's do.
+const FIT_SLACK = 1.004;
 // Greedy word wrap by measured width (px), max N lines, ellipsis on overflow
 // — the same rule the preview's line-clamp applies.
 function wrapPx(str, maxPx, fs, weight = 400, lsEm = 0, maxLines = 2) {
@@ -57,7 +61,7 @@ function wrapPx(str, maxPx, fs, weight = 400, lsEm = 0, maxLines = 2) {
   let cur = '';
   for (const w of words) {
     const trial = cur ? cur + ' ' + w : w;
-    if (widths(trial) <= maxPx) { cur = trial; continue; }
+    if (widths(trial) <= maxPx * FIT_SLACK) { cur = trial; continue; }
     if (cur) lines.push(cur);
     cur = w;
     if (lines.length === 1 && maxLines === 2 && widths(cur) > maxPx) {
@@ -78,7 +82,8 @@ function wrapPx(str, maxPx, fs, weight = 400, lsEm = 0, maxLines = 2) {
 function ellipsize(s, maxPx, fs, weight, lsEm) {
   const widths = (t) => tw(t, fs, lsEm, false, weight);
   let t = s;
-  while (t.length > 1 && widths(t + '…') > maxPx) t = t.slice(0, -1);
+  // The ellipsis glyph carries no letter-spacing (Chrome's text-overflow).
+  while (t.length > 1 && widths(t + '…') - lsEm * fs > maxPx * FIT_SLACK) t = t.slice(0, -1);
   return t.length > 1 ? t + '…' : '…';
 }
 
@@ -993,7 +998,7 @@ function kitLayoutT(variant, ar, count, info, theme = 'light') {
     return { eventMax: r1(avail), textMax: r1(0.55 * avail), mw: r1(0.45 * avail - cardW) };
   }
   if (variant === 'result-card') {
-    const lab = 13;
+    const lab = 16; // fits "SUPPORTED BY" whole (13 clipped it to "SUPPORTED …")
     const mw = r1(Ws - 6 - lab - 2);
     const rows = resultCells(info, ar).length;
     const cellH = r1(3.6 + TYPE.rcKey.z * TYPE.rcKey.lh + 0.8 + TYPE.rcValue.z * TYPE.rcValue.lh);
@@ -1026,7 +1031,7 @@ function infoLines(info, s, maxW, size, tone) {
   const z = INFO_SIZES[size], c = INFO_COLORS[tone];
   const fit = (t, fs, weight, ls, upper) => {
     const txt = upper ? t.toUpperCase() : t;
-    return tw(txt, fs, ls, false, weight) <= maxW ? txt : ellipsize(txt, maxW, fs, weight, ls);
+    return tw(txt, fs, ls, false, weight) <= maxW * FIT_SLACK ? txt : ellipsize(txt, maxW, fs, weight, ls);
   };
   const out = [];
   if (info.event) out.push({ fs: z.event * s, lh: 1.2, weight: 800, ls: 0.14, color: c.event, opacity: c.eventOpacity, raw: info.event, upper: true });
@@ -1319,9 +1324,10 @@ function tWidth(t, str, fs) {
 }
 function tFit(t, text, fs, maxPx) {
   const str = t.up ? String(text).toUpperCase() : String(text);
-  if (maxPx == null || tWidth(t, str, fs) <= maxPx) return str;
+  if (maxPx == null || tWidth(t, str, fs) <= maxPx * FIT_SLACK) return str;
   let cut = str;
-  while (cut.length > 1 && tWidth(t, cut + '…', fs) > maxPx) cut = cut.slice(0, -1);
+  // The ellipsis glyph carries no letter-spacing (Chrome's text-overflow).
+  while (cut.length > 1 && tWidth(t, cut + '…', fs) - t.ls * fs > maxPx * FIT_SLACK) cut = cut.slice(0, -1);
   return cut.length > 1 ? cut + '…' : '…';
 }
 // Returns { svg, w, h } (px). maxS in s units or null.
@@ -1542,9 +1548,7 @@ async function bakeVariant({ photoBuf, logoBufs, variant, positions, ctx, theme,
       result: resultText, wide: true,
       refit: (h, maxW) => fitLogo(row.data, h, maxW),
     });
-    const overlay = Buffer.from(
-      `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${out.svg}</svg>`
-    );
+    const overlay = overlaySvg(W, H, out.svg);
     return sharp(photoBuf)
       .composite([{ input: overlay, top: 0, left: 0 }, ...out.arts])
       .jpeg({ quality: 90 }).toBuffer();
@@ -1562,9 +1566,7 @@ async function bakeVariant({ photoBuf, logoBufs, variant, positions, ctx, theme,
       svg += out.svg;
       arts.push(...out.arts);
     }
-    const overlay = Buffer.from(
-      `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`
-    );
+    const overlay = overlaySvg(W, H, svg);
     return sharp(photoBuf)
       .composite([{ input: overlay, top: 0, left: 0 }, ...arts])
       .jpeg({ quality: 90 }).toBuffer();
@@ -1586,13 +1588,61 @@ async function bakeVariant({ photoBuf, logoBufs, variant, positions, ctx, theme,
     result: resultText,
     refit: (h, maxW) => fitLogo(rowSrc, h, maxW),
   });
-  const overlay = Buffer.from(
-    `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${out.svg}</svg>`
-  );
+  const overlay = overlaySvg(W, H, out.svg);
   return (await baseFor(photoBuf, W, H, out))
     .composite([{ input: overlay, top: 0, left: 0 }, ...out.arts])
     .jpeg({ quality: 90 }).toBuffer();
 }
+// ── Text as outlines. Every <text> in an overlay is turned into a <path>
+// drawn from the SAME TTF files the preview loads and the layout measures
+// with, so the bake never depends on which fonts the server's renderer can
+// find (a missing font fell back to a wide sans: text overflowed and got
+// cut at the canvas edge). Glyph walk = tw()/tWidth(): advance + kerning +
+// letter-spacing after every char.
+const FAUX_ITALIC = -14; // deg, synthetic oblique for Manrope (no italic file)
+const unesc = (str) => str.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+function fontFor(family, weight, italic) {
+  if (/Barlow/i.test(family)) {
+    const cond = T_FONTS.cond;
+    return { font: italic ? cond['800i'] : (weight >= 700 ? cond[800] : cond[600]), oblique: false };
+  }
+  if (/DM Serif/i.test(family)) return { font: T_FONTS.serif[400], oblique: italic };
+  return { font: manrope(weight), oblique: italic };
+}
+function outlineText(svg) {
+  return svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g, (_, attrs, body) => {
+    const a = {};
+    attrs.replace(/([a-z-]+)="([^"]*)"/g, (m, k, v) => { a[k] = v; return m; });
+    const str = unesc(body);
+    if (!str) return '';
+    const fs = Number(a['font-size']) || 16;
+    const weight = Number(a['font-weight']) || 400;
+    const { font, oblique } = fontFor(a['font-family'] || '', weight, a['font-style'] === 'italic');
+    const ls = Number(a['letter-spacing']) || 0;
+    const scale = fs / font.unitsPerEm;
+    const glyphs = [...str].map((ch) => font.charToGlyph(ch));
+    let width = 0;
+    glyphs.forEach((g, i) => {
+      if (i) width += font.getKerningValue(glyphs[i - 1], g) * scale;
+      width += g.advanceWidth * scale + ls;
+    });
+    const anchor = a['text-anchor'];
+    const x0 = Number(a.x) || 0, y = Number(a.y) || 0;
+    let x = anchor === 'end' ? x0 - width : anchor === 'middle' ? x0 - width / 2 : x0;
+    let d = '';
+    glyphs.forEach((g, i) => {
+      if (i) x += font.getKerningValue(glyphs[i - 1], g) * scale;
+      d += g.getPath(x, y, fs).toPathData(2);
+      x += g.advanceWidth * scale + ls;
+    });
+    const paint = ['fill', 'fill-opacity', 'opacity'].filter((k) => a[k] != null).map((k) => ` ${k}="${a[k]}"`).join('');
+    const skew = oblique ? ` transform="translate(${r(x0)} ${r(y)}) skewX(${FAUX_ITALIC}) translate(${r(-x0)} ${r(-y)})"` : '';
+    return `<path d="${d}"${paint}${skew}/>`;
+  });
+}
+const overlaySvg = (W, H, inner) => Buffer.from(
+  `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${outlineText(inner)}</svg>`
+);
 // Matted layouts shrink the photo into photoRect (object-fit: cover,
 // centred — same crop as the preview window) on a solid canvas.
 async function baseFor(photoBuf, W, H, out) {
@@ -1604,4 +1654,4 @@ async function baseFor(photoBuf, W, H, out) {
   return sharp(canvas);
 }
 
-module.exports = { LOGO_VARIANTS, VARIANT_TO_TEMPLATE, THEMED_VARIANTS, templateOf, isVariant, bakeVariant };
+module.exports = { LOGO_VARIANTS, VARIANT_TO_TEMPLATE, THEMED_VARIANTS, templateOf, isVariant, bakeVariant, outlineText, BAKE_REV: 'b2' };

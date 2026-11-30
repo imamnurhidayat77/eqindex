@@ -329,7 +329,7 @@ export function kitLayoutT(variant, ar, count, info, theme = 'light') {
     return { eventMax: r1(avail), textMax: r1(0.55 * avail), mw: r1(0.45 * avail - cardW) };
   }
   if (variant === 'result-card') {
-    const lab = 13;
+    const lab = 16; // fits "SUPPORTED BY" whole (13 clipped it to "SUPPORTED …")
     const mw = r1(Ws - 6 - lab - 2);
     const rows = resultCells(info, ar).length;
     const cellH = r1(3.6 + TYPE.rcKey.z * TYPE.rcKey.lh + 0.8 + TYPE.rcValue.z * TYPE.rcValue.lh);
@@ -664,7 +664,7 @@ export default function SponsorPhoto({
       )}
 
       {variant === 'result-card' && (
-        <div className={`${s["st-rc"]}`} style={{ height: sv(L.F), borderTopColor: C.rule }}>
+        <div className={`${s["st-rc"]}`} style={{ height: sv(L.F), '--rule': C.rule }}>
           {resultCells(info, arNum || 1.5).map((row, ri) => {
             const sum = row.reduce((a, c) => a + c.wt, 0);
             return (

@@ -17,6 +17,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const sharp = require('sharp');
 const mediaStore = require('../lib/mediaStore');
+const { BAKE_REV } = require('../lib/logoBake');
 const { cursorTsSql, readCursor, keysetCond, keysetPage, likeTerm } = require('../lib/http');
 
 const stripe = () => {
@@ -1477,6 +1478,7 @@ module.exports = function mountMediaRoutes(app) {
     );
     if (!rows.length) return res.status(404).json({ error: 'photo not found' });
     withUrls(rows);
+    const storageKey = rows[0].storage_key;
     delete rows[0].storage_key; // R2 layout is internal (list route already omits it)
     // Private order reels: invisible to everyone except the buyer (who gets
     // signed teaser URLs instead of the public CDN ones).
@@ -1538,7 +1540,7 @@ module.exports = function mountMediaRoutes(app) {
         }
         const vers = await pool.query(
           `SELECT p.id, p.license_tier, p.created_at, p.logo_variant, p.logo_theme,
-              COALESCE(p.logo_template, 'corner') AS logo_template,
+              COALESCE(p.logo_template, 'corner') AS logo_template, p.logo_variant_key,
               p.design_class, p.design_subject, p.design_result
             FROM purchases p
             WHERE p.status = 'paid' AND p.buyer_user_id = $2 AND p.media_id = $1
@@ -1550,7 +1552,23 @@ module.exports = function mountMediaRoutes(app) {
             `SELECT l.sponsor_logo_id AS id, s.label, l.position FROM purchase_sponsor_logos l
              JOIN sponsor_logos s ON s.id = l.sponsor_logo_id
              WHERE l.purchase_id = $1 ORDER BY l.position`, [v.id]);
+          // The owner sees the exact file the download serves (same baked
+          // variant as the library), never a live re-render that can drift.
+          let designedUrl = null;
+          if (lg.rows.length) {
+            try {
+              const designed = await ensureDesignedVariant({
+                purchaseId: v.id, mediaId: req.params.id, storageKey,
+                logoVariant: v.logo_variant, logoTemplate: v.logo_template,
+                logoTheme: v.logo_theme, logoVariantKey: v.logo_variant_key,
+                designTags: v.design_class || v.design_subject || v.design_result
+                  ? { class_name: v.design_class, subject: v.design_subject, result: v.design_result } : null,
+              });
+              if (designed?.key && designed.key !== storageKey) designedUrl = await mediaStore.signedDownloadUrl(designed.key);
+            } catch { /* fall back to the live preview */ }
+          }
           data.owned_versions.push({
+            designed_url: designedUrl,
             purchase_id: v.id, license_tier: v.license_tier, created_at: v.created_at,
             logo_variant: v.logo_variant, logo_theme: v.logo_theme, logo_template: v.logo_template,
             design_class: v.design_class || null, design_subject: v.design_subject || null,
@@ -3327,7 +3345,7 @@ module.exports = function mountMediaRoutes(app) {
       ).catch(() => ({ rows: [] }));
       if (cr.rows.length) {
         const c = cr.rows[0];
-        let key = c.logo_variant_key;
+        let key = isCurrentBake(c.logo_variant_key) ? c.logo_variant_key : null;
         if (!key) {
           const act = await pool.query(
             `SELECT s.id, s.r2_key FROM sponsor_logos s WHERE s.id = ANY($1::UUID[]) AND s.is_active`,
@@ -3339,7 +3357,7 @@ module.exports = function mountMediaRoutes(app) {
             return f ? { r2_key: f.r2_key, position: pos[String(id)] || 'bottom-left' } : null;
           }).filter(Boolean);
           if (links.length) {
-            const variantKey = `logos/credit-${c.bundle_id}-${req.params.id}.jpg`;
+            const variantKey = `logos/credit-${c.bundle_id}-${req.params.id}-${BAKE_REV}.jpg`;
             const baked = await bakeDesignedVariant({
               mediaId: req.params.id, storageKey: m.rows[0].storage_key,
               logoVariant: c.logo_variant, logoTemplate: c.logo_template, logoTheme: c.logo_theme,
@@ -3606,9 +3624,14 @@ module.exports = function mountMediaRoutes(app) {
     await mediaStore.putBuffer(variantKey, baked, 'image/jpeg');
     return { key: variantKey, fresh: true, logos: logoBufs.length, template, theme };
   }
+  // Cached bakes carry the bake revision in their key. A file from an older
+  // renderer (e.g. text drawn with a fallback font) is re-baked on next use.
+  function isCurrentBake(key) {
+    return !!key && String(key).endsWith(`-${BAKE_REV}.jpg`);
+  }
   async function ensureDesignedVariant({ purchaseId, mediaId, storageKey, logoVariant, logoTemplate, logoTheme, logoVariantKey, designTags }) {
     if (!storageKey) return null;
-    if (logoVariantKey) return { key: logoVariantKey, fresh: false };
+    if (isCurrentBake(logoVariantKey)) return { key: logoVariantKey, fresh: false };
     const links = await pool.query(
       `SELECT s.r2_key, l.position FROM purchase_sponsor_logos l
        JOIN sponsor_logos s ON s.id = l.sponsor_logo_id
@@ -3617,7 +3640,7 @@ module.exports = function mountMediaRoutes(app) {
     );
     const out = await bakeDesignedVariant({
       mediaId, storageKey, logoVariant, logoTemplate, logoTheme,
-      links: links.rows, variantKey: `logos/${purchaseId}.jpg`, designTags,
+      links: links.rows, variantKey: `logos/${purchaseId}-${BAKE_REV}.jpg`, designTags,
     });
     if (out.fresh) await pool.query('UPDATE purchases SET logo_variant_key = $2 WHERE id = $1', [purchaseId, out.key]);
     return out;
@@ -4266,14 +4289,15 @@ module.exports = function mountMediaRoutes(app) {
       [req.authUser.id]
     );
     withUrls(rows);
-    // Sponsors per row (paid purchases + credit unlocks), for display + filter.
+    // Logos per row (paid purchases + credit unlocks), for display + filter.
+    // Named by the logo label, which is what the baked file actually shows.
     try {
       const paidIds = [...new Set(rows.filter((r) => !r.bundle_id).map((r) => r.purchase_id).filter(Boolean))];
       const redKeys = [...new Set(rows.filter((r) => r.bundle_id).map((r) => `${r.bundle_id}:${r.media_id}`))];
       const byKey = {};
       if (paidIds.length) {
         const s = await pool.query(
-          `SELECT l.purchase_id AS key, s.id, s.name FROM purchase_sponsor_logos l
+          `SELECT l.purchase_id AS key, sl.id, COALESCE(NULLIF(sl.label, ''), s.name) AS name FROM purchase_sponsor_logos l
            JOIN sponsor_logos sl ON sl.id = l.sponsor_logo_id JOIN sponsors s ON s.id = sl.sponsor_id
            WHERE l.purchase_id = ANY($1::UUID[]) ORDER BY l.position`,
           [paidIds]
@@ -4282,7 +4306,7 @@ module.exports = function mountMediaRoutes(app) {
       }
       if (redKeys.length) {
         const s = await pool.query(
-          `SELECT (cr.bundle_id || ':' || cr.media_id) AS key, s.id, s.name FROM credit_redemptions cr,
+          `SELECT (cr.bundle_id || ':' || cr.media_id) AS key, sl.id, COALESCE(NULLIF(sl.label, ''), s.name) AS name FROM credit_redemptions cr,
            LATERAL unnest(cr.sponsor_logo_ids) AS lid
            JOIN sponsor_logos sl ON sl.id = lid JOIN sponsors s ON s.id = sl.sponsor_id
            WHERE (cr.bundle_id || ':' || cr.media_id) = ANY($1::TEXT[])`, [redKeys]
