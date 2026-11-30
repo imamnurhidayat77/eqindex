@@ -42,6 +42,12 @@ const CASES = [
   ['7 Seahorse Supplements Pro Amateur Rider Series 1.20-1.30m Art238.2.2', { name: 'Pro Amateur Rider Series 1.20-1.30m' }],
   ['27 70cm Pony Intro Article 238.1.1', { name: '70cm Pony Intro', class_number: 27, sponsor: null }],
   ['Horse 1.25m (238.2.2) IJO', { name: 'Horse 1.25m', rules: '238.2.2 IJO' }],
+  // Grades and ages are part of the class, not a sponsor.
+  ['55 Cat A Championship HOYQ 70cm', { name: 'Cat A Championship HOYQ 70cm', sponsor: null, class_number: 55 }],
+  ['58 ESNZ Cat B National Series HOYQ 80cm', { name: 'Cat B National Series HOYQ 80cm', sponsor: 'ESNZ' }],
+  ['2031 Future Focus 6-Year Old Futurity', { name: '6-Year Old Futurity', sponsor: 'Future Focus', class_number: 2031 }],
+  ['Horse 1.40m (238.2.1) 1.30m & 1.40m will be run in conjunction over the same course - you may enter one or the other',
+    { name: 'Horse 1.40m', rules: '238.2.1' }],
   // Numbers that are part of the class stay.
   ['5 Year Old Young Horse Series', { name: '5 Year Old Young Horse Series', class_number: null }],
   // Clean input is untouched; an empty result falls back to the original.
