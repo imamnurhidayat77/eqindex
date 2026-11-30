@@ -11,9 +11,9 @@ import CommandPalette, { useCommandPalette } from './CommandPalette';
 const COLOR_EASE = 'transition-colors duration-150 ease-out';
 const ICON_BTN = `w-8 h-8 shrink-0 rounded-md text-faint hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center cursor-pointer ${COLOR_EASE}`;
 
-function Brand() {
+function Brand({ className = '' }) {
   return (
-    <Link href="/admin" className="flex items-center gap-2 no-underline font-extrabold text-[15px] whitespace-nowrap">
+    <Link href="/admin" className={`${className} flex items-center gap-2 no-underline font-extrabold text-[15px] whitespace-nowrap`}>
       <span className="text-gold border-[1.5px] border-gold rounded-full w-[20px] h-[20px] inline-flex items-center justify-center text-[11px]" aria-hidden="true">✕</span>
       <span><span className="text-white">EQ</span><span className="text-gold">Index</span></span>
       <span className="hidden sm:inline rounded border border-line px-1.5 py-px text-[11px] font-semibold text-muted">Admin</span>
@@ -30,7 +30,7 @@ function CountPill({ n }) {
   );
 }
 
-export default function AdminNav({ user }) {
+export default function AdminNav({ user, brandClassName }) {
   const pathname = usePathname() || '/admin';
   const router = useRouter();
   const { logout } = useAuth();
@@ -62,7 +62,7 @@ export default function AdminNav({ user }) {
       {/* Phones/tablets: one compact bar with a section picker, so the page
           content starts on the first screen. */}
       <div className="lg:hidden px-4 py-2.5 flex items-center gap-3">
-        <Brand />
+        <Brand className={brandClassName} />
         <label htmlFor="admin-section" className="sr-only">Admin section</label>
         <select id="admin-section" value={current} onChange={(e) => router.push(e.target.value)}
           className="min-w-0 flex-1 rounded-md border border-line bg-card px-2.5 py-2 text-[13px] text-body focus:border-gold/60 focus:outline-none">
@@ -83,7 +83,7 @@ export default function AdminNav({ user }) {
       </div>
 
       <div className="hidden lg:block px-4 pt-5 pb-3">
-        <Brand />
+        <Brand className={brandClassName} />
         <button type="button" onClick={() => setPalOpen(true)}
           className={`mt-4 flex w-full items-center gap-2 rounded-md border border-line bg-card px-2.5 py-[7px] text-[13px] text-faint hover:text-muted hover:border-faint cursor-pointer ${COLOR_EASE}`}>
           <AdminIcon name="search" className="w-3.5 h-3.5" /> Jump to…
@@ -95,16 +95,16 @@ export default function AdminNav({ user }) {
         {sections.map((s) => (
           <div key={s.title || 'home'}>
             {s.title && (
-              <div className="px-2.5 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">{s.title}</div>
+              <div className="px-2.5 pt-5 pb-1.5 text-[12px] font-medium text-faint">{s.title}</div>
             )}
             {s.items.map((it) => {
               const on = it.href === current;
               return (
                 <Link key={it.href} href={it.href} aria-current={on ? 'page' : undefined}
                   className={`flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] no-underline whitespace-nowrap ${COLOR_EASE} ${
-                    on ? 'bg-white/[0.08] text-white font-semibold' : 'text-muted hover:bg-white/[0.04] hover:text-white'
+                    on ? 'bg-card2 text-white font-medium' : 'text-muted hover:bg-card2 hover:text-white'
                   }`}>
-                  <AdminIcon name={it.icon} className={`w-4 h-4 ${on ? 'text-gold' : ''}`} />
+                  <AdminIcon name={it.icon} className="w-4 h-4" />
                   <span className="truncate">{it.label}</span>
                   {it.badge && <CountPill n={counts[it.badge]} />}
                 </Link>

@@ -4,19 +4,16 @@ import { CARD } from '../lib/tokens';
 import { fmtDay } from '../lib/dates';
 import { weeklyTotals } from '../lib/admin-stats';
 
-const tip = { backgroundColor: '#1E1E1E', border: '1px solid #2A2A2A', borderRadius: 6, fontSize: 12 };
-const ROUNDS = '#FFD700';
-const IMPORTED = '#5A5A5A';
+// Recharts takes literal colours (SVG attributes can't read CSS vars):
+// zinc values matching the console theme in app/admin/admin.module.css.
+const tip = { backgroundColor: '#09090B', border: '1px solid #27272A', borderRadius: 6, fontSize: 12 };
+const ROUNDS = '#E4E4E7';
+const AXIS = '#8D8D96';
+const GRID = '#27272A';
 
-function Key({ color, label }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: color }} aria-hidden="true" />{label}
-    </span>
-  );
-}
-
-// Platform throughput: competition rounds (by class date) + imported rows.
+// Platform throughput: competition rounds per week (by class date).
+// Imported rows run ~10x higher, so they stay a total in the subtitle;
+// on a shared axis they flattened the rounds bars.
 // Bars, not a smoothed area: rounds only happen on show days, and a curve
 // drawn between them invents data on the days in between.
 // Server component fetches /admin/stats/daily and passes {rows, summary}.
@@ -31,7 +28,7 @@ export default function AdminCharts({ rows = [], summary = null }) {
     <section className={`${CARD} !mb-0`}>
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2 mb-4">
         <div>
-          <h2 className="text-[15px] font-bold">Throughput</h2>
+          <h2 className="text-[15px] font-bold">Rounds per week</h2>
           {summary && (
             <p className="text-[12px] text-muted mt-0.5">
               Last {summary.days} days · <b className="text-white tabular-nums">{summary.totalRounds.toLocaleString()}</b> rounds
@@ -40,21 +37,16 @@ export default function AdminCharts({ rows = [], summary = null }) {
             </p>
           )}
         </div>
-        <div className="flex gap-4 text-[12px] text-muted">
-          <Key color={ROUNDS} label="Rounds" />
-          <Key color={IMPORTED} label="Imported rows" />
-        </div>
       </div>
       {data.length > 1 ? (
         <div style={{ width: '100%', height: 220 }}>
           <ResponsiveContainer>
-            <BarChart data={data} margin={{ top: 5, right: 0, bottom: 0, left: -16 }} barGap={2} barCategoryGap="24%">
-              <CartesianGrid stroke="#242424" vertical={false} />
-              <XAxis dataKey="label" tick={{ fill: '#8A8A8A', fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#2A2A2A' }} minTickGap={28} />
-              <YAxis tick={{ fill: '#8A8A8A', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+            <BarChart data={data} margin={{ top: 5, right: 0, bottom: 0, left: -16 }} barCategoryGap="24%">
+              <CartesianGrid stroke={GRID} vertical={false} />
+              <XAxis dataKey="label" tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={28} />
+              <YAxis tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
               <Tooltip contentStyle={tip} labelFormatter={(l) => `Week of ${l}`} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
               <Bar dataKey="rounds" name="Rounds" fill={ROUNDS} radius={[2, 2, 0, 0]} isAnimationActive={false} />
-              <Bar dataKey="imported" name="Imported rows" fill={IMPORTED} radius={[2, 2, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
