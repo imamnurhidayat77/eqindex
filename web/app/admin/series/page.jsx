@@ -20,11 +20,11 @@ export default function AdminSeries() {
       fields={[
         { k: 'display_name', label: 'Display name' },
         { k: 'official_source', label: 'Official source', placeholder: 'e.g. series rulebook' },
-        { k: 'description', label: 'Description' },
+        { k: 'description', label: 'Description', wide: true },
         { k: 'qual_rules', label: 'Qualification rules', type: 'textarea', placeholder: 'How points qualify, dropped scores, finals…' },
-        { k: 'is_official', label: 'Official (organiser-published) — off means EQIndex-calculated independent', bool: true },
-        { k: 'best_of', label: 'Best-of (dropped scores; empty = all count)', placeholder: 'e.g. 8' },
-        { k: 'auto_calc', label: 'Auto-calculate from linked classes (ignores imported rows)', bool: true },
+        { k: 'is_official', label: 'Official', hint: 'Published by the organiser. Off means an independent EQIndex calculation.', bool: true },
+        { k: 'best_of', label: 'Best of', hint: 'Number of scores that count. Empty means all count.', placeholder: 'e.g. 8' },
+        { k: 'auto_calc', label: 'Auto-calculate', hint: 'Build standings from linked classes and ignore imported rows.', bool: true },
       ]}
     />
   );

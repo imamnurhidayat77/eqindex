@@ -17,9 +17,9 @@ export default function ManageHorses() {
         { k: 'gender', label: 'Gender', options: ['Mare', 'Gelding', 'Stallion', 'Filly', 'Colt', 'Unknown'] },
         { k: 'sire', label: 'Sire' }, { k: 'dam', label: 'Dam' }, { k: 'damsire', label: 'Damsire' },
         { k: 'breeder', label: 'Breeder' }, { k: 'year_of_birth', label: 'Year of birth' },
-        { k: 'color', label: 'Colour' }, { k: 'height', label: 'Height (e.g. 16.2hh)' },
+        { k: 'color', label: 'Colour' }, { k: 'height', label: 'Height', placeholder: 'e.g. 16.2hh' },
         { k: 'country', label: 'Country' }, { k: 'image_url', label: 'Image URL' },
-        { k: 'visibility', label: 'Visibility (anonymous hides the name publicly)', options: ['public', 'anonymous'] },
+        { k: 'visibility', label: 'Visibility', hint: 'Anonymous hides the name on the public site.', options: [{ value: 'public', label: 'Public' }, { value: 'anonymous', label: 'Anonymous' }] },
       ]}
     />
   );

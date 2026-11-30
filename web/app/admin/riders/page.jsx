@@ -30,10 +30,11 @@ export default function ManageRiders() {
       ]}
       fields={[
         { k: 'name', label: 'Name' }, { k: 'region', label: 'Region' },
-        { k: 'series_category', label: 'Rider category (drives Weekend Best)', options: opts },
-        { k: 'visibility', label: 'Visibility (anonymous hides the name publicly)', options: ['public', 'anonymous'] },
+        { k: 'series_category', label: 'Rider category', hint: 'Drives Weekend Best buckets.', options: opts },
+        { k: 'visibility', label: 'Visibility', hint: 'Anonymous hides the name on the public site.', options: [{ value: 'public', label: 'Public' }, { value: 'anonymous', label: 'Anonymous' }] },
         { k: 'first_name', label: 'First name' }, { k: 'last_name', label: 'Last name' },
-        { k: 'nationality', label: 'Nationality' }, { k: 'bio', label: 'Bio' }, { k: 'image_url', label: 'Image URL' },
+        { k: 'nationality', label: 'Nationality' }, { k: 'image_url', label: 'Image URL' },
+        { k: 'bio', label: 'Bio', type: 'textarea' },
       ]}
     />
   );

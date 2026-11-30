@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAdminApi } from './useAdminApi';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY } from '../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP } from '../lib/tokens';
 import Dropdown from './Dropdown';
-import Modal, { ConfirmDialog } from './Modal';
+import Modal, { ConfirmDialog, EditActions, Field } from './Modal';
 import { Pagination } from './list-controls';
 import { TableEmpty } from './EmptyState';
 import Switch, { LabeledSwitch } from './Switch';
@@ -47,9 +47,10 @@ export function TrashIcon({ className = 'h-3.5 w-3.5' }) {
 //     bool → ON/OFF pill, clickable to flip the field in place.
 //     toggle {field,on,off,onLabel,offLabel} → pill flipping any value pair
 //       (e.g. visibility public/anonymous) without opening the edit form.
-//   fields: [{k,label,type?('textarea'),bool?,options?}]
+//   fields: [{k,label,hint?,wide?,type?('textarea'|'date'),bool?,options?}]
+//   singular: noun for the dialog title (default: title minus trailing s)
 //   hideSearch: true when the list endpoint has no ?q= support.
-export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false }) {
+export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular }) {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(null);
@@ -74,6 +75,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
   });
   const [colsOpen, setColsOpen] = useState(false);
 
+  const noun = singular || title.replace(/s$/, '').toLowerCase();
   const rowName = (r) => (typeof nameKey === 'function' ? nameKey(r) : r[nameKey]);
   const call = useAdminApi();
   const visibleColumns = columns.filter((c) => !hiddenCols.includes(c.k));
@@ -231,7 +233,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       return (
         <textarea className={INP} rows={3} value={form[fld.k] ?? ''}
           onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
-          placeholder={fld.placeholder || fld.label} maxLength={2000} />
+          placeholder={fld.placeholder || ''} maxLength={2000} />
       );
     }
     if (fld.type === 'date') {
@@ -242,7 +244,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
     }
     return (
       <input className={INP} value={form[fld.k] ?? ''} onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
-        placeholder={fld.placeholder || fld.label} maxLength={200} />
+        placeholder={fld.placeholder || ''} maxLength={200} />
     );
   };
 
@@ -383,23 +385,14 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       </section>
 
       {editing && (
-        <Modal title={`Edit — ${rowName(editing)}`} sub={sub} onClose={() => setEditing(null)}
-          footer={[
-            <button key="cancel" onClick={() => setEditing(null)} disabled={busy}
-              className="rounded border border-line px-4 py-2 text-sm text-muted hover:text-white hover:border-faint bg-none cursor-pointer disabled:opacity-60">
-              Cancel
-            </button>,
-            <button key="save" onClick={save} disabled={busy}
-              className={`${BTN_PRIMARY} disabled:opacity-60 disabled:cursor-wait`}>
-              {busy ? 'Saving…' : 'Save changes'}
-            </button>,
-          ]}>
-          {err && <p className="rounded border border-blood/40 bg-redbg/40 px-3 py-2 text-blood text-[13px] mb-3">{err}</p>}
-          <div className="grid md:grid-cols-2 gap-3">
+        <Modal title={`Edit ${noun}`} sub={rowName(editing)} wide={fields.length > 6} onClose={() => setEditing(null)}
+          footer={EditActions({ busy, onCancel: () => setEditing(null), onSave: save })}>
+          {err && <p role="alert" className="rounded-md border border-blood/40 bg-redbg/40 px-3 py-2 text-blood text-[13px] mb-4">{err}</p>}
+          <div className="grid md:grid-cols-2 gap-x-4 gap-y-4">
             {fields.map((fld) => (
-              <label key={fld.k} className={`text-xs text-muted flex flex-col gap-1 ${fld.type === 'textarea' ? 'md:col-span-2' : ''}`}>
-                {fld.label}{inputFor(fld)}
-              </label>
+              <Field key={fld.k} label={fld.label} hint={fld.hint} wide={fld.type === 'textarea' || fld.wide}>
+                {inputFor(fld)}
+              </Field>
             ))}
           </div>
         </Modal>
