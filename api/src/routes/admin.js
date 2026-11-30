@@ -1125,7 +1125,7 @@ module.exports = function mountAdminRoutes(app) {
     res.json({ data: rows });
   }));
 
-  const CLASS_FIELDS = ['name', 'class_type', 'height_cm', 'is_active', 'rider_category', 'is_world_cup'];
+  const CLASS_FIELDS = ['name', 'class_type', 'height_cm', 'is_active', 'rider_category', 'is_world_cup', 'series_key', 'class_date'];
 
   app.get('/admin/visibility', needRole('ADMIN'), asyncH(async (req, res) => {
     const excluded = await excludedClassTypes();
@@ -1339,7 +1339,19 @@ module.exports = function mountAdminRoutes(app) {
             if (!key) return res.status(400).json({ error: `${f} must be a master category key (see Admin → Categories)` });
             v = key;
           }
-          if ((f === 'date_start' || f === 'date_end') && v !== null) {
+          if (f === 'series_key' && v !== null) {
+            // Only a series the app already knows (registry or another class).
+            v = String(v).trim().toLowerCase();
+            const known = /^[a-z0-9][a-z0-9-]{0,59}$/.test(v) && (await pool.query(
+              `SELECT 1 FROM series_info WHERE series_key = $1
+                UNION ALL SELECT 1 FROM classes WHERE series_key = $1 LIMIT 1`, [v])).rows.length;
+            if (!known) return res.status(400).json({ error: 'unknown series' });
+          }
+          if (f === 'height_cm' && v !== null) {
+            v = Number(v);
+            if (!Number.isInteger(v) || v < 10 || v > 250) return res.status(400).json({ error: 'height_cm must be a whole number from 10 to 250' });
+          }
+          if ((f === 'date_start' || f === 'date_end' || f === 'class_date') && v !== null) {
             // Accept full ISO datetimes (what the edit form round-trips)
             // by truncating to the date part; reject anything else.
             const m = typeof v === 'string' && /^(\d{4}-\d{2}-\d{2})/.exec(v);
@@ -1371,6 +1383,10 @@ module.exports = function mountAdminRoutes(app) {
       audit(req, `${label}.edit`, table, req.params.id, { fields: Object.keys(body) });
       if (table === 'riders' || table === 'horses') privacy.bustPrivacyCache();
       if (table === 'events') bustCache('/events');
+      // ESNZ points read the class name and series, so rescore the class.
+      if (table === 'classes' && (body.name !== undefined || body.series_key !== undefined)) {
+        await pool.query('SELECT esnz_recalc_class($1)', [req.params.id]);
+      }
       if (table === 'classes') { bustVisibility(); bustPublic(); }
       res.json({ data: rows[0] });
     });

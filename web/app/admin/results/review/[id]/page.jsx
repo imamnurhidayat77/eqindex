@@ -110,6 +110,8 @@ export default function ResultDraftReview() {
 
   const open = draft?.status === 'open';
   const published = draft?.published || [];
+  const liveEventId = draft?.live_event_id || draft?.event_id;
+  const liveEdit = liveEventId && published.length ? `/admin/events/${liveEventId}/results` : null;
   // Classes marked Don't publish (skipped) leave the table too; they are listed below with an undo.
   const settled = useMemo(() => [...published, ...skipped], [published, skipped]);
   const { rows: visible, at } = useMemo(() => unpublishedRows(records, settled), [records, settled]);
@@ -203,7 +205,7 @@ export default function ResultDraftReview() {
         await call(`/admin/result-drafts/${id}/published`, { method: 'POST', body: JSON.stringify({ keys, batch_id: batchId }) });
         const failed = toPublish.length - saved;
         setResume(null); setPreview(null);
-        setNotice(`Published ${plural(saved, 'result', 'results')} in ${plural(keys.length, 'class', 'classes')}.${failed > 0 ? ` ${failed} row(s) failed checks and were not saved.` : ''} Made a mistake? Undo it under Admin → CSV Import → Undoable imports.`);
+        setNotice(`Published ${plural(saved, 'result', 'results')} in ${plural(keys.length, 'class', 'classes')}.${failed > 0 ? ` ${failed} row(s) failed checks and were not saved.` : ''} Spotted a mistake? Open Edit live results to fix it.`);
         await load();
       }
     } catch (e) { setErr(e.message); }
@@ -399,11 +401,15 @@ export default function ResultDraftReview() {
 
       {published.length > 0 && (
         <section className={CARD}>
-          <h2 className="text-[15px] font-bold mb-1">Live classes ({published.length})</h2>
+          <div className="mb-2 flex flex-wrap items-center gap-3">
+            <h2 className="text-[15px] font-bold">Live classes ({published.length})</h2>
+            <span className="flex-1" />
+            {liveEdit && <Link href={liveEdit} className={`${BTN_PRIMARY} no-underline`}>Edit live results</Link>}
+          </div>
           <ul className="text-[13px] text-muted">
             {published.map((k) => <li key={k} className="[overflow-wrap:anywhere]">{classLabel(records, k)}</li>)}
           </ul>
-          <p className="mt-1.5 text-[12px] text-faint">Fix a live class under Admin → Classes, or undo the whole publish under Admin → CSV Import → Undoable imports.</p>
+          <p className="mt-2 text-[12px] text-faint">Live classes can still be changed: names, series, dates, every result, and adding or removing riders. To take back the whole publish, use Undo under Admin → Import.</p>
         </section>
       )}
     </>

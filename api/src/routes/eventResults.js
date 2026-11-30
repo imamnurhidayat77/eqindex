@@ -30,7 +30,7 @@ module.exports = function mountEventResultRoutes(app) {
     const ev = await pool.query('SELECT id, name, slug, date_start, date_end, is_active FROM events WHERE id = $1', [req.params.id]);
     if (!ev.rows.length) return res.status(404).json({ error: 'Event not found' });
     const classes = await pool.query(
-      `SELECT id, name, class_date, is_active, series_key FROM classes WHERE event_id = $1
+      `SELECT id, name, raw_name, class_date::TEXT AS class_date, height_cm, is_active, series_key FROM classes WHERE event_id = $1
         ORDER BY class_date NULLS LAST, class_number NULLS LAST, name`, [req.params.id]);
     const rounds = await pool.query(
       `SELECT rr.id, rr.class_id, rr.finish_place, rr.jump_faults, rr.time_faults, rr.time_seconds, rr.status, rr.points,

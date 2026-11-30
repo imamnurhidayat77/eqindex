@@ -63,7 +63,9 @@ module.exports = function mountResultDraftRoutes(app) {
   app.get('/admin/result-drafts/:id', needRole('ADMIN'), asyncH(async (req, res) => {
     if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Draft not found' });
     const { rows } = await pool.query(
-      `SELECT d.*, e.name AS event_name, e.date_start::TEXT AS event_date, e.slug AS event_slug
+      `SELECT d.*, e.name AS event_name, e.date_start::TEXT AS event_date, e.slug AS event_slug,
+              COALESCE(d.event_id, (SELECT rr.event_id FROM round_results rr
+                WHERE d.batch_id IS NOT NULL AND rr.import_batch_id = d.batch_id LIMIT 1)) AS live_event_id
          FROM result_drafts d LEFT JOIN events e ON e.id = d.event_id WHERE d.id = $1`, [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: 'Draft not found' });
     res.json({ data: rows[0] });
