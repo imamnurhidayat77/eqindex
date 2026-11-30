@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { EventCard, Filter, Icon, SiteFooter, SiteHeader, preloadEventCovers } from './figma';
+import { EventCard, Filter, Icon, SiteFooter, SiteHeader } from './figma';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -22,11 +22,6 @@ export default function EventsClient({ items, regions, years }) {
   }), [items, search, region, year]);
 
   useEffect(() => setLimit(9), [search, region, year]);
-
-  useEffect(() => {
-    // Hangatkan cover fallback (N+1) untuk kartu tanpa cover bawaan server.
-    preloadEventCovers(items.map((it) => (it.cover ? null : it.id)));
-  }, [items]);
 
   const clearFilters = () => {
     setSearch(''); setRegion('All regions'); setYear('All years');

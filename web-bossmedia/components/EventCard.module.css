@@ -1,0 +1,70 @@
+/* Text-only event card. globals.css is frozen and still styles .event-card as a
+   photo card, so these selectors are doubled up to win on specificity. */
+
+:global(.event-results.grid) > .card.card:global(.event-card) {
+  display: flex;
+  flex-direction: column;
+  min-height: 228px;
+  padding: 20px 20px 18px;
+}
+
+:global(.event-results.grid) > .card.card :global(.event-copy) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0;
+}
+
+:global(.event-results.grid) > .card.card :global(.event-status) {
+  margin: 0 0 14px;
+}
+
+:global(.event-results.grid) > .card.card :global(.event-copy) h3 {
+  margin: 0 0 20px;
+  font-size: 19px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* Pin the action row to the bottom so cards in one row line up. */
+:global(.event-results.grid) > .card.card :global(.event-action) {
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+/* Narrow 5-up cards: stack date, location and the action instead of
+   squeezing them side by side. */
+:global(.event-results.grid) > .card.card :global(.event-data) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+:global(.event-results.grid) > .card.card :global(.event-data) p:last-child {
+  grid-column: auto;
+  grid-row: auto;
+  text-align: left;
+}
+
+:global(.event-results.grid) > .card.card :global(.event-action) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+:global(.event-results.list) > .card.card:global(.event-card) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 800px) {
+  :global(.event-results.grid) > .card.card:global(.event-card) {
+    min-height: 0;
+  }
+
+  :global(.event-results.grid) > .card.card :global(.event-copy) h3 {
+    font-size: 21px;
+  }
+
+  :global(.event-results.list) > .card.card:global(.event-card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

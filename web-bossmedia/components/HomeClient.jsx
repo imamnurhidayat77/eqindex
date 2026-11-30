@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { EventCard, Filter, Icon, SiteFooter, SiteHeader, preloadEventCovers } from './figma';
+import { EventCard, Filter, Icon, SiteFooter, SiteHeader } from './figma';
 import SmartImage from './SmartImage';
 import StoryViewer from './StoryViewer';
 
-export default function HomeClient({ items, heroImage, reels, regions, years, tiers }) {
+export default function HomeClient({ items, reels, regions, years, tiers }) {
   const [tab, setTab] = useState('Gallery live');
   const [view, setView] = useState('grid');
   const [search, setSearch] = useState('');
@@ -14,8 +14,6 @@ export default function HomeClient({ items, heroImage, reels, regions, years, ti
   const [tier, setTier] = useState('All tiers');
   const [limit, setLimit] = useState(6);
   const [activeReel, setActiveReel] = useState(null);
-
-  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     document.body.style.overflow = activeReel !== null ? 'hidden' : '';
@@ -35,48 +33,11 @@ export default function HomeClient({ items, heroImage, reels, regions, years, ti
 
   useEffect(() => setLimit(6), [tab, search, region, year, tier]);
 
-  useEffect(() => {
-    // Hangatkan cover fallback (N+1) untuk kartu tanpa cover bawaan server.
-    preloadEventCovers(items.map((it) => (it.cover ? null : it.id)));
-  }, [items]);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 60);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   return (
     <div className="site-shell">
-      <SiteHeader transparent />
+      <SiteHeader />
       <main id="top">
-        <section className="hero section-gutter">
-          <div className="hero-copy">
-            <h1>
-              <span className="hero-lead">We don’t just capture performance.</span>
-              <span className="hero-emphasis">We elevate it.</span>
-            </h1>
-            <p className="hero-intro">New Zealand&rsquo;s riders and horses, captured at shows across the country.</p>
-            <div className="hero-links">
-              <Link href="/pre-book" className="primary-link">Book your coverage <Icon name="arrow" size={17} /></Link>
-              <Link href="/events" className="text-link">Explore our work</Link>
-            </div>
-          </div>
-          <div className="hero-collage" role="img" aria-label="Featured equestrian photography">
-            <figure className="hero-image hero-image-main">
-              {heroImage ? <SmartImage src={heroImage} alt="Horse and rider moving through an equestrian event" fill sizes="(max-width: 900px) 100vw, 55vw" priority fetchPriority="high" />
-                : <span className="cover-fallback" aria-hidden="true">Boss Media</span>}
-              <figcaption><span>01</span> Flight, captured</figcaption>
-            </figure>
-          </div>
-          {!scrolled && (
-            <a href="#events" className="scroll-cue" aria-label="Scroll to events">
-              <span>Scroll</span><i aria-hidden="true" />
-            </a>
-          )}
-        </section>
-
+        <h1 className="sr-only">Boss Media: New Zealand equestrian event galleries</h1>
         <section className="events-section section-gutter" id="events">
           <div className="section-heading">
             <div>

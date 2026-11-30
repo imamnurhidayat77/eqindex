@@ -6,10 +6,10 @@ import { useFocusTrap } from '../lib/focus-trap';
 import { cartCount, onCartChange } from '../lib/cart';
 import { favCount, onFavChange } from '../lib/favourites';
 import SearchSelect from './SearchSelect';
-import SmartImage from './SmartImage';
 import NotificationBell from './NotificationBell';
 import footer from './SiteFooter.module.css';
 import hdr from './SiteHeader.module.css';
+import eventCard from './EventCard.module.css';
 import { fetchMe, peekMe, resetMe, wasSignedIn } from '../lib/use-authed';
 
 export function Icon({ name, size = 18 }) {
@@ -58,12 +58,11 @@ export function Filter({ label, value, options, onChange }) {
 const NAV = [
   ['/events', 'Event galleries', 'events'],
   ['/pre-book', 'Pre-book', 'pre-book'],
-  ['/reels', 'Reels', 'reels'],
   ['/watchlist', 'Watchlist', 'watchlist'],
   ['/merch', 'Merchandise', 'merch'],
 ];
 
-export function SiteHeader({ transparent = false }) {
+export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [count, setCount] = useState(0);
@@ -81,7 +80,6 @@ export function SiteHeader({ transparent = false }) {
   const sponsor = !!me && me.role === 'SPONSOR';
   const active = pathname.startsWith('/events') ? 'events'
     : pathname === '/pre-book' ? 'pre-book'
-    : pathname === '/reels' ? 'reels'
     : pathname === '/watchlist' ? 'watchlist'
     : pathname === '/merch' ? 'merch' : null;
 
@@ -137,7 +135,7 @@ export function SiteHeader({ transparent = false }) {
 
   return (
     <>
-      <header className={`header${transparent ? '' : ' utility-header'}`}>
+      <header className="header utility-header">
         <Link href="/" className="wordmark" aria-label="Boss Media home">BOSS<span>MEDIA</span></Link>
         <nav className="desktop-nav" aria-label="Main navigation">
           {NAV.map(([href, label, key]) => (
@@ -270,57 +268,10 @@ export function SiteFooter() {
   );
 }
 
-// Cache + single-flight untuk cover fallback: satu daftar bisa merender
-// puluhan EventCover sekaligus (satu fetch per kartu = N+1).
-// Hasil di-cache per sesi; preloadEventCovers() menghangatkan kartu
-// tanpa cover sebelum/saat daftar tampil. Server sudah mengirim cover
-// untuk semua galeri (galleryEvents()), jadi jalur ini hanya fallback.
-const coverCache = new Map(); // eventId -> string|null (null = kosong, jangan fetch ulang)
-const coverInflight = new Map(); // eventId -> Promise<string|null>
-
-async function fetchCover(eventId) {
-  try {
-    const r = await fetch(`/api/photos?event_id=${eventId}&limit=1`);
-    const j = await r.json().catch(() => ({}));
-    const first = (j.data || [])[0];
-    return first?.thumb_url || first?.preview_url || null;
-  } catch { return null; }
-}
-
-function loadCover(eventId) {
-  if (coverCache.has(eventId)) return Promise.resolve(coverCache.get(eventId));
-  if (!coverInflight.has(eventId)) {
-    coverInflight.set(eventId, fetchCover(eventId).then((src) => {
-      coverCache.set(eventId, src);
-      coverInflight.delete(eventId);
-      return src;
-    }));
-  }
-  return coverInflight.get(eventId);
-}
-
-export function preloadEventCovers(ids) {
-  for (const id of [...new Set(ids || [])].filter(Boolean).slice(0, 24)) loadCover(id);
-}
-
-export function EventCover({ eventId, alt }) {
-  const [src, setSrc] = useState(() => (coverCache.has(eventId) ? coverCache.get(eventId) : undefined));
-  useEffect(() => {
-    let live = true;
-    loadCover(eventId).then((s) => { if (live) setSrc(s); });
-    return () => { live = false; };
-  }, [eventId]);
-  if (!src) return <span className="cover-fallback" aria-hidden="true">Boss Media</span>;
-  return <SmartImage src={src} alt={alt} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />;
-}
-
 export function EventCard({ item, view }) {
   const href = `/events/${item.slug}`;
   return (
-    <article className="event-card">
-      <Link href={href} className="event-image">
-        {item.cover ? <SmartImage src={item.cover} alt={`${item.name} equestrian event`} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" /> : <EventCover eventId={item.id} alt={`${item.name} equestrian event`} />}
-      </Link>
+    <article className={`event-card ${eventCard.card}`}>
       <div className="event-copy">
         <div className="event-status">
           <span className={item.live ? 'live' : ''} aria-hidden="true" />

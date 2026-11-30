@@ -12,11 +12,11 @@ function Sk({ className = '', style, circle = false }) {
   );
 }
 
-function HeaderSk({ transparent = false }) {
+function HeaderSk() {
   return (
     <div
       aria-hidden="true"
-      className={`header${transparent ? '' : ' utility-header'}`}
+      className="header utility-header"
       style={{ position: 'relative', pointerEvents: 'none' }}
     >
       <Sk className="bm-sk-wordmark" style={{ width: 130, height: 18 }} />
@@ -57,9 +57,8 @@ function FooterSk() {
 
 function EventCardSk() {
   return (
-    <div aria-hidden="true">
-      <Sk style={{ height: 'clamp(150px, 15vw, 200px)', display: 'block' }} />
-      <div style={{ display: 'flex', gap: 7, margin: '16px 0 12px' }}>
+    <div aria-hidden="true" style={{ padding: 20, border: '1px solid #303030', background: '#151515' }}>
+      <div style={{ display: 'flex', gap: 7, marginBottom: 14 }}>
         <Sk circle style={{ width: 5, height: 5 }} />
         <Sk style={{ width: 90, height: 11 }} />
       </div>
@@ -106,21 +105,8 @@ function ReelCardSk({ tall = false }) {
 export function HomeSk() {
   return (
     <div className="site-shell">
-      <HeaderSk transparent />
+      <HeaderSk />
       <main id="top">
-        {/* hero */}
-        <section className="hero section-gutter" aria-hidden="true" style={{ pointerEvents: 'none' }}>
-          <div className="hero-copy">
-            <Sk style={{ width: 'min(560px, 70vw)', height: 58, marginTop: 30 }} />
-            <Sk style={{ width: 'min(420px, 60vw)', height: 58, marginTop: 10 }} />
-            <Sk style={{ width: 'min(460px, 60vw)', height: 15, marginTop: 30 }} />
-            <div style={{ display: 'flex', gap: 28, marginTop: 37 }}>
-              <Sk style={{ width: 220, height: 52 }} />
-              <Sk style={{ width: 130, height: 20 }} />
-            </div>
-          </div>
-        </section>
-
         {/* events */}
         <section className="events-section section-gutter" aria-hidden="true" style={{ pointerEvents: 'none' }}>
           <div className="section-heading">
