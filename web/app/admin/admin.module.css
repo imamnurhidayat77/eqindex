@@ -14,6 +14,18 @@
   --c-gold: 250 250 250;    /* primary = foreground */
   --c-goldbg: 39 39 42;
   --c-sky: 250 250 250;
+  /* Status colours: Tailwind 500 tones; the *bg ones are that tone at 10%
+     over zinc-950, as solid colours so /opacity modifiers still work. */
+  --c-moss: 34 197 94;      /* green-500 */
+  --c-greenbg: 12 28 19;
+  --c-blood: 239 68 68;     /* red-500, 5:1 on zinc-950 */
+  --c-redbg: 32 15 17;
+  --c-ember: 249 115 22;    /* orange-500 */
+  --c-emberbg: 33 20 12;
+  --c-bluebg: 14 21 35;
+  /* shadcn switch: white track, dark knob when on. */
+  --c-toggle: 250 250 250;
+  --c-toggleknob: 9 9 11;
   background: rgb(var(--c-ink));
   color: rgb(var(--c-body));
 }

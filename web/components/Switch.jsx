@@ -1,6 +1,6 @@
 // Canonical on/off switch — the one sliding control for every toggle in the
 // app (admin tables, class/event switches, alert prefs, privacy opt-out).
-// role="switch" + keyboard-focusable; moss = on, neutral = off.
+// role="switch" + keyboard-focusable; toggle colour = on, neutral = off.
 
 export default function Switch({ on, onFlip, label, disabled = false, size = 'md' }) {
   const track = size === 'sm' ? 'w-8 h-[18px]' : 'w-10 h-[22px]';
@@ -11,10 +11,10 @@ export default function Switch({ on, onFlip, label, disabled = false, size = 'md
       type="button" role="switch" aria-checked={!!on} aria-label={label}
       aria-disabled={disabled} disabled={disabled} onClick={onFlip}
       className={`${track} rounded-full shrink-0 transition-colors disabled:opacity-40 disabled:cursor-wait ${
-        on ? 'bg-moss' : 'bg-barbg hover:bg-line'
+        on ? 'bg-toggle' : 'bg-barbg hover:bg-line'
       }`}
     >
-      <span className={`block ${knob} rounded-full bg-white mt-[2px] transition-[margin-left] duration-150 ${on ? slide : 'ml-[2px]'}`} />
+      <span className={`block ${knob} rounded-full ${on ? 'bg-toggleknob' : 'bg-white'} mt-[2px] transition-[margin-left] duration-150 ${on ? slide : 'ml-[2px]'}`} />
     </button>
   );
 }
