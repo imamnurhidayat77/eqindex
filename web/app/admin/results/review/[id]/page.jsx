@@ -17,25 +17,34 @@ import ReviewTable from '../../../assistant/ReviewTable';
 const APPROVE_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-bold cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 const ACK_BOX = 'mb-2 rounded-md border border-gold/50 bg-ink p-2.5 text-[13px]';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-// The shared lock reasons speak of the import's "Validate"; here it is "Check results".
+// The shared lock reasons speak of the import's "Validate"; here it is "Check for problems".
 const LOCK_WORDING = {
-  'Validate first': 'Press Check results first',
-  'Rows changed — validate again': 'Rows changed, press Check results again',
+  'Approve at least one class': 'Approve at least one class first (step 2)',
+  'Validate first': 'Press Check for problems first (step 3)',
+  'Rows changed — validate again': 'Results changed since the last check. Press Check again',
   'Resume the stopped commit below': 'Resume the stopped publish above',
 };
+// What a reviewer does here, in order; shown as numbered steps.
+const STEPS = [
+  'Read each class and fix anything wrong in place.',
+  'Approve the classes that are right. Mark the rest Don’t publish.',
+  'Check for problems, then publish the approved classes.',
+];
 // Class states, in the order the progress bar shows them.
 const STATES = [
   ['live', 'live', 'bg-sky'],
   ['approved', 'approved', 'bg-moss'],
-  ['skipped', 'skipped', 'bg-faint'],
+  ['skipped', 'not publishing', 'bg-faint'],
   ['waiting', 'waiting', 'bg-[#3A3A3A]'],
 ];
 
 // Segmented bar + legend: how many classes are live, approved, skipped, waiting.
 function ClassProgress({ counts }) {
-  const total = STATES.reduce((n, [k]) => n + counts[k], 0) || 1;
+  const classes = STATES.reduce((n, [k]) => n + counts[k], 0);
+  const total = classes || 1;
   return (
     <div>
+      <p className="mb-1.5 text-[13px] font-semibold text-body">{plural(classes, 'class', 'classes')} in this results file</p>
       <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full" role="img"
         aria-label={STATES.map(([k, l]) => `${counts[k]} ${l}`).join(', ')}>
         {STATES.filter(([k]) => counts[k] > 0).map(([k, , color]) => (
@@ -100,7 +109,7 @@ export default function ResultDraftReview() {
 
   const open = draft?.status === 'open';
   const published = draft?.published || [];
-  // Skipped classes leave the table too; they are listed below with an undo.
+  // Classes marked Don't publish (skipped) leave the table too; they are listed below with an undo.
   const settled = useMemo(() => [...published, ...skipped], [published, skipped]);
   const { rows: visible, at } = useMemo(() => unpublishedRows(records, settled), [records, settled]);
   const classCount = useMemo(() => new Set(visible.map(classKey)).size, [visible]);
@@ -241,8 +250,8 @@ export default function ResultDraftReview() {
         <span className={`${badge(BADGE.gold)} whitespace-nowrap`}>{sourceLabel(draft.source)}</span>
         {!draft.event_id && draft.event && <span className={`${badge(BADGE.blue)} whitespace-nowrap`}>New event</span>}
         {eventDate && <span className="whitespace-nowrap">{fmtRange(eventDate, draft.event?.date_end || eventDate)}</span>}
-        {draft.filename && <span className="[overflow-wrap:anywhere]">{draft.filename}</span>}
-        <span className="whitespace-nowrap">Sent {fmtDay(draft.created_at)}{draft.created_by_name ? ` by ${draft.created_by_name}` : ''}</span>
+        {draft.filename && <span className="[overflow-wrap:anywhere]"><span className="text-faint">File:</span> {draft.filename}</span>}
+        <span className="whitespace-nowrap"><span className="text-faint">Sent</span> {fmtDay(draft.created_at)}{draft.created_by_name ? ` by ${draft.created_by_name}` : ''}</span>
       </div>
       {err && <section className={CARD} role="alert"><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD} role="status"><p className="text-moss text-sm">{notice}</p></section>}
@@ -255,17 +264,22 @@ export default function ResultDraftReview() {
       {open && (
         <section className={CARD}>
           <ClassProgress counts={{ live: published.length, approved: approvedToPublish, skipped: skipped.length, waiting: classCount - approvedToPublish }} />
-          <p className="mt-3 text-[13px] text-faint">
-            Read each class and fix anything wrong in place. Then <b className="text-body">Approve</b> it, or <b className="text-body">Skip</b> it to keep it off the site. Approved classes fold away so the next one is easy to find.
-          </p>
+          <ol className="mt-4 grid gap-2 text-[13px] text-muted sm:grid-cols-3">
+            {STEPS.map((step, i) => (
+              <li key={step} className="flex gap-2.5">
+                <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line text-[11px] font-semibold text-body">{i + 1}</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
             <button className={`${BTN} disabled:opacity-50`} disabled={!!busy || !classCount || approvedToPublish === classCount}
-              onClick={() => setApproval([...new Set(visible.map(classKey))])}>Approve all</button>
+              onClick={() => setApproval([...new Set(visible.map(classKey))])}>Approve all {plural(classCount, 'class', 'classes')}</button>
             {approvedToPublish > 0 && (
               <button className={`${BTN} disabled:opacity-50`} disabled={!!busy} onClick={() => setApproval([])}>Clear approvals</button>
             )}
             <button className={`${BTN} disabled:opacity-50`} disabled={!!busy || !visible.length} onClick={validate}>
-              {busy === 'validate' ? `Checking… ${progress ? `${progress.done}/${progress.total}` : ''}` : preview ? 'Check again' : 'Check results'}
+              {busy === 'validate' ? `Checking… ${progress ? `${progress.done}/${progress.total}` : ''}` : preview ? 'Check again' : 'Check for problems'}
             </button>
           </div>
 
@@ -324,9 +338,9 @@ export default function ResultDraftReview() {
                       {on ? '✓ Approved' : 'Approve'}
                     </button>
                     <button type="button" disabled={!!busy} onClick={() => setSkip(g.key, true)}
-                      aria-label={`Skip ${g.name || 'class'}: do not publish it`} title="Do not publish this class"
+                      aria-label={`Don't publish ${g.name || 'class'}`} title="Keep this class off the site. You can undo this below the table."
                       className={`${APPROVE_BTN} border-line bg-transparent text-muted hover:border-blood/60 hover:text-blood`}>
-                      Skip
+                      Don’t publish
                     </button>
                   </span>
                 );
@@ -337,7 +351,7 @@ export default function ResultDraftReview() {
 
           {skipped.length > 0 && (
             <div className="mt-4 border-t border-line pt-3">
-              <h2 className="text-[14px] font-bold">Skipped, will not be published ({skipped.length})</h2>
+              <h2 className="text-[14px] font-bold">Not publishing ({skipped.length})</h2>
               <ul className="mt-2 flex flex-wrap gap-2 text-[13px] text-muted">
                 {skipped.map((k) => (
                   <li key={k} className="inline-flex max-w-full items-center gap-2 rounded-md border border-line bg-ink px-2.5 py-1">
@@ -369,13 +383,13 @@ export default function ResultDraftReview() {
                 <div className="mt-1.5 h-1.5 rounded bg-[#2A2A2A]"><div className="h-1.5 rounded bg-gold transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${Math.round((100 * progress.done) / progress.total)}%` }} /></div>
               </>
             ) : lockReason ? (
-              <p className="text-muted"><span className="text-gold">Not ready:</span> {LOCK_WORDING[lockReason] || lockReason}</p>
+              <p className="text-muted"><span className="font-semibold text-body">Next:</span> {LOCK_WORDING[lockReason] || lockReason}</p>
             ) : (
-              <p className="text-body"><b className="text-moss">Ready.</b> {plural(approvedToPublish, 'class', 'classes')}, {plural(toPublish.length, 'row', 'rows')} will go live.</p>
+              <p className="text-body"><b className="text-moss">Ready.</b> {plural(approvedToPublish, 'class', 'classes')}, {plural(toPublish.length, 'result', 'results')} will go live.</p>
             )}
           </div>
           <button className={`${BTN_PRIMARY} shrink-0`} disabled={!!busy || !!lockReason} onClick={() => publish(0)}>
-            {busy === 'publish' ? 'Publishing…' : `Publish ${plural(approvedToPublish, 'class', 'classes')}`}
+            {busy === 'publish' ? 'Publishing…' : approvedToPublish ? `Publish ${plural(approvedToPublish, 'approved class', 'approved classes')}` : 'Publish'}
           </button>
         </div>
       )}
