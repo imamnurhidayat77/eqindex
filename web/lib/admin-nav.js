@@ -65,7 +65,15 @@ export function actionLabel(action) {
 // Audit actors are stored as "Name <user-uuid>"; the id is noise on screen.
 export function actorName(actor) {
   const name = String(actor || '').replace(/\s*<[^>]*>\s*$/, '').trim();
+  if (/^anonymous$/i.test(name)) return 'a visitor';
   return name || 'system';
+}
+
+// Boss Media (photos, merch, sponsors, studio) writes to the same audit log.
+// The EQIndex console overview only shows results and records work.
+const BOSS_MEDIA_ACTION = /^(merch|buyer|moments|media|photo|reel|sponsor|prebook|pre_book|order|payout|studio|organi[sz]er|volunteer|stripe)\b|upload-code/i;
+export function isConsoleActivity(action) {
+  return !!action && !BOSS_MEDIA_ACTION.test(String(action));
 }
 
 // Audit detail JSON as one readable line: "rows 470 · source EVOEVENTS".
