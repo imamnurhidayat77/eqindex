@@ -1,0 +1,60 @@
+/* Pre-book: event picker grid, chosen-event row and back link.
+   globals.css is frozen, so everything here is scoped. */
+
+.picker { margin-top: 44px; }
+
+.pickerHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; margin-bottom: 22px; }
+.pickerHead h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.035em; }
+.pickerHead p { margin: 0; color: #999; font-size: 13px; }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.grid > li { display: flex; min-width: 0; }
+
+.card {
+  display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-height: 220px;
+  padding: 20px 20px 18px; color: #fff; text-align: left; font: inherit;
+  background: #151515; border: 1px solid #303030; cursor: pointer;
+  transition: border-color 200ms ease-out, transform 200ms ease-out, background-color 200ms ease-out;
+}
+.card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
+.card:active { transform: translateY(0); background: #1b1b1b; }
+
+.date { margin-bottom: 14px; color: #999; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.name { margin-bottom: 10px; font-size: 19px; font-weight: 600; line-height: 1.25; letter-spacing: -.03em; text-wrap: balance; }
+.place { color: #999; font-size: 13px; line-height: 1.5; }
+
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin-top: auto; padding-top: 14px; border-top: 1px solid #2d2d2d; color: #999; font-size: 12px; }
+.cta { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; color: #fff; font-weight: 700; white-space: nowrap; border-bottom: 1px solid #666; }
+.cta svg { transition: transform 200ms ease-out; }
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { border-color: #555; transform: translateY(-2px); }
+  .card:hover .cta svg { transform: translate(2px, -2px); }
+}
+
+.empty { padding: 40px 24px; text-align: center; color: #999; font-size: 14px; background: #151515; border: 1px solid #303030; }
+.empty p { margin: 0 0 14px; }
+.empty a { color: #fff; padding-bottom: 4px; border-bottom: 1px solid #666; font-size: 13px; }
+
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -14px 0 18px; padding: 0; color: #999; font: inherit; font-size: 13px; background: none; border: 0; cursor: pointer; transition: color 200ms ease-out; }
+.back svg { transform: rotate(-135deg); }
+.back:hover { color: #fff; }
+
+.chosen { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 18px; background: #181818; border: 1px solid #333; }
+.chosen > div { display: grid; gap: 4px; min-width: 0; }
+.chosen span { color: #999; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.chosen strong { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.chosen small { color: #999; font-size: 12px; }
+.chosen button { flex: none; min-height: 44px; padding: 0 2px; color: #fff; font: inherit; font-size: 12px; font-weight: 700; background: none; border: 0; border-bottom: 1px solid #666; cursor: pointer; }
+
+@media (max-width: 1000px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .card { min-height: 0; }
+  .chosen { flex-direction: column; align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .cta svg, .back { transition: none; }
+  .card:hover, .card:hover .cta svg { transform: none; }
+}

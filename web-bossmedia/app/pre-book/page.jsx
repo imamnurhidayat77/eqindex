@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { getJSON } from '../../lib/api';
 import PreBookClient from '../../components/PreBookClient';
 
@@ -11,5 +12,10 @@ export default async function PreBookPage() {
     getJSON('/events?prebook=1&limit=200').catch(() => ({ data: [] })),
     getJSON('/api/reel-products').catch(() => ({ data: [] })),
   ]);
-  return <PreBookClient events={events || []} products={products || []} />;
+  // PreBookClient reads ?event= with useSearchParams, which needs a Suspense boundary.
+  return (
+    <Suspense>
+      <PreBookClient events={events || []} products={products || []} />
+    </Suspense>
+  );
 }
