@@ -1,9 +1,11 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, INP, BTN, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminCardsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
+import { Pagination } from '../../../components/list-controls';
+import { usePaged } from '../../../components/usePaged';
 
 const STATUSES = ['open', 'in_review', 'resolved', 'rejected'];
 const statusLabel = (s) => { const t = s.replace('_', ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -13,6 +15,7 @@ const stBadge = (s) => s === 'open' ? badge(BADGE.goldfill) : s === 'in_review' 
 export default function AdminCorrections() {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState('open');
+  const [q, setQ] = useState('');
   const [note, setNote] = useState({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -42,6 +45,12 @@ export default function AdminCorrections() {
     } catch (e) { setErr(e.message); }
     setBusyId(null);
   }
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return rows;
+    return rows.filter((r) => [r.subject, r.message, r.name, r.email].some((v) => String(v || '').toLowerCase().includes(t)));
+  }, [rows, q]);
+  const { view, pager } = usePaged(shown, 25);
   return (
     <>
       <h1 className={H1}>Corrections</h1>
@@ -53,7 +62,10 @@ export default function AdminCorrections() {
             className={`rounded px-3 py-1.5 text-[13px] cursor-pointer transition-colors duration-150 ease-out ${status === s ? 'bg-white/10 text-white font-semibold' : 'text-muted hover:text-white'}`}>{statusLabel(s)}</button>
         ))}
       </div>
-      {rows.map((r) => (
+      <div className="mb-4">
+        <input className={INP} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search subject, message or reporter…" aria-label="Search reports" style={{ maxWidth: 360, width: '100%' }} />
+      </div>
+      {view.map((r) => (
         <section className={`${CARD} !mb-3`} key={r.id}>
           <div className="flex flex-wrap gap-2 items-center mb-1.5">
             <b className="text-white">{r.subject}</b><span className={stBadge(r.status)}>{statusLabel(r.status)}</span>
@@ -73,7 +85,8 @@ export default function AdminCorrections() {
           {r.resolved_note && <p className="text-moss text-[13px] mt-2">Resolution: {r.resolved_note}</p>}
         </section>
       ))}
-      {!rows.length && !loading && <section className={CARD}><p className={EMPTY}>No {statusLabel(status).toLowerCase()} reports.</p></section>}
+      {shown.length > 0 && <Pagination {...pager} />}
+      {!shown.length && !loading && <section className={CARD}><p className={EMPTY}>{q.trim() ? 'No reports match this search.' : `No ${statusLabel(status).toLowerCase()} reports.`}</p></section>}
       {loading && <AdminCardsSk n={3} />}
     </>
   );

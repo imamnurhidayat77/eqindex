@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { Pagination } from '../../../components/list-controls';
+import { usePaged } from '../../../components/usePaged';
 import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, INP, badge, BADGE } from '../../../lib/tokens';
 import Dropdown from '../../../components/Dropdown';
 import { useAdminApi } from '../../../components/useAdminApi';
@@ -39,6 +41,7 @@ export default function AdminActivity() {
   }, [f.action, f.entity, f.actor, f.since, f.until]);
   const set = (k) => (v) => setF((prev) => ({ ...prev, [k]: typeof v === 'object' && v?.value !== undefined ? v.value : v }));
   const dirty = Object.values(f).some(Boolean);
+  const { view, pager } = usePaged(rows);
   return (
     <>
       <h1 className={H1}>Audit log</h1>
@@ -67,7 +70,7 @@ export default function AdminActivity() {
         <table className={TABLE}>
           <thead><tr><th className={TH}>When</th><th className={TH}>Actor</th><th className={TH}>Action</th><th className={TH}>Entity</th><th className={TH}>Detail</th></tr></thead>
           <tbody>
-            {rows.map((r) => (
+            {view.map((r) => (
               <tr key={r.id}>
                 <td className={`${TD} text-muted whitespace-nowrap tabular-nums`}>{nzDateTime(r.created_at)}</td>
                 <td className={`${TD} whitespace-nowrap`} title={r.actor}>{actorName(r.actor)}</td>
@@ -81,6 +84,7 @@ export default function AdminActivity() {
           </tbody>
         </table>
         </div>
+        <Pagination {...pager} />
       </section>
     </>
   );

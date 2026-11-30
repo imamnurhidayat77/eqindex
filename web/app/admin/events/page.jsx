@@ -8,6 +8,11 @@ export default function ManageEvents() {
     <ManageTable
       title="Events" singular="event" sub="Edit details or delete with full cascade (classes + rounds). Deletion is audited."
       base="events" profile={(r) => { const id = r.slug || r.id; return id ? `/events/${id}` : null; }}
+      filters={[
+        { k: 'status', label: 'Status', options: ['Upcoming', 'Live', 'Completed', 'Cancelled'].map((x) => ({ value: x, label: x })), match: (r, v) => r.status === v },
+        { k: 'tier', label: 'Tier', options: ['Grand Prix', 'Premier', 'No Series'].map((x) => ({ value: x, label: x })), match: (r, v) => r.tier === v },
+        { k: 'active', label: 'Active', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], match: (r, v) => (v === 'on') === (r.is_active !== false) },
+      ]}
       columns={[
         { k: 'is_active', label: 'Active', bool: true }, { k: 'name', label: 'Event' }, { k: 'venue', label: 'Venue' },
         { k: 'date_start', label: 'Starts', render: (r) => <span className="whitespace-nowrap">{fmtDay(r.date_start)}</span> },

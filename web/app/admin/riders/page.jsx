@@ -21,6 +21,12 @@ export default function ManageRiders() {
     <ManageTable
       title="Riders" sub="Edit regions, rider categories and bios. The category drives Weekend Best buckets. Riders with rounds cannot be deleted."
       base="riders" profile={(r) => `/riders/${r.slug || r.id}`}
+      filters={[
+        { k: 'cat', label: 'Category', options: opts.filter((o) => o.value), match: (r, v) => r.series_category === v },
+        { k: 'vis', label: 'Visibility', options: [{ value: 'public', label: 'Public' }, { value: 'anonymous', label: 'Hidden' }], match: (r, v) => (r.visibility || 'public') === v },
+        { k: 'photos', label: 'Photos', options: [{ value: 'in', label: 'In galleries' }, { value: 'out', label: 'Opted out' }], match: (r, v) => (v === 'out') === (r.photo_hidden === true) },
+        { k: 'starts', label: 'Starts', options: [{ value: 'none', label: 'No rounds' }, { value: 'some', label: 'Has rounds' }], match: (r, v) => (v === 'none') === !Number(r.starts) },
+      ]}
       columns={[
         { k: 'name', label: 'Rider' }, { k: 'region', label: 'Region' },
         { k: 'series_category', label: 'Category', render: (r) => keyLabel(list, r.series_category) },

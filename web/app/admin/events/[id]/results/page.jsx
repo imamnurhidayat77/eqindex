@@ -153,7 +153,7 @@ export default function EditEventResults() {
               </button>
             </div>
             {rows.length > 0 && (
-              <div className={`relative overflow-x-auto rounded-md border border-line ${on ? '' : 'opacity-60'}`}>
+              <div className={`relative overflow-x-auto rounded-md border border-line ${on ? '' : '[&_*]:!text-faint'}`}>
                 <table className={TABLE}>
                   <thead>
                     <tr>

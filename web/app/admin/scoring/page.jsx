@@ -399,7 +399,7 @@ export default function AdminScoring() {
           {loading && <AdminCardsSk n={2} />}
           {rows.map((v) => (
             <button key={v.id} onClick={() => select(v.id)}
-              className={`block w-full text-left rounded border p-3 mb-2 cursor-pointer transition-colors ${sel?.id === v.id ? 'border-gold/60 bg-goldbg/30' : v.status === 'active' ? 'border-moss/50 bg-greenbg/20 hover:border-moss' : 'border-line hover:border-faint bg-transparent'} ${v.status === 'archived' ? 'opacity-60' : ''}`}>
+              className={`block w-full text-left rounded border p-3 mb-2 cursor-pointer transition-colors ${sel?.id === v.id ? 'border-gold/60 bg-goldbg/30' : v.status === 'active' ? 'border-moss/50 bg-greenbg/20 hover:border-moss' : 'border-line hover:border-faint bg-transparent'} ${v.status === 'archived' ? '[&_*]:!text-faint' : ''}`}>
               <div className="flex items-center gap-2">
                 <b className="text-[13px] whitespace-nowrap">{v.season} · v{v.version}</b>
                 <span className="ml-auto flex items-center gap-1.5">
