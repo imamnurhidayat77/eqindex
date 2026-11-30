@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, BTN, badge, BADGE } from '../../../lib/tokens';
+import { SOURCE_OPTIONS } from '../../../lib/resultDrafts';
 import Dropdown from '../../../components/Dropdown';
 import { nzDay } from '../../../lib/dates';
 import ImportBatches from './ImportBatches';
@@ -25,7 +26,6 @@ const FIELD_DOCS = [
   ['status', 'finished (default) | E | R | W | DQ'],
   ['notes', 'Free text, e.g. Withdrawn'],
   ['series_key', 'Links the class into a series engine race, e.g. demo-premier-2526'],
-  ['series_key', 'Links the class into a series engine race, e.g. demo-premier-2526'],
   ['is_world_cup', 'true|false — World Cup class, counts toward the WC division instead of height bands'],
 ];
 
@@ -47,7 +47,9 @@ export default function AdminImport() {
   const [assistUrl, setAssistUrl] = useState('');
   const [assist, setAssist] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [gate, setGate] = useState(null); // 409 series gate: {verify:[{name,rows}]}
+  // Where the results came from, shown on Results review.
+  const [source, setSource] = useState('');
+  const [sent, setSent] = useState(null); // { id, rows } of the last draft sent to review
   const [history, setHistory] = useState([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -117,23 +119,27 @@ export default function AdminImport() {
     setCsv(JSON.stringify(assist.records, null, 1));
     setPreview(null);
   }
-  async function run(dry, extra) {
-    setErr(''); setGate(null);
+  // Validate (dry run) checks the rows. "Send to review" saves them as a
+  // draft: nothing is public until each class is approved and published on
+  // Admin → Results review.
+  async function run(dry) {
+    setErr(''); setSent(null);
     const isNew = eventId === '__new__';
     // No target needed when every row carries its own event_name + date_start —
     // the server rejects clearly otherwise.
     if (isNew && (!evNew.name.trim() || !evNew.date_start)) { setErr('New event needs a name and start date.'); return; }
     if (!csv.trim()) { setErr('Paste data or choose a file first.'); return; }
+    if (!dry && !source) { setErr('Pick where these results came from.'); return; }
     setBusy(true);
     try {
-      let body = { dry_run: dry, ...(extra || {}) };
+      const body = dry ? { dry_run: true } : { source };
       if (isNew) {
         body.event = {
           name: evNew.name.trim(), date_start: evNew.date_start,
           date_end: evNew.date_end || evNew.date_start, venue: evNew.venue.trim(),
           region: evNew.region.trim(), arena_type: evNew.arena_type.trim(),
         };
-      } else {
+      } else if (eventId) {
         body.event_id = eventId;
       }
       if (mode === 'json') {
@@ -143,25 +149,21 @@ export default function AdminImport() {
       } else {
         body.csv = csv;
       }
-      const d = await api('/admin/import', body);
-      setPreview(d);
-      if (!dry) {
-        setCsv(''); loadHistory(); loadEvents();
+      if (dry) {
+        setPreview(await api('/admin/import', body));
+      } else {
+        setSent(await api('/admin/result-drafts', body));
+        setCsv(''); setPreview(null); setSource('');
         if (body.event) { setEventId(''); setEvNew({ name: '', date_start: '', date_end: '', venue: '', region: '', arena_type: '' }); }
       }
-    } catch (e) {
-      // Series gate (409): untagged series-like classes block the commit
-      // until tagged in Series Review or explicitly acknowledged here.
-      if (!dry && e.status === 409 && e.data?.verify?.length) setGate(e.data);
-      else setErr(e.message);
-    }
+    } catch (e) { setErr(e.message); }
     setBusy(false);
   }
 
   return (
     <>
       <h1 className={H1}>Results import</h1>
-      <p className={SUB}>Paste a show link or file → Assistant maps it → validate & preview → commit. Duplicates auto-rejected.</p>
+      <p className={SUB}>Paste a show link or file → Assistant maps it → validate → send to Results review, where each class is approved before it goes public.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <section className={CARD}>
         <h2 className="text-[15px] font-bold mb-1">Import Assistant <span className="text-[11px] text-faint font-semibold">· link or file first, approve before anything saves</span></h2>
@@ -183,7 +185,7 @@ export default function AdminImport() {
             {!!assist.warnings.length && (
               <ul className="mt-1.5 text-[13px] text-gold">{assist.warnings.slice(0, 6).map((w, i) => <li key={i}>{w}</li>)}</ul>
             )}
-            <p className="mt-1.5 text-[12px] text-faint">Check the rows, edit if needed, then Validate & preview below — nothing is saved until Commit.</p>
+            <p className="mt-1.5 text-[12px] text-faint">Check the rows, edit if needed, then Validate and send them to review below — nothing is public until it is approved.</p>
           </div>
         )}
       </section>
@@ -231,23 +233,20 @@ export default function AdminImport() {
             ? 'class_name,class_type,class_date,rider_name,horse_name,placing,faults,time,time_faults\nGrand Prix,Grand Prix,2026-03-01,Sophie Bennett,Kiwi Spirit,1,0,65.2,0'
             : '[{"class_name":"Grand Prix","rider_name":"Sophie Bennett","horse_name":"Kiwi Spirit","placing":1,...}]'}
           className="w-full rounded-md border border-line bg-ink text-body text-[13px] font-mono p-3 focus:border-gold/60 focus:outline-none" />
-        <div className="flex gap-2 mt-3">
-          <button className={BTN_PRIMARY} disabled={busy} onClick={() => run(true)}>{busy ? 'Working…' : 'Validate & preview →'}</button>
-          <button className={BTN_DANGER} disabled={busy || !preview || preview.dry_run === false} onClick={() => run(false)}>Commit import</button>
+        <div className="flex flex-wrap gap-2 mt-3 items-end">
+          <label className="text-xs text-muted flex flex-col gap-1 min-w-[170px]">Results source
+            <Dropdown ariaLabel="Results source" value={source} placeholder="— select —"
+              options={[{ value: '', label: '— select —' }, ...SOURCE_OPTIONS]}
+              onSelect={(o) => setSource(o.value)} /></label>
+          <button className={`${BTN} disabled:opacity-50`} disabled={busy} onClick={() => run(true)}>{busy ? 'Working…' : 'Validate & preview'}</button>
+          <button className={BTN_PRIMARY} disabled={busy} onClick={() => run(false)}>Send to review →</button>
         </div>
-        {!!gate?.verify?.length && (
-          <div className="mt-3 rounded border border-blood/60 bg-redbg/20 p-3">
-            <p className="text-[13px] font-bold text-blood mb-1">Commit blocked — {gate.verify.length} classe(s) look like series classes but have no series tag (they would score 0).</p>
-            <ul className="text-[13px] text-muted space-y-0.5 mb-2.5">
-              {gate.verify.slice(0, 8).map((v) => <li key={v.name}>“{String(v.name).slice(0, 70)}” ({v.rows} row(s))</li>)}
-            </ul>
-            <div className="flex flex-wrap gap-2">
-              <button className={BTN_DANGER} disabled={busy} onClick={() => run(false, { series_ack: true })}>
-                {busy ? 'Working…' : 'Commit anyway (they score 0)'}
-              </button>
-              <Link href="/admin/series-review" className="text-sky text-[13px] self-center no-underline hover:underline">Tag them in Series Review first →</Link>
-            </div>
-          </div>
+        <p className="mt-1.5 text-[12px] text-faint">Nothing goes public until each class is approved and published on Results review.</p>
+        {sent && (
+          <p role="status" className="mt-3 rounded border border-gold/40 bg-goldbg/20 p-3 text-[13px] text-body">
+            Sent {sent.rows} row(s) to review.{' '}
+            <Link href={`/admin/results/review/${sent.id}`} className="font-bold text-gold no-underline hover:underline">Review and publish them →</Link>
+          </p>
         )}
       </section>
 
@@ -269,7 +268,7 @@ export default function AdminImport() {
       {preview && (
         <section className={CARD}>
           <h2 className="text-[15px] font-bold mb-1">
-            {preview.dry_run ? 'Preview (nothing saved)' : 'Import result'}
+            Preview (nothing saved)
             <span className="ml-2 text-[12px] text-muted font-semibold">{preview.summary.ok} ok · {preview.summary.failed} failed · {preview.summary.total} rows</span>
             {!!(preview.summary.events || []).length && (
               <span className="ml-2 text-[12px] text-gold font-semibold">

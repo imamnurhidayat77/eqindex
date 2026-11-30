@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import ManageTable from '../../../components/AdminTable';
 import { nzDay } from '../../../lib/dates';
 
@@ -12,6 +13,9 @@ export default function ManageEvents() {
         { k: 'date_start', label: 'Starts', render: (r) => nzDay(r.date_start) || '—' },
         { k: 'tier', label: 'Tier' }, { k: 'status', label: 'Status' },
         { k: 'round_count', label: 'Rounds', num: true },
+        { k: 'id', label: 'Results', render: (r) => (
+          <Link href={`/admin/events/${r.id}/results`} className="whitespace-nowrap text-[13px] font-bold text-gold no-underline hover:underline">Edit results →</Link>
+        ) },
       ]}
       fields={[
         { k: 'is_active', label: 'Active (on = open for results + visible)', bool: true },

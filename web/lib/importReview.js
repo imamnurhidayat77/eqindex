@@ -46,6 +46,12 @@ export function failureSummary(preview) {
 }
 export const DUPLICATE_ERROR = 'duplicate of an existing round';
 
+// One class of an import: original title + date. Results review approves
+// by this key (mirrors classKey in api/src/lib/resultDrafts.js).
+export function classKey(record) {
+  return `${record.class_raw || record.class_name || ''}|${record.class_date || ''}`;
+}
+
 // records: analysis.records. preview: the latest dry-run for THESE records
 // (rows carry 1-based `line` = record index + 1), or null.
 // Returns [{ key, name, date, rows: [{ index, record, result, issues, info }], issueCount, failedCount }].
@@ -59,7 +65,7 @@ export function reviewGroups(records, preview, { seriesAck = false, namesAck = f
     // The original title tells classes apart: two classes can clean to the
     // same name ("Open Horse 1.35m" as class 5 and class 7).
     const raw = record.class_raw || record.class_name || '';
-    const key = `${raw}|${record.class_date || ''}`;
+    const key = classKey(record);
     if (!groups.has(key)) groups.set(key, { key, name: record.class_name || '', raw, date: record.class_date || '', rows: [] });
     const result = results.get(index) || null;
     const issues = [], info = [];

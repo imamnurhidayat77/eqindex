@@ -1069,6 +1069,8 @@ module.exports = function mountAdminRoutes(app) {
     const pendingReview = await q("SELECT COUNT(*)::INT AS n FROM review_queue WHERE status='pending'");
     const pendingClaims = await q("SELECT COUNT(*)::INT AS n FROM rider_claims WHERE status='pending'");
     const openCorrections = await q("SELECT COUNT(*)::INT AS n FROM correction_reports WHERE status='open'");
+    // Results waiting for review (migration 127; 0 until it is applied).
+    const pendingDrafts = await q("SELECT COUNT(*)::INT AS n FROM result_drafts WHERE status='open'").catch(() => ({ n: 0 }));
     const { listUntaggedClasses } = require('../lib/seriesVerify');
     const untaggedClasses = (await listUntaggedClasses({ limit: 500 })).length;
     const users = await q('SELECT COUNT(*)::INT AS n FROM users');
@@ -1078,7 +1080,7 @@ module.exports = function mountAdminRoutes(app) {
     res.json({ data: {
       counts: { horses: horses.n, riders: riders.n, events: events.n, rounds: rounds.n,
                 pendingReview: pendingReview.n, pendingClaims: pendingClaims.n,
-                openCorrections: openCorrections.n, untaggedClasses, users: users.n },
+                openCorrections: openCorrections.n, pendingDrafts: pendingDrafts.n, untaggedClasses, users: users.n },
       lastImport: lastImport || null, recent,
     }});
   }));

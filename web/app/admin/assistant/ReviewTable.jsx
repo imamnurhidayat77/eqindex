@@ -20,19 +20,45 @@ const PLACE_INPUT_WIDTH = 'w-14';
 // Class name in a group header: wide enough to read, shrinks on phones.
 const CLASS_NAME_BOX = 'flex-1 min-w-[160px] max-w-[420px]';
 
-// "0 · 38.42s", or the non-finished status ("eliminated").
-function resultText(r) {
-  const status = r.status || 'finished';
-  if (status !== 'finished') return status;
-  const parts = [r.faults ?? null, r.time != null && r.time !== '' ? `${r.time}s` : null].filter((x) => x !== null && x !== '');
-  return parts.length ? parts.join(' · ') : '–';
+// Same statuses the import and Admin → Add result accept.
+export const STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn', 'disqualified'];
+const NUM_INPUT_WIDTH = 'w-16';
+const SELECT = 'rounded border border-line bg-ink px-1.5 py-1 text-[13px] text-body focus:border-gold/60 focus:outline-none disabled:opacity-60';
+
+// Adds a row to one class: rider and horse are required, the rest is edited in the table.
+function AddRow({ columns, group, disabled, onAdd }) {
+  const submit = (e) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const rider = String(f.get('rider') || '').trim();
+    const horse = String(f.get('horse') || '').trim();
+    if (!rider || !horse) return;
+    onAdd(group, { rider_name: rider, horse_name: horse, placing: String(f.get('placing') || '').trim() });
+    e.currentTarget.reset();
+  };
+  const input = 'rounded border border-line bg-ink px-2 py-1 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none';
+  return (
+    <tr>
+      <td colSpan={columns} className={`${TD} bg-card2/40`}>
+        <form onSubmit={submit} className="flex flex-wrap items-center gap-2" aria-label={`Add a row to ${group.name || 'class'}`}>
+          <input name="placing" aria-label="Placing" placeholder="Place" inputMode="numeric" className={`${input} w-16`} disabled={disabled} />
+          <input name="rider" aria-label="Rider" placeholder="Rider" required className={`${input} min-w-[140px] flex-1`} disabled={disabled} />
+          <input name="horse" aria-label="Horse" placeholder="Horse" required className={`${input} min-w-[140px] flex-1`} disabled={disabled} />
+          <button type="submit" disabled={disabled} className={USE_BTN}>＋ Add row</button>
+        </form>
+      </td>
+    </tr>
+  );
 }
 
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false }) {
+// groupActions (optional): (group) => node, shown at the end of each class
+// header (Results review puts its Approve toggle there).
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null }) {
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
   // null = automatic: filter on whenever something needs a look.
-  const [onlyIssues, setOnlyIssues] = useState(null);
+  // Results review passes false: a reviewer reads every class.
+  const [onlyIssues, setOnlyIssues] = useState(defaultOnlyIssues);
   const filtered = (onlyIssues ?? issueRows > 0) && issueRows > 0;
   const failures = useMemo(() => failureSummary(preview?.dry_run ? preview : null), [preview]);
   const failedTotal = groups.reduce((n, g) => n + g.failedCount, 0);
@@ -63,7 +89,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
   const hasPoints = !!preview?.dry_run;
   // Rows sharing a name: one "Use" click fixes all of them.
   const sameName = (field, value) => records.filter((x) => x[field] === value).length;
-  const columns = hasPoints ? 7 : 6;
+  const columns = hasPoints ? 9 : 8;
 
   return (
     <div className="mt-2">
@@ -100,7 +126,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
           <thead className="sticky top-0 z-10 bg-card">
             <tr>
               <th className={`${TH} ${NUM}`}>Place</th><th className={TH}>Rider</th><th className={TH}>Horse</th>
-              <th className={TH}>Result</th>
+              <th className={`${TH} ${NUM}`}>Faults</th><th className={`${TH} ${NUM}`}>Time</th><th className={TH}>Status</th>
               <th className={TH}>Series</th>{hasPoints && <th className={`${TH} ${NUM}`}>Pts</th>}
               <th className={TH}><span className="sr-only">Delete</span></th>
             </tr>
@@ -120,6 +146,8 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-transparent border-0 cursor-pointer text-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
                         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
                       </button>
+                      {/* Next to the chevron on phones (the table scrolls sideways), at the end from sm up. */}
+                      {groupActions && <span className="sm:order-last sm:ml-auto">{groupActions(g)}</span>}
                       <div className={CLASS_NAME_BOX}>
                         <EditCell value={g.name} label={`Class name, ${g.raw || g.name || 'class'}`} keepIfEmpty disabled={disabled} className="font-bold text-white"
                           onSave={(v) => onRenameClass(g.rows.map((row) => row.index), v)} />
@@ -156,7 +184,20 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                         <EditCell value={r.horse_name} label={`Horse, row ${n}`} required onSave={(v) => onEdit(index, 'horse_name', v)}
                           className={r.ungrounded?.includes('horse') ? 'text-blood' : ''} />
                       </td>
-                      <td className={`${cell} text-muted whitespace-nowrap tabular-nums`}>{resultText(r)}</td>
+                      <td className={`${cell} ${NUM}`}>
+                        <EditCell value={r.faults} label={`Faults, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
+                          onSave={(v) => onEdit(index, 'faults', v)} />
+                      </td>
+                      <td className={`${cell} ${NUM}`}>
+                        <EditCell value={r.time} label={`Time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
+                          onSave={(v) => onEdit(index, 'time', v)} />
+                      </td>
+                      <td className={cell}>
+                        <select aria-label={`Status, row ${n}`} value={STATUSES.includes(r.status) ? r.status : 'finished'} disabled={disabled}
+                          onChange={(e) => onEdit(index, 'status', e.target.value === 'finished' ? '' : e.target.value)} className={SELECT}>
+                          {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+                        </select>
+                      </td>
                       <td className={cell}>
                         <select aria-label={`Series, row ${n}`} value={r.series_key || ''} disabled={disabled}
                           onChange={(e) => onEdit(index, 'series_key', e.target.value)}
@@ -198,6 +239,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                     </Fragment>
                   );
                 })}
+                {open && onAddRow && !errorRows && <AddRow columns={columns} group={g} disabled={disabled} onAdd={onAddRow} />}
               </tbody>
             );
           })}
