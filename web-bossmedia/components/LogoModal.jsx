@@ -32,7 +32,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
   // Draft logo + tag: diisi dari desain tersimpan saat modal dibuka,
   // ditulis balik (parent + localStorage) hanya saat Save.
   const [draftLogos, setDraftLogos] = useState([]);
-  const [draftTags, setDraftTags] = useState({ class: '', result: '', subject: '', names: true });
+  const [draftTags, setDraftTags] = useState({ class: '', result: '', subject: '', names: true, moment: true });
   // Sponsor tabs: event logos (discount-backed, shared) vs the buyer's own
   // uploads (saved to their account, visible only to them).
   const [spTab, setSpTab] = useState('event');
@@ -118,7 +118,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
     && themeOk(o, themeValue, variantId));
   // Class + moment drive every template live, before Save.
   const draftClass = draftTags.class.trim() || meta?.className || '';
-  const draftResult = momentText(draftTags.result || previewMeta.result, previewMeta.moment);
+  const draftResult = draftTags.moment === false ? '' : momentText(draftTags.result || previewMeta.result, previewMeta.moment);
   const aspectKey = aspectKeyOf(photoAr?.w, photoAr?.h);
   // Every current template fits every photo; the order puts the best fit first.
   const RECOMMENDED = RECOMMENDED_BY_ASPECT[aspectKey];
@@ -214,7 +214,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
   // draft and reports empty selection upward — preview returns to plain.
   const removeAll = () => {
     clearDesign(mediaId);
-    onSave?.({ template: draft, logoIds: [], logoPos: {}, theme: draftTheme, tags: { class: '', result: '', subject: '', names: true } });
+    onSave?.({ template: draft, logoIds: [], logoPos: {}, theme: draftTheme, tags: { class: '', result: '', subject: '', names: true, moment: true } });
     onClose?.();
   };
   const save = () => {
@@ -433,6 +433,11 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
                   <TagEditor value={draftTags} onChange={setDraftTags}
                     hint={{ class: meta?.className || '', result: momentText(previewMeta.result, previewMeta.moment) }} />
                   <div className={m.names}>
+                    <label className={m.namesToggle}>
+                      <input type="checkbox" checked={draftTags.moment !== false}
+                        onChange={(e) => setDraftTags((v) => ({ ...v, moment: e.target.checked }))} />
+                      <span>Show moment</span>
+                    </label>
                     <label className={m.namesToggle}>
                       <input type="checkbox" checked={draftTags.names !== false}
                         onChange={(e) => setDraftTags((v) => ({ ...v, names: e.target.checked }))} />

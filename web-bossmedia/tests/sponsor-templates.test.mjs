@@ -9,21 +9,21 @@ const jsx = readFileSync(join(root, 'components', 'SponsorTemplates.jsx'), 'utf8
 const css = readFileSync(join(root, 'components', 'SponsorTemplates.module.css'), 'utf8');
 const page = readFileSync(join(root, 'app', 'sponsor', 'templates', 'page.jsx'), 'utf8');
 
-test('14 picker templates, 19 retired ones still render for owned designs', () => {
+test('8 picker templates, 25 retired ones still render for owned designs', () => {
   const ids = [...jsx.matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]);
   assert.equal(ids.length, 33, `want 33 variants, got ${ids.length}`);
   assert.equal(new Set(ids).size, 33, 'variant ids unique');
   const picker = jsx.slice(jsx.indexOf('export const TEMPLATE_VARIANTS'), jsx.indexOf('export const LEGACY_VARIANTS'));
   assert.deepEqual([...picker.matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]),
     ['broadcast', 'keyline', 'result-card', 'rosette', 'angle',
-      'fade-footer', 'sponsor-bar', 'mat-frame', 'poster-panel', 'logo-plate',
-      'header-bar', 'side-column', 'ribbon-tag', 'split-footer']);
-  assert.ok(jsx.includes('THEMED_VARIANTS = [...TEMPLATE_VARIANTS.map'), 'every picker template has light + dark');
+      'sponsor-bar', 'poster-panel', 'logo-plate']);
+  assert.ok(jsx.includes('THEMED_VARIANTS = [...TEMPLATE_VARIANTS.map((v) => v.id), ...RETIRED_KIT'), 'picker + retired kit templates keep light + dark');
   const modal = readFileSync(join(root, 'components', 'LogoModal.jsx'), 'utf8');
   assert.ok(modal.includes('aria-label="Style"'), 'light/dark switch sits with the template rail');
   assert.ok(modal.includes('className={m.tplGrid}'), 'templates get their own tab, first');
   assert.ok(modal.includes('className={m.corners}'), 'logo corners picked on a 2x2 map, not a row of words');
-  for (const old of ['banner-wave', 'corner-badge', 'winner-banner', 'winner-minimal', 'class-spotlight']) {
+  for (const old of ['banner-wave', 'corner-badge', 'winner-banner', 'winner-minimal', 'class-spotlight',
+    'fade-footer', 'mat-frame', 'header-bar', 'side-column', 'ribbon-tag', 'split-footer']) {
     assert.ok(ids.includes(old), `retired ${old} must keep rendering bought files`);
   }
   assert.ok(jsx.includes('export const isPickerVariant'), 'picker hides retired templates');
@@ -337,6 +337,9 @@ test('horse and rider names are optional on a design', async () => {
   const modal = readFileSync(join(root, 'components', 'LogoModal.jsx'), 'utf8');
   assert.ok(modal.includes('Show horse and rider names'), 'switch lives in the Text tab');
   assert.ok(modal.includes('Horse &amp; rider'), 'names are editable in the Text tab');
+  assert.ok(modal.includes('Show moment'), 'moment line can be switched off');
+  assert.ok(jsx.includes("if (typed === '-') return '';"), 'hidden moment renders empty');
+  assert.equal(lib.normalizeTagDraft({ moment: false }).moment, false);
   assert.ok(modal.includes('draftTags.subject'), 'typed names drive the preview');
   const purchase = readFileSync(join(root, 'components', 'MediaPurchase.jsx'), 'utf8');
   assert.ok(purchase.includes('hideNames ? HIDE_NAMES : tagSubject'), 'hidden or typed names ride design_tags to checkout and unlock');

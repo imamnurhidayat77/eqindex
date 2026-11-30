@@ -44,11 +44,13 @@ export function normalizeTagDraft(t) {
     // Horse and rider override (empty = the photo's own names).
     subject: String(t?.subject || '').trim().slice(0, 200),
     names: t?.names !== false,
+    // Moment line on or off (off = design_tags.result HIDE_NAMES).
+    moment: t?.moment !== false,
   };
 }
 
-// Horse and rider names are optional on a design. Hidden = this subject
-// value in design_tags (no migration needed). Same constant in
+// Horse and rider names and the moment are optional on a design. Hidden =
+// this value in design_tags.subject / .result (no migration needed). Same constant in
 // api/src/lib/logoBake.js (HIDE_NAMES).
 export const HIDE_NAMES = '-';
 // Subject the template shows: '' when hidden, else the override or the photo's.

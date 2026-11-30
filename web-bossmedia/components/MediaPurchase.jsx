@@ -73,7 +73,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   // original class. These feed the template preview + baked file only —
   // the canonical media row (title, cart, gallery) is untouched.
   // Picking happens inside the modal; here only the SAVED draft lives.
-  const [tagDraft, setTagDraft] = useState({ class: '', result: '', subject: '', names: true });
+  const [tagDraft, setTagDraft] = useState({ class: '', result: '', subject: '', names: true, moment: true });
   useEffect(() => {
     setTagDraft(normalizeTagDraft(loadDesign(media.id)?.tags));
   }, [media.id]);
@@ -116,10 +116,11 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const hideNames = tagDraft.names === false;
   const tagSubject = (tagDraft.subject || '').trim().slice(0, 200);
   const designSubject = hideNames ? HIDE_NAMES : tagSubject;
-  const designTags = !isReel && logoIds.length && (tagClass || tagResult || designSubject)
+  const designResult = tagDraft.moment === false ? HIDE_NAMES : tagResult;
+  const designTags = !isReel && logoIds.length && (tagClass || designResult || designSubject)
     ? { ...(tagClass ? { class_name: tagClass } : {}),
         ...(designSubject ? { subject: designSubject } : {}),
-        ...(tagResult ? { result: tagResult } : {}) }
+        ...(designResult ? { result: designResult } : {}) }
     : null;
   const [discounts, setDiscounts] = useState([]); // sponsor budgets for Option 2
   // The discount is automatic: picking a logo opts in, and the best funded
@@ -143,7 +144,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const removeDesign = () => {
     setLogoIds([]);
     setApplied(null);
-    setTagDraft({ class: '', result: '', subject: '', names: true });
+    setTagDraft({ class: '', result: '', subject: '', names: true, moment: true });
     setAdded(false);
     clearDesign(media.id);
   };
@@ -236,7 +237,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const photoNames = [media.horse, media.rider].filter(Boolean).join(' × ');
   const effSubject = shownSubject(designTags?.subject, photoNames);
   const effClass = tagClass || media.class_name || '';
-  const effResult = tagResult;
+  const effResult = designResult;
 
   useEffect(() => {
     fetch(`${API}/api/license-tiers?kind=${media.kind === 'reel' ? 'reel' : 'photo'}&media_id=${encodeURIComponent(media.id)}`)
@@ -784,7 +785,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                 if (d?.tags) setTagDraft(normalizeTagDraft(d.tags));
                 setAdded(false);
               }}
-              meta={{ event: eventName, className: effClass, subject: photoNames, moment: isWinMoment ? 'win' : (media.moment || null), result: effResult }} />
+              meta={{ event: eventName, className: effClass, subject: photoNames, moment: isWinMoment ? 'win' : (media.moment || null), result: tagResult }} />
             {draftOwnedVersion && (
               <p role="status" style={{ marginTop: 8, fontSize: 12, color: '#e08a8a' }}>
                 Already yours — <Link href="/media" style={{ color: '#fff', borderBottom: '1px solid #555' }}>download it from My photos</Link>.

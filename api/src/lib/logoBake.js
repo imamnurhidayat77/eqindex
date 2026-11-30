@@ -1606,9 +1606,11 @@ async function bakeVariant({ photoBuf, logoBufs, variant, positions, ctx, theme,
   const bakeCtx = { event: ctx?.event || '', className: ctx?.className || '', subject: hideNames ? '' : (ctx?.subject || '') };
   // Current templates show the buyer's moment text, else the photo's
   // canonical moment (same rule as momentText() in SponsorTemplates.jsx).
-  const moment = String(designTags?.result || '').trim() || MOMENT_LABELS[ctx?.moment] || '';
+  // result HIDE_NAMES = the buyer switched the moment line off.
+  const momentOff = designTags?.result === HIDE_NAMES;
+  const moment = momentOff ? '' : (String(designTags?.result || '').trim() || MOMENT_LABELS[ctx?.moment] || '');
   // Buyer result text (migration 097) or the default laurel word.
-  const resultText = designTags?.result || 'WINNER';
+  const resultText = (!momentOff && designTags?.result) || 'WINNER';
   const posAt = (i) => OVERLAY_POS.includes(positions?.[i]) ? positions[i] : OVERLAY_POS[i % OVERLAY_POS.length];
   const paint = painters[variant];
   // Overlay >4 logos: one badge holding the full row at the first position
