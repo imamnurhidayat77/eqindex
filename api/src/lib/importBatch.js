@@ -107,7 +107,7 @@ function revertableFills(fills, current) {
 const FILL_COLUMNS = {
   horses: ['breed', 'age', 'gender', 'sire', 'dam', 'damsire', 'breeder', 'country', 'color', 'year_of_birth'],
   riders: ['region', 'series_category', 'nationality'],
-  classes: ['series_key', 'is_world_cup', 'arena_name', 'arena_type', 'surface', 'start_time', 'field_size'],
+  classes: ['series_key', 'is_world_cup', 'arena_name', 'arena_type', 'surface', 'start_time', 'field_size', 'sponsor', 'class_number', 'rules'],
   events: ['venue', 'venue_country', 'region', 'arena_type', 'venue_id'],
 };
 // References that are not foreign keys (found by column name; see the

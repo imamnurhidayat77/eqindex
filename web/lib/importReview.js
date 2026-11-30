@@ -56,8 +56,11 @@ export function reviewGroups(records, preview, { seriesAck = false, namesAck = f
   const blocking = new Set((preview?.summary?.series_blocking || []).map((b) => b.name));
   const groups = new Map();
   (records || []).forEach((record, index) => {
-    const key = `${record.class_name || ''}|${record.class_date || ''}`;
-    if (!groups.has(key)) groups.set(key, { key, name: record.class_name || '', date: record.class_date || '', rows: [] });
+    // The original title tells classes apart: two classes can clean to the
+    // same name ("Open Horse 1.35m" as class 5 and class 7).
+    const raw = record.class_raw || record.class_name || '';
+    const key = `${raw}|${record.class_date || ''}`;
+    if (!groups.has(key)) groups.set(key, { key, name: record.class_name || '', raw, date: record.class_date || '', rows: [] });
     const result = results.get(index) || null;
     const issues = [], info = [];
     if (record.ungrounded?.length && !namesAck) issues.push('ungrounded');
@@ -86,6 +89,18 @@ export function reviewGroups(records, preview, { seriesAck = false, namesAck = f
 }
 
 // New analysis with replaced records and recounted stats (edit/delete).
+// Rename one class (the rows of a review group). The original title stays
+// in class_raw, so the import keeps the edited name as is and still finds
+// the class and its series by the original.
+export function renameClass(records, indexes, name) {
+  const to = String(name || '').trim();
+  if (!to) return records;
+  const pick = new Set(indexes);
+  return records.map((r, i) => (pick.has(i)
+    ? { ...r, class_raw: r.class_raw || r.class_name, class_name: to }
+    : r));
+}
+
 export function withRecords(analysis, records) {
   return {
     ...analysis,

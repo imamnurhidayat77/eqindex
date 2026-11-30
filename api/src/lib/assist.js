@@ -2,6 +2,7 @@
 // background job runner — one definition, no drift between the two).
 const pool = require('../db');
 const { autoTagRecords } = require('./seriesKeys');
+const { cleanRecordClassNames } = require('./className');
 
 // Name key used for import matching: accents stripped, uppercase,
 // punctuation removed, spaces collapsed. Shared with routes/admin.js.
@@ -44,7 +45,7 @@ function placingWarnings(records) {
     if ((r.status || 'finished') !== 'finished') continue;
     const p = parseInt(r.placing, 10);
     if (!(p >= 1) || !r.class_name) continue;
-    const k = `${r.class_name}|${r.class_date || ''}`;
+    const k = `${r.class_raw || r.class_name}|${r.class_date || ''}`;
     if (!byClass.has(k)) byClass.set(k, { name: r.class_name, places: [] });
     byClass.get(k).places.push(p);
   }
@@ -77,6 +78,9 @@ function summarizeAssist(type, meta, records, skipped) {
   // Built-in series auto-tag runs here so EVERY import flow (csv-rule,
   // evoevents-rule, ai, equipe, evoevents-fetch) gets it — remembered
   // per-admin mappings applied earlier keep precedence (tagged rows skip).
+  // Class names are cleaned first (original kept in class_raw) so the review
+  // table shows and edits the cleaned name.
+  cleanRecordClassNames(records);
   const auto = autoTagRecords(records);
   const withSeries = records.filter((r) => r.series_key).length;
   const finished = records.filter((r) => (r.status || 'finished') === 'finished').length;
@@ -177,7 +181,7 @@ async function applySeriesMap(records, userId) {
   let tagged = 0;
   for (const r of records || []) {
     if (r.series_key) continue;
-    const name = String(r.class_name || '').toLowerCase();
+    const name = String(r.class_raw || r.class_name || '').toLowerCase();
     const hit = maps.find((m) => name.includes(m.pattern));
     if (hit) {
       r.series_key = hit.series_key;

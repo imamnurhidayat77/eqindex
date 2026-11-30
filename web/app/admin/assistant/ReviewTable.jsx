@@ -4,6 +4,7 @@
 // the analysis records — the page then drops the stale dry-run preview.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { TABLE, TH, TD, NUM, badge, BADGE } from '../../../lib/tokens';
+import EditCell from '../../../components/EditCell';
 import { reviewGroups, failureSummary, ISSUE_LABELS, INFO_LABELS, DUPLICATE_ERROR } from '../../../lib/importReview';
 
 const ISSUE_BADGE = {
@@ -15,8 +16,9 @@ const DUPLICATE_HINT = 'Every failure is a duplicate: that horse and rider alrea
 // "similar_horse" → which record field a "Use X" click replaces.
 const SIMILAR_FIELD = { similar_horse: ['horse', 'horse_name'], similar_rider: ['rider', 'rider_name'] };
 const USE_BTN = 'text-left [overflow-wrap:anywhere] rounded border border-gold/50 px-2 py-0.5 text-[12px] font-semibold text-gold bg-transparent cursor-pointer hover:bg-goldbg active:scale-[0.97] transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
-const CELL_INPUT = 'w-full min-w-0 rounded border border-transparent bg-transparent px-1.5 py-1 text-[13px] text-body hover:border-line focus:border-gold/60 focus:bg-ink focus:outline-none';
 const PLACE_INPUT_WIDTH = 'w-14';
+// Class name in a group header: wide enough to read, shrinks on phones.
+const CLASS_NAME_BOX = 'flex-1 min-w-[160px] max-w-[420px]';
 
 // "0 · 38.42s", or the non-finished status ("eliminated").
 function resultText(r) {
@@ -26,22 +28,7 @@ function resultText(r) {
   return parts.length ? parts.join(' · ') : '–';
 }
 
-// Uncommitted text input: saves on blur or Enter, Escape restores. Keyed by
-// value so an outside change (edit elsewhere, delete) resets the draft.
-function EditCell({ value, label, onSave, required = false, className = '' }) {
-  const save = (el) => { if (el.value.trim() !== String(value ?? '')) onSave(el.value.trim()); };
-  return (
-    <input key={String(value ?? '')} defaultValue={value ?? ''} aria-label={label} title={value ? String(value) : undefined}
-      placeholder={required ? 'missing' : ''} className={`${CELL_INPUT} placeholder:text-blood ${className}`}
-      onBlur={(e) => save(e.target)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') { e.currentTarget.value = value ?? ''; e.currentTarget.blur(); }
-      }} />
-  );
-}
-
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onDelete, seriesAck = false, namesAck = false }) {
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false }) {
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
   // null = automatic: filter on whenever something needs a look.
@@ -126,16 +113,27 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
             return (
               <tbody key={g.key}>
                 <tr>
-                  <th colSpan={columns} scope="colgroup" className="border-b border-line bg-card2 p-0 text-left">
-                    <button type="button" aria-expanded={open} onClick={() => toggle(g)}
-                      className="flex w-full items-center gap-2 bg-transparent px-2 py-2 text-left text-[13px] cursor-pointer border-0 text-body hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
-                      <span aria-hidden="true" className="w-3 shrink-0 text-muted">{open ? '▾' : '▸'}</span>
-                      <span className="min-w-0 font-bold [overflow-wrap:anywhere]">{g.name || '(no class name)'}</span>
-                      {g.date && <span className="shrink-0 text-muted">{g.date}</span>}
-                      <span className="shrink-0 text-muted whitespace-nowrap">· {g.rows.length} row(s)</span>
-                      {!!g.issueCount && <span className="shrink-0 text-gold whitespace-nowrap">· {g.issueCount} issue(s)</span>}
-                      {!!g.failedCount && <span className="shrink-0 text-blood whitespace-nowrap">· {g.failedCount} failed</span>}
-                    </button>
+                  <th colSpan={columns} scope="colgroup" className="border-b border-line bg-card2 px-2 py-1.5 text-left text-[13px] font-normal text-body">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <button type="button" aria-expanded={open} onClick={() => toggle(g)}
+                        aria-label={`${open ? 'Collapse' : 'Expand'} ${g.name || 'class'}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-transparent border-0 cursor-pointer text-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
+                        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+                      </button>
+                      <div className={CLASS_NAME_BOX}>
+                        <EditCell value={g.name} label={`Class name, ${g.raw || g.name || 'class'}`} keepIfEmpty disabled={disabled} className="font-bold text-white"
+                          onSave={(v) => onRenameClass(g.rows.map((row) => row.index), v)} />
+                      </div>
+                      <span className="flex flex-wrap items-center gap-x-2">
+                        {g.date && <span className="text-muted">{g.date}</span>}
+                        <span className="text-muted whitespace-nowrap">· {g.rows.length} row(s)</span>
+                        {!!g.issueCount && <span className="text-gold whitespace-nowrap">· {g.issueCount} issue(s)</span>}
+                        {!!g.failedCount && <span className="text-blood whitespace-nowrap">· {g.failedCount} failed</span>}
+                      </span>
+                    </div>
+                    {g.raw && g.raw !== g.name && (
+                      <p className="mt-0.5 pl-9 text-[12px] text-faint [overflow-wrap:anywhere]">Original: {g.raw}</p>
+                    )}
                   </th>
                 </tr>
                 {open && rows.map(({ index, record: r, result, issues, info }) => {
