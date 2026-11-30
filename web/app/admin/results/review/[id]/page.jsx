@@ -83,7 +83,9 @@ export default function ResultDraftReview() {
   const [skipped, setSkipped] = useState([]);
   const [seriesKeys, setSeriesKeys] = useState([]);
   const [preview, setPreview] = useState(null);
-  const [seriesAck, setSeriesAck] = useState(false);
+  // No series warning here: the reviewer sets series per class in the table,
+  // and a class without one simply counts toward no series.
+  const seriesAck = true;
   const [namesAck, setNamesAck] = useState(false);
   const [provisionalAck, setProvisionalAck] = useState(false);
   // Publish stopped part-way: { from, saved, error, batchId } (rows before `from` are live).
@@ -327,17 +329,6 @@ export default function ResultDraftReview() {
               <div className={ACK_BOX}>
                 <p className="font-bold text-gold">{plural(provisionalCount, 'approved row is', 'approved rows are')} provisional: the organiser has not approved them yet</p>
                 <Ack checked={provisionalAck} onChange={setProvisionalAck}>Publish provisional results anyway</Ack>
-              </div>
-            )}
-            {seriesBlocking.length > 0 && (
-              <div className={ACK_BOX}>
-                <p className="font-bold text-gold">{plural(seriesBlocking.length, 'class looks', 'classes look')} like series classes but {seriesBlocking.length === 1 ? 'has' : 'have'} no series tag</p>
-                <ul className="mt-1 text-muted">
-                  {seriesBlocking.slice(0, 6).map((b) => <li key={b.name} className="[overflow-wrap:anywhere]">{b.name} · {b.rows} row(s)</li>)}
-                  {seriesBlocking.length > 6 && <li>…and {seriesBlocking.length - 6} more</li>}
-                </ul>
-                <p className="mt-1 text-faint">Pick a series in the table and check again, or confirm.</p>
-                <Ack checked={seriesAck} onChange={setSeriesAck}>These classes are not series classes</Ack>
               </div>
             )}
           </div>
