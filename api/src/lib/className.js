@@ -36,14 +36,15 @@ const REMARKS = [
   /[\s.]*\bincludes\b.*$/i,
   /[\s.]*\b(?:as\s+)?per\s+series\s+conditions\.?/gi,
   /[\s.]*\b(?:part\s+of|also\s+a|round\s+\d+:)\s.*$/i,
-  /\s+(?:\S+\s+){0,4}will\s+be\s+run\b.*$/i,
+  // "1.30m & 1.40m will be run in conjunction …": keep the class height before it.
+  /\s+(?:\S+\s+){0,3}will\s+be\s+run\b.*$/i,
   /\s+highest\s+placed?\b.*$/i,
   // A second sentence is a remark: "Premier League. All clears go through".
   /\.\s+\S.*$/,
 ];
 
 // Words a class name starts with. Text before the first one is a sponsor.
-const CORE = /\b(?:intro\w*|intcutory|introcutory|intoductory|open|horses?|pony|ponies|hacks?|junior|amateur|pro[\s-]?am(?:ateur)?|young|[0-9]\s*(?:y\.?o\.?|years?)\b|grand\s+prix|mini[\s-]?prix|champion\w*|welcome|stakes|novice|equitation|speed|accumulator|puissance|derby|ladies|masters|veterans?|children|tertiary|premier\s+league|south\s+island|north\s+island|riders?\s+choice|emerging\s+stars|interschools?|futurity|(?:\d+(?:\.\d+)?\s*(?:cm|m))|1\.\d\d?)\b/i;
+const CORE = /\b(?:intro\w*|intcutory|introcutory|intoductory|open|horses?|pony|ponies|hacks?|junior|amateur|pro[\s-]?am(?:ateur)?|young|cat(?:egory)?\s*[a-e]\b|[0-9][\s-]*(?:y\.?o\.?|years?)\b|grand\s+prix|mini[\s-]?prix|champion\w*|welcome|stakes|novice|equitation|speed|accumulator|puissance|derby|ladies|masters|veterans?|children|tertiary|premier\s+league|south\s+island|north\s+island|riders?\s+choice|emerging\s+stars|interschools?|futurity|(?:\d+(?:\.\d+)?\s*(?:cm|m))|1\.\d\d?)\b/i;
 // Sponsor names that contain a CORE word ("Dunstan Horsefeeds" is fine,
 // "Still Waters Sport Horses" is not) — matched before the CORE search.
 const SPONSOR_WITH_CORE = /^(?:[\w&'.-]+\s+){0,3}(?:(?:sport|performance)\s+horses?|horse\s*feeds?|horse\s+business)\b/i;
@@ -59,7 +60,7 @@ function splitSponsor(text) {
 }
 
 // Leading class number, unless it is part of the class ("5 Year Old …", "2 Phase").
-const LEAD_NUMBER = /^(\d{1,4})\s+(?!(?:y\.?o\b|years?\b|phase\b|bar\b))/i;
+const LEAD_NUMBER = /^(\d{1,4})\s+(?!(?:-?\s*y\.?o\b|-?\s*years?\b|phase\b|bar\b))/i;
 
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
 // Separators stranded by a removal: "1.10m : 2 Phase", "Open Horse 1.10m -".
@@ -131,7 +132,8 @@ function cleanClassName(raw) {
   s = tidy(s);
   const pre = prefixSponsor(s);
   if (pre && pre.rest.length >= MIN_NAME) {
-    sponsors.unshift(tidy(pre.sponsor));
+    // A stray mark before the name ("*Open Pony …") is not a sponsor.
+    if (/[a-z0-9]/i.test(pre.sponsor)) sponsors.unshift(tidy(pre.sponsor));
     s = pre.rest;
   }
   s = tidy(s.replace(/\(\s*([^)]*phase[^)]*)\)/i, '$1'));
