@@ -91,11 +91,16 @@ function AddRow({ columns, group, disabled, onAdd }) {
 // groupTone (optional): (group) => extra classes for its header row.
 // startCollapsed: every class starts closed (unless a filter is on), so a
 //   long results file reads as a list of classes. Adds Expand/Collapse all.
+// live: the rows are published results (Edit live results), so the delete
+//   wording says it leaves the site.
 // pageScroll: grow with the page instead of scrolling inside a fixed-height box.
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onClassSeries, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false, startCollapsed = false, groupStatus = null }) {
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onClassSeries, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false, startCollapsed = false, groupStatus = null, live = false }) {
   const [confirm, confirmDialog] = useConfirm();
   const removeRow = async (index, who) => {
-    if (await confirm({ title: 'Remove this result?', body: `${who} is taken out of this results file. Add it again with Add row if needed.`, confirmLabel: 'Remove result' })) onDelete(index);
+    const body = live
+      ? `${who} leaves the event page, rankings and history at once. The full row stays in the Audit log.`
+      : `${who} is taken out of this results file. Add it again with Add row if needed.`;
+    if (await confirm({ title: live ? 'Delete this live result?' : 'Remove this result?', body, confirmLabel: live ? 'Delete result' : 'Remove result' })) onDelete(index);
   };
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
@@ -317,7 +322,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       </td>
                       {hasPoints && <td className={`${cell} ${NUM}`}><b className={result?.ok ? 'text-gold' : 'text-faint'}>{result?.ok ? result.preview.points : '–'}</b></td>}
                       <td className={cell}>
-                        <button type="button" disabled={disabled} onClick={() => removeRow(index, [r.rider, r.horse].filter(Boolean).join(' on ') || `Row ${n}`)} aria-label={`Remove row ${n}`} title="Remove this result from the draft"
+                        <button type="button" disabled={disabled} onClick={() => removeRow(index, [r.rider_name || r.rider, r.horse_name || r.horse].filter(Boolean).join(' on ') || `Row ${n}`)} aria-label={`Remove row ${n}`} title={live ? 'Delete this live result' : 'Remove this result from the draft'}
                           className="inline-flex items-center rounded p-1 text-faint bg-transparent border-0 cursor-pointer hover:text-blood focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed"><AdminIcon name="trash" /></button>
                       </td>
                     </tr>
