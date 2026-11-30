@@ -5,6 +5,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { TABLE, TH, TD, NUM, badge, BADGE } from '../../../lib/tokens';
 import EditCell from '../../../components/EditCell';
+import { fmtDay, nzDay } from '../../../lib/dates';
 import { reviewGroups, failureSummary, ISSUE_LABELS, INFO_LABELS, DUPLICATE_ERROR } from '../../../lib/importReview';
 
 const ISSUE_BADGE = {
@@ -53,7 +54,11 @@ function AddRow({ columns, group, disabled, onAdd }) {
 
 // groupActions (optional): (group) => node, shown at the end of each class
 // header (Results review puts its Approve toggle there).
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null }) {
+// collapsed (optional Set of class keys): these start closed, and a class
+// that joins the set closes (Results review closes a class once approved).
+// groupTone (optional): (group) => extra classes for its header row.
+// pageScroll: grow with the page instead of scrolling inside a fixed-height box.
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false }) {
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
   // null = automatic: filter on whenever something needs a look.
@@ -78,8 +83,18 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
     setErrorFilter(null);
     if (scroller.current) scroller.current.scrollLeft = 0; // Place column in view
   }, [preview]);
+  // A class that was just added to `collapsed` closes, even if opened by hand.
+  const lastCollapsed = useRef(collapsed);
+  useEffect(() => {
+    const before = lastCollapsed.current;
+    lastCollapsed.current = collapsed;
+    if (!collapsed || !before) return;
+    const added = [...collapsed].filter((k) => !before.has(k));
+    if (added.length) setToggled((prev) => { const m = new Map(prev); added.forEach((k) => m.delete(k)); return m; });
+  }, [collapsed]);
   const defaultOpen = (g) => {
     if (errorRows) return true;
+    if (collapsed?.has(g.key)) return false;
     if (!filtered) return true;
     return failedTotal ? g.failedCount > 0 : g.issueCount > 0;
   };
@@ -121,9 +136,9 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
           {errorRows && <p className="mt-1.5 text-faint">Showing only “{errorFilter}” rows — click it again to show everything.</p>}
         </div>
       )}
-      <div ref={scroller} className="max-h-[480px] overflow-auto rounded-md border border-line">
+      <div ref={scroller} className={`${pageScroll ? 'overflow-x-auto' : 'max-h-[480px] overflow-auto'} rounded-md border border-line`}>
         <table className={TABLE}>
-          <thead className="sticky top-0 z-10 bg-card">
+          <thead className={pageScroll ? 'bg-card' : 'sticky top-0 z-10 bg-card'}>
             <tr>
               <th className={`${TH} ${NUM}`}>Place</th><th className={TH}>Rider</th><th className={TH}>Horse</th>
               <th className={`${TH} ${NUM}`}>Faults</th><th className={`${TH} ${NUM}`}>Time</th><th className={TH}>Status</th>
@@ -139,8 +154,9 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
             return (
               <tbody key={g.key}>
                 <tr>
-                  <th colSpan={columns} scope="colgroup" className="border-b border-line bg-card2 px-2 py-1.5 text-left text-[13px] font-normal text-body">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <th colSpan={columns} scope="colgroup" className={`border-b border-line border-l-2 bg-card2 px-2 py-1.5 text-left text-[13px] font-normal text-body ${groupTone?.(g) || 'border-l-transparent'}`}>
+                    {/* On phones the table scrolls sideways: keep the class header pinned in view. */}
+                    <div className="sticky left-2 flex max-w-[calc(100vw-6rem)] flex-wrap items-center gap-x-2 gap-y-1 sm:static sm:max-w-none">
                       <button type="button" aria-expanded={open} onClick={() => toggle(g)}
                         aria-label={`${open ? 'Collapse' : 'Expand'} ${g.name || 'class'}`}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-transparent border-0 cursor-pointer text-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
@@ -153,14 +169,14 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                           onSave={(v) => onRenameClass(g.rows.map((row) => row.index), v)} />
                       </div>
                       <span className="flex flex-wrap items-center gap-x-2">
-                        {g.date && <span className="text-muted">{g.date}</span>}
+                        {g.date && <span className="text-muted whitespace-nowrap">{nzDay(g.date) ? fmtDay(g.date) : g.date}</span>}
                         <span className="text-muted whitespace-nowrap">· {g.rows.length} row(s)</span>
                         {!!g.issueCount && <span className="text-gold whitespace-nowrap">· {g.issueCount} issue(s)</span>}
                         {!!g.failedCount && <span className="text-blood whitespace-nowrap">· {g.failedCount} failed</span>}
                       </span>
                     </div>
                     {g.raw && g.raw !== g.name && (
-                      <p className="mt-0.5 pl-9 text-[12px] text-faint [overflow-wrap:anywhere]">Original: {g.raw}</p>
+                      <p className="sticky left-2 mt-0.5 max-w-[calc(100vw-6rem)] pl-9 text-[12px] text-faint [overflow-wrap:anywhere] sm:static sm:max-w-none">Original: {g.raw}</p>
                     )}
                   </th>
                 </tr>

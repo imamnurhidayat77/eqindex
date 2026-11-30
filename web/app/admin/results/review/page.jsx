@@ -3,15 +3,36 @@
 // classes are approved and published (migration 127).
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, badge, BADGE } from '../../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, badge, BADGE } from '../../../../lib/tokens';
 import { useAdminApi } from '../../../../components/useAdminApi';
-import { TableRowsSk } from '../../../../components/Skeletons';
-import { nzDay } from '../../../../lib/dates';
+import { fmtDay } from '../../../../lib/dates';
 import { sourceLabel } from '../../../../lib/resultDrafts';
 
 const TABS = [['open', 'Waiting'], ['published', 'Published'], ['discarded', 'Discarded']];
 const TAB_BTN = 'rounded-md px-4 py-1.5 font-semibold bg-transparent border-0 cursor-pointer transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const ROW_LINK = 'group flex flex-col gap-3 px-1 py-4 no-underline sm:flex-row sm:items-center sm:gap-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold rounded-md';
+
+// Classes done so far: live + approved out of all classes.
+function DraftProgress({ d }) {
+  const total = d.classes || 1;
+  const live = Math.min(d.published || 0, total);
+  const ok = Math.min(d.approved || 0, total - live);
+  const skipped = Math.min(d.skipped || 0, total - live - ok);
+  return (
+    <div className="w-full sm:w-44">
+      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-[#2A2A2A]" aria-hidden="true">
+        {live > 0 && <span className="bg-sky" style={{ flexGrow: live }} />}
+        {ok > 0 && <span className="bg-moss" style={{ flexGrow: ok }} />}
+        {skipped > 0 && <span className="bg-faint" style={{ flexGrow: skipped }} />}
+        <span style={{ flexGrow: total - live - ok - skipped }} />
+      </div>
+      <p className="mt-1 text-[12px] text-muted tabular-nums">
+        {ok} of {plural(d.classes, 'class', 'classes')} approved{live ? ` · ${live} live` : ''}{skipped ? ` · ${skipped} skipped` : ''}
+      </p>
+    </div>
+  );
+}
 
 export default function ResultsReviewInbox() {
   const call = useAdminApi();
@@ -41,52 +62,37 @@ export default function ResultsReviewInbox() {
               className={`${TAB_BTN} ${status === v ? 'bg-[#2a3342] text-gold' : 'text-muted hover:text-white'}`}>{l}</button>
           ))}
         </div>
-        <div className={TABLEWRAP}>
-          <table className={TABLE}>
-            <thead>
-              <tr>
-                <th className={TH}>Event</th><th className={TH}>Source</th>
-                <th className={`${TH} ${NUM}`}>Classes</th><th className={`${TH} ${NUM}`}>Approved</th>
-                <th className={TH}>Sent</th><th className={TH}><span className="sr-only">Open</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {!loading && rows.map((d) => (
-                <tr key={d.id}>
-                  <td className={`${TD} min-w-[200px]`}>
-                    <Link href={`/admin/results/review/${d.id}`} className="font-bold text-white no-underline hover:underline [overflow-wrap:anywhere]">
-                      {d.event_name || 'Events named in the rows'}
-                    </Link>
-                    <div className="text-[12px] text-muted">
-                      {d.event_date ? nzDay(d.event_date) : ''}{d.event_date ? ' · ' : ''}{plural(d.rows, 'row', 'rows')}
-                      {d.filename ? <span className="[overflow-wrap:anywhere]"> · {d.filename}</span> : null}
+        {loading && <p className="px-1 py-6 text-sm text-muted">Loading…</p>}
+        {!loading && !rows.length && (
+          <p className={EMPTY}>
+            {status === 'open'
+              ? <>Nothing waiting. Import results with the <Link href="/admin/assistant" className="text-gold">Import Assistant</Link> or <Link href="/admin/import" className="text-gold">CSV import</Link> and they land here.</>
+              : 'Nothing here yet.'}
+          </p>
+        )}
+        {!loading && rows.length > 0 && (
+          <ul className="divide-y divide-rowline">
+            {rows.map((d) => (
+              <li key={d.id}>
+                <Link href={`/admin/results/review/${d.id}`} className={ROW_LINK}>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-white group-hover:underline [overflow-wrap:anywhere]">{d.event_name || 'Events named in the rows'}</span>
+                      <span className={`${badge(BADGE.gold)} whitespace-nowrap`}>{sourceLabel(d.source)}</span>
                     </div>
-                  </td>
-                  <td className={TD}><span className={`${badge(BADGE.gold)} whitespace-nowrap`}>{sourceLabel(d.source)}</span></td>
-                  <td className={`${TD} ${NUM}`}>{d.classes}</td>
-                  <td className={`${TD} ${NUM} whitespace-nowrap`}>
-                    <span className={d.approved ? 'text-gold font-bold' : 'text-muted'}>{d.approved}</span>
-                    {d.published > 0 && <span className="text-muted"> · {d.published} live</span>}
-                  </td>
-                  <td className={`${TD} text-muted whitespace-nowrap`}>{nzDay(d.created_at)}{d.created_by_name ? <div className="text-[12px] text-faint">{d.created_by_name}</div> : null}</td>
-                  <td className={`${TD} text-right`}>
-                    <Link href={`/admin/results/review/${d.id}`} className="whitespace-nowrap text-[13px] font-bold text-gold no-underline hover:underline">
-                      {status === 'open' ? 'Review →' : 'View →'}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-              {!rows.length && !loading && (
-                <tr><td colSpan={6} className={EMPTY}>
-                  {status === 'open'
-                    ? <>Nothing waiting. Import results with the <Link href="/admin/assistant" className="text-gold">Import Assistant</Link> or <Link href="/admin/import" className="text-gold">CSV import</Link> and they land here.</>
-                    : 'Nothing here yet.'}
-                </td></tr>
-              )}
-              {loading && <TableRowsSk rows={4} />}
-            </tbody>
-          </table>
-        </div>
+                    <p className="mt-1 text-[12px] text-muted [overflow-wrap:anywhere]">
+                      {d.event_date ? `${fmtDay(d.event_date)} · ` : ''}{plural(d.rows, 'row', 'rows')}
+                      {d.filename ? ` · ${d.filename}` : ''}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-faint">Sent {fmtDay(d.created_at)}{d.created_by_name ? ` by ${d.created_by_name}` : ''}</p>
+                  </div>
+                  <DraftProgress d={d} />
+                  <span className="whitespace-nowrap text-[13px] font-bold text-gold">{status === 'open' ? 'Review →' : 'View →'}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </>
   );
