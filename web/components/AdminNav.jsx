@@ -7,6 +7,7 @@ import { ADMIN_NAV, activeAdminHref } from '../lib/admin-nav';
 import { useAuth } from './auth';
 import AdminIcon from './AdminIcon';
 import CommandPalette, { useCommandPalette } from './CommandPalette';
+import { PALETTE_EVENT } from './AdminTopbar';
 
 const COLOR_EASE = 'transition-colors duration-150 ease-out';
 const ICON_BTN = `w-8 h-8 shrink-0 rounded-md text-faint hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center cursor-pointer ${COLOR_EASE}`;
@@ -40,6 +41,13 @@ export default function AdminNav({ user, brandClassName }) {
   // them (the API blocks them from every one anyway), so the nav is empty.
   const sections = user?.role === 'PHOTOGRAPHER' ? [] : ADMIN_NAV;
   const current = activeAdminHref(pathname);
+
+  // The top bar's search button opens this palette.
+  useEffect(() => {
+    const open = () => setPalOpen(true);
+    window.addEventListener(PALETTE_EVENT, open);
+    return () => window.removeEventListener(PALETTE_EVENT, open);
+  }, [setPalOpen]);
 
   useEffect(() => {
     if (!sections.length) return;
@@ -82,16 +90,11 @@ export default function AdminNav({ user, brandClassName }) {
         </button>
       </div>
 
-      <div className="hidden lg:block px-4 pt-5 pb-3">
+      <div className="hidden lg:flex h-14 items-center border-b border-line px-4">
         <Brand className={brandClassName} />
-        <button type="button" onClick={() => setPalOpen(true)}
-          className={`mt-4 flex w-full items-center gap-2 rounded-md border border-line bg-card px-2.5 py-[7px] text-[13px] text-faint hover:text-muted hover:border-faint cursor-pointer ${COLOR_EASE}`}>
-          <AdminIcon name="search" className="w-3.5 h-3.5" /> Jump to…
-          <kbd className="ml-auto rounded border border-line bg-card2 px-1.5 py-px text-[11px] text-muted font-sans">⌘K</kbd>
-        </button>
       </div>
 
-      <nav aria-label="Admin" className="hidden lg:block flex-1 overflow-y-auto px-2.5 pb-4">
+      <nav aria-label="Admin" className="hidden lg:block flex-1 overflow-y-auto px-2.5 pt-1 pb-4">
         {sections.map((s) => (
           <div key={s.title || 'home'}>
             {s.title && (
@@ -122,9 +125,6 @@ export default function AdminNav({ user, brandClassName }) {
           <div className="truncate text-[13px] font-semibold text-white" title={user?.name}>{user?.name}</div>
           <div className="text-[11px] text-faint">{user?.role === 'ADMIN' ? 'Administrator' : 'Photographer'}</div>
         </div>
-        <Link href="/" title="View site" aria-label="View site" className={ICON_BTN}>
-          <AdminIcon name="external" />
-        </Link>
         <button type="button" onClick={signOut} title="Log out" aria-label="Log out" className={ICON_BTN}>
           <AdminIcon name="logout" />
         </button>

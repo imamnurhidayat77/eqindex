@@ -10,6 +10,7 @@ import { nzDay, fmtDay } from '../../../lib/dates';
 import { Pagination } from '../../../components/list-controls';
 import { usePaged } from '../../../components/usePaged';
 import Dropdown from '../../../components/Dropdown';
+import { useConfirm } from '../../../components/useConfirm';
 
 // Series Review — close the Sophia gap from both ends:
 // 1. Untagged: classes without series_key (tag them or judge non-series;
@@ -25,6 +26,7 @@ export default function AdminSeriesReview() {
   const [tab, setTab] = useState('untagged');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [rows, setRows] = useState([]);
   const [seriesList, setSeriesList] = useState([]);
   const [picks, setPicks] = useState({});
@@ -264,7 +266,7 @@ export default function AdminSeriesReview() {
                     <td className={`${TD} ${NUM}`}>{s.default_height_cm}</td>
                     <td className={`${TD} text-muted text-[12px]`}>{s.source || '—'}</td>
                     <td className={`${TD} text-right`}>
-                      <RowBtn onClick={async () => { try { await call(`/admin/series/heights/${s.series_key}`, { method: 'DELETE' }); load(); } catch (e) { setMsg(e.message); } }} tone="danger">Delete</RowBtn>
+                      <RowBtn onClick={async () => { if (!(await confirm({ title: `Delete the height rule for ${s.series_key}?`, body: 'Classes of this series lose their default height.', confirmLabel: 'Delete rule' }))) return; try { await call(`/admin/series/heights/${s.series_key}`, { method: 'DELETE' }); load(); } catch (e) { setMsg(e.message); } }} tone="danger">Delete</RowBtn>
                     </td>
                   </tr>
                 ))}
@@ -408,6 +410,7 @@ export default function AdminSeriesReview() {
           )}
         </section>
       )}
+      {confirmDialog}
     </>
   );
 }

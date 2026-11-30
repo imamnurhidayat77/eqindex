@@ -251,5 +251,5 @@ export default function EditEventResults() {
 }
 
 function BackLink() {
-  return <Link href="/admin/events" className="mb-2 inline-block text-[13px] text-sky no-underline hover:underline">← Events</Link>;
+  return <Link href="/admin/events" className="mb-2 inline-block lg:hidden text-[13px] text-sky no-underline hover:underline">← Events</Link>;
 }

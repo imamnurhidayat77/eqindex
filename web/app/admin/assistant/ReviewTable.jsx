@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { TABLE, TH, TD, NUM, badge, BADGE } from '../../../lib/tokens';
 import EditCell from '../../../components/EditCell';
 import AdminIcon from '../../../components/AdminIcon';
+import { useConfirm } from '../../../components/useConfirm';
 import { fmtDay, nzDay } from '../../../lib/dates';
 import { reviewGroups, failureSummary, ISSUE_LABELS, INFO_LABELS, DUPLICATE_ERROR } from '../../../lib/importReview';
 
@@ -81,8 +82,14 @@ function AddRow({ columns, group, disabled, onAdd }) {
 // collapsed (optional Set of class keys): these start closed, and a class
 // that joins the set closes (Results review closes a class once approved).
 // groupTone (optional): (group) => extra classes for its header row.
+// startCollapsed: every class starts closed (unless a filter is on), so a
+//   long results file reads as a list of classes. Adds Expand/Collapse all.
 // pageScroll: grow with the page instead of scrolling inside a fixed-height box.
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onClassSeries, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false }) {
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onClassSeries, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false, startCollapsed = false }) {
+  const [confirm, confirmDialog] = useConfirm();
+  const removeRow = async (index, who) => {
+    if (await confirm({ title: 'Remove this result?', body: `${who} is taken out of this results file. Add it again with Add row if needed.`, confirmLabel: 'Remove result' })) onDelete(index);
+  };
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
   // null = automatic: filter on whenever something needs a look.
@@ -119,11 +126,13 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
   const defaultOpen = (g) => {
     if (errorRows) return true;
     if (collapsed?.has(g.key)) return false;
-    if (!filtered) return true;
+    if (!filtered) return !startCollapsed;
     return failedTotal ? g.failedCount > 0 : g.issueCount > 0;
   };
   const isOpen = (g) => (toggled.has(g.key) ? toggled.get(g.key) : defaultOpen(g));
   const toggle = (g) => setToggled((prev) => new Map(prev).set(g.key, !isOpen(g)));
+  const setAll = (open) => setToggled(new Map(groups.map((g) => [g.key, open])));
+  const openCount = groups.filter((g) => isOpen(g)).length;
   const pickError = (message) => { setErrorFilter((cur) => (cur === message ? null : message)); setToggled(new Map()); };
   const hasPoints = !!preview?.dry_run;
   // Rows sharing a name: one "Use" click fixes all of them.
@@ -132,6 +141,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
 
   return (
     <div className="mt-2">
+      {confirmDialog}
       <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
         <span className="font-bold">{plural(records.length, 'result', 'results')} in {plural(groups.length, 'class', 'classes')}</span>
         {issueRows > 0 ? (
@@ -141,6 +151,14 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
             {issueRows === 1 ? 'Show only the result that needs a look' : `Show only the ${issueRows.toLocaleString()} results that need a look`}
           </label>
         ) : <span className="text-muted">Nothing flagged</span>}
+        {startCollapsed && groups.length > 1 && (
+          <span className="ml-auto inline-flex gap-1">
+            <button type="button" onClick={() => setAll(true)} disabled={openCount === groups.length}
+              className="rounded-md px-2 py-1 text-[12px] text-muted hover:text-white hover:bg-white/[0.06] bg-transparent border-0 cursor-pointer disabled:opacity-50 disabled:cursor-default">Expand all</button>
+            <button type="button" onClick={() => setAll(false)} disabled={openCount === 0}
+              className="rounded-md px-2 py-1 text-[12px] text-muted hover:text-white hover:bg-white/[0.06] bg-transparent border-0 cursor-pointer disabled:opacity-50 disabled:cursor-default">Collapse all</button>
+          </span>
+        )}
       </div>
       {failures.length > 0 && (
         <div className="mb-2 rounded-md border border-blood/40 bg-ink p-2.5 text-[13px]">
@@ -184,7 +202,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       <button type="button" aria-expanded={open} onClick={() => toggle(g)}
                         aria-label={`${open ? 'Collapse' : 'Expand'} ${g.name || 'class'}`}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-transparent border-0 cursor-pointer text-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
-                        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true" className={`h-4 w-4 transition-transform duration-150 ease-out ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
                       </button>
                       {/* Next to the chevron on phones (the table scrolls sideways), at the end from sm up. */}
                       {groupActions && <span className="sm:order-last sm:ml-auto">{groupActions(g)}</span>}
@@ -241,7 +259,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       </td>
                       {hasPoints && <td className={`${cell} ${NUM}`}><b className={result?.ok ? 'text-gold' : 'text-faint'}>{result?.ok ? result.preview.points : '–'}</b></td>}
                       <td className={cell}>
-                        <button type="button" disabled={disabled} onClick={() => onDelete(index)} aria-label={`Remove row ${n}`} title="Remove this result from the draft"
+                        <button type="button" disabled={disabled} onClick={() => removeRow(index, [r.rider, r.horse].filter(Boolean).join(' on ') || `Row ${n}`)} aria-label={`Remove row ${n}`} title="Remove this result from the draft"
                           className="inline-flex items-center rounded p-1 text-faint bg-transparent border-0 cursor-pointer hover:text-blood focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed"><AdminIcon name="trash" /></button>
                       </td>
                     </tr>

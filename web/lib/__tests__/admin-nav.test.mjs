@@ -63,3 +63,12 @@ test('isConsoleActivity: hides Boss Media actions from the EQIndex overview', as
   }
   assert.equal(isConsoleActivity(''), false);
 });
+
+test('adminCrumbs: section, page, then a detail crumb', async () => {
+  const { adminCrumbs } = await import('../admin-nav.js');
+  assert.deepEqual(adminCrumbs('/admin'), [{ label: 'Overview', href: '/admin' }]);
+  assert.deepEqual(adminCrumbs('/admin/horses').map((c) => c.label), ['Records', 'Horses']);
+  assert.deepEqual(adminCrumbs('/admin/events/42/results').map((c) => c.label), ['Records', 'Events', 'Edit results']);
+  assert.deepEqual(adminCrumbs('/admin/results/review/abc').map((c) => c.label), ['Results', 'Review results', 'Draft']);
+  assert.equal(adminCrumbs('/admin/results/review/abc')[1].href, '/admin/results/review');
+});

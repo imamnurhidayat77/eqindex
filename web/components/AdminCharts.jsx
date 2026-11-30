@@ -6,10 +6,10 @@ import { weeklyTotals } from '../lib/admin-stats';
 
 // Recharts takes literal colours (SVG attributes can't read CSS vars):
 // zinc values matching the console theme in app/admin/admin.module.css.
-const tip = { backgroundColor: '#09090B', border: '1px solid #27272A', borderRadius: 6, fontSize: 12 };
-const ROUNDS = '#E4E4E7';
+const tip = { backgroundColor: '#1E1E22', border: '1px solid #26262B', borderRadius: 6, fontSize: 12 };
+const ROUNDS = '#71717A'; // zinc-500: readable bars that don't outshine the numbers
 const AXIS = '#8D8D96';
-const GRID = '#27272A';
+const GRID = '#232327';
 
 // Platform throughput: competition rounds per week (by class date).
 // Imported rows run ~10x higher, so they stay a total in the subtitle;
