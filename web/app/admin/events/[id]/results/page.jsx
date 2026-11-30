@@ -8,12 +8,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { CARD, H1, SUB, TABLE, TD, TH, NUM, badge, BADGE } from '../../../../../lib/tokens';
 import { useAdminApi } from '../../../../../components/useAdminApi';
 import EditCell from '../../../../../components/EditCell';
-import { nzDay } from '../../../../../lib/dates';
+import { fmtDay, fmtRange } from '../../../../../lib/dates';
 import { STATUSES } from '../../../assistant/ReviewTable';
 
 const SMALL_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-bold cursor-pointer bg-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 const SELECT = 'rounded border border-line bg-ink px-1.5 py-1 text-[13px] text-body focus:border-gold/60 focus:outline-none disabled:opacity-60';
-const NUM_INPUT = 'w-16 text-right tabular-nums';
+const NUM_INPUT = 'w-14 text-right tabular-nums';
+const NAME_CELL = 'w-[30%] min-w-[180px]';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const shown = (v) => (v === null || v === undefined ? '' : String(Number(v)));
 
@@ -94,9 +95,10 @@ export default function EditEventResults() {
       <BackLink />
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{event.name}</h1>
       <p className={SUB}>
-        {nzDay(event.date_start)}{event.date_end && event.date_end !== event.date_start ? ` to ${nzDay(event.date_end)}` : ''}
-        {' · '}{plural(classes.length, 'class', 'classes')}{hiddenN ? `, ${hiddenN} hidden` : ''}
-        {' · '}Changes are live as soon as you leave a cell. Hide takes a class off the public site without deleting it.
+        {fmtRange(event.date_start, event.date_end)}{' · '}{plural(classes.length, 'class', 'classes')}{hiddenN ? `, ${hiddenN} hidden` : ''}
+      </p>
+      <p className="-mt-2 mb-5 rounded-md border border-line bg-card px-3 py-2 text-[13px] text-muted">
+        <b className="text-gold">These results are live.</b> A change saves as soon as you leave the cell. <b className="text-body">Hide class</b> takes a class off the public site without deleting it.
       </p>
       {err && <section className={CARD} role="alert"><p className="text-blood text-sm">{err}</p></section>}
       {!classes.length && <section className={CARD}><p className="text-muted text-sm">This event has no classes yet.</p></section>}
@@ -111,7 +113,7 @@ export default function EditEventResults() {
                 <EditCell value={cls.name} label={`Class name, ${cls.name}`} keepIfEmpty disabled={busy}
                   className={`font-bold ${on ? 'text-white' : 'text-muted'}`} onSave={(v) => renameClass(cls, v)} />
               </div>
-              <span className="text-[13px] text-muted whitespace-nowrap">{cls.class_date ? nzDay(cls.class_date) : ''}{cls.class_date ? ' · ' : ''}{plural(rows.length, 'result', 'results')}</span>
+              <span className="text-[13px] text-muted whitespace-nowrap">{cls.class_date ? fmtDay(cls.class_date) : ''}{cls.class_date ? ' · ' : ''}{plural(rows.length, 'result', 'results')}</span>
               {!on && <span className={`${badge(BADGE.gold)} whitespace-nowrap`}>Hidden</span>}
               <span className="flex-1" />
               <button type="button" disabled={busy} onClick={() => setVisible(cls, !on)} aria-pressed={!on}
@@ -126,7 +128,7 @@ export default function EditEventResults() {
                   <thead>
                     <tr>
                       <th className={`${TH} ${NUM}`}>Place</th><th className={TH}>Rider</th><th className={TH}>Horse</th>
-                      <th className={`${TH} ${NUM}`}>Faults</th><th className={`${TH} ${NUM}`}>Time flt</th><th className={`${TH} ${NUM}`}>Time</th>
+                      <th className={`${TH} ${NUM}`}>Faults</th><th className={`${TH} ${NUM}`}>Time faults</th><th className={`${TH} ${NUM}`}>Time</th>
                       <th className={TH}>Status</th><th className={`${TH} ${NUM}`}>Pts</th><th className={TH}><span className="sr-only">Delete</span></th>
                     </tr>
                   </thead>
@@ -135,10 +137,10 @@ export default function EditEventResults() {
                       const rb = busyId === r.id;
                       const who = `${r.rider} on ${r.horse}`;
                       return (
-                          <tr key={r.id} className="align-top">
+                          <tr key={r.id} className="align-middle">
                             <td className={`${TD} ${NUM}`}><EditCell value={r.finish_place ?? ''} label={`Place, ${who}`} disabled={rb} className={NUM_INPUT} onSave={(v) => saveRound(r, 'finish_place', v)} /></td>
-                            <td className={`${TD} min-w-[150px]`}><EditCell value={r.rider} label={`Rider, ${who}`} keepIfEmpty disabled={rb} onSave={(v) => saveRound(r, 'rider', v)} /></td>
-                            <td className={`${TD} min-w-[150px]`}><EditCell value={r.horse} label={`Horse, ${who}`} keepIfEmpty disabled={rb} onSave={(v) => saveRound(r, 'horse', v)} /></td>
+                            <td className={`${TD} ${NAME_CELL}`}><EditCell value={r.rider} label={`Rider, ${who}`} keepIfEmpty disabled={rb} onSave={(v) => saveRound(r, 'rider', v)} /></td>
+                            <td className={`${TD} ${NAME_CELL}`}><EditCell value={r.horse} label={`Horse, ${who}`} keepIfEmpty disabled={rb} onSave={(v) => saveRound(r, 'horse', v)} /></td>
                             <td className={`${TD} ${NUM}`}><EditCell value={shown(r.jump_faults)} label={`Faults, ${who}`} disabled={rb} className={NUM_INPUT} onSave={(v) => saveRound(r, 'jump_faults', v)} /></td>
                             <td className={`${TD} ${NUM}`}><EditCell value={shown(r.time_faults)} label={`Time faults, ${who}`} disabled={rb} className={NUM_INPUT} onSave={(v) => saveRound(r, 'time_faults', v)} /></td>
                             <td className={`${TD} ${NUM}`}><EditCell value={shown(r.time_seconds)} label={`Time in seconds, ${who}`} disabled={rb} className={NUM_INPUT} onSave={(v) => saveRound(r, 'time_seconds', v)} /></td>
@@ -148,7 +150,7 @@ export default function EditEventResults() {
                                 {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                               </select>
                             </td>
-                            <td className={`${TD} ${NUM} text-gold font-bold`}>{r.points != null ? Number(r.points) : '–'}</td>
+                            <td className={`${TD} ${NUM} font-bold ${Number(r.points) > 0 ? 'text-gold' : 'text-faint'}`}>{r.points != null ? Number(r.points) : '–'}</td>
                             <td className={TD}>
                               <button type="button" disabled={rb} onClick={() => deleteRound(r)} onBlur={() => setConfirmDelete(null)}
                                 aria-label={confirmDelete === r.id ? `Confirm delete ${who}` : `Delete ${who}`}
