@@ -5,15 +5,19 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../components/auth';
 import { H1, INP, BTN_PRIMARY, LINK } from '../../lib/tokens';
 
+// An explicit ?next= wins. Without one, admins land on the admin dashboard
+// and everyone else on the home page.
 function safeNext(v) {
   return v && v.startsWith('/') && !v.startsWith('//') && v !== '/login' && v !== '/register'
-    ? v : '/';
+    ? v : null;
 }
+const homeFor = (u) => (u?.role === 'ADMIN' ? '/admin' : '/');
 
 function LoginForm() {
   const { user, loading, login, logout } = useAuth();
   const router = useRouter();
-  const next = safeNext(useSearchParams().get('next'));
+  const asked = safeNext(useSearchParams().get('next'));
+  const next = asked || homeFor(user);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -36,12 +40,12 @@ function LoginForm() {
     e.preventDefault();
     setErr(''); setBusy(true);
     try {
-      await login(email.trim(), password);
+      const me = await login(email.trim(), password);
       setDone(true);
       // Full page load (not router.push) so the destination's SSR streams
       // progressively with its own skeleton — perceived as faster than
       // staring at this card waiting for an SPA transition to commit.
-      window.location.assign(next);
+      window.location.assign(asked || homeFor(me));
     }
     catch (ex) { setErr(ex.message); setBusy(false); }
   }
