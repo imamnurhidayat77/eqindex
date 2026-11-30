@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import './globals.css';
+import site from './site.module.css';
 import Navbar, { NavSearch } from '../components/Navbar';
 import RouteProgress from '../components/RouteProgress';
 import { SeasonProvider } from '../components/global';
@@ -24,7 +25,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body className="bg-ink text-body text-sm font-sans antialiased min-h-screen flex flex-col">
+      <body className={`${site.theme} bg-ink text-body text-sm font-sans antialiased min-h-screen flex flex-col`}>
         <RouteProgress />
         <SeasonProvider>
         <AuthProvider>

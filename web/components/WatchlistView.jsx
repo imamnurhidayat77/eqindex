@@ -75,7 +75,7 @@ function EventAthleteCard({ a, onUnwatch }) {
   return (
     <div className="rounded bg-card2 border border-rowline px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span className={`text-[11px] font-bold uppercase tracking-wide ${a.kind === 'horse' ? 'text-moss' : 'text-sky'}`}>{a.kind}</span>
+        <span className={`text-[12px] font-medium ${a.kind === 'horse' ? 'text-moss' : 'text-sky'}`}>{a.kind}</span>
         <Link href={profileHref} className="text-white font-semibold text-[14px] no-underline hover:text-gold">{a.name}</Link>
         <span className="text-faint text-[12px]">
           {rounds} round{rounds === 1 ? '' : 's'} · <span className="text-moss font-semibold">{clears} clear{clears === 1 ? '' : 's'}</span>
@@ -91,7 +91,7 @@ function EventAthleteCard({ a, onUnwatch }) {
       {open && (
         <div className="mt-2 border-t border-rowline pt-2 overflow-x-auto">
           <table className="w-full border-collapse text-[13px] min-w-[640px]">
-            <thead><tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+            <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
               <th className="border-b border-line px-2 py-1.5 font-semibold">Date</th>
               <th className="border-b border-line px-2 py-1.5 font-semibold">Class</th>
               <th className="border-b border-line px-2 py-1.5 font-semibold">Height</th>
@@ -105,7 +105,7 @@ function EventAthleteCard({ a, onUnwatch }) {
               {a.rounds.map((r, i) => (
                 <tr key={i} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
                   <td className="whitespace-nowrap px-2 py-1.5 text-muted">{r.date ? nzDay(r.date) : '–'}</td>
-                  <td className="px-2 py-1.5 text-slate-200">{r.cls || '—'}</td>
+                  <td className="px-2 py-1.5 text-body">{r.cls || '—'}</td>
                   <td className="whitespace-nowrap px-2 py-1.5 text-muted">{r.height ? `${(Number(r.height) / 100).toFixed(2)}m` : '—'}</td>
                   <td className="whitespace-nowrap px-2 py-1.5">
                     <Link href={`/${a.kind === 'horse' ? 'riders' : 'horses'}/${r[partnerSlug] || r[partnerId]}`} className="text-white hover:text-gold">{r[partnerKey]}</Link>
@@ -143,7 +143,7 @@ function EventPhotoCard({ a, photos, viewAllHref, onUnwatch }) {
   return (
     <div className="rounded bg-card2 border border-rowline px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span className={`text-[11px] font-bold uppercase tracking-wide ${a.kind === 'horse' ? 'text-moss' : 'text-sky'}`}>{a.kind}</span>
+        <span className={`text-[12px] font-medium ${a.kind === 'horse' ? 'text-moss' : 'text-sky'}`}>{a.kind}</span>
         <Link href={profileHref} className="text-white font-semibold text-[14px] no-underline hover:text-gold">{a.name}</Link>
         <span className="text-faint text-[12px]">
           📷 {shots.length}{shots.length >= 4 && (photos || []).length > 4 ? ` of ${(photos || []).length}` : ''} at this event
@@ -273,7 +273,7 @@ export default function WatchlistView({ horses = [], riders = [], pulse = { roun
       {/* stable pulse — what happened while you were away */}
       <div className="bg-card border border-line rounded p-4 mb-5 flex flex-wrap items-center gap-x-6 gap-y-2">
         <div>
-          <div className="text-[11px] text-muted tracking-[0.4px] uppercase">Last 30 days</div>
+          <div className="text-[13px] font-medium text-muted">Last 30 days</div>
           <div className="text-[15px] font-bold mt-0.5">
             {pulse.rounds} rounds · <span className="text-moss">{pulse.clears} clears</span>
             {pulse.podiums ? <> · <span className="text-gold">{pulse.podiums} podiums</span></> : null}
@@ -316,13 +316,13 @@ export default function WatchlistView({ horses = [], riders = [], pulse = { roun
       {/* manage: unwatch langsung dari sini, termasuk yang belum punya rounds */}
       {!!watched.length && (
         <section className="bg-card border border-line rounded p-4 mb-4">
-          <div className="text-[11px] text-muted tracking-[0.4px] uppercase mb-2">
+          <div className="text-[13px] font-medium text-muted mb-2">
             Watched ({watched.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
             {watched.map((w) => (
               <span key={`${w.kind}-${w.watchId}`} className="inline-flex items-center gap-2 rounded-full border border-line bg-card2 pl-2.5 pr-1.5 py-1 text-[13px]">
-                <span className={`text-[11px] font-bold uppercase ${w.kind === 'horse' ? 'text-moss' : 'text-sky'}`}>{w.kind}</span>
+                <span className={`text-[12px] font-medium ${w.kind === 'horse' ? 'text-moss' : 'text-sky'}`}>{w.kind}</span>
                 <Link
                   href={`/${w.kind === 'horse' ? 'horses' : 'riders'}/${w.slug || w.id}`}
                   className="text-white no-underline hover:text-gold font-semibold"
@@ -408,7 +408,7 @@ export default function WatchlistView({ horses = [], riders = [], pulse = { roun
                 {!!leftover.length && (
                   <div className="mt-2 rounded bg-card2 border border-rowline px-3 py-2.5">
                     <div className="mb-1.5 flex items-center gap-2">
-                      <span className="text-[11px] uppercase tracking-wide text-faint font-bold">
+                      <span className="text-[13px] font-medium text-muted">
                         📷 More from this event ({leftover.length})
                       </span>
                       <span className="flex-1" />
@@ -424,7 +424,7 @@ export default function WatchlistView({ horses = [], riders = [], pulse = { roun
       )}
       {tab === 'photos' && (eventShots.get('noevent') || []).length > 0 && (
         <div className="mt-4 rounded-lg border border-line bg-card p-3">
-          <div className="mb-1.5 text-[11px] uppercase tracking-wide text-faint font-bold">
+          <div className="mb-1.5 text-[13px] font-medium text-muted">
             📷 Photos without event ({eventShots.get('noevent').length})
           </div>
           <ThumbGrid photos={eventShots.get('noevent').slice(0, 4)} />

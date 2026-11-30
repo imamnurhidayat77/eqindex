@@ -12,7 +12,7 @@ export default function SurfaceSplits({ rows, subject }) {
       <section className="mb-6 overflow-x-auto rounded-lg border border-line bg-card">
         <table className="w-full min-w-[560px] border-collapse text-[13px]">
           <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+            <tr className="text-left text-[13px] text-muted [&>th]:font-medium">
               <th className="border-b border-line px-3 py-2.5 font-semibold">Arena</th>
               <th className="border-b border-line px-3 py-2.5 font-semibold">Surface</th>
               <th className="border-b border-line px-3 py-2.5 text-right font-semibold">Rounds</th>

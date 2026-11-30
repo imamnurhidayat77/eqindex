@@ -78,11 +78,11 @@ export function StatCard({
   return (
     <div
       title={title || labelText}
-      className={`rounded-lg border bg-card flex flex-col ${compact ? 'p-3 min-h-[96px]' : 'p-4 min-h-[118px]'} ${highlight ? 'border-gold/60' : 'border-line'}`}
+      className={`rounded-xl border bg-card flex flex-col ${compact ? 'p-3 min-h-[96px]' : 'p-4 min-h-[100px] sm:min-h-[112px]'} ${highlight ? 'border-gold/60' : 'border-line'}`}
     >
-      <div className={`truncate font-semibold uppercase tracking-[0.4px] text-muted ${compact ? 'text-[10px]' : 'text-[11px]'}`}>{label}</div>
+      <div className={`truncate font-medium text-muted ${compact ? 'text-[12px]' : 'text-[13px]'}`}>{label}</div>
       <div className="mt-2 flex flex-1 items-end justify-between gap-2">
-        <span className={`font-extrabold leading-none tabular-nums ${compact ? 'text-[18px]' : 'text-[22px]'} ${valueCls}`}>{value}</span>
+        <span className={`font-semibold tracking-tight leading-none tabular-nums ${compact ? 'text-[20px]' : 'text-[24px]'} ${valueCls}`}>{value}</span>
         {spark && <StatSpark data={spark} color={sparkColor} w={compact ? 60 : 76} h={compact ? 24 : 30} />}
       </div>
       <div className="mt-1.5 min-h-[18px] truncate text-[12px] tabular-nums">

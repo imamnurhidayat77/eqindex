@@ -69,7 +69,7 @@ export default async function SeriesPage(props) {
       </div>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className={H1}>{name}</h1>
-        <span className="rounded-full border border-gold/60 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-gold">◦ Points Race</span>
+        <span className="rounded-md border border-gold/50 px-2.5 py-1 text-[12px] font-medium text-gold">◦ Points Race</span>
       </div>
 
       <h2 className="text-[15px] font-bold">Standings</h2>

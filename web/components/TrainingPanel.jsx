@@ -86,7 +86,7 @@ export default function TrainingPanel({ horseId, riders = [], compact = false })
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-[13px]">
           <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+            <tr className="text-left text-[13px] text-muted [&>th]:font-medium">
               <th className="border-b border-line px-4 py-2.5 font-semibold">Date</th>
               <th className="border-b border-line px-4 py-2.5 font-semibold">Training Type</th>
               <th className="border-b border-line px-4 py-2.5 font-semibold">Intensity</th>

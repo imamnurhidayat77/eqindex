@@ -111,7 +111,7 @@ export default function Standings() {
       )}
       {open !== null && (
       <div className="mb-4 flex flex-wrap items-end gap-2.5 rounded-lg border border-line bg-card p-4">
-        <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Search
+        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">Search
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Horse or rider…"
             className={`${INP} w-[220px]`} /></label>
       </div>

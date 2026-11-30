@@ -126,13 +126,13 @@ export default async function HorseProfile(props) {
   const bestPlace = placed.length ? Math.min(...placed) : null;
   // Deltas shown only when computed from real data — never invented.
   const metrics = [
-    { label: 'Total Rounds', value: String(starts), data: null, color: '#FFD700' },
-    { label: 'Events Entered', value: String(eventsEntered || s?.starts ? eventsEntered : starts), data: null, color: '#FFD700' },
-    { label: 'Clear Rate', value: `${Math.round(clearPct)}%`, data: sparkClear, color: '#00C853', good: true },
-    { label: 'Avg Faults', value: avgFaults.toFixed(2), data: sparkFaults, color: '#00C853', good: true },
+    { label: 'Total rounds', value: String(starts), data: null, color: '#FFD700' },
+    { label: 'Events entered', value: String(eventsEntered || s?.starts ? eventsEntered : starts), data: null, color: '#FFD700' },
+    { label: 'Clear rate', value: `${Math.round(clearPct)}%`, data: sparkClear, color: '#00C853', good: true },
+    { label: 'Avg faults', value: avgFaults.toFixed(2), data: sparkFaults, color: '#00C853', good: true },
     { label: 'Wins', value: String(wins), data: null, color: '#FFD700' },
-    { label: 'Top 10 Finishes', value: String(top10), data: null, color: '#FFD700' },
-    { label: 'Best Place', value: bestPlace === null ? '–' : `#${bestPlace}`, data: null, color: '#FFD700' },
+    { label: 'Top 10 finishes', value: String(top10), data: null, color: '#FFD700' },
+    { label: 'Best place', value: bestPlace === null ? '–' : `#${bestPlace}`, data: null, color: '#FFD700' },
   ];
 
   const bandHistory = history.filter((r) => {
@@ -183,7 +183,7 @@ export default async function HorseProfile(props) {
         <section className="rounded-lg border border-line bg-card p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-[11px] uppercase tracking-[0.12em] text-faint">Horse</div>
+              <div className="text-[13px] font-medium text-muted">Horse</div>
               <div className="mt-1 text-[24px] font-extrabold leading-none break-words">{h.name}</div>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
@@ -199,7 +199,7 @@ export default async function HorseProfile(props) {
             <div className="flex flex-col items-end gap-2.5 shrink-0">
               <div className="text-center">
                 <div className="text-[22px] font-extrabold leading-none tabular-nums text-gold">{horseRating === null || !formEligible ? '–' : horseRating.toFixed(1)}</div>
-                <div className="mt-0.5 text-[10px] uppercase tracking-wide text-muted">Rating{formRank ? ` · #${formRank}` : ''}</div>
+                <div className="mt-1 text-[12px] text-muted">Rating{formRank ? ` · #${formRank}` : ''}</div>
                 {!!roundsNeeded && (
                   <div className="mt-1 text-[11px] text-faint">needs {roundsNeeded} more round{roundsNeeded === 1 ? '' : 's'} to rank</div>
                 )}
@@ -235,7 +235,7 @@ export default async function HorseProfile(props) {
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
             <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13px]">
-              <thead><tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+              <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
                 <th className="border-b border-line px-3 py-2.5 font-semibold"></th>
                 {divSummary.map((d) => (
                   <th key={d.key} className="border-b border-line px-3 py-2.5 font-semibold text-right">

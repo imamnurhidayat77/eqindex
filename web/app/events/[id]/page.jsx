@@ -144,13 +144,13 @@ export default async function EventDetail(props) {
       )}
       <StatGrid cols={7} className="mt-3">
         {[
-          ['Total Classes', null, a.classes.length],
-          ['Total Rounds', null, n],
-          ['Horses Entered', null, horsesN],
-          ['Riders Entered', null, ridersN],
-          ['Clear Rate', null, `${clearPct.toFixed(0)}%`],
-          ['Avg Faults', null, avgF.toFixed(1)],
-          ['Clear Rounds', `of ${n} rounds`, clears],
+          ['Classes', null, a.classes.length],
+          ['Rounds', null, n],
+          ['Horses', null, horsesN],
+          ['Riders', null, ridersN],
+          ['Clear rate', null, `${clearPct.toFixed(0)}%`],
+          ['Avg faults', null, avgF.toFixed(1)],
+          ['Clear rounds', `of ${n} rounds`, clears],
         ].map(([lbl, delta, big]) => (
           <StatCard key={lbl} label={lbl} delta={delta} value={big} />
         ))}

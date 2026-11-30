@@ -105,8 +105,9 @@ export default function Dropdown({
     if (e.key === 'End') { e.preventDefault(); setActive(shown.length - 1); }
   };
 
-  // variant="input": admin form control, same height and border as FIELD.
-  const isInput = variant === 'input';
+  // variant="input": form control, same height and border as the admin FIELD.
+  // The public site's default control now shares that look; 'bare' and 'sm' stay compact.
+  const isInput = variant === 'input' || (variant === 'field' && size !== 'sm');
   const btnSize = isInput
     ? 'h-9 px-3 text-sm font-normal rounded-md bg-ink border border-line transition-[border-color,box-shadow] duration-150 ease-out hover:border-faint/40 focus-visible:border-muted focus-visible:ring-[3px] focus-visible:ring-white/10'
     : variant === 'bare'

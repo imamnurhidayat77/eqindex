@@ -40,7 +40,7 @@ export default function Riders() {
       <h1 className={H1}>Riders</h1>
       <p className={SUB}>Form rating — every ranked rider on the NZ circuit.</p>
       <div className="mb-3 flex flex-wrap items-end gap-2.5 rounded-lg border border-line bg-card p-4">
-        <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Search
+        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">Search
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rider…"
             className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" style={{ width: 200 }} /></label>
         <span className="ml-auto text-[12px] text-faint">Best-12 · min 20 rounds to rank · <Link href="/standings" className="text-sky no-underline hover:underline">Combination standings →</Link></span>
