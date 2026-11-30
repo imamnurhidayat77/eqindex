@@ -236,7 +236,7 @@ export function SiteFooter() {
           <Link href="/events">Event galleries</Link>
           <Link href="/pre-book">Pre-book</Link>
           <Link href="/reels">Reels</Link>
-          <Link href="/moments">Community moments</Link>
+          <Link href="/raws">Raws</Link>
           <Link href="/merch">Merchandise</Link>
           <Link href="/merch/orders">Track a merch order</Link>
         </div>

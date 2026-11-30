@@ -12,6 +12,15 @@ module.exports = {
     // first-party, so login + checkout work on the Boss Media domain.
     return [{ source: '/api/:path*', destination: `${API_URL}/:path*` }];
   },
+  async redirects() {
+    // Community moments were renamed "Raws". Old links in sent emails,
+    // notifications and shared posts keep working (query string is kept).
+    return [
+      { source: '/moments', destination: '/raws', permanent: true },
+      { source: '/moments/:id', destination: '/raws/:id', permanent: true },
+      { source: '/studio/moments', destination: '/studio/raws', permanent: true },
+    ];
+  },
   images: {
     // Optimizer AKTIF: semua <img> mentah sudah lewat SmartImage
     // (components/SmartImage.jsx). Remote dixinkan via pola global

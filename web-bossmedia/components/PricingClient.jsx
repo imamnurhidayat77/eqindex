@@ -234,7 +234,7 @@ function PriceCards({ tiers, reload }) {
             : <p key={c.id} className="empty-note">{c.title} price isn’t set up yet. Run database migration 105.</p>;
         })}
       </div>
-      {sponsor && <PriceCard card={{ id: SPONSOR_TIER, title: 'Sponsor repost', note: 'Community moments only. Sponsors buy it on the moment page.' }} tier={sponsor} reload={reload} compact />}
+      {sponsor && <PriceCard card={{ id: SPONSOR_TIER, title: 'Sponsor repost', note: 'Raws only. Sponsors buy it on the Raw page.' }} tier={sponsor} reload={reload} compact />}
       {!!legacy.length && (
         <p className={styles.legacy}>
           Older options ({legacy.map((t) => t.label).join(', ')}) are hidden from the shop and kept only for past orders.

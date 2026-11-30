@@ -13,5 +13,5 @@ export function momentShareView({ authLoading, role, owned, purchaseState }) {
 
 // Headline for a community moment: "Rider × Horse", else whichever is tagged.
 export function momentTitle({ rider, horse } = {}) {
-  return [rider, horse].filter(Boolean).join(' × ') || 'Community moment';
+  return [rider, horse].filter(Boolean).join(' × ') || 'Raw';
 }

@@ -19,7 +19,7 @@ const TABS = [
 // Pre-book reel orders are Boss Media only, other photographers sell photos.
 const ADMIN_ONLY_KEYS = ['reels'];
 const ADMIN_TABS = [
-  ['/studio/moments', 'Moments', 'moments'],
+  ['/studio/raws', 'Raws', 'moments'],
   ['/studio/admin', 'Admin', 'admin'],
 ];
 const QUEUE = ['pending', 'in_production', 'ready'];

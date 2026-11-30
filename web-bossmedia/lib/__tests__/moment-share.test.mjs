@@ -25,5 +25,5 @@ test('momentTitle: rider × horse, then rider, then horse, then a generic label'
   assert.equal(momentTitle({ rider: 'Ann', horse: 'Bo' }), 'Ann × Bo');
   assert.equal(momentTitle({ rider: 'Ann' }), 'Ann');
   assert.equal(momentTitle({ horse: 'Bo' }), 'Bo');
-  assert.equal(momentTitle({}), 'Community moment');
+  assert.equal(momentTitle({}), 'Raw');
 });

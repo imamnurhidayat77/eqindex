@@ -45,7 +45,7 @@ const previews = [
   })],
   ['moments • followers live', t.momentsLive({
     name: 'Jessie Goggin', eventName: 'Takapoto Classic',
-    link: `${APP_URL || 'https://bossmedia.nz'}/moments?event_id=preview`, forEvent: true,
+    link: `${APP_URL || 'https://bossmedia.nz'}/raws?event_id=preview`, forEvent: true,
   })],
   ['purchase • claim photos', t.purchaseClaim({ name: 'Jessie', link: fakeLink('purchase') })],
   ['sponsor • gift credits', t.sponsorGift({

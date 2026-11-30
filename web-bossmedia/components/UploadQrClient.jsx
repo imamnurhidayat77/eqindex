@@ -160,7 +160,7 @@ export default function UploadQrClient({ code }) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <p className={styles.eyebrow}>Boss Media · Community upload</p>
+        <p className={styles.eyebrow}>Boss Media · Raws upload</p>
         {loading ? (
           <p className={styles.lede}>Finding your event…</p>
         ) : !event ? (
@@ -258,7 +258,7 @@ export default function UploadQrClient({ code }) {
                 {busy ? 'Sending…' : 'Send for review'}
               </button>
               <p className={styles.fine}>
-                Our team reviews every community upload before it goes live. <Link href="/privacy">How we handle your details</Link>
+                Our team reviews every Raws upload before it goes live. <Link href="/privacy">How we handle your details</Link>
               </p>
             </form>
           </>

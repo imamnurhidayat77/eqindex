@@ -24,7 +24,7 @@ export default function UploadCodeGate() {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <p className={styles.eyebrow}>Boss Media · Community upload</p>
+        <p className={styles.eyebrow}>Boss Media · Raws upload</p>
         <h1>Share from the event.</h1>
         <p className={styles.lede}>
           At the venue? Point your camera at the Boss Media QR on the poster.

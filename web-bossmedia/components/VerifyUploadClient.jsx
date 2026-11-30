@@ -64,12 +64,12 @@ function VerifyInner() {
         </div>
         <div className="login-quote">
           <p>Shared from the rail.</p>
-          <span>Community moments, reviewed before they go live.</span>
+          <span>Raws, reviewed before they go live.</span>
         </div>
       </section>
       <section className="login-panel">
         <div className="login-form-wrap">
-          <p className="eyebrow">Community upload</p>
+          <p className="eyebrow">Raws upload</p>
           <h1>Confirm your photos.</h1>
           {loading ? (
             <p className="login-intro">Checking your link…</p>
@@ -77,7 +77,7 @@ function VerifyInner() {
             <>
               <p className="login-intro">
                 You’re verified — {done.photos_queued ?? 'your'} photo{done.photos_queued === 1 ? ' is' : 's are'} queued for a quick check.
-                Nothing is published yet; our team reviews every community photo first.
+                Nothing is published yet; our team reviews every Raw first.
               </p>
               <p className="login-register"><Link href="/events">Browse events</Link></p>
             </>
