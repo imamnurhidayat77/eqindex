@@ -26,6 +26,27 @@ export const STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn', 'disq
 const NUM_INPUT_WIDTH = 'w-16';
 const SELECT = 'rounded border border-line bg-ink px-1.5 py-1 text-[13px] text-body focus:border-gold/60 focus:outline-none disabled:opacity-60';
 
+// Series of one class, picked once in its header (the import stores it on
+// the class, not on each result). Rows that disagree show as "mixed".
+function ClassSeries({ group, seriesKeys, disabled, onChange }) {
+  const keys = [...new Set(group.rows.map((row) => row.record.series_key || ''))];
+  const value = keys.length === 1 ? keys[0] : '__mixed';
+  const known = new Set(seriesKeys);
+  return (
+    <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+      Series
+      <select aria-label={`Series for ${group.name || 'class'}`} value={value} disabled={disabled}
+        onChange={(e) => onChange(group.rows.map((row) => row.index), e.target.value)}
+        className={`${SELECT} max-w-[180px] ${value ? 'border-gold/50 text-gold' : ''}`}>
+        {value === '__mixed' && <option value="__mixed" disabled>mixed</option>}
+        <option value="">none</option>
+        {keys.filter((k) => k && !known.has(k)).map((k) => <option key={k} value={k}>{k}</option>)}
+        {seriesKeys.map((k) => <option key={k} value={k}>{k}</option>)}
+      </select>
+    </label>
+  );
+}
+
 // Adds a row to one class: rider and horse are required, the rest is edited in the table.
 function AddRow({ columns, group, disabled, onAdd }) {
   const submit = (e) => {
@@ -58,7 +79,7 @@ function AddRow({ columns, group, disabled, onAdd }) {
 // that joins the set closes (Results review closes a class once approved).
 // groupTone (optional): (group) => extra classes for its header row.
 // pageScroll: grow with the page instead of scrolling inside a fixed-height box.
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false }) {
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onClassSeries, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false }) {
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
   // null = automatic: filter on whenever something needs a look.
@@ -104,7 +125,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
   const hasPoints = !!preview?.dry_run;
   // Rows sharing a name: one "Use" click fixes all of them.
   const sameName = (field, value) => records.filter((x) => x[field] === value).length;
-  const columns = hasPoints ? 9 : 8;
+  const columns = hasPoints ? 8 : 7;
 
   return (
     <div className="mt-2">
@@ -136,13 +157,13 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
           {errorRows && <p className="mt-1.5 text-faint">Showing only “{errorFilter}” rows — click it again to show everything.</p>}
         </div>
       )}
-      <div ref={scroller} className={`${pageScroll ? 'overflow-x-auto' : 'max-h-[480px] overflow-auto'} rounded-md border border-line`}>
+      <div ref={scroller} className={`relative ${pageScroll ? 'overflow-x-auto' : 'max-h-[480px] overflow-auto'} rounded-md border border-line`}>
         <table className={TABLE}>
           <thead className={pageScroll ? 'bg-card' : 'sticky top-0 z-10 bg-card'}>
             <tr>
               <th className={`${TH} ${NUM}`}>Place</th><th className={TH}>Rider</th><th className={TH}>Horse</th>
               <th className={`${TH} ${NUM}`}>Faults</th><th className={`${TH} ${NUM}`}>Time</th><th className={TH}>Status</th>
-              <th className={TH}>Series</th>{hasPoints && <th className={`${TH} ${NUM}`}>Pts</th>}
+              {hasPoints && <th className={`${TH} ${NUM}`}>Pts</th>}
               <th className={TH}><span className="sr-only">Delete</span></th>
             </tr>
           </thead>
@@ -169,6 +190,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                           onSave={(v) => onRenameClass(g.rows.map((row) => row.index), v)} />
                       </div>
                       <span className="flex flex-wrap items-center gap-x-2">
+                        <ClassSeries group={g} seriesKeys={seriesKeys} disabled={disabled} onChange={onClassSeries} />
                         {g.date && <span className="text-muted whitespace-nowrap">{nzDay(g.date) ? fmtDay(g.date) : g.date}</span>}
                         <span className="text-muted whitespace-nowrap">· {g.rows.length} row(s)</span>
                         {!!g.issueCount && <span className="text-gold whitespace-nowrap">· {g.issueCount} issue(s)</span>}
@@ -212,15 +234,6 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                         <select aria-label={`Status, row ${n}`} value={STATUSES.includes(r.status) ? r.status : 'finished'} disabled={disabled}
                           onChange={(e) => onEdit(index, 'status', e.target.value === 'finished' ? '' : e.target.value)} className={SELECT}>
                           {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
-                        </select>
-                      </td>
-                      <td className={cell}>
-                        <select aria-label={`Series, row ${n}`} value={r.series_key || ''} disabled={disabled}
-                          onChange={(e) => onEdit(index, 'series_key', e.target.value)}
-                          className="w-full min-w-[96px] max-w-[150px] rounded border border-line bg-ink px-1.5 py-1 text-[13px] text-body focus:border-gold/60 focus:outline-none">
-                          <option value="">— none —</option>
-                          {r.series_key && !seriesKeys.includes(r.series_key) && <option value={r.series_key}>{r.series_key}</option>}
-                          {seriesKeys.map((k) => <option key={k} value={k}>{k}</option>)}
                         </select>
                       </td>
                       {hasPoints && <td className={`${cell} ${NUM}`}><b className={result?.ok ? 'text-gold' : 'text-faint'}>{result?.ok ? result.preview.points : '–'}</b></td>}

@@ -107,6 +107,17 @@ export function renameClass(records, indexes, name) {
     : r));
 }
 
+// Series belongs to the class (classes.series_key), so it is set on every
+// row of the class at once. '' clears it.
+export function setClassSeries(records, indexes, key) {
+  const pick = new Set(indexes);
+  return records.map((r, i) => {
+    if (!pick.has(i)) return r;
+    const { series_key, ...rest } = r;
+    return key ? { ...rest, series_key: key } : rest;
+  });
+}
+
 export function withRecords(analysis, records) {
   return {
     ...analysis,

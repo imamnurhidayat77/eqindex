@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BTN, BTN_DANGER, BTN_PRIMARY, CARD, H1, SUB, badge, BADGE } from '../../../../../lib/tokens';
 import { useAdminApi } from '../../../../../components/useAdminApi';
 import { fmtDay, fmtRange, nzDay } from '../../../../../lib/dates';
-import { classKey, commitLockReason, renameClass } from '../../../../../lib/importReview';
+import { classKey, commitLockReason, renameClass, setClassSeries } from '../../../../../lib/importReview';
 import { runImportChunks } from '../../../../../lib/importRun';
 import { approvedRows, sourceLabel, unpublishedRows } from '../../../../../lib/resultDrafts';
 import ReviewTable from '../../../assistant/ReviewTable';
@@ -141,6 +141,7 @@ export default function ResultDraftReview() {
     return changeRecords(records.map((r, k) => (editable.has(k) && r[field] === from ? { ...r, [field]: to } : r)));
   };
   const renameClassRows = (indexes, name) => changeRecords(renameClass(records, indexes.map((i) => at[i]), name));
+  const classSeries = (indexes, key) => changeRecords(setClassSeries(records, indexes.map((i) => at[i]), key));
   const deleteRecord = (i) => changeRecords(records.filter((_, k) => k !== at[i]), { stale: false });
   // New row goes right after the last row of its class, with the class fields copied.
   function addRow(group, fields) {
@@ -310,7 +311,7 @@ export default function ResultDraftReview() {
 
           {visible.length > 0 ? (
             <ReviewTable records={visible} preview={preview} seriesKeys={seriesKeys} disabled={!!busy}
-              onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onDelete={deleteRecord}
+              onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onClassSeries={classSeries} onDelete={deleteRecord}
               seriesAck={seriesAck} namesAck={namesAck} defaultOnlyIssues={false} onAddRow={addRow}
               pageScroll collapsed={approvedSet} groupTone={(g) => (approvedSet.has(g.key) ? 'border-l-moss bg-greenbg/40' : null)}
               groupActions={(g) => {
