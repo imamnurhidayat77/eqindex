@@ -12,7 +12,7 @@ export function PublicChrome({ children }) {
 export function MainArea({ children }) {
   const consolePage = isConsole(usePathname());
   return (
-    <main className={consolePage ? 'flex-1 w-full' : 'flex-1 w-full max-w-shell mx-auto px-4 md:px-7 py-5 md:py-7'}>
+    <main className={consolePage ? 'flex-1 w-full' : 'flex-1 w-full max-w-shell mx-auto px-4 md:px-8 py-5 md:py-7'}>
       {children}
     </main>
   );
