@@ -328,7 +328,7 @@ export default function ResultDraftReview() {
             <ReviewTable records={visible} preview={preview} seriesKeys={seriesKeys} disabled={!!busy}
               onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onClassSeries={classSeries} onDelete={deleteRecord}
               seriesAck={seriesAck} namesAck={namesAck} defaultOnlyIssues={false} onAddRow={addRow}
-              pageScroll startCollapsed collapsed={approvedSet} groupTone={(g) => (approvedSet.has(g.key) ? 'border-l-moss bg-greenbg/40' : null)}
+              pageScroll startCollapsed collapsed={approvedSet} groupStatus={(g) => (approvedSet.has(g.key) ? 'approved' : 'waiting')} groupTone={(g) => (approvedSet.has(g.key) ? 'border-l-moss bg-greenbg/40' : null)}
               groupActions={(g) => {
                 const on = approvedSet.has(g.key);
                 return (
@@ -376,7 +376,7 @@ export default function ResultDraftReview() {
       )}
 
       {open && (
-        <div className="sticky bottom-3 z-20 mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-card/95 px-5 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)] backdrop-blur">
+        <div className="sticky bottom-3 z-20 mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-card px-5 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)] backdrop-blur">
           <div className="min-w-0 flex-1 text-[13px]" aria-live="polite">
             {busy === 'publish' && progress ? (
               <>

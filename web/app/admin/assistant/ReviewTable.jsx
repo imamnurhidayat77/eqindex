@@ -5,6 +5,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { TABLE, TH, TD, NUM, badge, BADGE } from '../../../lib/admin-tokens';
 import EditCell from '../../../components/EditCell';
+import Dropdown from '../../../components/Dropdown';
+import { FIELD } from '../../../components/AdminForm';
 import AdminIcon from '../../../components/AdminIcon';
 import { useConfirm } from '../../../components/useConfirm';
 import { fmtDay, nzDay } from '../../../lib/dates';
@@ -35,21 +37,26 @@ function ClassSeries({ group, seriesKeys, disabled, onChange }) {
   const keys = [...new Set(group.rows.map((row) => row.record.series_key || ''))];
   const value = keys.length === 1 ? keys[0] : '__mixed';
   const known = new Set(seriesKeys);
+  const options = [{ value: '', label: 'No series' },
+    ...keys.filter((k) => k && !known.has(k)).map((k) => ({ value: k, label: k })),
+    ...seriesKeys.map((k) => ({ value: k, label: k }))];
   return (
-    <label className="inline-flex items-center gap-1.5 text-[12px] text-muted"
-      title="The ranking series this class counts toward. Leave it on 'No series' if the class is not part of one.">
+    <span className="inline-flex items-center gap-2 text-[12px] text-muted"
+      title="The ranking series this class counts toward. Leave it on No series if the class is not part of one.">
       Series
-      <select aria-label={`Series for ${group.name || 'class'}`} value={value} disabled={disabled}
-        onChange={(e) => onChange(group.rows.map((row) => row.index), e.target.value)}
-        className={`${SELECT} max-w-[180px] ${value ? 'border-gold/50 text-gold' : ''}`}>
-        {value === '__mixed' && <option value="__mixed" disabled>mixed</option>}
-        <option value="">No series</option>
-        {keys.filter((k) => k && !known.has(k)).map((k) => <option key={k} value={k}>{k}</option>)}
-        {seriesKeys.map((k) => <option key={k} value={k}>{k}</option>)}
-      </select>
-    </label>
+      <Dropdown variant="input" ariaLabel={`Series for ${group.name || 'class'}`} value={value === '__mixed' ? null : value}
+        placeholder={value === '__mixed' ? 'Mixed series' : 'No series'} searchable={options.length > 8} disabled={disabled}
+        buttonClassName="!h-8 min-w-[180px] max-w-[240px] !text-[13px]"
+        options={options} onSelect={(o) => onChange(group.rows.map((row) => row.index), o.value)} />
+    </span>
   );
 }
+
+// Raw class name worth showing: only when it says more than the cleaned name
+// (not just the article number, class number or punctuation).
+const RULES_TEXT = /\b(?:art(?:icle)?s?\.?\s*[\d.\s,/&()i-]+|table\s+[a-c]|ijo\*?|am?\s?[1-9])\b/gi;
+const squashName = (s) => String(s || '').toLowerCase().replace(/^\s*\d{1,4}\s+/, '').replace(RULES_TEXT, ' ').replace(/[^a-z0-9]+/g, '');
+export const rawWorthShowing = (raw, name) => !!raw && raw !== name && squashName(raw) !== squashName(name);
 
 // Adds a row to one class: rider and horse are required, the rest is edited in the table.
 function AddRow({ columns, group, disabled, onAdd }) {
@@ -85,13 +92,27 @@ function AddRow({ columns, group, disabled, onAdd }) {
 // startCollapsed: every class starts closed (unless a filter is on), so a
 //   long results file reads as a list of classes. Adds Expand/Collapse all.
 // pageScroll: grow with the page instead of scrolling inside a fixed-height box.
-export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onClassSeries, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false, startCollapsed = false }) {
+export default function ReviewTable({ records, preview, seriesKeys, disabled, onEdit, onReplace, onRenameClass, onClassSeries, onDelete, seriesAck = false, namesAck = false, groupActions = null, defaultOnlyIssues = null, onAddRow = null, collapsed = null, groupTone = null, pageScroll = false, startCollapsed = false, groupStatus = null }) {
   const [confirm, confirmDialog] = useConfirm();
   const removeRow = async (index, who) => {
     if (await confirm({ title: 'Remove this result?', body: `${who} is taken out of this results file. Add it again with Add row if needed.`, confirmLabel: 'Remove result' })) onDelete(index);
   };
   const groups = useMemo(() => reviewGroups(records, preview, { seriesAck, namesAck }), [records, preview, seriesAck, namesAck]);
   const issueRows = groups.reduce((n, g) => n + g.issueCount, 0);
+  // Class filters (Results review): name search, decision state, series only.
+  const [q, setQ] = useState('');
+  const [stateF, setStateF] = useState('all');
+  const [seriesOnly, setSeriesOnly] = useState(false);
+  const showFilters = startCollapsed && groups.length > 5;
+  const groupShown = (g) => {
+    if (q.trim() && !`${g.name} ${g.raw || ''}`.toLowerCase().includes(q.trim().toLowerCase())) return false;
+    if (stateF !== 'all' && groupStatus && groupStatus(g) !== stateF) return false;
+    if (seriesOnly && !g.rows.some((row) => row.record.series_key)) return false;
+    return true;
+  };
+  // Day headings when a file spans more than one day.
+  const days = new Set(groups.map((g) => g.date || ''));
+  const byDay = startCollapsed && days.size > 1;
   // null = automatic: filter on whenever something needs a look.
   // Results review passes false: a reviewer reads every class.
   const [onlyIssues, setOnlyIssues] = useState(defaultOnlyIssues);
@@ -160,6 +181,24 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
           </span>
         )}
       </div>
+      {showFilters && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input className={`${FIELD} w-full sm:w-64`} type="search" value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder="Search classes…" aria-label="Search classes" />
+          {groupStatus && (
+            <div role="group" aria-label="Show classes" className="inline-flex h-9 items-center gap-1 rounded-md border border-line bg-ink p-1 text-[13px]">
+              {[['all', 'All'], ['waiting', 'Waiting'], ['approved', 'Approved']].map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={stateF === k} onClick={() => setStateF(k)}
+                  className={`h-7 rounded px-3 border-0 cursor-pointer transition-colors ${stateF === k ? 'bg-white/10 text-white' : 'bg-transparent text-muted hover:text-white'}`}>{l}</button>
+              ))}
+            </div>
+          )}
+          <label className="inline-flex h-9 items-center gap-2 rounded-md px-2 text-[13px] text-muted cursor-pointer hover:text-white">
+            <input type="checkbox" className="h-4 w-4" checked={seriesOnly} onChange={(e) => setSeriesOnly(e.target.checked)} />
+            Series classes only
+          </label>
+        </div>
+      )}
       {failures.length > 0 && (
         <div className="mb-2 rounded-md border border-blood/40 bg-ink p-2.5 text-[13px]">
           <p className="font-bold text-blood">{failedTotal} row(s) failed validation — they will not be saved</p>
@@ -180,49 +219,68 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
       )}
       <div ref={scroller} className={`relative ${pageScroll ? 'overflow-x-auto' : 'max-h-[480px] overflow-auto'} rounded-md border border-line`}>
         <table className={TABLE}>
-          <thead className={pageScroll ? 'bg-card' : 'sticky top-0 z-10 bg-card'}>
-            <tr>
-              <th className={`${TH} ${NUM}`}>Place</th><th className={TH}>Rider</th><th className={TH}>Horse</th>
-              <th className={`${TH} ${NUM}`}>Faults</th><th className={`${TH} ${NUM}`}>Time</th><th className={TH}>Status</th>
-              {hasPoints && <th className={`${TH} ${NUM}`}>Pts</th>}
-              <th className={TH}><span className="sr-only">Remove</span></th>
-            </tr>
-          </thead>
-          {groups.map((g) => {
+          {(byDay ? [...groups].sort((x, y) => String(x.date || '').localeCompare(String(y.date || ''))) : groups).map((g, gi, list) => {
             const rows = errorRows ? g.rows.filter((row) => errorRows.has(row.index))
               : filtered ? g.rows.filter((row) => row.issues.length) : g.rows;
-            if (!rows.length) return null;
+            if (!rows.length || !groupShown(g)) return null;
             const open = isOpen(g);
+            const shownBefore = list.slice(0, gi).filter((x) => groupShown(x));
+            const newDay = byDay && (!shownBefore.length || (shownBefore[shownBefore.length - 1].date || '') !== (g.date || ''));
+            const dayCount = byDay ? list.filter((x) => (x.date || '') === (g.date || '') && groupShown(x)).length : 0;
             return (
-              <tbody key={g.key}>
+              <Fragment key={g.key}>
+              {newDay && (
+                <tbody>
+                  <tr>
+                    <th colSpan={columns} scope="colgroup" className={`bg-ink px-3 pb-2 text-left text-[12px] font-medium uppercase tracking-wide text-faint ${gi === 0 ? 'pt-3' : 'pt-6'}`}>
+                      {g.date ? new Date(`${String(g.date).slice(0, 10)}T12:00:00`).toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' }) : 'No date'}
+                      <span className="ml-2 normal-case tracking-normal text-faint">· {plural(dayCount, 'class', 'classes')}</span>
+                    </th>
+                  </tr>
+                </tbody>
+              )}
+              <tbody>
                 <tr>
-                  <th colSpan={columns} scope="colgroup" className={`border-b border-line border-l-2 bg-card2 px-2 py-1.5 text-left text-[13px] font-normal text-body ${groupTone?.(g) || 'border-l-transparent'}`}>
+                  <th colSpan={columns} scope="colgroup" className={`border-b border-line border-l-2 bg-card px-2 py-2.5 text-left text-[13px] font-normal text-body ${groupTone?.(g) || 'border-l-transparent'}`}>
                     {/* On phones the table scrolls sideways: keep the class header pinned in view. */}
-                    <div className="sticky left-2 flex max-w-[calc(100vw-6rem)] flex-wrap items-center gap-x-2 gap-y-1 sm:static sm:max-w-none">
+                    <div className="sticky left-2 flex max-w-[calc(100vw-6rem)] items-start gap-2 sm:static sm:max-w-none">
                       <button type="button" aria-expanded={open} onClick={() => toggle(g)}
                         aria-label={`${open ? 'Collapse' : 'Expand'} ${g.name || 'class'}`}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-transparent border-0 cursor-pointer text-muted hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
+                        className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded bg-transparent border-0 cursor-pointer text-muted hover:text-white hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
                         <svg viewBox="0 0 16 16" aria-hidden="true" className={`h-4 w-4 transition-transform duration-150 ease-out ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
                       </button>
-                      {/* Next to the chevron on phones (the table scrolls sideways), at the end from sm up. */}
-                      {groupActions && <span className="sm:order-last sm:ml-auto">{groupActions(g)}</span>}
-                      <div className={CLASS_NAME_BOX}>
-                        <EditCell value={g.name} label={`Class name, ${g.raw || g.name || 'class'}`} keepIfEmpty disabled={disabled} className="font-bold text-white"
-                          onSave={(v) => onRenameClass(g.rows.map((row) => row.index), v)} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                          <div className={`group/name relative ${CLASS_NAME_BOX}`}>
+                            <EditCell value={g.name} label={`Class name, ${g.raw || g.name || 'class'}`} keepIfEmpty disabled={disabled} showTitle={false}
+                              className="!border-line/0 pr-8 !text-[14px] font-semibold text-white hover:!border-line focus:!border-muted"
+                              onSave={(v) => onRenameClass(g.rows.map((row) => row.index), v)} />
+                            <svg viewBox="0 0 16 16" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint opacity-60 group-hover/name:opacity-100 group-focus-within/name:opacity-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 2.5l2.5 2.5L6 12.5 3 13l.5-3z" /></svg>
+                          </div>
+                          <ClassSeries group={g} seriesKeys={seriesKeys} disabled={disabled} onChange={onClassSeries} />
+                          {groupActions && <span className="sm:ml-auto">{groupActions(g)}</span>}
+                        </div>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-1.5 text-[12px] text-muted">
+                          {!byDay && g.date && <span className="whitespace-nowrap">{nzDay(g.date) ? fmtDay(g.date) : g.date} ·</span>}
+                          <span className="whitespace-nowrap">{plural(g.rows.length, 'result', 'results')}</span>
+                          {!!g.issueCount && <span className={`${badge(BADGE.goldfill)} ml-1 whitespace-nowrap`}>{g.issueCount} to check</span>}
+                          {!!g.failedCount && <span className="text-blood whitespace-nowrap">· {g.failedCount} failed</span>}
+                          {rawWorthShowing(g.raw, g.name) && (
+                            <span className="text-faint [overflow-wrap:anywhere]" title="The class name exactly as the results file wrote it. The name above is what the site shows.">· In the file: {g.raw}</span>
+                          )}
+                        </p>
                       </div>
-                      <span className="flex flex-wrap items-center gap-x-2">
-                        <ClassSeries group={g} seriesKeys={seriesKeys} disabled={disabled} onChange={onClassSeries} />
-                        {g.date && <span className="text-muted whitespace-nowrap">{nzDay(g.date) ? fmtDay(g.date) : g.date}</span>}
-                        <span className="text-muted whitespace-nowrap">· {plural(g.rows.length, 'result', 'results')}</span>
-                        {!!g.issueCount && <span className={`${badge(BADGE.goldfill)} whitespace-nowrap`}>{g.issueCount} to check</span>}
-                        {!!g.failedCount && <span className="text-blood whitespace-nowrap">· {g.failedCount} failed</span>}
-                      </span>
                     </div>
-                    {g.raw && g.raw !== g.name && (
-                      <p className="sticky left-2 mt-0.5 max-w-[calc(100vw-6rem)] pl-9 text-[12px] text-faint [overflow-wrap:anywhere] sm:static sm:max-w-none" title="The class name exactly as the results file wrote it; the bold name above is what the site will show.">Name in the results file: {g.raw}</p>
-                    )}
                   </th>
                 </tr>
+                {open && (
+                  <tr className="bg-card2/40">
+                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Place</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Rider</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Horse</th>
+                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Faults</th><th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Time</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Status</th>
+                    {hasPoints && <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Pts</th>}
+                    <th scope="col" className={`${TH} !pt-2 !pb-2`}><span className="sr-only">Remove</span></th>
+                  </tr>
+                )}
                 {open && rows.map(({ index, record: r, result, issues, info }) => {
                   const n = index + 1;
                   const errors = result && !result.ok ? (result.errors || []) : [];
@@ -291,6 +349,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                 })}
                 {open && onAddRow && !errorRows && <AddRow columns={columns} group={g} disabled={disabled} onAdd={onAddRow} />}
               </tbody>
+              </Fragment>
             );
           })}
         </table>
