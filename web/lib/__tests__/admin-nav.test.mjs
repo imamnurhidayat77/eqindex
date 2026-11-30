@@ -41,7 +41,7 @@ test('nzDateTime / timeAgo: NZ time, honest fallbacks', () => {
 test('actorName: drops the trailing user id', async () => {
   const { actorName } = await import('../admin-nav.js');
   assert.equal(actorName('Boss Media <fc669e85-ed41-41e1-b22f-88a695aeab16>'), 'Boss Media');
-  assert.equal(actorName('anonymous'), 'anonymous');
+  assert.equal(actorName('anonymous'), 'a visitor');
   assert.equal(actorName(null), 'system');
 });
 
@@ -51,4 +51,15 @@ test('detailText: readable, bounded', async () => {
   assert.equal(detailText({ total_cents: 15600, ids: [1, 2], x: null, o: { a: 1 } }), 'total cents 15600 · ids 2 items · o {…}');
   assert.equal(detailText({ session: 'cs_test_a0U6gpUW0MazhHRply2ziBCvF3EvDWoFGbJiEYWux' }), 'session cs_test_a0U6gpUW0MazhHRply2ziBCvF3EvDWo…');
   assert.equal(detailText(null), '');
+});
+
+test('isConsoleActivity: hides Boss Media actions from the EQIndex overview', async () => {
+  const { isConsoleActivity } = await import('../admin-nav.js');
+  for (const a of ['merch.order.paid', 'buyer.logo.upload', 'moments.upload', 'event.upload-code', 'sponsor.create']) {
+    assert.equal(isConsoleActivity(a), false, a);
+  }
+  for (const a of ['result_draft.create', 'result.update', 'horse.merge', 'class.update', 'import.csv']) {
+    assert.equal(isConsoleActivity(a), true, a);
+  }
+  assert.equal(isConsoleActivity(''), false);
 });

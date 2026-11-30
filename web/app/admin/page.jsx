@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { API } from '../../lib/api';
 import { CARD, EMPTY, H1, LINK } from '../../lib/tokens';
 import { nzDateTime, timeAgo } from '../../lib/dates';
-import { actionLabel, actorName } from '../../lib/admin-nav';
+import { actionLabel, actorName, isConsoleActivity } from '../../lib/admin-nav';
 import AdminCharts from '../../components/AdminCharts';
 import AdminIcon from '../../components/AdminIcon';
 
@@ -58,10 +58,19 @@ export default async function AdminOverview() {
     });
     if (sres.ok) daily = await sres.json();
   } catch { /* charts optional */ }
+  // Recent activity: a wider slice of the audit log, minus Boss Media work.
+  let recent = null;
+  try {
+    const ares = await fetch(`${API}/admin/activity?limit=80`, {
+      headers: { cookie: `eq_session=${token}` }, cache: 'no-store',
+    });
+    if (ares.ok) recent = ((await ares.json()).data || []).filter((r) => isConsoleActivity(r.action)).slice(0, 8);
+  } catch { /* fall back to the overview slice */ }
   if (!d?.counts) {
     return <section className={CARD}><p className={EMPTY}>Overview unavailable.</p></section>;
   }
   const c = d.counts;
+  const activity = recent ?? (d.recent || []).filter((r) => isConsoleActivity(r.action));
   const waiting = TODO.reduce((t, [key]) => t + (key === BACKLOG_KEY ? 0 : c[key] || 0), 0);
   const backlog = c[BACKLOG_KEY] || 0;
   const imp = d.lastImport;
@@ -95,9 +104,9 @@ export default async function AdminOverview() {
               <h2 className="text-[15px] font-bold">Recent activity</h2>
               <Link href="/admin/activity" className={`${LINK} text-[12px]`}>Audit log →</Link>
             </div>
-            {d.recent.length ? (
+            {activity.length ? (
               <ul>
-                {d.recent.map((r, i) => (
+                {activity.map((r, i) => (
                   <li key={i} className="flex items-baseline gap-3 py-2.5 border-b border-rowline last:border-0 text-[13px]">
                     <span className="min-w-0 flex-1">
                       <span className="font-semibold text-white">{actionLabel(r.action)}</span>
@@ -109,7 +118,7 @@ export default async function AdminOverview() {
                   </li>
                 ))}
               </ul>
-            ) : <p className={EMPTY}>No activity recorded yet.</p>}
+            ) : <p className={EMPTY}>No results or records changes yet.</p>}
           </section>
         </div>
 

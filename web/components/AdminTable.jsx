@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAdminApi } from './useAdminApi';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY } from '../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP } from '../lib/tokens';
 import Dropdown from './Dropdown';
-import Modal, { ConfirmDialog } from './Modal';
+import Modal, { ConfirmDialog, EditActions, Field } from './Modal';
 import { Pagination } from './list-controls';
 import { TableEmpty } from './EmptyState';
 import Switch, { LabeledSwitch } from './Switch';
@@ -47,11 +47,15 @@ export function TrashIcon({ className = 'h-3.5 w-3.5' }) {
 //     bool → ON/OFF pill, clickable to flip the field in place.
 //     toggle {field,on,off,onLabel,offLabel} → pill flipping any value pair
 //       (e.g. visibility public/anonymous) without opening the edit form.
-//   fields: [{k,label,type?('textarea'),bool?,options?}]
+//   fields: [{k,label,hint?,wide?,type?('textarea'|'date'),bool?,options?}]
+//   filters: [{k,label,options:[{value,label}],match:(row,value)=>bool}] dropdowns over loaded rows
+//   singular: noun for the dialog title (default: title minus trailing s)
 //   hideSearch: true when the list endpoint has no ?q= support.
-export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false }) {
+export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular, filters = [], capped = 200 }) {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
+  // Client-side filters over the loaded rows: { [filter.k]: value } ('' = all).
+  const [fv, setFv] = useState({});
   const [editing, setEditing] = useState(null);
   const [confirming, setConfirming] = useState(null);
   const [form, setForm] = useState({});
@@ -74,6 +78,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
   });
   const [colsOpen, setColsOpen] = useState(false);
 
+  const noun = singular || title.replace(/s$/, '').toLowerCase();
   const rowName = (r) => (typeof nameKey === 'function' ? nameKey(r) : r[nameKey]);
   const call = useAdminApi();
   const visibleColumns = columns.filter((c) => !hiddenCols.includes(c.k));
@@ -102,9 +107,15 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
     return () => clearTimeout(t);
   }, [q]);
 
-  const pages = Math.max(1, Math.ceil(rows.length / perPage));
+  const filtered = filters.length
+    ? rows.filter((r) => filters.every((f) => !fv[f.k] || f.match(r, fv[f.k])))
+    : rows;
+  const activeFilters = filters.filter((f) => fv[f.k]).length;
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, pages);
-  const view = rows.slice((safePage - 1) * perPage, safePage * perPage);
+  const view = filtered.slice((safePage - 1) * perPage, safePage * perPage);
+  // The list endpoints return at most `capped` rows without a search.
+  const isCapped = !q.trim() && capped && rows.length >= capped;
 
   // ---- inline toggle (hide/show without opening the form) ----
   const toggleOf = (col) => {
@@ -231,7 +242,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       return (
         <textarea className={INP} rows={3} value={form[fld.k] ?? ''}
           onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
-          placeholder={fld.placeholder || fld.label} maxLength={2000} />
+          placeholder={fld.placeholder || ''} maxLength={2000} />
       );
     }
     if (fld.type === 'date') {
@@ -242,7 +253,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
     }
     return (
       <input className={INP} value={form[fld.k] ?? ''} onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
-        placeholder={fld.placeholder || fld.label} maxLength={200} />
+        placeholder={fld.placeholder || ''} maxLength={200} />
     );
   };
 
@@ -263,7 +274,16 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {!hideSearch && (
-          <input className={INP} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…" style={{ maxWidth: 320, width: '100%' }} />
+          <input className={INP} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…" aria-label={`Search ${title.toLowerCase()}`} style={{ maxWidth: 320, width: '100%' }} />
+        )}
+        {filters.map((f) => (
+          <Dropdown key={f.k} ariaLabel={`Filter by ${f.label.toLowerCase()}`} value={fv[f.k] || ''}
+            options={[{ value: '', label: `${f.label}: All` }, ...f.options.map((o) => ({ value: o.value, label: `${f.label}: ${o.label}` }))]}
+            onSelect={(o) => { setFv((cur) => ({ ...cur, [f.k]: o.value })); setPage(1); }} />
+        ))}
+        {activeFilters > 0 && (
+          <button type="button" onClick={() => { setFv({}); setPage(1); }}
+            className="rounded-md px-2 py-[7px] text-[12px] text-muted hover:text-white bg-transparent border-0 cursor-pointer">Reset</button>
         )}
         <span className="flex-1" />
         <span className="inline-flex rounded-md border border-line overflow-hidden" role="group" aria-label="Row density">
@@ -364,11 +384,11 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
                 </td>
               </tr>
             ))}
-            {!rows.length && !loading && (
+            {!filtered.length && !loading && (
               <TableEmpty
                 icon="◌"
                 title="No records found"
-                hint="Try a different search."
+                hint={activeFilters ? 'Try another filter, or Reset.' : 'Try a different search.'}
               />
             )}
             {loading && <tr><td colSpan={shownColumns.length + 2} className={EMPTY}>
@@ -379,27 +399,21 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
           </tbody>
         </table>
         </div>
-        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={rows.length} />
+        {isCapped && (
+          <p className="mt-3 text-[12px] text-faint">Showing the first {capped}. Search by name to find the others.</p>
+        )}
+        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={filtered.length} perPageOptions={[15, 25, 50, 100]} />
       </section>
 
       {editing && (
-        <Modal title={`Edit — ${rowName(editing)}`} sub={sub} onClose={() => setEditing(null)}
-          footer={[
-            <button key="cancel" onClick={() => setEditing(null)} disabled={busy}
-              className="rounded border border-line px-4 py-2 text-sm text-muted hover:text-white hover:border-faint bg-none cursor-pointer disabled:opacity-60">
-              Cancel
-            </button>,
-            <button key="save" onClick={save} disabled={busy}
-              className={`${BTN_PRIMARY} disabled:opacity-60 disabled:cursor-wait`}>
-              {busy ? 'Saving…' : 'Save changes'}
-            </button>,
-          ]}>
-          {err && <p className="rounded border border-blood/40 bg-redbg/40 px-3 py-2 text-blood text-[13px] mb-3">{err}</p>}
-          <div className="grid md:grid-cols-2 gap-3">
+        <Modal title={`Edit ${noun}`} sub={rowName(editing)} wide={fields.length > 6} onClose={() => setEditing(null)}
+          footer={EditActions({ busy, onCancel: () => setEditing(null), onSave: save })}>
+          {err && <p role="alert" className="rounded-md border border-blood/40 bg-redbg/40 px-3 py-2 text-blood text-[13px] mb-4">{err}</p>}
+          <div className="grid md:grid-cols-2 gap-x-4 gap-y-4">
             {fields.map((fld) => (
-              <label key={fld.k} className={`text-xs text-muted flex flex-col gap-1 ${fld.type === 'textarea' ? 'md:col-span-2' : ''}`}>
-                {fld.label}{inputFor(fld)}
-              </label>
+              <Field key={fld.k} label={fld.label} hint={fld.hint} wide={fld.type === 'textarea' || fld.wide}>
+                {inputFor(fld)}
+              </Field>
             ))}
           </div>
         </Modal>

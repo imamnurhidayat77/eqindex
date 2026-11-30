@@ -5,6 +5,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { TABLE, TH, TD, NUM, badge, BADGE } from '../../../lib/tokens';
 import EditCell from '../../../components/EditCell';
+import AdminIcon from '../../../components/AdminIcon';
 import { fmtDay, nzDay } from '../../../lib/dates';
 import { reviewGroups, failureSummary, ISSUE_LABELS, INFO_LABELS, DUPLICATE_ERROR } from '../../../lib/importReview';
 
@@ -20,6 +21,7 @@ const USE_BTN = 'text-left [overflow-wrap:anywhere] rounded border border-gold/5
 const PLACE_INPUT_WIDTH = 'w-14';
 // Class name in a group header: wide enough to read, shrinks on phones.
 const CLASS_NAME_BOX = 'flex-1 min-w-[160px] max-w-[420px]';
+const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 // Same statuses the import and Admin → Add result accept.
 export const STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn', 'disqualified'];
@@ -33,13 +35,14 @@ function ClassSeries({ group, seriesKeys, disabled, onChange }) {
   const value = keys.length === 1 ? keys[0] : '__mixed';
   const known = new Set(seriesKeys);
   return (
-    <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+    <label className="inline-flex items-center gap-1.5 text-[12px] text-muted"
+      title="The ranking series this class counts toward. Leave it on 'No series' if the class is not part of one.">
       Series
       <select aria-label={`Series for ${group.name || 'class'}`} value={value} disabled={disabled}
         onChange={(e) => onChange(group.rows.map((row) => row.index), e.target.value)}
         className={`${SELECT} max-w-[180px] ${value ? 'border-gold/50 text-gold' : ''}`}>
         {value === '__mixed' && <option value="__mixed" disabled>mixed</option>}
-        <option value="">none</option>
+        <option value="">No series</option>
         {keys.filter((k) => k && !known.has(k)).map((k) => <option key={k} value={k}>{k}</option>)}
         {seriesKeys.map((k) => <option key={k} value={k}>{k}</option>)}
       </select>
@@ -130,14 +133,14 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
   return (
     <div className="mt-2">
       <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-        <span className="font-bold">Review {records.length} row(s)</span>
-        <span className={issueRows ? 'text-gold' : 'text-muted'}>{issueRows} with issues</span>
-        <span className="flex-1" />
-        <label className="flex items-center gap-2 text-body cursor-pointer">
-          <input type="checkbox" className="h-4 w-4 accent-gold" checked={filtered} disabled={!issueRows}
-            onChange={(e) => setOnlyIssues(e.target.checked)} />
-          Only rows with issues
-        </label>
+        <span className="font-bold">{plural(records.length, 'result', 'results')} in {plural(groups.length, 'class', 'classes')}</span>
+        {issueRows > 0 ? (
+          <label className="flex items-center gap-2 text-gold cursor-pointer">
+            <input type="checkbox" className="h-4 w-4 accent-gold" checked={filtered}
+              onChange={(e) => setOnlyIssues(e.target.checked)} />
+            {issueRows === 1 ? 'Show only the result that needs a look' : `Show only the ${issueRows.toLocaleString()} results that need a look`}
+          </label>
+        ) : <span className="text-muted">Nothing flagged</span>}
       </div>
       {failures.length > 0 && (
         <div className="mb-2 rounded-md border border-blood/40 bg-ink p-2.5 text-[13px]">
@@ -164,7 +167,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
               <th className={`${TH} ${NUM}`}>Place</th><th className={TH}>Rider</th><th className={TH}>Horse</th>
               <th className={`${TH} ${NUM}`}>Faults</th><th className={`${TH} ${NUM}`}>Time</th><th className={TH}>Status</th>
               {hasPoints && <th className={`${TH} ${NUM}`}>Pts</th>}
-              <th className={TH}><span className="sr-only">Delete</span></th>
+              <th className={TH}><span className="sr-only">Remove</span></th>
             </tr>
           </thead>
           {groups.map((g) => {
@@ -192,13 +195,13 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       <span className="flex flex-wrap items-center gap-x-2">
                         <ClassSeries group={g} seriesKeys={seriesKeys} disabled={disabled} onChange={onClassSeries} />
                         {g.date && <span className="text-muted whitespace-nowrap">{nzDay(g.date) ? fmtDay(g.date) : g.date}</span>}
-                        <span className="text-muted whitespace-nowrap">· {g.rows.length} row(s)</span>
-                        {!!g.issueCount && <span className="text-gold whitespace-nowrap">· {g.issueCount} issue(s)</span>}
+                        <span className="text-muted whitespace-nowrap">· {plural(g.rows.length, 'result', 'results')}</span>
+                        {!!g.issueCount && <span className={`${badge(BADGE.goldfill)} whitespace-nowrap`}>{g.issueCount} to check</span>}
                         {!!g.failedCount && <span className="text-blood whitespace-nowrap">· {g.failedCount} failed</span>}
                       </span>
                     </div>
                     {g.raw && g.raw !== g.name && (
-                      <p className="sticky left-2 mt-0.5 max-w-[calc(100vw-6rem)] pl-9 text-[12px] text-faint [overflow-wrap:anywhere] sm:static sm:max-w-none">Original: {g.raw}</p>
+                      <p className="sticky left-2 mt-0.5 max-w-[calc(100vw-6rem)] pl-9 text-[12px] text-faint [overflow-wrap:anywhere] sm:static sm:max-w-none" title="The class name exactly as the results file wrote it; the bold name above is what the site will show.">Name in the results file: {g.raw}</p>
                     )}
                   </th>
                 </tr>
@@ -238,8 +241,8 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       </td>
                       {hasPoints && <td className={`${cell} ${NUM}`}><b className={result?.ok ? 'text-gold' : 'text-faint'}>{result?.ok ? result.preview.points : '–'}</b></td>}
                       <td className={cell}>
-                        <button type="button" disabled={disabled} onClick={() => onDelete(index)} aria-label={`Delete row ${n}`} title="Delete row"
-                          className="rounded px-1.5 py-0.5 text-[15px] leading-none text-faint bg-transparent border-0 cursor-pointer hover:text-blood focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed">×</button>
+                        <button type="button" disabled={disabled} onClick={() => onDelete(index)} aria-label={`Remove row ${n}`} title="Remove this result from the draft"
+                          className="inline-flex items-center rounded p-1 text-faint bg-transparent border-0 cursor-pointer hover:text-blood focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed"><AdminIcon name="trash" /></button>
                       </td>
                     </tr>
                     {hasNotes && (
@@ -274,7 +277,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
           })}
         </table>
       </div>
-      {filtered && !errorRows && <p className="mt-1 text-[12px] text-faint">Showing rows with issues only — untick to see all {records.length}.</p>}
+      {filtered && !errorRows && <p className="mt-1 text-[12px] text-faint">Showing only the results that need a look. Untick to see all {records.length}.</p>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../../lib/api';
 import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN, BTN_PRIMARY, badge, BADGE } from '../../../lib/tokens';
 import { ConfirmDialog } from '../../../components/Modal';
@@ -7,6 +7,9 @@ import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { RowBtn } from '../../../components/TableBits';
 import { nzDay, fmtDay } from '../../../lib/dates';
+import { Pagination } from '../../../components/list-controls';
+import { usePaged } from '../../../components/usePaged';
+import Dropdown from '../../../components/Dropdown';
 
 // Series Review — close the Sophia gap from both ends:
 // 1. Untagged: classes without series_key (tag them or judge non-series;
@@ -35,6 +38,8 @@ export default function AdminSeriesReview() {
   const [initial, setInitial] = useState(true);
   // Bulk: tick classes, pick one series (or non-series), confirm once.
   const [sel, setSel] = useState(() => new Set());
+  const [uq, setUq] = useState('');
+  const [sig, setSig] = useState('');
   const [bulkKey, setBulkKey] = useState('');
   const [bulkConfirm, setBulkConfirm] = useState(null); // series key or 'non_series'
 
@@ -77,7 +82,13 @@ export default function AdminSeriesReview() {
     if (n.has(id)) n.delete(id); else n.add(id);
     return n;
   });
-  const allSel = rows.length > 0 && rows.every((r) => sel.has(r.class_id));
+  const shown = useMemo(() => {
+    const t = uq.trim().toLowerCase();
+    return rows.filter((r) => (!t || `${r.name} ${r.event}`.toLowerCase().includes(t))
+      && (!sig || (sig === 'series' ? !!r.series_like : !r.series_like)));
+  }, [rows, uq, sig]);
+  const { view, pager } = usePaged(shown, 50);
+  const allSel = shown.length > 0 && shown.every((r) => sel.has(r.class_id));
   async function bulkVerdict(seriesKey) {
     const items = rows.filter((r) => sel.has(r.class_id))
       .map((r) => ({ class_id: r.class_id, name: r.name, series_key: seriesKey }));
@@ -181,13 +192,19 @@ export default function AdminSeriesReview() {
               <button onClick={() => setSel(new Set())} className="ml-auto text-[12px] text-muted hover:text-white bg-none border-0 cursor-pointer">Clear selection</button>
             </div>
           )}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <input className={INP} type="search" value={uq} onChange={(e) => setUq(e.target.value)} placeholder="Search class or event…" aria-label="Search untagged classes" style={{ maxWidth: 320, width: '100%' }} />
+            <Dropdown ariaLabel="Filter by signal" value={sig}
+              options={[{ value: '', label: 'Signal: All' }, { value: 'series', label: 'Signal: Series-like' }, { value: 'generic', label: 'Signal: Generic' }]}
+              onSelect={(o) => setSig(o.value)} />
+          </div>
           <div className={TABLEWRAP}>
           <table className={TABLE}>
-            <thead><tr><th className={`${TH} w-8`}><input type="checkbox" aria-label="Select all classes" checked={allSel}
-              onChange={() => setSel(allSel ? new Set() : new Set(rows.map((r) => r.class_id)))} /></th><th className={TH}>Class</th><th className={TH}>Event</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={TH}>Signals</th><th className={TH}>Verdict</th></tr></thead>
+            <thead><tr><th className={`${TH} w-8`}><input type="checkbox" aria-label="Select all matching classes" checked={allSel}
+              onChange={() => setSel(allSel ? new Set() : new Set(shown.map((r) => r.class_id)))} /></th><th className={TH}>Class</th><th className={TH}>Event</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={TH}>Signals</th><th className={TH}>Verdict</th></tr></thead>
             <tbody>
               {initial && <TableRowsSk rows={5} />}
-              {rows.map((r) => (
+              {view.map((r) => (
                 <tr key={r.class_id} className={`border-b border-rowline last:border-0 ${sel.has(r.class_id) ? 'bg-white/[0.04]' : ''}`}>
                   <td className={`${TD} w-8`}><input type="checkbox" aria-label={`Select ${r.name}`}
                     checked={sel.has(r.class_id)} onChange={() => toggleSel(r.class_id)} /></td>
@@ -211,9 +228,11 @@ export default function AdminSeriesReview() {
                 </tr>
               ))}
               {!initial && !rows.length && <tr><td colSpan={6} className="px-2 py-4 text-[13px] text-faint">Everything tagged or judged — clean.</td></tr>}
+              {!initial && rows.length > 0 && !shown.length && <tr><td colSpan={6} className="px-2 py-4 text-[13px] text-faint">No classes match this search or filter.</td></tr>}
             </tbody>
           </table>
           </div>
+          <Pagination {...pager} />
           {bulkConfirm && (
             <ConfirmDialog
               title={bulkConfirm === 'non_series' ? `Mark ${sel.size} classes as not series?` : `Tag ${sel.size} classes as ${seriesName(bulkConfirm)}?`}
