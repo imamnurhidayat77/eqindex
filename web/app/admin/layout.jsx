@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { API } from '../../lib/api';
 import { CARD, LINK } from '../../lib/tokens';
 import AdminNav from '../../components/AdminNav';
+import styles from './admin.module.css';
 
 export const metadata = { title: { default: 'Admin', template: '%s · Admin · EQIndex' } };
 
@@ -41,8 +42,8 @@ export default async function AdminLayout({ children }) {
     );
   }
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
-      <AdminNav user={user} />
+    <div className={`${styles.theme} min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]`}>
+      <AdminNav user={user} brandClassName={styles.brand} />
       <div className="min-w-0 px-4 md:px-8 py-6 md:py-8">
         <div className="max-w-[1440px]">{children}</div>
       </div>

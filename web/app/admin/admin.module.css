@@ -1,0 +1,33 @@
+/* Admin console theme: neutral zinc surfaces, white as the primary colour,
+   sentence-case Inter headings (shadcn-style). Values are RGB channels for
+   the themeable colours in tailwind.config.js. */
+.theme {
+  --c-ink: 9 9 11;          /* zinc-950 */
+  --c-navbg: 9 9 11;
+  --c-card: 9 9 11;
+  --c-card2: 24 24 27;      /* zinc-900 */
+  --c-line: 39 39 42;       /* zinc-800 */
+  --c-rowline: 39 39 42;
+  --c-body: 250 250 250;    /* zinc-50 */
+  --c-muted: 161 161 170;   /* zinc-400 */
+  --c-faint: 141 141 150;   /* 5.9:1 on zinc-950 (zinc-500 fails AA) */
+  --c-gold: 250 250 250;    /* primary = foreground */
+  --c-goldbg: 39 39 42;
+  --c-sky: 250 250 250;
+  background: rgb(var(--c-ink));
+  color: rgb(var(--c-body));
+}
+
+/* Display font (Oswald, uppercase) is the public site's voice; the console
+   uses plain Inter headings. Beats Tailwind's single-class .uppercase. */
+.theme :global(.font-display) {
+  font-family: inherit;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: -0.025em;
+}
+
+/* Brand mark keeps the EQIndex gold. */
+.brand {
+  --c-gold: 255 215 0;
+}

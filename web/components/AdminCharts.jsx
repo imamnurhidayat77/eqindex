@@ -4,8 +4,12 @@ import { CARD } from '../lib/tokens';
 import { fmtDay } from '../lib/dates';
 import { weeklyTotals } from '../lib/admin-stats';
 
-const tip = { backgroundColor: '#1E1E1E', border: '1px solid #2A2A2A', borderRadius: 6, fontSize: 12 };
-const ROUNDS = '#FFD700';
+// Recharts takes literal colours (SVG attributes can't read CSS vars):
+// zinc values matching the console theme in app/admin/admin.module.css.
+const tip = { backgroundColor: '#09090B', border: '1px solid #27272A', borderRadius: 6, fontSize: 12 };
+const ROUNDS = '#E4E4E7';
+const AXIS = '#8D8D96';
+const GRID = '#27272A';
 
 // Platform throughput: competition rounds per week (by class date).
 // Imported rows run ~10x higher, so they stay a total in the subtitle;
@@ -38,9 +42,9 @@ export default function AdminCharts({ rows = [], summary = null }) {
         <div style={{ width: '100%', height: 220 }}>
           <ResponsiveContainer>
             <BarChart data={data} margin={{ top: 5, right: 0, bottom: 0, left: -16 }} barCategoryGap="24%">
-              <CartesianGrid stroke="#242424" vertical={false} />
-              <XAxis dataKey="label" tick={{ fill: '#8A8A8A', fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#2A2A2A' }} minTickGap={28} />
-              <YAxis tick={{ fill: '#8A8A8A', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+              <CartesianGrid stroke={GRID} vertical={false} />
+              <XAxis dataKey="label" tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={28} />
+              <YAxis tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
               <Tooltip contentStyle={tip} labelFormatter={(l) => `Week of ${l}`} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
               <Bar dataKey="rounds" name="Rounds" fill={ROUNDS} radius={[2, 2, 0, 0]} isAnimationActive={false} />
             </BarChart>
