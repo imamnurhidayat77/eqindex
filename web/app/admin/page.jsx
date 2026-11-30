@@ -1,46 +1,32 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { API } from '../../lib/api';
-import { CARD, EMPTY, H1, SUB, LINK } from '../../lib/tokens';
-import { nzDay } from '../../lib/dates';
+import { CARD, EMPTY, H1, LINK } from '../../lib/tokens';
+import { nzDateTime, timeAgo } from '../../lib/dates';
+import { actionLabel, actorName } from '../../lib/admin-nav';
 import AdminCharts from '../../components/AdminCharts';
+import AdminIcon from '../../components/AdminIcon';
 
 export const dynamic = 'force-dynamic';
 
-// KPI cards link to the admin manage pages (not the public site).
+// Headline counts; each links to the admin page that manages it.
 const KPIS = [
-  ['Horses', 'horses', '/admin/horses', 'text-gold'],
-  ['Riders', 'riders', '/admin/riders', 'text-sky'],
-  ['Events', 'events', '/admin/events', 'text-moss'],
-  ['Rounds', 'rounds', '/admin/classes', 'text-body'],
+  ['Horses', 'horses', '/admin/horses'],
+  ['Riders', 'riders', '/admin/riders'],
+  ['Events', 'events', '/admin/events'],
+  ['Rounds', 'rounds', '/admin/classes'],
 ];
 
-const GROUPS = [
-  ['Manage', [
-    ['⇪', 'Import CSV results', 'Organiser upload with preview', '/admin/import', false],
-    ['✨', 'Import Assistant', 'Chat, link or upload results', '/admin/assistant', false],
-    ['＋', 'Add single result', 'Manual entry, live points preview', '/admin/results/add', false],
-    ['♞', 'Horses', 'Profiles, pedigrees & visibility', '/admin/horses', false],
-    ['◉', 'Riders', 'Regions, categories & visibility', '/admin/riders', false],
-    ['▦', 'Events', 'Details & on/off switch', '/admin/events', false],
-    ['◫', 'Classes', 'Per-class tracking switches', '/admin/classes', false],
-  ]],
-  ['Curate', [
-    ['★', 'Series', 'Qual rules & official labelling', '/admin/series', false],
-    ['⛉', 'Categories', 'Rider category titles & matching', '/admin/categories', false],
-    ['✦', 'Scoring', 'Rules versions, preview & activate', '/admin/scoring', false],
-    ['◎', 'Rating', 'Model B weights per version', '/admin/rating', false],
-    ['◐', 'Naming review', 'Ambiguous names awaiting decision', '/admin/review', 'pendingReview'],
-    ['✔', 'Rider claims', 'Ownership claims awaiting approval', '/admin/claims', 'pendingClaims'],
-    ['✉', 'Corrections inbox', 'Public reports awaiting triage', '/admin/corrections', false],
-  ]],
-  ['System', [
-    ['●', 'Users', 'Roles and session control', '/admin/users', 'users'],
-    ['▣', 'Data tools', 'Backup export & danger-zone wipe', '/admin/data', false],
-    ['☰', 'Audit log', 'Every change, who and when', '/admin/activity', false],
-    ['⚙', 'Settings', 'Password, sessions & workspace', '/admin/settings', false],
-  ]],
+// Everything that waits on an admin decision, most urgent first.
+const TODO = [
+  ['pendingDrafts', 'Results to review', 'Imports waiting to go public', '/admin/results/review', 'check'],
+  ['pendingReview', 'Naming review', 'Ambiguous horse and rider names', '/admin/review', 'type'],
+  ['pendingClaims', 'Rider claims', 'Ownership requests', '/admin/claims', 'badge'],
+  ['openCorrections', 'Corrections', 'Reports from the public', '/admin/corrections', 'inbox'],
+  ['untaggedClasses', 'Series review', 'Classes without a series tag', '/admin/series-review', 'tag'],
 ];
+
+const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 export default async function AdminOverview() {
   const token = (await cookies()).get('eq_session')?.value;
@@ -74,106 +60,108 @@ export default async function AdminOverview() {
     return <section className={CARD}><p className={EMPTY}>Overview unavailable.</p></section>;
   }
   const c = d.counts;
-  const queueTotal = (c.pendingReview || 0) + (c.pendingClaims || 0) + (c.openCorrections || 0) + (c.untaggedClasses || 0);
+  const waiting = TODO.reduce((t, [key]) => t + (c[key] || 0), 0);
   const imp = d.lastImport;
   const impFailed = imp && Number(imp.rows_failed) > 0;
-  const queueBadge = (key) => {
-    const n = c[key];
-    if (!n) return <span className="text-[11px] text-faint">0</span>;
-    return <span className="bg-redbg text-blood text-[11px] font-bold rounded-full min-w-[20px] h-5 inline-flex items-center justify-center px-1.5">{n}</span>;
-  };
   return (
     <>
-      <h1 className={H1}>Admin overview</h1>
-      <p className={SUB}>System health, queues and recent activity at a glance.</p>
+      <header className="mb-6">
+        <h1 className={H1}>Overview</h1>
+        <p className="text-muted text-sm">
+          {waiting ? `${plural(waiting, 'item is', 'items are')} waiting for a decision.` : 'Nothing is waiting. Every queue is clear.'}
+        </p>
+      </header>
 
-      {queueTotal > 0 && (
-        <section className="rounded border border-gold/50 bg-goldbg/20 px-5 py-3.5 mb-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span className="text-gold text-sm font-bold whitespace-nowrap">● {queueTotal} item{queueTotal === 1 ? '' : 's'} need{queueTotal === 1 ? 's' : ''} a decision</span>
-          {!!c.pendingReview && <Link href="/admin/review" className={LINK} style={{ fontSize: 13 }}>Naming review ({c.pendingReview}) →</Link>}
-          {!!c.pendingClaims && <Link href="/admin/claims" className={LINK} style={{ fontSize: 13 }}>Rider claims ({c.pendingClaims}) →</Link>}
-          {!!c.openCorrections && <Link href="/admin/corrections" className={LINK} style={{ fontSize: 13 }}>Corrections ({c.openCorrections}) →</Link>}
-          {!!c.untaggedClasses && <Link href="/admin/series-review" className={LINK} style={{ fontSize: 13 }}>Untagged classes ({c.untaggedClasses}) →</Link>}
-        </section>
-      )}
-
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
-        {KPIS.map(([l, k, href, cls]) => (
-          <Link key={l} href={href} className="bg-card border border-line rounded p-4 no-underline hover:border-faint transition-colors block">
-            <div className="text-[11px] text-muted tracking-[0.4px] uppercase">{l}</div>
-            <div className={`text-[28px] font-extrabold mt-1 tabular-nums ${cls || ''}`}>{(c[k] ?? 0).toLocaleString()}</div>
+      <div className="grid grid-cols-2 md:grid-cols-4 rounded-lg border border-line bg-card mb-5 overflow-hidden">
+        {KPIS.map(([label, key, href], i) => (
+          <Link key={key} href={href}
+            className={`group min-w-0 px-4 sm:px-5 py-4 no-underline border-line hover:bg-white/[0.03] transition-colors duration-150 ease-out ${i % 2 ? 'border-l' : ''} ${i > 1 ? 'border-t md:border-t-0' : ''} ${i === 2 ? 'md:border-l' : ''}`}>
+            <div className="text-[12px] text-muted group-hover:text-body transition-colors duration-150 ease-out">{label}</div>
+            <div className="text-[clamp(20px,6vw,26px)] font-bold text-white mt-0.5 tabular-nums">{(c[key] ?? 0).toLocaleString()}</div>
           </Link>
         ))}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[2fr_1fr] items-start mb-5">
-        <div className="min-w-0">
+      <div className="grid gap-5 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+        <div className="min-w-0 flex flex-col gap-5">
           {daily ? <AdminCharts rows={daily.data} summary={daily.summary} /> : null}
-        </div>
-        <section className={CARD} style={{ marginBottom: 0 }}>
-          <h2 className="text-[15px] font-bold mb-3">Needs attention</h2>
-          <div className="flex flex-col">
-            {[
-              ['Naming review', 'pendingReview', '/admin/review', 'Ambiguous names'],
-              ['Rider claims', 'pendingClaims', '/admin/claims', 'Ownership approvals'],
-              ['Corrections', 'openCorrections', '/admin/corrections', 'Public reports'],
-              ['Series review', 'untaggedClasses', '/admin/series-review', 'Classes without a series tag'],
-            ].map(([t, key, href, sub]) => (
-              <Link key={href} href={href} className="flex items-center gap-3 py-2.5 border-b border-rowline no-underline group">
-                <span className={`w-2 h-2 rounded-full shrink-0 ${c[key] ? 'bg-blood' : 'bg-moss'}`} />
-                <span className="min-w-0">
-                  <span className="block text-[14px] font-bold text-white group-hover:text-gold">{t}</span>
-                  <span className="block text-[12px] text-muted">{sub}</span>
-                </span>
-                <span className="ml-auto">{queueBadge(key)}</span>
-              </Link>
-            ))}
-            <div className="flex items-center gap-3 py-2.5">
-              <span className={`w-2 h-2 rounded-full shrink-0 ${!imp ? 'bg-barbg' : impFailed ? 'bg-blood' : 'bg-moss'}`} />
-              <span className="min-w-0">
-                <span className="block text-[14px] font-bold text-white">Last import</span>
-                <span className={`block text-[12px] ${impFailed ? 'text-blood font-semibold' : 'text-muted'}`}>
-                  {!imp ? 'No imports yet'
-                    : `${nzDay(imp.created_at)} · ${imp.rows_ok} ok${impFailed ? ` · ${imp.rows_failed} failed` : ''}`}
-                </span>
-              </span>
-              <Link href="/admin/import" className={`${LINK} ml-auto shrink-0`} style={{ fontSize: 12 }}>Open →</Link>
+
+          <section className={`${CARD} !mb-0`}>
+            <div className="flex items-baseline justify-between gap-3 mb-2">
+              <h2 className="text-[15px] font-bold">Recent activity</h2>
+              <Link href="/admin/activity" className={`${LINK} text-[12px]`}>Audit log →</Link>
             </div>
-          </div>
-        </section>
+            {d.recent.length ? (
+              <ul>
+                {d.recent.map((r, i) => (
+                  <li key={i} className="flex items-baseline gap-3 py-2.5 border-b border-rowline last:border-0 text-[13px]">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-white">{actionLabel(r.action)}</span>
+                      <span className="text-muted"> by {actorName(r.actor)}</span>
+                    </span>
+                    <time dateTime={r.created_at} title={nzDateTime(r.created_at)} className="shrink-0 text-[12px] text-faint tabular-nums">
+                      {timeAgo(r.created_at)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className={EMPTY}>No activity recorded yet.</p>}
+          </section>
+        </div>
+
+        {/* Phones: the to-do list comes first, it is why you opened the console. */}
+        <div className="flex flex-col gap-5 order-first lg:order-none">
+          <section className={`${CARD} !mb-0 !px-0 !py-0 overflow-hidden`}>
+            <h2 className="text-[15px] font-bold px-5 pt-4 pb-2">To do</h2>
+            <ul>
+              {TODO.map(([key, title, sub, href, icon]) => {
+                const n = c[key] || 0;
+                return (
+                  <li key={key}>
+                    <Link href={href}
+                      className="group flex items-center gap-3 px-5 py-3 border-t border-rowline no-underline hover:bg-white/[0.03] transition-colors duration-150 ease-out">
+                      <span className={`w-8 h-8 rounded-md inline-flex items-center justify-center shrink-0 ${n ? 'bg-goldbg text-gold' : 'bg-card2 text-faint'}`}>
+                        <AdminIcon name={icon} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-[13px] font-semibold ${n ? 'text-white' : 'text-muted'}`}>{title}</span>
+                        <span className="block text-[12px] text-faint truncate">{sub}</span>
+                      </span>
+                      {n
+                        ? <span className="shrink-0 text-[15px] font-bold text-gold tabular-nums">{n.toLocaleString()}</span>
+                        : <span className="shrink-0 text-[12px] text-faint">Clear</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className={`${CARD} !mb-0`}>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-[15px] font-bold">Last import</h2>
+              <Link href="/admin/import" className={`${LINK} text-[12px]`}>Imports →</Link>
+            </div>
+            {imp ? (
+              <>
+                <p className="text-[13px] text-muted mt-1">
+                  <time dateTime={imp.created_at}>{nzDateTime(imp.created_at)}</time> · {timeAgo(imp.created_at)}
+                </p>
+                <div className="flex gap-6 mt-3">
+                  <div>
+                    <div className="text-[20px] font-bold text-white tabular-nums">{Number(imp.rows_ok).toLocaleString()}</div>
+                    <div className="text-[12px] text-muted">rows imported</div>
+                  </div>
+                  <div>
+                    <div className={`text-[20px] font-bold tabular-nums ${impFailed ? 'text-blood' : 'text-white'}`}>{Number(imp.rows_failed).toLocaleString()}</div>
+                    <div className="text-[12px] text-muted">rows failed</div>
+                  </div>
+                </div>
+              </>
+            ) : <p className="text-[13px] text-muted mt-1">No imports yet.</p>}
+          </section>
+        </div>
       </div>
-
-      <section className={CARD}>
-        <h2 className="text-[15px] font-bold mb-1">Console</h2>
-        <div className="grid md:grid-cols-3 gap-x-8">
-          {GROUPS.map(([g, items]) => (
-            <div key={g}>
-              <div className="pt-2 pb-1 text-[11px] uppercase tracking-[0.8px] text-faint font-bold">{g}</div>
-              {items.map(([icon, t, s, href, countKey]) => (
-                <Link key={href} href={href} className="flex items-center gap-3 py-2 border-b border-rowline/60 last:border-0 no-underline group">
-                  <span className="w-4 text-center text-[13px] text-faint group-hover:text-gold shrink-0">{icon}</span>
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-bold text-white group-hover:text-gold leading-tight">{t}</span>
-                    <span className="block text-[12px] text-muted leading-snug">{s}</span>
-                  </span>
-                  {countKey && <span className="ml-auto shrink-0">{countKey === 'users' ? <span className="text-[11px] text-faint tabular-nums">{c.users}</span> : queueBadge(countKey)}</span>}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className={CARD}>
-        <h2 className="text-[15px] font-bold mb-2">Recent activity</h2>
-        {d.recent.length ? d.recent.map((r, i) => (
-          <div key={i} className="flex gap-2.5 text-[13px] py-[7px] border-b border-rowline last:border-0">
-            <span className="text-faint shrink-0">{(r.created_at || '').slice(5, 16).replace('T', ' ')}</span>
-            <span><b>{r.action}</b> <span className="text-muted">by {r.actor} · {r.entity_type}</span></span>
-          </div>
-        )) : <p className={EMPTY}>No activity recorded yet.</p>}
-        <Link href="/admin/activity" className={LINK} style={{ fontSize: 12 }}>Full audit log →</Link>
-      </section>
     </>
   );
 }

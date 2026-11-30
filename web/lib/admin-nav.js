@@ -1,0 +1,69 @@
+// Single source for the admin console's pages: the sidebar, the mobile
+// section picker and the ⌘K palette all read this list.
+// Item: { href, label, icon, hint, badge? } — badge is a key of the counts
+// AdminNav loads from /admin/overview.
+export const ADMIN_NAV = [
+  { title: null, items: [
+    { href: '/admin', label: 'Overview', icon: 'home', hint: 'Console home' },
+  ]},
+  { title: 'Results', items: [
+    { href: '/admin/results/review', label: 'Review results', icon: 'check', hint: 'Approve imports before they go public', badge: 'drafts' },
+    { href: '/admin/import', label: 'CSV import', icon: 'upload', hint: 'Upload organiser results' },
+    { href: '/admin/assistant', label: 'Import assistant', icon: 'sparkle', hint: 'Link, PDF or pasted results' },
+    { href: '/admin/results/add', label: 'Add result', icon: 'plus', hint: 'Manual single entry' },
+  ]},
+  { title: 'Queues', items: [
+    { href: '/admin/review', label: 'Naming review', icon: 'type', hint: 'Resolve ambiguous names', badge: 'review' },
+    { href: '/admin/claims', label: 'Rider claims', icon: 'badge', hint: 'Approve ownership', badge: 'claims' },
+    { href: '/admin/corrections', label: 'Corrections', icon: 'inbox', hint: 'Triage public reports', badge: 'corrections' },
+    { href: '/admin/series-review', label: 'Series review', icon: 'tag', hint: 'Classes without a series tag' },
+  ]},
+  { title: 'Records', items: [
+    { href: '/admin/horses', label: 'Horses', icon: 'horse', hint: 'Profiles & visibility' },
+    { href: '/admin/horses/merge', label: 'Merge horses', icon: 'merge', hint: 'Fold duplicates together' },
+    { href: '/admin/riders', label: 'Riders', icon: 'user', hint: 'Regions & visibility' },
+    { href: '/admin/events', label: 'Events', icon: 'calendar', hint: 'Details, on/off, edit results' },
+    { href: '/admin/classes', label: 'Classes', icon: 'list', hint: 'Per-class tracking switches' },
+  ]},
+  { title: 'Setup', items: [
+    { href: '/admin/seasons', label: 'Seasons', icon: 'clock', hint: 'Season dates' },
+    { href: '/admin/series', label: 'Series', icon: 'trophy', hint: 'Qual rules & labelling' },
+    { href: '/admin/categories', label: 'Categories', icon: 'layers', hint: 'Rider category titles & matching' },
+    { href: '/admin/scoring', label: 'Scoring', icon: 'sliders', hint: 'Rules versions & preview' },
+    { href: '/admin/rating', label: 'Rating', icon: 'gauge', hint: 'Model B weights' },
+  ]},
+  { title: 'System', items: [
+    { href: '/admin/users', label: 'Users', icon: 'users', hint: 'Roles & sessions' },
+    { href: '/admin/activity', label: 'Audit log', icon: 'history', hint: 'Every change, who and when' },
+    { href: '/admin/data', label: 'Data tools', icon: 'database', hint: 'Backup & wipe' },
+    { href: '/admin/settings', label: 'Settings', icon: 'settings', hint: 'Password, sessions & workspace' },
+  ]},
+];
+
+export const ADMIN_ITEMS = ADMIN_NAV.flatMap((s) => s.items);
+
+// The nav item a path belongs to: longest matching href wins, so
+// /admin/horses/merge lights up "Merge horses", not "Horses".
+export function activeAdminHref(pathname) {
+  const p = pathname || '/admin';
+  let best = '/admin';
+  for (const { href } of ADMIN_ITEMS) {
+    if (href === '/admin') continue;
+    if ((p === href || p.startsWith(`${href}/`)) && href.length > best.length) best = href;
+  }
+  return best;
+}
+
+// Audit log action codes ("horse.merge", "import_batch.undo") as words.
+export function actionLabel(action) {
+  const words = String(action || '').split(/[._-]/).filter(Boolean);
+  if (!words.length) return 'Change';
+  const s = words.join(' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Audit actors are stored as "Name <user-uuid>"; the id is noise on screen.
+export function actorName(actor) {
+  const name = String(actor || '').replace(/\s*<[^>]*>\s*$/, '').trim();
+  return name || 'system';
+}

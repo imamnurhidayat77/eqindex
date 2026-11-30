@@ -302,7 +302,9 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
         </div>
       )}
       <section className={`${CARD} ${density === 'compact' ? 'tbl-compact' : ''}`}>
-        <div className={TABLEWRAP}>
+        {/* relative: keeps absolutely positioned bits (sr-only labels) inside
+            the scroller, so a wide table can't widen the whole page on phones. */}
+        <div className={`${TABLEWRAP} relative`}>
         <table className={TABLE}>
           <thead><tr>
             <th className={TH} style={{ width: 34 }}>
