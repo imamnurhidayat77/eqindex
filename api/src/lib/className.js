@@ -47,6 +47,17 @@ const CORE = /\b(?:intro\w*|intcutory|introcutory|intoductory|open|horses?|pony|
 // Sponsor names that contain a CORE word ("Dunstan Horsefeeds" is fine,
 // "Still Waters Sport Horses" is not) — matched before the CORE search.
 const SPONSOR_WITH_CORE = /^(?:[\w&'.-]+\s+){0,3}(?:(?:sport|performance)\s+horses?|horse\s*feeds?|horse\s+business)\b/i;
+// Words that always belong to the class, never to a sponsor: rider
+// categories and heights. A sponsor clause that runs into one of them
+// ("in conj with River Gorge Cottages Amateur Rider Series", "sponsored by
+// Jumps Ltd 1.20m") ends there and the rest stays in the name.
+const CLASS_WORDS = /\b(?:amateur|pro[\s-]?am(?:ateur)?|junior|pony|ponies|young\s+(?:horse|rider)s?|children|ladies|masters|veterans?|novice|intro\w*|grand\s+prix|mini[\s-]?prix|\d+(?:\.\d+)?\s*cm\b|\d(?:\.\d{1,2})?\s*m\b|1\.\d\d?(?:\s*-\s*1\.\d\d?)?)/i;
+function splitSponsor(text) {
+  const at = text.search(CLASS_WORDS);
+  if (at < 0) return { sponsor: text, keep: '' };
+  return { sponsor: text.slice(0, at), keep: text.slice(at) };
+}
+
 // Leading class number, unless it is part of the class ("5 Year Old …", "2 Phase").
 const LEAD_NUMBER = /^(\d{1,4})\s+(?!(?:y\.?o\b|years?\b|phase\b|bar\b))/i;
 
@@ -104,18 +115,17 @@ function cleanClassName(raw) {
   s = squash(s);
   const clause = s.match(SPONSOR_CLAUSE);
   if (clause) {
-    sponsors.push(tidy(clause[1].replace(/\(.*$/, '')));
-    s = s.slice(0, clause.index);
+    const { sponsor, keep } = splitSponsor(clause[1].replace(/\(.*$/, ''));
+    if (tidy(sponsor)) sponsors.push(tidy(sponsor));
+    s = `${s.slice(0, clause.index)} ${keep}`;
   }
   const conj = s.match(CONJ_CLAUSE);
   if (conj) {
     // "in conj with River Gorge Cottages Amateur Rider Series": the sponsor
     // ends where the class words start, and those words stay in the name.
-    const at = conj[1].search(CORE);
-    const sponsor = at > 0 ? conj[1].slice(0, at) : at === 0 ? '' : conj[1];
-    const keep = at >= 0 ? ` ${conj[1].slice(at)}` : '';
+    const { sponsor, keep } = splitSponsor(conj[1]);
     if (tidy(sponsor)) sponsors.push(tidy(sponsor));
-    s = s.slice(0, conj.index) + keep + s.slice(conj.index + conj[0].length);
+    s = `${s.slice(0, conj.index)} ${keep}${s.slice(conj.index + conj[0].length)}`;
   }
   for (const re of REMARKS) s = s.replace(re, ' ');
   s = tidy(s);
