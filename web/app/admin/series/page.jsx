@@ -5,7 +5,7 @@ import { badge, BADGE } from '../../../lib/tokens';
 export default function AdminSeries() {
   return (
     <ManageTable
-      title="Series management" sub="Qualification rules and official vs independent labelling per series."
+      title="Series" sub="Qualification rules and official vs independent labelling per series."
       base="series" idKey="series_key" hideSearch
       nameKey={(r) => r.display_name || r.series_name}
       profile={null}

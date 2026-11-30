@@ -67,3 +67,17 @@ export function actorName(actor) {
   const name = String(actor || '').replace(/\s*<[^>]*>\s*$/, '').trim();
   return name || 'system';
 }
+
+// Audit detail JSON as one readable line: "rows 470 · source EVOEVENTS".
+// Nested values are summarised so a big payload can't flood the table.
+export function detailText(detail) {
+  if (!detail || typeof detail !== 'object') return '';
+  return Object.entries(detail)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) => {
+      const val = Array.isArray(v) ? `${v.length} item${v.length === 1 ? '' : 's'}`
+        : typeof v === 'object' ? '{…}' : String(v);
+      return `${k.replace(/_/g, ' ')} ${val.length > 40 ? `${val.slice(0, 39)}…` : val}`;
+    })
+    .join(' · ');
+}

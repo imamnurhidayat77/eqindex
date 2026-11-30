@@ -44,3 +44,11 @@ test('actorName: drops the trailing user id', async () => {
   assert.equal(actorName('anonymous'), 'anonymous');
   assert.equal(actorName(null), 'system');
 });
+
+test('detailText: readable, bounded', async () => {
+  const { detailText } = await import('../admin-nav.js');
+  assert.equal(detailText({ rows: 470, source: 'EVOEVENTS' }), 'rows 470 · source EVOEVENTS');
+  assert.equal(detailText({ total_cents: 15600, ids: [1, 2], x: null, o: { a: 1 } }), 'total cents 15600 · ids 2 items · o {…}');
+  assert.equal(detailText({ session: 'cs_test_a0U6gpUW0MazhHRply2ziBCvF3EvDWoFGbJiEYWux' }), 'session cs_test_a0U6gpUW0MazhHRply2ziBCvF3EvDWo…');
+  assert.equal(detailText(null), '');
+});

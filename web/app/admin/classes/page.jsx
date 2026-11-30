@@ -4,10 +4,10 @@ import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP } from '../../../lib/
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableEmpty } from '../../../components/EmptyState';
 import { Pagination } from '../../../components/list-controls';
-import { LabeledSwitch } from '../../../components/Switch';
+import Switch from '../../../components/Switch';
 import Dropdown from '../../../components/Dropdown';
 import { keyOptions, FALLBACK_CATS } from '../../../lib/categories';
-import { nzDay } from '../../../lib/dates';
+import { fmtDay } from '../../../lib/dates';
 import EditCell from '../../../components/EditCell';
 
 // Class rider-category options come from the rider_categories master table
@@ -115,7 +115,7 @@ export default function AdminClasses() {
               const on = r.is_active ?? true;
               return (
                 <tr key={r.id} className={on ? '' : 'opacity-55'}>
-                  <td className={`${TD} min-w-[220px]`}>
+                  <td className={`${TD} min-w-[280px]`}>
                     <EditCell value={r.name} label={`Class name, ${r.name}`} keepIfEmpty disabled={busyId === r.id}
                       className="font-bold text-white" onSave={(v) => rename(r, v)} />
                     {r.raw_name && r.raw_name !== r.name && (
@@ -123,7 +123,7 @@ export default function AdminClasses() {
                     )}
                   </td>
                   <td className={`${TD} text-muted`}>{r.event_name}</td>
-                  <td className={`${TD} text-muted whitespace-nowrap`}>{nzDay(r.class_date) || '—'}</td>
+                  <td className={`${TD} text-muted whitespace-nowrap`}>{fmtDay(r.class_date)}</td>
                   <td className={TD}>{r.class_type || '—'}</td>
                   <td className={`${TD} ${NUM} text-muted`}>{r.height_cm ? `${r.height_cm}cm` : '—'}</td>
                   <td className={`${TD} ${NUM} text-muted`}>{r.round_count}</td>
@@ -133,7 +133,7 @@ export default function AdminClasses() {
                       onSelect={(o) => { if ((o.value || null) !== (r.rider_category || null)) setCategory(r, o.value); }} />
                   </td>
                   <td className={TD}>
-                    <LabeledSwitch
+                    <Switch
                       on={on}
                       onFlip={() => flip(r)}
                       label={`${r.name} tracked`}
@@ -142,7 +142,7 @@ export default function AdminClasses() {
                     />
                   </td>
                   <td className={TD}>
-                    <LabeledSwitch
+                    <Switch
                       on={!!r.is_world_cup}
                       onFlip={() => flipWC(r)}
                       label={`${r.name} World Cup class`}

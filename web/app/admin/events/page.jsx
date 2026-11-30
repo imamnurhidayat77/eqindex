@@ -1,20 +1,20 @@
 'use client';
 import Link from 'next/link';
 import ManageTable from '../../../components/AdminTable';
-import { nzDay } from '../../../lib/dates';
+import { fmtDay } from '../../../lib/dates';
 
 export default function ManageEvents() {
   return (
     <ManageTable
-      title="Manage events" sub="Edit details or delete with full cascade (classes + rounds). Deletion is audited."
+      title="Events" sub="Edit details or delete with full cascade (classes + rounds). Deletion is audited."
       base="events" profile={(r) => { const id = r.slug || r.id; return id ? `/events/${id}` : null; }}
       columns={[
         { k: 'is_active', label: 'Active', bool: true }, { k: 'name', label: 'Event' }, { k: 'venue', label: 'Venue' },
-        { k: 'date_start', label: 'Starts', render: (r) => nzDay(r.date_start) || '—' },
+        { k: 'date_start', label: 'Starts', render: (r) => <span className="whitespace-nowrap">{fmtDay(r.date_start)}</span> },
         { k: 'tier', label: 'Tier' }, { k: 'status', label: 'Status' },
         { k: 'round_count', label: 'Rounds', num: true },
         { k: 'id', label: 'Results', render: (r) => (
-          <Link href={`/admin/events/${r.id}/results`} className="whitespace-nowrap text-[13px] font-bold text-gold no-underline hover:underline">Edit results →</Link>
+          <Link href={`/admin/events/${r.id}/results`} className="whitespace-nowrap text-[13px] text-muted no-underline hover:text-white hover:underline underline-offset-2">Edit results</Link>
         ) },
       ]}
       fields={[

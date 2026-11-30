@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../../components/Modal';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { RowBtn } from '../../../components/TableBits';
-import { nzDay } from '../../../lib/dates';
+import { nzDay, fmtDay } from '../../../lib/dates';
 
 // Series Review — close the Sophia gap from both ends:
 // 1. Untagged: classes without series_key (tag them or judge non-series;
@@ -152,7 +152,7 @@ export default function AdminSeriesReview() {
 
   return (
     <>
-      <h1 className={H1}>Series Review</h1>
+      <h1 className={H1}>Series review</h1>
       <p className={SUB}>Every class carries a series tag or a recorded non-series verdict — nothing scores 0 silently.</p>
       {msg && <section className={CARD} role="alert"><p className="text-sm text-gold">{msg}</p></section>}
 
@@ -192,7 +192,7 @@ export default function AdminSeriesReview() {
                   <td className={`${TD} w-8`}><input type="checkbox" aria-label={`Select ${r.name}`}
                     checked={sel.has(r.class_id)} onChange={() => toggleSel(r.class_id)} /></td>
                   <td className={`${TD} max-w-[280px]`}><span className="block truncate" title={r.name}>{r.name}</span>
-                    <span className="text-[11px] text-faint">{nzDay(r.class_date)}</span></td>
+                    <span className="text-[11px] text-faint">{fmtDay(r.class_date)}</span></td>
                   <td className={`${TD} text-muted text-[13px]`}>{r.event}</td>
                   <td className={`${TD} ${NUM}`}>{r.rounds}</td>
                   <td className={TD}>{r.series_like

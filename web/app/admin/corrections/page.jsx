@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, INP, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, INP, BTN, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminCardsSk } from '../../../components/Skeletons';
-import { nzDay } from '../../../lib/dates';
+import { fmtDay } from '../../../lib/dates';
 
 const STATUSES = ['open', 'in_review', 'resolved', 'rejected'];
+const statusLabel = (s) => { const t = s.replace('_', ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 const stBadge = (s) => s === 'open' ? badge(BADGE.goldfill) : s === 'in_review' ? badge(BADGE.blue)
   : s === 'resolved' ? badge(BADGE.green) : badge(BADGE.gray);
 
@@ -43,36 +44,36 @@ export default function AdminCorrections() {
   }
   return (
     <>
-      <h1 className={H1}>Corrections inbox</h1>
+      <h1 className={H1}>Corrections</h1>
       <p className={SUB}>Public reports triaged to resolution — every decision audited.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 inline-flex rounded-md bg-card2 p-1 gap-1" role="tablist" aria-label="Report status">
         {STATUSES.map((s) => (
-          <button key={s} onClick={() => setStatus(s)}
-            className={`rounded-full px-3 py-1.5 text-[12px] border ${status === s ? 'bg-goldbg border-gold text-gold font-bold' : 'bg-card2 border-line text-muted'}`}>{s.replace('_', ' ')}</button>
+          <button key={s} role="tab" aria-selected={status === s} onClick={() => setStatus(s)}
+            className={`rounded px-3 py-1.5 text-[13px] cursor-pointer transition-colors duration-150 ease-out ${status === s ? 'bg-white/10 text-white font-semibold' : 'text-muted hover:text-white'}`}>{statusLabel(s)}</button>
         ))}
       </div>
       {rows.map((r) => (
-        <section className={`${CARD} ${r.status === 'open' ? 'border-l-2 !border-l-gold/70' : ''}`} key={r.id}>
+        <section className={`${CARD} !mb-3`} key={r.id}>
           <div className="flex flex-wrap gap-2 items-center mb-1.5">
-            <b>{r.subject}</b><span className={stBadge(r.status)}>{r.status.replace('_', ' ')}</span>
-            <span className="text-faint text-[12px]">{r.name} · {r.email} · {nzDay(r.created_at)}</span>
+            <b className="text-white">{r.subject}</b><span className={stBadge(r.status)}>{statusLabel(r.status)}</span>
+            <span className="text-faint text-[12px] [overflow-wrap:anywhere]">{r.name} · {r.email} · {fmtDay(r.created_at)}</span>
           </div>
           <p className="text-sm">{r.message}</p>
           {r.entity_type && <p className="text-faint text-[12px] mt-1">About: {r.entity_type}{r.entity_id ? ` · ${String(r.entity_id).slice(0, 8)}` : ''}</p>}
           {(r.status === 'open' || r.status === 'in_review') && (
             <div className="flex flex-wrap gap-2 mt-2.5 items-end">
               <label className="text-xs text-muted flex flex-col gap-1">Resolution note
-                <input className={INP} value={note[r.id] || ''} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} placeholder="optional" disabled={busyId === r.id} /></label>
-              {r.status === 'open' && <button className={BTN_PRIMARY} disabled={busyId === r.id} onClick={() => decide(r.id, 'in_review')}>Take up</button>}
+                <input className={`${INP} w-[min(320px,80vw)]`} value={note[r.id] || ''} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} placeholder="Optional, shown in the audit log" disabled={busyId === r.id} /></label>
+              {r.status === 'open' && <button className={BTN} disabled={busyId === r.id} onClick={() => decide(r.id, 'in_review')}>Take up</button>}
               <button className={BTN_PRIMARY} disabled={busyId === r.id} onClick={() => decide(r.id, 'resolved')}>{busyId === r.id ? 'Working…' : 'Resolve'}</button>
-              <button className={BTN_DANGER} disabled={busyId === r.id} onClick={() => decide(r.id, 'rejected')}>Reject</button>
+              <button className="rounded-md px-3 py-2 text-sm text-muted hover:text-blood hover:bg-redbg/60 cursor-pointer transition-colors duration-150 ease-out disabled:opacity-50" disabled={busyId === r.id} onClick={() => decide(r.id, 'rejected')}>Reject</button>
             </div>
           )}
           {r.resolved_note && <p className="text-moss text-[13px] mt-2">Resolution: {r.resolved_note}</p>}
         </section>
       ))}
-      {!rows.length && !loading && <section className={CARD}><p className={EMPTY}>Nothing in {status.replace('_', ' ')}.</p></section>}
+      {!rows.length && !loading && <section className={CARD}><p className={EMPTY}>No {statusLabel(status).toLowerCase()} reports.</p></section>}
       {loading && <AdminCardsSk n={3} />}
     </>
   );

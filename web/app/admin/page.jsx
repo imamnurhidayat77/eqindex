@@ -56,7 +56,7 @@ export default async function AdminOverview() {
     });
     if (sres.ok) daily = await sres.json();
   } catch { /* charts optional */ }
-  if (!d) {
+  if (!d?.counts) {
     return <section className={CARD}><p className={EMPTY}>Overview unavailable.</p></section>;
   }
   const c = d.counts;

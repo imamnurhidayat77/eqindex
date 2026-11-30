@@ -19,14 +19,14 @@ export default function ManageRiders() {
   const opts = keyOptions(list);
   return (
     <ManageTable
-      title="Manage riders" sub="Edit regions, rider categories and bios. The category drives Weekend Best buckets. Riders with rounds cannot be deleted."
-      base="riders" profile={(r) => `/riders/${r.rider_slug || r.rider_id}`}
+      title="Riders" sub="Edit regions, rider categories and bios. The category drives Weekend Best buckets. Riders with rounds cannot be deleted."
+      base="riders" profile={(r) => `/riders/${r.slug || r.id}`}
       columns={[
         { k: 'name', label: 'Rider' }, { k: 'region', label: 'Region' },
         { k: 'series_category', label: 'Category', render: (r) => keyLabel(list, r.series_category) },
         { k: 'starts', label: 'Starts', num: true },
-        { k: 'visibility', label: 'Visibility', toggle: { field: 'visibility', on: 'public', off: 'anonymous', onLabel: 'PUBLIC', offLabel: 'HIDDEN' } },
-        { k: 'photo_hidden', label: 'Photos (opt-out hides from public galleries)', toggle: { field: 'photo_hidden', on: false, off: true, onLabel: 'PUBLIC', offLabel: 'HIDDEN' } },
+        { k: 'visibility', label: 'Visibility', toggle: { field: 'visibility', on: 'public', off: 'anonymous', onLabel: 'Public', offLabel: 'Hidden' } },
+        { k: 'photo_hidden', label: 'Photos', toggle: { field: 'photo_hidden', on: false, off: true, onLabel: 'In galleries', offLabel: 'Opted out' } },
       ]}
       fields={[
         { k: 'name', label: 'Name' }, { k: 'region', label: 'Region' },
