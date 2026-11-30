@@ -73,7 +73,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   // original class. These feed the template preview + baked file only —
   // the canonical media row (title, cart, gallery) is untouched.
   // Picking happens inside the modal; here only the SAVED draft lives.
-  const [tagDraft, setTagDraft] = useState({ class: '', result: '', names: true });
+  const [tagDraft, setTagDraft] = useState({ class: '', result: '', subject: '', names: true });
   useEffect(() => {
     setTagDraft(normalizeTagDraft(loadDesign(media.id)?.tags));
   }, [media.id]);
@@ -114,9 +114,11 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const tagClass = tagDraft.class.trim().slice(0, 100);
   const tagResult = tagDraft.result.trim().slice(0, 40);
   const hideNames = tagDraft.names === false;
-  const designTags = !isReel && logoIds.length && (tagClass || tagResult || hideNames)
+  const tagSubject = (tagDraft.subject || '').trim().slice(0, 200);
+  const designSubject = hideNames ? HIDE_NAMES : tagSubject;
+  const designTags = !isReel && logoIds.length && (tagClass || tagResult || designSubject)
     ? { ...(tagClass ? { class_name: tagClass } : {}),
-        ...(hideNames ? { subject: HIDE_NAMES } : {}),
+        ...(designSubject ? { subject: designSubject } : {}),
         ...(tagResult ? { result: tagResult } : {}) }
     : null;
   const [discounts, setDiscounts] = useState([]); // sponsor budgets for Option 2
@@ -141,7 +143,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const removeDesign = () => {
     setLogoIds([]);
     setApplied(null);
-    setTagDraft({ class: '', result: '', names: true });
+    setTagDraft({ class: '', result: '', subject: '', names: true });
     setAdded(false);
     clearDesign(media.id);
   };
@@ -229,7 +231,10 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
   const horse = media.horse || (media.rider || media.other_people ? '' : 'Unknown horse');
   const subject = [horse, rider].filter(Boolean).join(' × ');
   // Design-effective tags (canonical identity above stays untouched).
-  const effSubject = shownSubject(designTags?.subject, subject);
+  // Names printed on templates: horse × rider from the photo (same rule as
+  // the bake's bakeContext), never the "Unknown rider" page fallback.
+  const photoNames = [media.horse, media.rider].filter(Boolean).join(' × ');
+  const effSubject = shownSubject(designTags?.subject, photoNames);
   const effClass = tagClass || media.class_name || '';
   const effResult = tagResult;
 
@@ -607,7 +612,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                         variant={v.logo_variant} ratio={null} theme={v.logo_theme || 'light'}
                         sponsors={(v.logos || []).map((l) => ({ id: l.id, label: l.label, rider: !!(l.rider || l.mine), src: `${API}/api/sponsor-logos/${l.id}/file` }))}
                         positions={Object.fromEntries((v.logos || []).map((l) => [l.id, l.position || 'bottom-left']))}
-                        event={eventName} className={v.design_class || effClass} subject={shownSubject(v.design_subject, subject)}
+                        event={eventName} className={v.design_class || effClass} subject={shownSubject(v.design_subject, photoNames)}
                         result={momentText(v.design_result, media.moment)} />
                     ) : (
                       <div className="license-option selected">
@@ -779,7 +784,7 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                 if (d?.tags) setTagDraft(normalizeTagDraft(d.tags));
                 setAdded(false);
               }}
-              meta={{ event: eventName, className: effClass, subject: shownSubject(designTags?.subject === HIDE_NAMES ? '' : designTags?.subject, subject), moment: isWinMoment ? 'win' : (media.moment || null), result: effResult }} />
+              meta={{ event: eventName, className: effClass, subject: photoNames, moment: isWinMoment ? 'win' : (media.moment || null), result: effResult }} />
             {draftOwnedVersion && (
               <p role="status" style={{ marginTop: 8, fontSize: 12, color: '#e08a8a' }}>
                 Already yours — <Link href="/media" style={{ color: '#fff', borderBottom: '1px solid #555' }}>download it from My photos</Link>.

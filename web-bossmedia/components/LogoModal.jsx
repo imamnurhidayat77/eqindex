@@ -32,7 +32,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
   // Draft logo + tag: diisi dari desain tersimpan saat modal dibuka,
   // ditulis balik (parent + localStorage) hanya saat Save.
   const [draftLogos, setDraftLogos] = useState([]);
-  const [draftTags, setDraftTags] = useState({ class: '', result: '', names: true });
+  const [draftTags, setDraftTags] = useState({ class: '', result: '', subject: '', names: true });
   // Sponsor tabs: event logos (discount-backed, shared) vs the buyer's own
   // uploads (saved to their account, visible only to them).
   const [spTab, setSpTab] = useState('event');
@@ -105,7 +105,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
   });
   useFocusTrap(rootRef, { onClose, active: open });
   // Horse and rider names are optional: the switch in the Text tab hides them.
-  const previewMeta = { event: meta?.event, className: meta?.className, result: meta?.result || '', moment: meta?.moment || '', subject: draftTags.names === false ? '' : meta?.subject };
+  const previewMeta = { event: meta?.event, className: meta?.className, result: meta?.result || '', moment: meta?.moment || '', subject: draftTags.names === false ? '' : ((draftTags.subject || '').trim() || meta?.subject || '') };
   // Owned designs (this photo + current logo): exact variant match only.
   // Every winner variant is its own design; legacy rows (no stored
   // variant, generic bake) never block an exact draft.
@@ -214,7 +214,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
   // draft and reports empty selection upward — preview returns to plain.
   const removeAll = () => {
     clearDesign(mediaId);
-    onSave?.({ template: draft, logoIds: [], logoPos: {}, theme: draftTheme, tags: { class: '', result: '', names: true } });
+    onSave?.({ template: draft, logoIds: [], logoPos: {}, theme: draftTheme, tags: { class: '', result: '', subject: '', names: true } });
     onClose?.();
   };
   const save = () => {
@@ -429,16 +429,23 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
               )}
               {tab === 'text' && (
                 <div>
-                  <p className={m.panelNote}>Shown on every template. Leave blank to use the photo&apos;s own class and moment.</p>
+                  <p className={m.panelNote}>Shown on every template. Leave blank to use the photo&apos;s own class, moment and names.</p>
                   <TagEditor value={draftTags} onChange={setDraftTags}
                     hint={{ class: meta?.className || '', result: momentText(previewMeta.result, previewMeta.moment) }} />
-                  {meta?.subject && (
+                  <div className={m.names}>
                     <label className={m.namesToggle}>
                       <input type="checkbox" checked={draftTags.names !== false}
                         onChange={(e) => setDraftTags((v) => ({ ...v, names: e.target.checked }))} />
-                      <span>Show horse and rider names<small>{meta.subject}</small></span>
+                      <span>Show horse and rider names</span>
                     </label>
-                  )}
+                    {draftTags.names !== false && (
+                      <label className={m.namesField}>Horse &amp; rider
+                        <input value={draftTags.subject || ''} maxLength={200}
+                          onChange={(e) => setDraftTags((v) => ({ ...v, subject: e.target.value.slice(0, 200) }))}
+                          placeholder={meta?.subject ? `${meta.subject} (from photo)` : 'e.g. Bruno × Muzi James'} />
+                      </label>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

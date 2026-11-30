@@ -171,7 +171,6 @@ test('buyer tag edits apply instantly to their design only, never the canonical 
   assert.ok(!tag.includes('Won it'), 'no checkbox — the result text itself gates winners');
   assert.ok(tag.includes('Moment'), 'buyer writes their own moment (Winner, Clear round, 2nd place)');
   assert.ok(tag.includes('MOMENT_PRESETS'), 'one-tap moment chips');
-  assert.ok(!tag.includes('Horse'), 'horse/rider locked — class + win + result only');
   assert.ok(!tag.includes('fetch('), 'editor only reports upward; parent persists the draft');
   const modal = readFileSync(join(root, 'components', 'LogoModal.jsx'), 'utf8');
   assert.ok(modal.includes('<TagEditor'), 'tags picked inside the modal with the sponsors');
@@ -337,8 +336,10 @@ test('horse and rider names are optional on a design', async () => {
   assert.ok(bake.includes(`const HIDE_NAMES = '${lib.HIDE_NAMES}';`), 'bake uses the same hide value');
   const modal = readFileSync(join(root, 'components', 'LogoModal.jsx'), 'utf8');
   assert.ok(modal.includes('Show horse and rider names'), 'switch lives in the Text tab');
+  assert.ok(modal.includes('Horse &amp; rider'), 'names are editable in the Text tab');
+  assert.ok(modal.includes('draftTags.subject'), 'typed names drive the preview');
   const purchase = readFileSync(join(root, 'components', 'MediaPurchase.jsx'), 'utf8');
-  assert.ok(purchase.includes('subject: HIDE_NAMES'), 'hidden names ride design_tags to checkout and unlock');
+  assert.ok(purchase.includes('hideNames ? HIDE_NAMES : tagSubject'), 'hidden or typed names ride design_tags to checkout and unlock');
 });
 
 test('event and rider sponsors: same grouping code in preview and bake', () => {

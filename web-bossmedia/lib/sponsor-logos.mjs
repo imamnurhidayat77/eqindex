@@ -41,6 +41,8 @@ export function normalizeTagDraft(t) {
   return {
     class: String(t?.class || '').trim().slice(0, 100),
     result: result || (t?.won ? 'Winner' : ''),
+    // Horse and rider override (empty = the photo's own names).
+    subject: String(t?.subject || '').trim().slice(0, 200),
     names: t?.names !== false,
   };
 }
