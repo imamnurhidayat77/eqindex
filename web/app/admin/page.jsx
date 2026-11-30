@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { API } from '../../lib/api';
-import { CARD, EMPTY, H1, LINK } from '../../lib/tokens';
+import { CARD, EMPTY, H1, LINK } from '../../lib/admin-tokens';
 import { nzDateTime, timeAgo } from '../../lib/dates';
 import { actionLabel, actorName, isConsoleActivity } from '../../lib/admin-nav';
 import AdminCharts from '../../components/AdminCharts';
@@ -85,23 +85,23 @@ export default async function AdminOverview() {
         </p>
       </header>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 rounded-lg border border-line bg-card mb-5 overflow-hidden">
+      <div className="grid grid-cols-2 md:grid-cols-4 rounded-xl border border-line bg-card mb-6 overflow-hidden">
         {KPIS.map(([label, key, href], i) => (
           <Link key={key} href={href}
-            className={`group min-w-0 px-4 sm:px-5 py-4 no-underline border-line hover:bg-white/[0.03] transition-colors duration-150 ease-out ${i % 2 ? 'border-l' : ''} ${i > 1 ? 'border-t md:border-t-0' : ''} ${i === 2 ? 'md:border-l' : ''}`}>
-            <div className="text-[12px] text-muted group-hover:text-body transition-colors duration-150 ease-out">{label}</div>
-            <div className="text-[clamp(20px,6vw,26px)] font-bold text-white mt-0.5 tabular-nums">{(c[key] ?? 0).toLocaleString()}</div>
+            className={`group min-w-0 px-5 py-5 md:px-6 no-underline border-line hover:bg-white/[0.03] transition-colors duration-150 ease-out ${i % 2 ? 'border-l' : ''} ${i > 1 ? 'border-t md:border-t-0' : ''} ${i === 2 ? 'md:border-l' : ''}`}>
+            <div className="text-[13px] font-medium text-muted group-hover:text-body transition-colors duration-150 ease-out">{label}</div>
+            <div className="text-[clamp(20px,6vw,26px)] font-semibold tracking-tight text-white mt-2 tabular-nums">{(c[key] ?? 0).toLocaleString()}</div>
           </Link>
         ))}
       </div>
 
-      <div className="grid gap-5 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px] items-start">
-        <div className="min-w-0 flex flex-col gap-5">
+      <div className="grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+        <div className="min-w-0 flex flex-col gap-6">
           {daily ? <AdminCharts rows={daily.data} summary={daily.summary} /> : null}
 
           <section className={`${CARD} !mb-0`}>
-            <div className="flex items-baseline justify-between gap-3 mb-2">
-              <h2 className="text-[15px] font-bold">Recent activity</h2>
+            <div className="flex items-baseline justify-between gap-3 mb-3">
+              <h2 className="text-[15px] font-semibold">Recent activity</h2>
               <Link href="/admin/activity" className={`${LINK} text-[12px]`}>Audit log →</Link>
             </div>
             {activity.length ? (
@@ -123,16 +123,16 @@ export default async function AdminOverview() {
         </div>
 
         {/* Phones: the to-do list comes first, it is why you opened the console. */}
-        <div className="flex flex-col gap-5 order-first lg:order-none lg:sticky lg:top-8">
+        <div className="flex flex-col gap-6 order-first lg:order-none lg:sticky lg:top-20">
           <section className={`${CARD} !mb-0 !px-0 !py-0 overflow-hidden`}>
-            <h2 className="text-[15px] font-bold px-5 pt-4 pb-2">To do</h2>
+            <h2 className="text-[15px] font-semibold px-5 md:px-6 pt-5 md:pt-6 pb-3">To do</h2>
             <ul>
               {TODO.map(([key, title, sub, href, icon]) => {
                 const n = c[key] || 0;
                 return (
                   <li key={key}>
                     <Link href={href}
-                      className="group flex items-center gap-3 px-5 py-3 border-t border-rowline no-underline hover:bg-white/[0.03] transition-colors duration-150 ease-out">
+                      className="group flex items-center gap-3 px-5 md:px-6 py-3 border-t border-rowline no-underline hover:bg-white/[0.03] transition-colors duration-150 ease-out">
                       <span className={`w-8 h-8 rounded-md inline-flex items-center justify-center shrink-0 ${n ? 'bg-goldbg text-gold' : 'bg-card2 text-faint'}`}>
                         <AdminIcon name={icon} />
                       </span>
@@ -152,7 +152,7 @@ export default async function AdminOverview() {
 
           <section className={`${CARD} !mb-0`}>
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-[15px] font-bold">Last import</h2>
+              <h2 className="text-[15px] font-semibold">Last import</h2>
               <Link href="/admin/import" className={`${LINK} text-[12px]`}>Imports →</Link>
             </div>
             {imp ? (
@@ -160,7 +160,7 @@ export default async function AdminOverview() {
                 <p className="text-[13px] text-muted mt-1">
                   <time dateTime={imp.created_at}>{nzDateTime(imp.created_at)}</time> · {timeAgo(imp.created_at)}
                 </p>
-                <div className="flex gap-6 mt-3">
+                <div className="flex gap-8 mt-4">
                   <div>
                     <div className="text-[20px] font-bold text-white tabular-nums">{Number(imp.rows_ok).toLocaleString()}</div>
                     <div className="text-[12px] text-muted">rows imported</div>

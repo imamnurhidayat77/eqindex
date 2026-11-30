@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, BTN_PRIMARY, BTN_DANGER } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, BTN_PRIMARY, BTN_DANGER } from '../../../lib/admin-tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
@@ -35,7 +35,7 @@ export default function AdminClaims() {
   return (
     <>
       <h1 className={H1}>Rider claims</h1>
-      <p className={SUB}>Approve rider ownership of profile rows — links account to results.</p>
+      <p className={SUB}>Riders asking to link their account to their results. Approving links them.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <section className={CARD}>
         <div className={TABLEWRAP}>

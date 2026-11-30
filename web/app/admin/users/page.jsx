@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, badge, BADGE } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, badge, BADGE } from '../../../lib/admin-tokens';
+import { FIELD } from '../../../components/AdminForm';
 import Dropdown from '../../../components/Dropdown';
 import { ConfirmDialog } from '../../../components/Modal';
 import { useAdminApi } from '../../../components/useAdminApi';
@@ -70,8 +71,8 @@ export default function AdminUsers() {
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <input className={INP} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email…" aria-label="Search users" style={{ maxWidth: 320, width: '100%' }} />
-        <Dropdown ariaLabel="Filter by role" value={roleF}
+        <input className={FIELD} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email…" aria-label="Search users" style={{ maxWidth: 320, width: '100%' }} />
+        <Dropdown variant="input" ariaLabel="Filter by role" value={roleF}
           options={[{ value: '', label: 'Role: All' }, ...ROLES.map((r) => ({ value: r, label: `Role: ${roleName(r)}` }))]}
           onSelect={(o) => setRoleF(o.value)} />
       </div>

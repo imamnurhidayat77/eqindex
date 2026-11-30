@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, EMPTY } from '../../../lib/tokens';
+import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN_PRIMARY, EMPTY } from '../../../lib/admin-tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
+import { FIELD, FormCard, FormSection, FormField, FormNotice, CheckField } from '../../../components/AdminForm';
 
 export default function AdminSeasons() {
   const call = useAdminApi();
@@ -48,9 +49,9 @@ export default function AdminSeasons() {
   return (
     <>
       <h1 className={H1}>Seasons</h1>
-      <p className={SUB}>Master list every event season must reference — new seasons must exist here before imports or classes can use them. Exactly one season is current.</p>
-      {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
-      {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
+      <p className={SUB}>Every event belongs to a season. Add a season here before importing results for it.</p>
+      <FormNotice tone="error">{err}</FormNotice>
+      <FormNotice tone="success">{notice}</FormNotice>
       <section className={CARD}>
         <div className={TABLEWRAP}>
         <table className={TABLE}>
@@ -76,25 +77,29 @@ export default function AdminSeasons() {
         </table>
         </div>
       </section>
-      <section className={CARD}>
-        <h2 className="text-[15px] font-bold mb-1">Add / update season</h2>
-        <p className="text-muted text-[13px] mb-3">Key must look like <code>2027-2028</code>. NZ season runs Aug–Jul. Ticking current moves the flag off the previous season.</p>
-        <div className="flex flex-wrap gap-2.5 items-end">
-          <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Key*
-            <input className={INP} value={form.key} onChange={set('key')} placeholder="2027-2028" style={{ width: 130 }} /></label>
-          <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Label
-            <input className={INP} value={form.label} onChange={set('label')} placeholder="2027/28" style={{ width: 110 }} /></label>
-          <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Start*
-            <input className={INP} type="date" value={form.date_start} onChange={set('date_start')} /></label>
-          <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">End*
-            <input className={INP} type="date" value={form.date_end} onChange={set('date_end')} /></label>
-          <label className="flex items-center gap-2 text-[12px] text-muted cursor-pointer pb-2">
-            <input type="checkbox" checked={form.make_current} onChange={set('make_current')} className="accent-gold w-4 h-4" />
-            Set current</label>
-          <button className={BTN_PRIMARY} disabled={busy || !form.key.trim() || !form.date_start || !form.date_end} onClick={save}>
-            {busy ? 'Saving…' : 'Save season'}</button>
-        </div>
-      </section>
+      <FormCard title="Add or update a season"
+        description="Saving an existing key updates that season. The NZ season runs from August to July."
+        footer={<button className={BTN_PRIMARY} disabled={busy || !form.key.trim() || !form.date_start || !form.date_end} onClick={save}>
+          {busy ? 'Saving…' : 'Save season'}</button>}>
+        <FormSection cols={2}>
+          <FormField label="Key" required hint="Format 2027-2028.">
+            <input className={FIELD} value={form.key} onChange={set('key')} placeholder="2027-2028" />
+          </FormField>
+          <FormField label="Label" optional hint="Shown on the site, e.g. 2027/28.">
+            <input className={FIELD} value={form.label} onChange={set('label')} placeholder="2027/28" />
+          </FormField>
+          <FormField label="Start date" required>
+            <input className={FIELD} type="date" value={form.date_start} onChange={set('date_start')} />
+          </FormField>
+          <FormField label="End date" required>
+            <input className={FIELD} type="date" value={form.date_end} onChange={set('date_end')} />
+          </FormField>
+          <div className="md:col-span-2">
+            <CheckField label="Make this the current season" checked={form.make_current} onChange={set('make_current')}
+              hint="Only one season can be current. The flag moves off the previous one." />
+          </div>
+        </FormSection>
+      </FormCard>
     </>
   );
 }

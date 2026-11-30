@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { API } from '../../lib/api';
-import { CARD, LINK } from '../../lib/tokens';
+import { CARD, LINK } from '../../lib/admin-tokens';
 import AdminNav from '../../components/AdminNav';
 import AdminTopbar from '../../components/AdminTopbar';
 import styles from './admin.module.css';

@@ -2,7 +2,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, BTN, badge, BADGE } from '../../../lib/tokens';
+import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN_PRIMARY, BTN, badge, BADGE } from '../../../lib/admin-tokens';
+import { FIELD, AREA, FILE, FormCard, FormSection, FormField, FormNotice } from '../../../components/AdminForm';
+import { BTN_OUTLINE } from '../../../components/Modal';
 import { SOURCE_OPTIONS } from '../../../lib/resultDrafts';
 import Dropdown from '../../../components/Dropdown';
 import { fmtDay, nzDateTime } from '../../../lib/dates';
@@ -163,92 +165,104 @@ export default function AdminImport() {
   return (
     <>
       <h1 className={H1}>CSV import</h1>
-      <p className={SUB}>Paste a show link or file → Assistant maps it → validate → send to Results review, where each class is approved before it goes public.</p>
-      {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
-      <section className={CARD}>
-        <h2 className="text-[15px] font-bold mb-1">Import Assistant <span className="text-[11px] text-faint font-semibold">· link or file first, approve before anything saves</span></h2>
-        <div className="flex flex-wrap gap-2 items-end mb-2">
-          <label className="text-xs text-muted flex flex-col gap-1 grow">Equipe show link or paste results below (EvoEvents: upload the PDF in Import Assistant)
-            <input value={assistUrl} onChange={(e) => setAssistUrl(e.target.value)} placeholder="https://online.equipe.com/shows/…"
-              className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" /></label>
-          <button className={BTN_PRIMARY} disabled={busy} onClick={analyze}>{busy ? 'Reading…' : 'Analyze →'}</button>
-          {!!assist?.records?.length && (
-            <button className="rounded border border-gold/60 px-4 py-2 text-sm font-bold text-gold bg-none cursor-pointer hover:bg-goldbg/40" onClick={loadAssist}>Load {assist.records.length} rows into editor ↓</button>
+      <p className={SUB}>Bring in results from a show link or a file. Every class is checked on Results review before it goes public.</p>
+      <FormNotice tone="error">{err}</FormNotice>
+      <FormCard title="Import from a show link"
+        description="Paste an Equipe show link and the assistant reads every class. For EvoEvents, upload the results PDF in Import assistant instead.">
+        <div className="px-5 py-5 md:px-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <FormField label="Show link" className="grow">
+              <input className={FIELD} value={assistUrl} onChange={(e) => setAssistUrl(e.target.value)} placeholder="https://online.equipe.com/shows/…" />
+            </FormField>
+            <button className={`${BTN_PRIMARY} h-9 shrink-0`} disabled={busy} onClick={analyze}>{busy ? 'Reading…' : 'Analyze'}</button>
+          </div>
+          {assist && (
+            <div className="mt-4 rounded-lg border border-line bg-card2/50 p-4 text-[13px]">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-white">Found: {assist.detected.type}
+                    {assist.detected.meeting ? ` · ${assist.detected.meeting}` : ''}
+                    {assist.detected.filename ? ` · ${assist.detected.filename}` : ''}</p>
+                  <p className="mt-1 text-muted">{assist.stats.rounds} rounds · {assist.stats.with_series} with series · {assist.stats.finished} finished</p>
+                </div>
+                {!!assist?.records?.length && (
+                  <button className={BTN} onClick={loadAssist}>Load {assist.records.length} rows into the editor</button>
+                )}
+              </div>
+              {!!assist.warnings.length && (
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-ember">{assist.warnings.slice(0, 6).map((w, i) => <li key={i}>{w}</li>)}</ul>
+              )}
+            </div>
           )}
         </div>
-        {assist && (
-          <div className="rounded-lg border border-line bg-card2/50 p-3 text-[13px]">
-            <b>Detected: {assist.detected.type}</b>
-            {assist.detected.meeting ? ` · ${assist.detected.meeting}` : ''}
-            {assist.detected.filename ? ` · ${assist.detected.filename}` : ''}
-            <span className="text-muted"> — {assist.stats.rounds} rounds · {assist.stats.with_series} with series · {assist.stats.finished} finished</span>
-            {!!assist.warnings.length && (
-              <ul className="mt-1.5 text-[13px] text-gold">{assist.warnings.slice(0, 6).map((w, i) => <li key={i}>{w}</li>)}</ul>
-            )}
-            <p className="mt-1.5 text-[12px] text-faint">Check the rows, edit if needed, then Validate and send them to review below — nothing is public until it is approved.</p>
+      </FormCard>
+
+      <FormCard title="Paste or upload a file"
+        description="Check the rows, then validate. Nothing goes public until each class is approved and published on Results review."
+        footer={[
+          <button key="v" className={BTN_OUTLINE} disabled={busy} onClick={() => run(true)}>{busy ? 'Working…' : 'Validate and preview'}</button>,
+          <button key="s" className={BTN_PRIMARY} disabled={busy} onClick={() => run(false)}>Send to review</button>,
+        ]}>
+        <FormSection>
+          <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
+            <div role="tablist" aria-label="File format" className="inline-flex gap-1 rounded-lg bg-card2 p-1 text-[13px]">
+              {[['csv', 'CSV'], ['json', 'JSON']].map(([v, l]) => (
+                <button key={v} role="tab" aria-selected={mode === v} onClick={() => { setMode(v); setPreview(null); }}
+                  className={`rounded-md px-4 py-1.5 font-medium cursor-pointer transition-colors duration-150 ease-out ${mode === v ? 'bg-white/10 text-white' : 'text-muted hover:text-white'}`}>{l}</button>
+              ))}
+            </div>
+            <span className="flex gap-4 text-[13px]">
+              <button className="text-muted underline-offset-4 hover:text-white hover:underline" onClick={() => download('csv')}>Download CSV template</button>
+              <button className="text-muted underline-offset-4 hover:text-white hover:underline" onClick={() => download('json')}>JSON template</button>
+            </span>
           </div>
-        )}
-      </section>
-      <section className={CARD}>
-        <div className="flex gap-1 rounded bg-card2 p-1 text-[13px] w-fit mb-3">
-          {[['csv', 'CSV'], ['json', 'JSON']].map(([v, l]) => (
-            <button key={v} onClick={() => { setMode(v); setPreview(null); }}
-              className={`rounded px-4 py-1.5 font-semibold cursor-pointer transition-colors duration-150 ease-out ${mode === v ? 'bg-white/10 text-white' : 'text-muted hover:text-white'}`}>{l}</button>
-          ))}
-          <span className="flex-1" />
-        </div>
-        <div className="flex flex-wrap gap-2.5 items-end mb-3">
-          <label className="text-xs text-muted flex flex-col gap-1">Target event <span className="text-faint">(optional if rows carry event_name + date_start)</span>
-            <Dropdown ariaLabel="Target event" value={eventId} searchable placeholder="— select —"
-              options={[{ value: '', label: '— select —' }, { value: '__new__', label: '＋ New event…' },
+          <FormField label="Event" hint="Leave empty when every row has event_name and date_start.">
+            <Dropdown ariaLabel="Target event" value={eventId} searchable block variant="input" placeholder="Select an event"
+              options={[{ value: '', label: 'Select an event' }, { value: '__new__', label: '＋ New event…' },
                 ...events.map((e) => ({ value: e.id, label: `${e.name} · ${fmtDay(e.date_start)}` }))]}
-              onSelect={(o) => setEventId(o.value)} /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">…or {mode.toUpperCase()} file
-            <input type="file" accept={mode === 'csv' ? '.csv,text/csv' : '.json,application/json'} onChange={onFile} className="text-[13px] text-muted" /></label>
-          <span className="flex gap-2 ml-auto">
-            <button className="text-[12px] text-sky hover:underline bg-none border-0 cursor-pointer" onClick={() => download('csv')}>⤓ CSV template</button>
-            <button className="text-[12px] text-sky hover:underline bg-none border-0 cursor-pointer" onClick={() => download('json')}>⤓ JSON template</button>
-          </span>
-        </div>
-        {eventId === '__new__' && (
-          <div className="grid sm:grid-cols-3 gap-2.5 mb-3 rounded border border-gold/40 bg-goldbg/30 p-3">
-            {[['name', 'Event name*', 'e.g. Waikato Winter Show', 'text'],
-              ['date_start', 'Start date*', 'YYYY-MM-DD', 'date'],
-              ['date_end', 'End date', 'YYYY-MM-DD', 'date'],
-              ['venue', 'Venue', 'e.g. Mystery Creek', 'text'],
-              ['region', 'Region', 'e.g. Waikato', 'text'],
-              ['arena_type', 'Arena type', 'e.g. Outdoor Turf', 'text'],
-            ].map(([k, lbl, ph, t]) => (
-              <label key={k} className="text-xs text-muted flex flex-col gap-1">{lbl}
-                <input type={t} value={evNew[k]} placeholder={ph}
-                  onChange={(e) => setEvNew({ ...evNew, [k]: e.target.value })}
-                  className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" />
-              </label>
-            ))}
-          </div>
-        )}
-        <p className="text-[12px] text-faint mb-1.5">Columns: <code>{SPEC}</code> (aliases accepted, see format guide below)</p>
-        <textarea value={csv} onChange={(e) => setCsv(e.target.value)} rows={8} spellCheck={false}
-          placeholder={mode === 'csv'
-            ? 'class_name,class_type,class_date,rider_name,horse_name,placing,faults,time,time_faults\nGrand Prix,Grand Prix,2026-03-01,Sophie Bennett,Kiwi Spirit,1,0,65.2,0'
-            : '[{"class_name":"Grand Prix","rider_name":"Sophie Bennett","horse_name":"Kiwi Spirit","placing":1,...}]'}
-          className="w-full rounded-md border border-line bg-ink text-body text-[13px] font-mono p-3 focus:border-gold/60 focus:outline-none" />
-        <div className="flex flex-wrap gap-2 mt-3 items-end">
-          <label className="text-xs text-muted flex flex-col gap-1 min-w-[170px]">Results source
-            <Dropdown ariaLabel="Results source" value={source} placeholder="— select —"
-              options={[{ value: '', label: '— select —' }, ...SOURCE_OPTIONS]}
-              onSelect={(o) => setSource(o.value)} /></label>
-          <button className={`${BTN} disabled:opacity-50`} disabled={busy} onClick={() => run(true)}>{busy ? 'Working…' : 'Validate & preview'}</button>
-          <button className={BTN_PRIMARY} disabled={busy} onClick={() => run(false)}>Send to review →</button>
-        </div>
-        <p className="mt-1.5 text-[12px] text-faint">Nothing goes public until each class is approved and published on Results review.</p>
-        {sent && (
-          <p role="status" className="mt-3 rounded border border-gold/40 bg-goldbg/20 p-3 text-[13px] text-body">
-            Sent {sent.rows} row(s) to review.{' '}
-            <Link href={`/admin/results/review/${sent.id}`} className="font-bold text-gold no-underline hover:underline">Review and publish them →</Link>
-          </p>
-        )}
-      </section>
+              onSelect={(o) => setEventId(o.value)} />
+          </FormField>
+          <FormField label="Results source">
+            <Dropdown ariaLabel="Results source" value={source} block variant="input" placeholder="Select a source"
+              options={[{ value: '', label: 'Select a source' }, ...SOURCE_OPTIONS]}
+              onSelect={(o) => setSource(o.value)} />
+          </FormField>
+          {eventId === '__new__' && (
+            <div className="md:col-span-2 grid gap-4 rounded-lg border border-line bg-card2/40 p-4 sm:grid-cols-3">
+              {[['name', 'Event name', 'e.g. Waikato Winter Show', 'text', true],
+                ['date_start', 'Start date', '', 'date', true],
+                ['date_end', 'End date', '', 'date'],
+                ['venue', 'Venue', 'e.g. Mystery Creek', 'text'],
+                ['region', 'Region', 'e.g. Waikato', 'text'],
+                ['arena_type', 'Arena type', 'e.g. Outdoor Turf', 'text'],
+              ].map(([k, lbl, ph, t, req]) => (
+                <FormField key={k} label={lbl} required={!!req}>
+                  <input type={t} value={evNew[k]} placeholder={ph} className={FIELD}
+                    onChange={(e) => setEvNew({ ...evNew, [k]: e.target.value })} />
+                </FormField>
+              ))}
+            </div>
+          )}
+          <FormField label={`${mode.toUpperCase()} file`} optional wide hint="Or paste the rows in the box below.">
+            <input type="file" accept={mode === 'csv' ? '.csv,text/csv' : '.json,application/json'} onChange={onFile} className={FILE} />
+          </FormField>
+          <FormField label="Rows" wide hint={<>Columns: <code className="break-words">{SPEC}</code>. Common aliases work too, see the format reference below.</>}>
+            <textarea value={csv} onChange={(e) => setCsv(e.target.value)} rows={8} spellCheck={false}
+              placeholder={mode === 'csv'
+                ? 'class_name,class_type,class_date,rider_name,horse_name,placing,faults,time,time_faults\nGrand Prix,Grand Prix,2026-03-01,Sophie Bennett,Kiwi Spirit,1,0,65.2,0'
+                : '[{"class_name":"Grand Prix","rider_name":"Sophie Bennett","horse_name":"Kiwi Spirit","placing":1,...}]'}
+              className={`${AREA} font-mono text-[13px]`} />
+          </FormField>
+          {sent && (
+            <div className="md:col-span-2">
+              <FormNotice tone="success">
+                Sent {sent.rows} row(s) to review.{' '}
+                <Link href={`/admin/results/review/${sent.id}`} className="font-medium underline underline-offset-4">Review and publish them</Link>
+              </FormNotice>
+            </div>
+          )}
+        </FormSection>
+      </FormCard>
 
       <details className={`${CARD} group`}>
         <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-[15px] font-bold">

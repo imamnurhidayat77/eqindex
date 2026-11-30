@@ -6,7 +6,8 @@
 // Results review, where they are approved and published.
 import { useEffect, useRef, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, SUB, BTN_PRIMARY, BTN, BTN_DANGER } from '../../../lib/tokens';
+import { CARD, H1, SUB, BTN_PRIMARY, BTN, BTN_DANGER } from '../../../lib/admin-tokens';
+import { LABEL } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import Dropdown from '../../../components/Dropdown';
 import { nzDay } from '../../../lib/dates';
@@ -394,7 +395,7 @@ export default function AdminAssistant() {
       <div className="mb-4 flex items-center gap-3">
         <div>
           <h1 className={H1}>Import Assistant</h1>
-          <p className={SUB}>Chat, link or upload results — I map them, you send them to Results review. Nothing is public until it is approved there.</p>
+          <p className={SUB}>Send a link, paste results or upload a file. The assistant maps them, you send them to Results review. Nothing is public until it is approved there.</p>
         </div>
         <span className="flex-1" />
         <button onClick={() => setDrawer((o) => !o)}
@@ -517,14 +518,14 @@ export default function AdminAssistant() {
                         </div>
                       )}
                       <div className="flex flex-wrap gap-2 items-end">
-                        <label className="text-xs text-muted flex flex-col gap-1 grow min-w-[200px]">Target event
-                          <Dropdown ariaLabel="Target event" value={eventId} searchable placeholder="— select —"
-                            options={[{ value: '', label: '— select —' }, { value: '__new__', label: '＋ New event…' },
+                        <label className="flex flex-col gap-2 grow min-w-[200px]"><span className={LABEL}>Target event</span>
+                          <Dropdown variant="input" ariaLabel="Target event" value={eventId} searchable placeholder="Select…"
+                            options={[{ value: '', label: 'Select…' }, { value: '__new__', label: '＋ New event…' },
                               ...events.map((e) => ({ value: e.id, label: `${e.name} · ${nzDay(e.date_start)}` }))]}
                             onSelect={(o) => setEventId(o.value)} /></label>
-                        <label className="text-xs text-muted flex flex-col gap-1 min-w-[150px]">Results source
-                          <Dropdown ariaLabel="Results source" value={source || guessSource(analysis.detected?.type)} placeholder="— select —"
-                            options={[{ value: '', label: '— select —' }, ...SOURCE_OPTIONS]}
+                        <label className="flex flex-col gap-2 min-w-[150px]"><span className={LABEL}>Results source</span>
+                          <Dropdown variant="input" ariaLabel="Results source" value={source || guessSource(analysis.detected?.type)} placeholder="Select…"
+                            options={[{ value: '', label: 'Select…' }, ...SOURCE_OPTIONS]}
                             onSelect={(o) => setSource(o.value)} /></label>
                         <button className={`${BTN} disabled:opacity-50`} disabled={!!busy || !!fileBlocked} onClick={validate}>{busy === 'validate' ? `Validating… ${progress ? `${progress.done}/${progress.total}` : ''}` : 'Validate & preview'}</button>
                         <button className={BTN_PRIMARY} disabled={!!busy || !!fileBlocked} onClick={sendToReview}>{busy === 'send' ? 'Sending…' : 'Send to review →'}</button>

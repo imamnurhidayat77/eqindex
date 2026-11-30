@@ -1,7 +1,8 @@
 'use client';
 // Shared scoring-form primitives + Model B editor, used by both
 // /admin/scoring (series rules) and /admin/rating (EQIndex rating).
-import { INP } from '../lib/tokens';
+import {  } from '../lib/admin-tokens';
+import { FIELD } from './AdminForm';
 
 export const Sec = ({ title, hint, children }) => (
   <div className="rounded border border-line bg-card2/50 p-3.5 mb-3">
@@ -20,11 +21,11 @@ const parseNumInput = (raw) => {
   return Number.isFinite(v) ? v : NaN;
 };
 export const Num = ({ value, onChange, min, step = 1, width = 88 }) => (
-  <input className={INP} type="number" min={min} step={step} style={{ width, textAlign: 'center', paddingLeft: 6, paddingRight: 6 }}
+  <input className={FIELD} type="number" min={min} step={step} style={{ width, textAlign: 'center', paddingLeft: 6, paddingRight: 6 }}
     value={value ?? ''} onChange={(e) => onChange(parseNumInput(e.target.value))} />
 );
 export const Txt = ({ value, onChange, placeholder, width }) => (
-  <input className={INP} value={value ?? ''} onChange={(e) => onChange(e.target.value)}
+  <input className={FIELD} value={value ?? ''} onChange={(e) => onChange(e.target.value)}
     placeholder={placeholder} style={width ? { width } : { width: '100%' }} />
 );
 export const Check = ({ value, onChange, label }) => (

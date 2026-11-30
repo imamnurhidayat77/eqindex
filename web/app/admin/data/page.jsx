@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, H2, SUB, INP, BTN, BTN_PRIMARY, BTN_DANGER } from '../../../lib/tokens';
+import { CARD, H1, H2, SUB, BTN, BTN_PRIMARY, BTN_DANGER } from '../../../lib/admin-tokens';
+import { FIELD, FormField, FormNotice } from '../../../components/AdminForm';
 import { ConfirmDialog } from '../../../components/Modal';
 import { useConfirm } from '../../../components/useConfirm';
 
@@ -51,11 +52,11 @@ export default function AdminData() {
     <>
       <h1 className={H1}>Data tools</h1>
       <p className={SUB}>Backup before you touch anything destructive.</p>
-      {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
-      {msg && <section className={CARD}><p className="text-moss text-sm">{msg}</p></section>}
+      <FormNotice tone="error">{err}</FormNotice>
+      <FormNotice tone="success">{msg}</FormNotice>
       <section className={CARD}>
         <h2 className={H2}>Full backup (JSON)</h2>
-        <p className="text-muted text-sm mt-1 mb-3">Every table, password hashes stripped. Note: browser download needs an admin session cookie — log in first.</p>
+        <p className="text-muted text-sm mt-1 mb-3">Every table, password hashes stripped. The download only works while you are logged in as admin.</p>
         <button className={BTN_PRIMARY} onClick={download}>Download backup</button>
       </section>
       <section className={CARD}>
@@ -65,8 +66,10 @@ export default function AdminData() {
       </section>
       <section className={`${CARD} !border-blood/40`}>
         <h2 className={`${H2} text-blood`}>Danger zone: wipe competition data</h2>
-        <p className="text-muted text-sm mt-1 mb-3">Deletes rounds, classes, events, series standings, raw results and weather cache. Masters stay. Type <code>WIPE COMPETITION DATA</code> to arm.</p>
-        <input className={INP} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="WIPE COMPETITION DATA" style={{ maxWidth: 320, width: '100%' }} />
+        <p className="text-muted text-sm mt-1 mb-4">Deletes rounds, classes, events, series standings, raw results and weather cache. Horses, riders and users stay. Type <code>WIPE COMPETITION DATA</code> to arm.</p>
+        <FormField label="Confirmation phrase" className="max-w-[320px]">
+          <input className={FIELD} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="WIPE COMPETITION DATA" autoComplete="off" spellCheck={false} />
+        </FormField>
         <div className="mt-3">
           <button className={BTN_DANGER} disabled={busy} onClick={wipe}>{busy ? 'Wiping…' : 'Wipe competition data'}</button>
         </div>

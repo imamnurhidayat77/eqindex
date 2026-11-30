@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAdminApi } from './useAdminApi';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP } from '../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM } from '../lib/admin-tokens';
+import { FIELD, AREA } from './AdminForm';
 import Dropdown from './Dropdown';
 import Modal, { ConfirmDialog, EditActions, Field } from './Modal';
 import { Pagination } from './list-controls';
@@ -233,26 +234,26 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       // (e.g. master-key dropdowns from lib/categories.js).
       const norm = (o) => (typeof o === 'string' ? { value: o, label: o } : o);
       return (
-        <Dropdown ariaLabel={fld.label} value={form[fld.k] ?? ''} placeholder="—" block
+        <Dropdown variant="input" ariaLabel={fld.label} value={form[fld.k] ?? ''} placeholder="—" block
           options={[{ value: '', label: '—' }, ...fld.options.map(norm)]}
           onSelect={(o) => setForm({ ...form, [fld.k]: o.value })} />
       );
     }
     if (fld.type === 'textarea') {
       return (
-        <textarea className={INP} rows={3} value={form[fld.k] ?? ''}
+        <textarea className={AREA} rows={3} value={form[fld.k] ?? ''}
           onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
           placeholder={fld.placeholder || ''} maxLength={2000} />
       );
     }
     if (fld.type === 'date') {
       return (
-        <input type="date" className={INP} value={nzDay(form[fld.k])}
+        <input type="date" className={FIELD} value={nzDay(form[fld.k])}
           onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })} />
       );
     }
     return (
-      <input className={INP} value={form[fld.k] ?? ''} onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
+      <input className={FIELD} value={form[fld.k] ?? ''} onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
         placeholder={fld.placeholder || ''} maxLength={200} />
     );
   };
@@ -274,10 +275,10 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {!hideSearch && (
-          <input className={INP} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…" aria-label={`Search ${title.toLowerCase()}`} style={{ maxWidth: 320, width: '100%' }} />
+          <input className={FIELD} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…" aria-label={`Search ${title.toLowerCase()}`} style={{ maxWidth: 320, width: '100%' }} />
         )}
         {filters.map((f) => (
-          <Dropdown key={f.k} ariaLabel={`Filter by ${f.label.toLowerCase()}`} value={fv[f.k] || ''}
+          <Dropdown variant="input" key={f.k} ariaLabel={`Filter by ${f.label.toLowerCase()}`} value={fv[f.k] || ''}
             options={[{ value: '', label: `${f.label}: All` }, ...f.options.map((o) => ({ value: o.value, label: `${f.label}: ${o.label}` }))]}
             onSelect={(o) => { setFv((cur) => ({ ...cur, [f.k]: o.value })); setPage(1); }} />
         ))}
@@ -402,7 +403,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
         {isCapped && (
           <p className="mt-3 text-[12px] text-faint">Showing the first {capped}. Search by name to find the others.</p>
         )}
-        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={filtered.length} perPageOptions={[15, 25, 50, 100]} />
+        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={filtered.length} perPageOptions={[15, 25, 50, 100]} variant="input" />
       </section>
 
       {editing && (

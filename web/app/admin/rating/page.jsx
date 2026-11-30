@@ -4,7 +4,7 @@
 // a new active version behind the scenes (audit trail, rollback via Scoring).
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CARD, H1, SUB, BTN, BTN_PRIMARY, LINK } from '../../../lib/tokens';
+import { CARD, H1, SUB, BTN, BTN_PRIMARY, LINK } from '../../../lib/admin-tokens';
 import { ConfirmDialog } from '../../../components/Modal';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminFormSk } from '../../../components/Skeletons';

@@ -30,6 +30,16 @@
   --c-toggleknob: 9 9 11;
   background: rgb(var(--c-ink));
   color: rgb(var(--c-body));
+  /* Native date pickers, scrollbars, checkboxes and radios render dark, and
+     ticked boxes use the foreground instead of the browser blue. */
+  color-scheme: dark;
+  accent-color: rgb(var(--c-body));
+}
+
+/* Native date/time picker icon: match the muted text instead of black. */
+.theme :global(input::-webkit-calendar-picker-indicator) {
+  opacity: 0.6;
+  cursor: pointer;
 }
 
 /* Display font (Oswald, uppercase) is the public site's voice; the console
@@ -44,4 +54,11 @@
 /* Brand mark keeps the EQIndex gold. */
 .brand {
   --c-gold: 255 215 0;
+}
+
+/* Inline code: quiet chip instead of the public site's gold. */
+.theme :global(code) {
+  color: rgb(var(--c-body));
+  background: rgb(var(--c-card2));
+  border-color: rgb(var(--c-line));
 }
