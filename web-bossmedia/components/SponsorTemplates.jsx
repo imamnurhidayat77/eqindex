@@ -27,7 +27,7 @@ const serifFont = localFont({ src: './sponsor-fonts/DMSerifDisplay-Regular.ttf',
 //   <SponsorPhoto photo={url} variant="fade-footer" sponsors={[{ src, label }]}
 //     event="Auckland Spring Festival" className="1.20m Grand Prix" result="Winner" />
 //
-// TEMPLATE_VARIANTS is what buyers can pick: eight layouts, each light or dark, that all carry
+// TEMPLATE_VARIANTS is what buyers can pick: seven layouts, each light or dark, that all carry
 // the event, the buyer's class and moment, and 1-8 sponsors (rows wrap).
 // They are sized in % of the photo's SHORT edge, so landscape and portrait
 // photos look the same. LEGACY_VARIANTS are retired from the picker but
@@ -40,13 +40,13 @@ export const TEMPLATE_VARIANTS = [
   { id: 'rosette', group: 'Sponsor', name: 'Rosette', short: 'Rosette', desc: 'Show rosette coloured by placing, a plaque with the details, sponsors in the corner.' },
   { id: 'angle', group: 'Sponsor', name: 'Angle', short: 'Angle', desc: 'Diagonal slash with a big moment, sponsors on a card.' },
   { id: 'sponsor-bar', group: 'Sponsor', name: 'Sponsor bar', short: 'Sponsor bar', desc: 'Clean white bar along the bottom with a gold rule. Text left, sponsors right.' },
-  { id: 'poster-panel', group: 'Sponsor', name: 'Poster', short: 'Poster', desc: 'Navy panel beside (landscape) or under (portrait) the photo, built for big moments.' },
   { id: 'logo-plate', group: 'Sponsor', name: 'Logo plate', short: 'Logo plate', desc: 'Small white plates in the corners you choose, moment tag in a free corner.' },
 ];
 
 // Retired: still rendered for purchases that already own them.
-// 2026-12-01: six look-alikes left the picker (Imam: fewer, only the best).
+// 2026-12-01: six look-alikes and Poster left the picker (Imam: fewer, only the best).
 export const LEGACY_VARIANTS = [
+  { id: 'poster-panel', group: 'Legacy', name: 'Poster', short: 'Poster', desc: 'Navy panel beside (landscape) or under (portrait) the photo, built for big moments.' },
   { id: 'fade-footer', group: 'Legacy', name: 'Lower third', short: 'Lower third', desc: 'Soft fade at the bottom: event, moment and class on the left, sponsors on a white card.' },
   { id: 'mat-frame', group: 'Legacy', name: 'Gallery mat', short: 'Gallery mat', desc: 'White border around the photo, details in the bottom margin. Nothing covers the rider.' },
   { id: 'header-bar', group: 'Legacy', name: 'Header bar', short: 'Header bar', desc: 'Bar across the top: event, moment and class left, sponsors right.' },
@@ -77,9 +77,9 @@ const ALL_VARIANTS = [...TEMPLATE_VARIANTS, ...LEGACY_VARIANTS];
 // Picker order per photo shape, best fit first. Used by the design modal
 // and by the quick picks on the photo page.
 export const RECOMMENDED_BY_ASPECT = {
-  tall: ['angle', 'result-card', 'broadcast', 'rosette', 'keyline', 'logo-plate', 'poster-panel', 'sponsor-bar'],
-  wide: ['broadcast', 'result-card', 'rosette', 'keyline', 'angle', 'poster-panel', 'sponsor-bar', 'logo-plate'],
-  square: ['result-card', 'keyline', 'broadcast', 'rosette', 'angle', 'logo-plate', 'sponsor-bar', 'poster-panel'],
+  tall: ['angle', 'result-card', 'broadcast', 'rosette', 'keyline', 'logo-plate', 'sponsor-bar'],
+  wide: ['broadcast', 'result-card', 'rosette', 'keyline', 'angle', 'sponsor-bar', 'logo-plate'],
+  square: ['result-card', 'keyline', 'broadcast', 'rosette', 'angle', 'logo-plate', 'sponsor-bar'],
 };
 export function aspectKeyOf(w, h) {
   if (!w || !h) return 'wide';
@@ -120,7 +120,7 @@ export const variantNeedsClass = (id) => !!ALL_VARIANTS.find((v) => v.id === id)
 // Light/dark style, baked by the server too. Every picker template has
 // both; of the retired ones only the three strips do.
 // Retired kit templates keep their light/dark look for owned designs.
-const RETIRED_KIT = ['fade-footer', 'mat-frame', 'header-bar', 'side-column', 'ribbon-tag', 'split-footer'];
+const RETIRED_KIT = ['poster-panel', 'fade-footer', 'mat-frame', 'header-bar', 'side-column', 'ribbon-tag', 'split-footer'];
 export const THEMED_VARIANTS = [...TEMPLATE_VARIANTS.map((v) => v.id), ...RETIRED_KIT, 'banner-wave', 'square-bar', 'top-banner'];
 export const isTheme = (t) => t === 'light' || t === 'dark';
 // Canonical photo moments (media.moment) shown when the buyer typed none.
