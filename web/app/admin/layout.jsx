@@ -44,7 +44,7 @@ export default async function AdminLayout({ children }) {
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
       <AdminNav user={user} />
       <div className="min-w-0 px-4 md:px-8 py-6 md:py-8">
-        <div className="max-w-[1200px] mx-auto">{children}</div>
+        <div className="max-w-[1440px]">{children}</div>
       </div>
     </div>
   );

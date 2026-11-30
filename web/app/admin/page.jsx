@@ -18,6 +18,8 @@ const KPIS = [
 ];
 
 // Everything that waits on an admin decision, most urgent first.
+// Series review is a slow tagging backlog, so the headline counts it apart.
+const BACKLOG_KEY = 'untaggedClasses';
 const TODO = [
   ['pendingDrafts', 'Results to review', 'Imports waiting to go public', '/admin/results/review', 'check'],
   ['pendingReview', 'Naming review', 'Ambiguous horse and rider names', '/admin/review', 'type'],
@@ -60,7 +62,8 @@ export default async function AdminOverview() {
     return <section className={CARD}><p className={EMPTY}>Overview unavailable.</p></section>;
   }
   const c = d.counts;
-  const waiting = TODO.reduce((t, [key]) => t + (c[key] || 0), 0);
+  const waiting = TODO.reduce((t, [key]) => t + (key === BACKLOG_KEY ? 0 : c[key] || 0), 0);
+  const backlog = c[BACKLOG_KEY] || 0;
   const imp = d.lastImport;
   const impFailed = imp && Number(imp.rows_failed) > 0;
   return (
@@ -68,7 +71,8 @@ export default async function AdminOverview() {
       <header className="mb-6">
         <h1 className={H1}>Overview</h1>
         <p className="text-muted text-sm">
-          {waiting ? `${plural(waiting, 'item is', 'items are')} waiting for a decision.` : 'Nothing is waiting. Every queue is clear.'}
+          {waiting ? `${plural(waiting, 'item is', 'items are')} waiting for a decision.` : 'Nothing is waiting. Every daily queue is clear.'}
+          {backlog ? ` ${plural(backlog, 'class needs', 'classes need')} a series tag.` : ''}
         </p>
       </header>
 
@@ -110,7 +114,7 @@ export default async function AdminOverview() {
         </div>
 
         {/* Phones: the to-do list comes first, it is why you opened the console. */}
-        <div className="flex flex-col gap-5 order-first lg:order-none">
+        <div className="flex flex-col gap-5 order-first lg:order-none lg:sticky lg:top-8">
           <section className={`${CARD} !mb-0 !px-0 !py-0 overflow-hidden`}>
             <h2 className="text-[15px] font-bold px-5 pt-4 pb-2">To do</h2>
             <ul>
