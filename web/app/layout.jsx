@@ -5,7 +5,6 @@ import RouteProgress from '../components/RouteProgress';
 import { SeasonProvider } from '../components/global';
 import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
-import NotificationBell from '../components/NotificationBell';
 
 export const metadata = {
   title: { default: 'EQIndex · NZ show jumping results and ratings', template: '%s · EQIndex' },
@@ -37,7 +36,6 @@ export default function RootLayout({ children }) {
             <Navbar />
             <div className="flex-1" />
             <NavSearch />
-            <NotificationBell />
             <UserMenu />
           </div>
         </header>
