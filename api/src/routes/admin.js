@@ -13,6 +13,7 @@ const {
   normName, groundRecords, ungroundedWarning, loadSeriesKeys,
 } = require('../lib/assist');
 const { suggestSeriesKey, seriesLike } = require('../lib/seriesKeys');
+const { importClassParts } = require('../lib/className');
 const {
   isBatchId, emptyCreated, similarNames, isUngroundedCell, fillIfNull, openBatch, closeBatch, undoBatch, UndoError,
 } = require('../lib/importBatch');
@@ -528,6 +529,8 @@ module.exports = function mountAdminRoutes(app) {
       event_name: col('event_name', 'event'), date_start: col('date_start', 'event_date'), date_end: col('date_end'),
     };
     ci.series = col('series_key', 'series');
+    ci.craw = col('class_raw'); ci.csponsor = col('class_sponsor', 'sponsor');
+    ci.cno = col('class_no', 'class_number'); ci.crules = col('class_rules', 'rules');
     ci.suggested = col('series_suggested');
     for (const k of ['cls', 'rider', 'horse']) {
       if (ci[k] < 0) return res.status(400).json({ error: `missing required column for ${k} (class_name, rider_name, horse_name)` });
@@ -690,7 +693,11 @@ module.exports = function mountAdminRoutes(app) {
         const r = grid[li];
         const g = (i) => (i < 0 ? '' : String(r[i] ?? '').trim());
         const errs = [];
-        const rider = g(ci.rider), horse = g(ci.horse), cls = g(ci.cls);
+        const rider = g(ci.rider), horse = g(ci.horse);
+        // cls = cleaned name the class is saved under, clsTitle = original title
+        // (class lookup and series matching use it).
+        const cp = importClassParts(g(ci.cls), { raw: g(ci.craw), sponsor: g(ci.csponsor), number: g(ci.cno), rules: g(ci.crules) });
+        const cls = cp.name, clsTitle = cp.raw_name;
         if (!rider) errs.push('rider_name required');
         if (!horse) errs.push('horse_name required');
         if (!cls) errs.push('class_name required');
@@ -819,17 +826,23 @@ module.exports = function mountAdminRoutes(app) {
           enriched += await fillNull('riders', rId, rEn);
         }
         const explicitSeries = givenSeries && knownSeries(givenSeries) ? givenSeries : '';
-        const memKey = !explicitSeries ? memHit(cls) : null;
-        const autoKey = !explicitSeries && !memKey ? suggestSeriesKey(cls) : null;
+        const memKey = !explicitSeries ? memHit(clsTitle) : null;
+        const autoKey = !explicitSeries && !memKey ? suggestSeriesKey(clsTitle) : null;
         const seriesKey = explicitSeries || memKey || (autoKey && knownSeries(autoKey) ? autoKey : null);
         const seriesSuggested = !explicitSeries && !!seriesKey;
         if (seriesSuggested) seriesTagged++;
         if (memKey) seriesMemory++;
-        if (!seriesKey && cls && seriesLike(cls)) seriesVerify.set(cls, (seriesVerify.get(cls) || 0) + 1);
-        const ck = `${rEvId}|${cls}|${cdate || ''}`;
+        if (!seriesKey && cls && seriesLike(clsTitle)) seriesVerify.set(cls, (seriesVerify.get(cls) || 0) + 1);
+        const ck = `${rEvId}|${clsTitle}|${cdate || ''}`;
         let cRow = classCache.get(ck);
         if (cRow === undefined) {
-          cRow = (await client.query('SELECT id, series_key, is_active, is_world_cup FROM classes WHERE event_id = $1 AND name = $2 AND COALESCE(class_date::TEXT,\'\') = COALESCE($3,\'\')', [rEvId, cls, cdate])).rows[0] || null;
+          // Same original title = same class. Classes imported before names
+          // were cleaned have no raw_name: match those on either name.
+          cRow = (await client.query(
+            `SELECT id, series_key, is_active, is_world_cup FROM classes
+             WHERE event_id = $1 AND COALESCE(class_date::TEXT,'') = COALESCE($3,'')
+               AND (raw_name = $4 OR (raw_name IS NULL AND name IN ($2, $4)))
+             ORDER BY (raw_name IS NOT NULL) DESC LIMIT 1`, [rEvId, cls, cdate, clsTitle])).rows[0] || null;
           classCache.set(ck, cRow);
         }
         const newClass = !cRow;
@@ -843,8 +856,9 @@ module.exports = function mountAdminRoutes(app) {
           if ((hcm === null || hcm === undefined) && classHcm === null) heightMissing.add(cls);
           if ((hcm === null || hcm === undefined) && classHcm !== null) heightInferred++;
           cRow = (await client.query(
-            'INSERT INTO classes (event_id, name, class_date, height_cm, class_type, format, series_key, arena_name, arena_type, surface, start_time, is_world_cup, field_size, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,\'MANUAL\') RETURNING id',
-            [rEvId, cls, cdate || null, classHcm, ctype, fmt, seriesKey, cArenaName, cArenaType, cSurface, cStart, worldCup === true, fsize])).rows[0];
+            'INSERT INTO classes (event_id, name, class_date, height_cm, class_type, format, series_key, arena_name, arena_type, surface, start_time, is_world_cup, field_size, raw_name, sponsor, class_number, rules, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,\'MANUAL\') RETURNING id',
+            [rEvId, cls, cdate || null, classHcm, ctype, fmt, seriesKey, cArenaName, cArenaType, cSurface, cStart, worldCup === true, fsize,
+              clsTitle, cp.sponsor, cp.class_number, cp.rules])).rows[0];
           classCache.set(ck, cRow);
           created.classes.push(cRow.id);
         } else {
@@ -852,6 +866,7 @@ module.exports = function mountAdminRoutes(app) {
           fills.push(...await fillIfNull(client, 'classes', cRow.id, {
             series_key: seriesKey || null, arena_name: cArenaName, arena_type: cArenaType,
             surface: cSurface, start_time: cStart, field_size: fsize || null,
+            sponsor: cp.sponsor, class_number: cp.class_number, rules: cp.rules,
           }));
           if (worldCup === true && !cRow.is_world_cup) {
             await client.query('UPDATE classes SET is_world_cup = true WHERE id = $1', [cRow.id]);
@@ -1097,18 +1112,18 @@ module.exports = function mountAdminRoutes(app) {
     const q = String(req.query.q || '').trim();
     const like = `%${q}%`;
     const { rows } = await pool.query(
-      `SELECT c.id, c.name, c.class_date, c.height_cm, c.class_type, c.is_active, c.rider_category, c.is_world_cup,
+      `SELECT c.id, c.name, c.raw_name, c.sponsor, c.class_number, c.class_date, c.height_cm, c.class_type, c.is_active, c.rider_category, c.is_world_cup,
          e.name AS event_name, e.season,
          (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.class_id = c.id) AS round_count
        FROM classes c JOIN events e ON e.id = c.event_id
-       ${q.length >= 2 ? 'WHERE c.name ILIKE $1 OR e.name ILIKE $1' : ''}
+       ${q.length >= 2 ? 'WHERE c.name ILIKE $1 OR c.raw_name ILIKE $1 OR e.name ILIKE $1' : ''}
        ORDER BY c.class_date DESC NULLS LAST, c.name LIMIT $${q.length >= 2 ? 2 : 1}`,
       q.length >= 2 ? [like, limit] : [limit]
     );
     res.json({ data: rows });
   }));
 
-  const CLASS_FIELDS = ['class_type', 'height_cm', 'is_active', 'rider_category', 'is_world_cup'];
+  const CLASS_FIELDS = ['name', 'class_type', 'height_cm', 'is_active', 'rider_category', 'is_world_cup'];
 
   app.get('/admin/visibility', needRole('ADMIN'), asyncH(async (req, res) => {
     const excluded = await excludedClassTypes();
@@ -1293,6 +1308,7 @@ module.exports = function mountAdminRoutes(app) {
   const RIDER_FIELDS = ['name', 'region', 'series_category', 'nationality', 'bio', 'image_url', 'first_name', 'last_name', 'visibility', 'photo_hidden'];
   const EVENT_FIELDS = ['name', 'venue', 'region', 'date_start', 'date_end', 'arena_type', 'event_type', 'status', 'description', 'image_url', 'is_active', 'tier', 'event_kind', 'prebook_open', 'upload_code'];
 
+  const EDIT_NAME_MAX = 200;
   function patcher(table, fields, label) {
     return asyncH(async (req, res) => {
       const body = req.body || {};
@@ -1300,6 +1316,10 @@ module.exports = function mountAdminRoutes(app) {
       for (const f of fields) {
         if (body[f] !== undefined) {
           let v = body[f] === '' ? null : body[f];
+          if (f === 'name') {
+            v = String(v ?? '').replace(/\s+/g, ' ').trim();
+            if (!v || v.length > EDIT_NAME_MAX) return res.status(400).json({ error: `name must be 1–${EDIT_NAME_MAX} characters` });
+          }
           if (f === 'visibility') {
             if (!['public', 'anonymous'].includes(v)) {
               return res.status(400).json({ error: "visibility must be 'public' or 'anonymous'" });
@@ -1336,6 +1356,8 @@ module.exports = function mountAdminRoutes(app) {
         }
       }
       if (!sets.length) return res.status(400).json({ error: 'nothing to update' });
+      // A renamed class keeps its original title: imports find it by that.
+      if (body.name !== undefined && table === 'classes') sets.push('raw_name = COALESCE(raw_name, name)');
       // Only horses/riders carry normalized_name — events/classes don't.
       if (body.name !== undefined && (table === 'horses' || table === 'riders')) {
         vals.push(normFn(body.name)); sets.push(`normalized_name = $${vals.length}`);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placingsLookWrong, oddPlacings, reviewGroups, withRecords, failureSummary, commitLockReason } from '../importReview.js';
+import { placingsLookWrong, oddPlacings, reviewGroups, withRecords, failureSummary, commitLockReason, renameClass } from '../importReview.js';
 
 test('placingsLookWrong: ties allowed, gaps and impossible ties flagged', () => {
   assert.equal(placingsLookWrong([3, 1, 1]), false);
@@ -116,4 +116,29 @@ test('provisional rows are info (not issues) and need their own confirmation', (
   const fresh = { dry_run: true };
   assert.equal(commitLockReason({ preview: fresh, provisionalCount: 3 }), 'Confirm provisional results');
   assert.equal(commitLockReason({ preview: fresh, provisionalCount: 3, provisionalAck: true }), null);
+});
+
+test('reviewGroups keeps classes with the same cleaned name apart', () => {
+  const records = [
+    { class_name: 'Open Horse 1.35m', class_raw: '5 Open Horse 1.35m Art 238.2.2', rider_name: 'R1', horse_name: 'H1' },
+    { class_name: 'Open Horse 1.35m', class_raw: '7 Open Horse 1.35m Art 238.2.1', rider_name: 'R2', horse_name: 'H2' },
+  ];
+  const groups = reviewGroups(records, null);
+  assert.deepEqual(groups.map((g) => [g.name, g.raw]), [
+    ['Open Horse 1.35m', '5 Open Horse 1.35m Art 238.2.2'], ['Open Horse 1.35m', '7 Open Horse 1.35m Art 238.2.1']]);
+});
+
+test('renameClass renames only the picked rows and keeps the original title', () => {
+  const records = [
+    { class_name: 'Open Horse 1.35m', class_raw: '5 Open Horse 1.35m Art 238.2.2' },
+    { class_name: 'Grand Prix' },
+    { class_name: 'Open Horse 1.35m', class_raw: '7 Open Horse 1.35m Art 238.2.1' },
+  ];
+  const out = renameClass(records, [0, 1], '  1.35m Championship ');
+  assert.deepEqual(out, [
+    { class_name: '1.35m Championship', class_raw: '5 Open Horse 1.35m Art 238.2.2' },
+    { class_name: '1.35m Championship', class_raw: 'Grand Prix' },
+    records[2],
+  ]);
+  assert.equal(renameClass(records, [0], '   '), records); // empty name: no change
 });

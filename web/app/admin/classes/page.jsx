@@ -8,6 +8,7 @@ import { LabeledSwitch } from '../../../components/Switch';
 import Dropdown from '../../../components/Dropdown';
 import { keyOptions, FALLBACK_CATS } from '../../../lib/categories';
 import { nzDay } from '../../../lib/dates';
+import EditCell from '../../../components/EditCell';
 
 // Class rider-category options come from the rider_categories master table
 // (Admin → Categories). Stored values are master keys; '' = open/unrestricted.
@@ -76,6 +77,14 @@ export default function AdminClasses() {
     } catch (e) { setErr(e.message); }
     setBusyId(null);
   }
+  async function rename(r, name) {
+    setBusyId(r.id); setErr('');
+    try {
+      const updated = await call(`/admin/classes/${r.id}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+      setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, name: updated?.name ?? name, raw_name: updated?.raw_name ?? x.raw_name } : x)));
+    } catch (e) { setErr(e.message); }
+    setBusyId(null);
+  }
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const safePage = Math.min(page, pages);
   const view = rows.slice((safePage - 1) * perPage, safePage * perPage);
@@ -85,7 +94,7 @@ export default function AdminClasses() {
     <>
       <h1 className={H1}>Classes</h1>
       <p className={SUB}>
-        Per-class tracking switches{offN > 0 && <> — <b className="text-gold">{offN} switched off</b> in this view</>}.
+        Rename a class by clicking its name. Per-class tracking switches{offN > 0 && <> — <b className="text-gold">{offN} switched off</b> in this view</>}.
         Category-wide switches live under Admin → Settings.
       </p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
@@ -106,7 +115,13 @@ export default function AdminClasses() {
               const on = r.is_active ?? true;
               return (
                 <tr key={r.id} className={on ? '' : 'opacity-55'}>
-                  <td className={TD}><b>{r.name}</b></td>
+                  <td className={`${TD} min-w-[220px]`}>
+                    <EditCell value={r.name} label={`Class name, ${r.name}`} keepIfEmpty disabled={busyId === r.id}
+                      className="font-bold text-white" onSave={(v) => rename(r, v)} />
+                    {r.raw_name && r.raw_name !== r.name && (
+                      <p className="mt-0.5 px-1.5 text-[12px] text-faint [overflow-wrap:anywhere]">Original: {r.raw_name}</p>
+                    )}
+                  </td>
                   <td className={`${TD} text-muted`}>{r.event_name}</td>
                   <td className={`${TD} text-muted whitespace-nowrap`}>{nzDay(r.class_date) || '—'}</td>
                   <td className={TD}>{r.class_type || '—'}</td>

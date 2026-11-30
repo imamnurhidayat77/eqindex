@@ -55,12 +55,15 @@ function autoTagRecords(records) {
   const verifySet = new Map();
   for (const r of records || []) {
     if (r.series_key) continue;
-    const s = suggestSeriesKey(r.class_name);
+    // Match on the original title (cleaned names lose sponsor words some
+    // series rely on), report the cleaned name the class is saved under.
+    const title = r.class_raw || r.class_name;
+    const s = suggestSeriesKey(title);
     if (s) {
       r.series_key = s;
       r.series_suggested = true;
       tagged++;
-    } else if (seriesLike(r.class_name)) {
+    } else if (seriesLike(title)) {
       const name = String(r.class_name || 'Unnamed class');
       verifySet.set(name, (verifySet.get(name) || 0) + 1);
     }

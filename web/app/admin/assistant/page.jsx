@@ -9,7 +9,7 @@ import { CARD, H1, SUB, BTN_PRIMARY, BTN_DANGER } from '../../../lib/tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
 import Dropdown from '../../../components/Dropdown';
 import { nzDay } from '../../../lib/dates';
-import { withRecords, commitLockReason } from '../../../lib/importReview';
+import { withRecords, commitLockReason, renameClass } from '../../../lib/importReview';
 import ReviewTable from './ReviewTable';
 
 const LS_KEY = 'eq-assistant-chats';
@@ -421,6 +421,10 @@ export default function AdminAssistant() {
   function replaceName(field, from, to) {
     setRecords((records) => records.map((r) => (r[field] === from ? { ...r, [field]: to } : r)), { edit: true });
   }
+  // Rename a class in the review table (all its rows); the original title is kept.
+  function renameClassRows(indexes, name) {
+    setRecords((records) => renameClass(records, indexes, name), { edit: true });
+  }
   function deleteRecord(index) {
     setRecords((records) => records.filter((_, i) => i !== index));
   }
@@ -629,7 +633,7 @@ export default function AdminAssistant() {
                   )}
                   {analysis?.records?.length > 0 && (
                     <ReviewTable key={activeId} records={analysis.records} preview={preview} seriesKeys={seriesKeys}
-                      disabled={!!busy} onEdit={editRecord} onReplace={replaceName} onDelete={deleteRecord}
+                      disabled={!!busy} onEdit={editRecord} onReplace={replaceName} onRenameClass={renameClassRows} onDelete={deleteRecord}
                       seriesAck={seriesAck} namesAck={namesAck} />
                   )}
                 </div>
