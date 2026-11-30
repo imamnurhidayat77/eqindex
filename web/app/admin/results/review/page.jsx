@@ -3,7 +3,7 @@
 // classes are approved and published (migration 127).
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CARD, EMPTY, H1, SUB, badge, BADGE } from '../../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, badge, BADGE } from '../../../../lib/admin-tokens';
 import { useAdminApi } from '../../../../components/useAdminApi';
 import { fmtDay } from '../../../../lib/dates';
 import { sourceLabel } from '../../../../lib/resultDrafts';

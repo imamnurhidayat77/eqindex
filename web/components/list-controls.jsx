@@ -76,14 +76,18 @@ export function FilterBar({ f, set, seasons, regions, arenas, categories = null,
   );
 }
 
-export function Pagination({ page, pages, setPage, perPage, setPerPage, total, perPageOptions = [10, 25, 50] }) {
+export function Pagination({ page, pages, setPage, perPage, setPerPage, total, perPageOptions = [10, 25, 50], variant }) {
   if (!total) return null;
   const nums = [];
   const lo = Math.max(1, Math.min(page - 2, pages - 4));
   const hi = Math.min(pages, lo + 4);
   for (let i = lo; i <= hi; i++) nums.push(i);
-  const btn = (active) =>
-    `min-w-[32px] rounded border px-2 py-1.5 text-[13px] font-semibold ${
+  // variant="input": admin console, 36px controls that match its inputs.
+  const btn = variant === 'input'
+    ? (active) => `h-9 min-w-[36px] rounded-md border px-2.5 text-[13px] font-medium transition-colors ${
+      active ? 'border-muted/60 bg-white/[0.06] text-white' : 'border-line bg-ink text-muted hover:text-white'
+    }`
+    : (active) => `min-w-[32px] rounded border px-2 py-1.5 text-[13px] font-semibold ${
       active ? 'border-gold/60 bg-goldbg text-gold' : 'border-line bg-card2 text-muted hover:text-white'
     }`;
   return (
@@ -92,7 +96,7 @@ export function Pagination({ page, pages, setPage, perPage, setPerPage, total, p
         <Count n={total} one="result" /> · Page {page} of {pages}
       </div>
       <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1.5">
-        <Dropdown ariaLabel="Rows per page" value={String(perPage)}
+        <Dropdown ariaLabel="Rows per page" value={String(perPage)} variant={variant === 'input' ? 'input' : undefined}
           options={perPageOptions.map((n) => ({ value: String(n), label: `${n} / page` }))}
           onSelect={(o) => { setPerPage(Number(o.value)); setPage(1); }} />
         <button disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page" className={btn(false) + ' disabled:opacity-40'}>‹</button>

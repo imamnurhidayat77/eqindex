@@ -3,7 +3,7 @@
 // Undo is two steps: Preview runs the real undo and rolls it back, so the
 // numbers shown are exactly what Confirm will do.
 import { useEffect, useState } from 'react';
-import { CARD, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
+import { CARD, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_DANGER, badge, BADGE } from '../../../lib/admin-tokens';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { nzDateTime } from '../../../lib/dates';
 

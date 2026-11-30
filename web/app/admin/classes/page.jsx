@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP } from '../../../lib/tokens';
+import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM } from '../../../lib/admin-tokens';
+import { FIELD } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableEmpty } from '../../../components/EmptyState';
 import { Pagination } from '../../../components/list-controls';
@@ -115,7 +116,7 @@ export default function AdminClasses() {
   const view = filtered.slice((safePage - 1) * perPage, safePage * perPage);
   const isCapped = q.trim().length < 2 && rows.length >= 200;
   const filterSel = (label, value, set, options) => (
-    <Dropdown ariaLabel={`Filter by ${label.toLowerCase()}`} value={value}
+    <Dropdown variant="input" ariaLabel={`Filter by ${label.toLowerCase()}`} value={value}
       options={[{ value: '', label: `${label}: All` }, ...options.map((o) => ({ ...o, label: `${label}: ${o.label}` }))]}
       onSelect={(o) => { set(o.value); setPage(1); }} />
   );
@@ -132,7 +133,7 @@ export default function AdminClasses() {
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search class or event…" aria-label="Search class or event (at least 2 characters)"
-          className={`${INP} w-full max-w-[320px]`} />
+          className={`${FIELD} w-full max-w-[320px]`} />
         {filterSel('Tracked', fTracked, setFTracked, [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }])}
         {filterSel('Category', fCat, setFCat, [{ value: 'open', label: 'Open' }, ...keyOptions(cats === null ? FALLBACK_CATS : cats)])}
         {filterSel('World Cup', fWC, setFWC, [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }])}
@@ -210,7 +211,7 @@ export default function AdminClasses() {
         </table>
         </div>
         {isCapped && <p className="mt-3 text-[12px] text-faint">Showing the latest 200 classes. Search by class or event to find older ones.</p>}
-        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={filtered.length} perPageOptions={[15, 25, 50, 100]} />
+        <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={filtered.length} perPageOptions={[15, 25, 50, 100]} variant="input" />
       </section>
 
       {editing && (
@@ -220,16 +221,16 @@ export default function AdminClasses() {
           {formErr && <p role="alert" className="mb-4 rounded-md border border-blood/40 bg-redbg/40 px-3 py-2 text-[13px] text-blood">{formErr}</p>}
           <div className="grid gap-x-4 gap-y-4 md:grid-cols-2">
             <Field label="Name" wide hint={editing.raw_name && editing.raw_name !== editing.name ? `Imported as: ${editing.raw_name}` : 'Shown on the event page and in rider and horse history.'}>
-              <input className={INP} value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input className={FIELD} value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
             <Field label="Type">
-              <input className={INP} value={form.class_type} maxLength={60} placeholder="e.g. Open" onChange={(e) => setForm({ ...form, class_type: e.target.value })} />
+              <input className={FIELD} value={form.class_type} maxLength={60} placeholder="e.g. Open" onChange={(e) => setForm({ ...form, class_type: e.target.value })} />
             </Field>
             <Field label="Height (cm)">
-              <input className={INP} inputMode="numeric" value={form.height_cm} placeholder="e.g. 110" onChange={(e) => setForm({ ...form, height_cm: e.target.value })} />
+              <input className={FIELD} inputMode="numeric" value={form.height_cm} placeholder="e.g. 110" onChange={(e) => setForm({ ...form, height_cm: e.target.value })} />
             </Field>
             <Field label="Rider category" wide hint="Open means any rider. A category limits the class to that Weekend Best bucket.">
-              <Dropdown ariaLabel="Rider category" value={form.rider_category} block
+              <Dropdown variant="input" ariaLabel="Rider category" value={form.rider_category} block
                 options={[{ value: '', label: 'Open' }, ...keyOptions(catList, form.rider_category)]}
                 onSelect={(o) => setForm({ ...form, rider_category: o.value })} />
             </Field>

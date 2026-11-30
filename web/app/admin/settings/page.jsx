@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, H2, SUB, INP, BTN_PRIMARY, LINK } from '../../../lib/tokens';
+import { H1, SUB, BTN_PRIMARY } from '../../../lib/admin-tokens';
+import { FIELD, FormCard, FormSection, FormField, FormNotice } from '../../../components/AdminForm';
 import { EmptyState } from '../../../components/EmptyState';
 import Switch from '../../../components/Switch';
 
@@ -43,7 +44,7 @@ export default function AdminSettings() {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `Failed (${res.status})`);
       setVisMsg(off.length
-        ? `${off.join(', ')} excluded from all rankings & analytics. Applies within ~60s; rounds stay in the DB.`
+        ? `${off.join(', ')} left out of rankings and analytics within a minute. Their results stay saved.`
         : 'All class categories tracked.');
       const r2 = await fetch(`${API}/admin/visibility`, { credentials: 'include' });
       if (r2.ok) setVis((await r2.json()).data);
@@ -63,7 +64,7 @@ export default function AdminSettings() {
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `Failed (${res.status})`);
-      setMsg('Password changed — all sessions revoked. Please log in again.');
+      setMsg('Password changed. You are signed out everywhere, so log in again.');
       setCur(''); setNext(''); setNext2('');
     } catch (e) { setErr(e.message); }
     setBusy(false);
@@ -71,68 +72,69 @@ export default function AdminSettings() {
   return (
     <>
       <h1 className={H1}>Settings</h1>
-      <p className={SUB}>Workspace security and session control.</p>
-      {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
-      {msg && <section className={CARD}><p className="text-moss text-sm">{msg}</p></section>}
-      <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] items-start">
-      <section className={`${CARD} !mb-0`}>
-        <h2 className={H2}>Change password</h2>
-        <form onSubmit={changePw} className="flex flex-col gap-3 mt-2">
-          <label className="text-xs text-muted flex flex-col gap-1">Current password
-            <input className={INP} type="password" required autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">New password (min 8 chars)
-            <input className={INP} type="password" required autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">Confirm new password
-            <input className={INP} type="password" required autoComplete="new-password" value={next2} onChange={(e) => setNext2(e.target.value)} /></label>
-          <button className={BTN_PRIMARY} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
-        </form>
-      </section>
-      <section className={`${CARD} !mb-0`}>
-        <h2 className={H2}>Tracked class categories</h2>
-        <p className="text-muted text-sm mt-1 mb-3">
-          Switch a whole category off (e.g. Pony) to exclude it from rankings, trends and analytics.
-          Rounds stay in the DB and keep their audit trail. Per-class switches live under{' '}
-          <Link className={LINK} href="/admin/classes">Admin → Classes</Link>.
-          {vis && vis.inactive_classes > 0 && (
-            <> <b className="text-gold">{vis.inactive_classes} classes</b> are also switched off individually.</>
-          )}
-        </p>
-        {visErr && <p className="text-blood text-sm mb-2">{visErr}</p>}
-        {visMsg && <p className="text-moss text-sm mb-2">{visMsg}</p>}
-        {!vis && !visErr ? (
-          <span className="flex flex-col gap-2 py-1" aria-label="Loading">
-            {[0, 1].map((i) => <span key={i} className="sk h-9 w-full" />)}
-          </span>
-        ) : vis ? (
-          <form onSubmit={saveVis}>
-            <div className="mb-3 rounded border border-line overflow-hidden">
-              {CLASS_TYPES.map((t, i) => {
-                const n = (vis.by_type || []).find((x) => x.class_type === t);
-                const isOff = off.includes(t);
-                return (
-                  <div key={t} className={`flex items-center gap-3 px-3.5 py-2.5 ${i > 0 ? 'border-t border-rowline' : ''}`}>
-                    <Switch
-                      on={!isOff}
-                      onFlip={() => setOff(isOff ? off.filter((x) => x !== t) : [...off, t])}
-                      label={`${t} tracked`}
-                    />
-                    <div className="min-w-0">
-                      <div className={`text-[13px] font-semibold ${isOff ? 'text-faint' : ''}`}>{t}</div>
-                      <div className="text-[11px] text-faint">
-                        {n ? `${n.classes} classes · ${Number(n.rounds).toLocaleString()} rounds` : 'No classes yet'}
-                      </div>
-                    </div>
-                    {isOff && <span className="ml-auto text-[12px] text-faint">Not tracked</span>}
-                  </div>
-                );
-              })}
+      <p className={SUB}>Your password and which class categories count in the rankings.</p>
+      <div className="flex max-w-3xl flex-col">
+      <form onSubmit={changePw}>
+        <FormCard title="Change password" description="Changing it signs you out everywhere, including this browser."
+          footer={<button className={BTN_PRIMARY} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>}>
+          <FormSection cols={1}>
+            <FormNotice tone="error">{err}</FormNotice>
+            <FormNotice tone="success">{msg}</FormNotice>
+            <FormField label="Current password">
+              <input className={FIELD} type="password" required autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
+            </FormField>
+            <div className="grid gap-4 md:grid-cols-2">
+              <FormField label="New password" hint="At least 8 characters.">
+                <input className={FIELD} type="password" required minLength={8} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+              </FormField>
+              <FormField label="Confirm new password" error={next2 && next !== next2 ? 'Does not match the new password.' : undefined}>
+                <input className={FIELD} type="password" required autoComplete="new-password" value={next2} onChange={(e) => setNext2(e.target.value)} />
+              </FormField>
             </div>
-            <button className={BTN_PRIMARY} disabled={visBusy}>{visBusy ? 'Saving…' : 'Save category switches'}</button>
-          </form>
-        ) : (
-          <EmptyState icon="⚙" title="Visibility settings unavailable" hint="Reload the page or check the API connection." compact />
-        )}
-      </section>
+          </FormSection>
+        </FormCard>
+      </form>
+      <form onSubmit={saveVis}>
+        <FormCard title="Tracked class categories"
+          description={<>Switch a category off (for example Pony) to leave it out of rankings, trends and analytics. Its results stay saved. Single classes can be switched off under <Link className="underline underline-offset-2 hover:text-white" href="/admin/classes">Classes</Link>.
+            {vis && vis.inactive_classes > 0 && <> <b className="text-body">{vis.inactive_classes} classes</b> are also switched off one by one.</>}</>}
+          footer={vis ? <button className={BTN_PRIMARY} disabled={visBusy}>{visBusy ? 'Saving…' : 'Save categories'}</button> : null}>
+          <div className="px-5 py-5 md:px-6">
+            <FormNotice tone="error">{visErr}</FormNotice>
+            <FormNotice tone="success">{visMsg}</FormNotice>
+            {!vis && !visErr ? (
+              <span className="flex flex-col gap-2 py-1" aria-label="Loading">
+                {[0, 1].map((i) => <span key={i} className="sk h-9 w-full" />)}
+              </span>
+            ) : vis ? (
+              <div className="overflow-hidden rounded-lg border border-line">
+                {CLASS_TYPES.map((t, i) => {
+                  const n = (vis.by_type || []).find((x) => x.class_type === t);
+                  const isOff = off.includes(t);
+                  return (
+                    <div key={t} className={`flex items-center gap-3 px-4 py-3 ${i > 0 ? 'border-t border-rowline' : ''}`}>
+                      <div className="min-w-0 flex-1">
+                        <div className={`text-[13px] font-medium ${isOff ? 'text-faint' : 'text-body'}`}>{t}</div>
+                        <div className="mt-0.5 text-[12px] text-faint">
+                          {n ? `${n.classes} classes · ${Number(n.rounds).toLocaleString()} rounds` : 'No classes yet'}
+                          {isOff && ' · not tracked'}
+                        </div>
+                      </div>
+                      <Switch
+                        on={!isOff}
+                        onFlip={() => setOff(isOff ? off.filter((x) => x !== t) : [...off, t])}
+                        label={`${t} tracked`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState icon="⚙" title="Visibility settings unavailable" hint="Reload the page or check the API connection." compact />
+            )}
+          </div>
+        </FormCard>
+      </form>
       </div>
     </>
   );

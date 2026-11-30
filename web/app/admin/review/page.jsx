@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { BTN_SECONDARY, BTN_DANGER, BTN_PRIMARY, CARD, EMPTY, H1, H2, INP, MUT, SUB } from '../../../lib/tokens';
+import { BTN_SECONDARY, BTN_DANGER, BTN_PRIMARY, CARD, EMPTY, H1, H2, MUT, SUB } from '../../../lib/admin-tokens';
+import { LABEL } from '../../../components/AdminForm';
 import Dropdown from '../../../components/Dropdown';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminCardsSk } from '../../../components/Skeletons';
@@ -25,7 +26,7 @@ export default function ReviewQueue() {
       ]);
       setCands({ horse: h.data || [], rider: r.data || [] });
     } catch {
-      setErr('API unreachable — queue could not load.');
+      setErr('The API is unreachable, so the queue could not load.');
     }
     setLoading(false);
   }
@@ -64,8 +65,8 @@ export default function ReviewQueue() {
           )}
           <div className="flex gap-3 items-end flex-wrap">
             <button className={BTN_PRIMARY} onClick={() => act(q.id, 'approve_new')}>Approve new</button>
-            <label className="text-xs text-muted flex flex-col gap-1">Merge into <Dropdown ariaLabel="Merge into" value={match[q.id] || ''} searchable placeholder="—"
-              options={[{ value: '', label: '—' },
+            <label className="flex flex-col gap-2"><span className={LABEL}>Merge into</span> <Dropdown variant="input" ariaLabel="Merge into" value={match[q.id] || ''} searchable placeholder="Pick a record"
+              options={[{ value: '', label: 'Pick a record' },
                 ...(cands[q.kind] || []).map((c) => ({ value: c[key(q.kind)], label: c[nm(q.kind)] }))]}
               onSelect={(o) => setMatch({ ...match, [q.id]: o.value })} /></label>
             <button className={BTN_SECONDARY} onClick={() => act(q.id, 'merge', match[q.id])} disabled={!match[q.id]}>Merge</button>
@@ -73,7 +74,7 @@ export default function ReviewQueue() {
           </div>
         </section>
       ))}
-      {!loading && !items.length && !err && <section className={CARD}><p className={EMPTY}>Queue empty — all names resolved.</p></section>}
+      {!loading && !items.length && !err && <section className={CARD}><p className={EMPTY}>Queue empty. All names are resolved.</p></section>}
       {confirmDialog}
     </>
   );

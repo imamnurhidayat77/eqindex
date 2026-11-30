@@ -5,7 +5,8 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { CARD, H1, SUB, TABLE, TD, TH, NUM, INP, badge, BADGE } from '../../../../../lib/tokens';
+import { CARD, H1, SUB, TABLE, TD, TH, NUM, badge, BADGE } from '../../../../../lib/admin-tokens';
+import { FIELD } from '../../../../../components/AdminForm';
 import { useAdminApi } from '../../../../../components/useAdminApi';
 import Modal, { ConfirmDialog, EditActions, Field } from '../../../../../components/Modal';
 import { PencilIcon, TrashIcon, ROW_ACTION } from '../../../../../components/AdminTable';
@@ -126,7 +127,7 @@ export default function EditEventResults() {
       <p className={SUB}>
         {fmtRange(event.date_start, event.date_end)}{' · '}{plural(classes.length, 'class', 'classes')}{hiddenN ? `, ${hiddenN} hidden` : ''}
       </p>
-      <p className="-mt-2 mb-5 rounded-md border border-line bg-card px-3 py-2 text-[13px] text-muted">
+      <p className="mb-6 rounded-lg border border-line bg-card px-4 py-3 text-[13px] text-muted">
         <b className="text-body">These results are live.</b> Use the pencil to edit a result or a class name. <b className="text-body">Hide class</b> takes a class off the public site without deleting it.
       </p>
       {err && <section className={CARD} role="alert"><p className="text-blood text-sm">{err}</p></section>}
@@ -200,27 +201,27 @@ export default function EditEventResults() {
           {formErr && <p role="alert" className="mb-4 rounded-md border border-blood/40 bg-redbg/40 px-3 py-2 text-[13px] text-blood">{formErr}</p>}
           <div className="grid gap-x-4 gap-y-4 md:grid-cols-2">
             <Field label="Rider" hint="Type an existing name to move the result, or a new name to create the rider.">
-              <input className={INP} value={form.rider} maxLength={200} onChange={(e) => setForm({ ...form, rider: e.target.value })} />
+              <input className={FIELD} value={form.rider} maxLength={200} onChange={(e) => setForm({ ...form, rider: e.target.value })} />
             </Field>
             <Field label="Horse">
-              <input className={INP} value={form.horse} maxLength={200} onChange={(e) => setForm({ ...form, horse: e.target.value })} />
+              <input className={FIELD} value={form.horse} maxLength={200} onChange={(e) => setForm({ ...form, horse: e.target.value })} />
             </Field>
             <Field label="Place">
-              <input className={`${INP} tabular-nums`} inputMode="numeric" value={form.finish_place} placeholder="–" onChange={(e) => setForm({ ...form, finish_place: e.target.value })} />
+              <input className={`${FIELD} tabular-nums`} inputMode="numeric" value={form.finish_place} placeholder="–" onChange={(e) => setForm({ ...form, finish_place: e.target.value })} />
             </Field>
             <Field label="Status">
-              <Dropdown ariaLabel="Status" value={form.status} block
+              <Dropdown variant="input" ariaLabel="Status" value={form.status} block
                 options={STATUSES.map((st) => ({ value: st, label: label(st) }))}
                 onSelect={(o) => setForm({ ...form, status: o.value })} />
             </Field>
             <Field label="Faults">
-              <input className={`${INP} tabular-nums`} inputMode="decimal" value={form.jump_faults} placeholder="0" onChange={(e) => setForm({ ...form, jump_faults: e.target.value })} />
+              <input className={`${FIELD} tabular-nums`} inputMode="decimal" value={form.jump_faults} placeholder="0" onChange={(e) => setForm({ ...form, jump_faults: e.target.value })} />
             </Field>
             <Field label="Time faults">
-              <input className={`${INP} tabular-nums`} inputMode="decimal" value={form.time_faults} placeholder="0" onChange={(e) => setForm({ ...form, time_faults: e.target.value })} />
+              <input className={`${FIELD} tabular-nums`} inputMode="decimal" value={form.time_faults} placeholder="0" onChange={(e) => setForm({ ...form, time_faults: e.target.value })} />
             </Field>
             <Field label="Time (seconds)" hint="Points and clear round are recalculated on save.">
-              <input className={`${INP} tabular-nums`} inputMode="decimal" value={form.time_seconds} placeholder="–" onChange={(e) => setForm({ ...form, time_seconds: e.target.value })} />
+              <input className={`${FIELD} tabular-nums`} inputMode="decimal" value={form.time_seconds} placeholder="–" onChange={(e) => setForm({ ...form, time_seconds: e.target.value })} />
             </Field>
           </div>
         </Modal>
@@ -230,7 +231,7 @@ export default function EditEventResults() {
           footer={EditActions({ busy: saving, onCancel: () => setEditing(null), onSave: saveClass })}>
           {formErr && <p role="alert" className="mb-4 rounded-md border border-blood/40 bg-redbg/40 px-3 py-2 text-[13px] text-blood">{formErr}</p>}
           <Field label="Class name" hint={editing.row.raw_name && editing.row.raw_name !== editing.row.name ? `Imported as: ${editing.row.raw_name}` : undefined}>
-            <input className={INP} value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })}
+            <input className={FIELD} value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Enter') saveClass(); }} />
           </Field>
         </Modal>

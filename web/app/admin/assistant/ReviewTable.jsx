@@ -3,7 +3,7 @@
 // class, with inline fixes. Edits go through onEdit/onDelete, which replace
 // the analysis records — the page then drops the stale dry-run preview.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { TABLE, TH, TD, NUM, badge, BADGE } from '../../../lib/tokens';
+import { TABLE, TH, TD, NUM, badge, BADGE } from '../../../lib/admin-tokens';
 import EditCell from '../../../components/EditCell';
 import AdminIcon from '../../../components/AdminIcon';
 import { useConfirm } from '../../../components/useConfirm';

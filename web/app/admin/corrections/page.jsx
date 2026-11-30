@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, INP, BTN, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, BTN, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/admin-tokens';
+import { FIELD, LABEL } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminCardsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
@@ -57,7 +58,7 @@ export default function AdminCorrections() {
   return (
     <>
       <h1 className={H1}>Corrections</h1>
-      <p className={SUB}>Public reports triaged to resolution — every decision audited.</p>
+      <p className={SUB}>Reports from the public about wrong results. Every decision is logged.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <div className="mb-4 inline-flex rounded-md bg-card2 p-1 gap-1" role="tablist" aria-label="Report status">
         {STATUSES.map((s) => (
@@ -66,7 +67,7 @@ export default function AdminCorrections() {
         ))}
       </div>
       <div className="mb-4">
-        <input className={INP} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search subject, message or reporter…" aria-label="Search reports" style={{ maxWidth: 360, width: '100%' }} />
+        <input className={FIELD} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search subject, message or reporter…" aria-label="Search reports" style={{ maxWidth: 360, width: '100%' }} />
       </div>
       {view.map((r) => (
         <section className={`${CARD} !mb-3`} key={r.id}>
@@ -78,8 +79,8 @@ export default function AdminCorrections() {
           {r.entity_type && <p className="text-faint text-[12px] mt-1">About: {r.entity_type}{r.entity_id ? ` · ${String(r.entity_id).slice(0, 8)}` : ''}</p>}
           {(r.status === 'open' || r.status === 'in_review') && (
             <div className="flex flex-wrap gap-2 mt-2.5 items-end">
-              <label className="text-xs text-muted flex flex-col gap-1">Resolution note
-                <input className={`${INP} w-[min(320px,80vw)]`} value={note[r.id] || ''} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} placeholder="Optional, shown in the audit log" disabled={busyId === r.id} /></label>
+              <label className="flex flex-col gap-2"><span className={LABEL}>Resolution note</span>
+                <input className={`${FIELD} w-[min(320px,80vw)]`} value={note[r.id] || ''} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} placeholder="Optional, shown in the audit log" disabled={busyId === r.id} /></label>
               {r.status === 'open' && <button className={BTN} disabled={busyId === r.id} onClick={() => decide(r.id, 'in_review')}>Take up</button>}
               <button className={BTN_PRIMARY} disabled={busyId === r.id} onClick={() => decide(r.id, 'resolved')}>{busyId === r.id ? 'Working…' : 'Resolve'}</button>
               <button className="rounded-md px-3 py-2 text-sm text-muted hover:text-blood hover:bg-redbg/60 cursor-pointer transition-colors duration-150 ease-out disabled:opacity-50" disabled={busyId === r.id} onClick={() => decide(r.id, 'rejected')}>Reject</button>

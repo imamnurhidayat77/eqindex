@@ -1,6 +1,6 @@
 'use client';
 import ManageTable from '../../../components/AdminTable';
-import { badge, BADGE } from '../../../lib/tokens';
+import { badge, BADGE } from '../../../lib/admin-tokens';
 
 export default function AdminSeries() {
   return (

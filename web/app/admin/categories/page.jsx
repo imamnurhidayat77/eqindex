@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/admin-tokens';
+import { FIELD, LABEL, CheckField } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
-import Modal, { ConfirmDialog } from '../../../components/Modal';
+import Modal, { ConfirmDialog, BTN_OUTLINE } from '../../../components/Modal';
 import { PencilIcon, TrashIcon, ROW_ACTION } from '../../../components/AdminTable';
 import Switch from '../../../components/Switch';
 
@@ -129,35 +130,33 @@ export default function AdminCategories() {
       </section>
 
       {editing && (
-        <Modal title={isNew ? 'New category' : `Edit — ${editing.key}`} sub="Title shows on the site exactly as typed."
+        <Modal title={isNew ? 'New category' : `Edit ${editing.key}`} sub="Title shows on the site exactly as typed."
           onClose={() => setEditing(null)}
           footer={[
-            <button key="c" onClick={() => setEditing(null)} disabled={busy}
-              className="rounded border border-line px-4 py-2 text-sm text-muted hover:text-white bg-none cursor-pointer disabled:opacity-60">Cancel</button>,
+            <button key="c" onClick={() => setEditing(null)} disabled={busy} className={BTN_OUTLINE}>Cancel</button>,
             <button key="s" onClick={save} disabled={busy}
               className={`${BTN_PRIMARY} disabled:opacity-60`}>{busy ? 'Saving…' : isNew ? 'Create category' : 'Save changes'}</button>,
           ]}>
           {isNew && (
-            <label className="text-xs text-muted flex flex-col gap-1 mb-3">Key (lowercase, permanent)
-              <input className={INP} value={form.key || ''} onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder="veteran" maxLength={30} /></label>
+            <label className="mb-4 flex flex-col gap-2"><span className={LABEL}>Key</span>
+              <input className={FIELD} value={form.key || ''} onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder="veteran" maxLength={30} /></label>
           )}
-          <div className="grid md:grid-cols-2 gap-3">
-            <label className="text-xs text-muted flex flex-col gap-1">Title (shown on site)
-              <input className={INP} value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Best Veteran" /></label>
-            <label className="text-xs text-muted flex flex-col gap-1">Short label
-              <input className={INP} value={form.label || ''} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Veteran" /></label>
-            <label className="text-xs text-muted flex flex-col gap-1">Order
-              <input className={INP} type="number" value={form.sort ?? 0} onChange={(e) => setForm({ ...form, sort: Number(e.target.value) })} /></label>
-            <label className="text-xs text-muted flex items-center gap-2 pt-5">
-              <input type="checkbox" checked={!!form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="accent-gold w-4 h-4" />
-              Active (shown on site)
-            </label>
-            <label className="text-xs text-muted flex flex-col gap-1 md:col-span-2">Name contains (comma separated)
-              <input className={INP} value={form.nameContains || ''} onChange={(e) => setForm({ ...form, nameContains: e.target.value })} placeholder="veteran, masters" /></label>
-            <label className="text-xs text-muted flex flex-col gap-1 md:col-span-2">Class types (comma separated)
-              <input className={INP} value={form.classTypes || ''} onChange={(e) => setForm({ ...form, classTypes: e.target.value })} placeholder="Grand Prix, Open" /></label>
-            <label className="text-xs text-muted flex flex-col gap-1 md:col-span-2">Exclude if name contains
-              <input className={INP} value={form.excludeName || ''} onChange={(e) => setForm({ ...form, excludeName: e.target.value })} placeholder="schooling" /></label>
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="flex flex-col gap-2"><span className={LABEL}>Title (shown on site)</span>
+              <input className={FIELD} value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Best Veteran" /></label>
+            <label className="flex flex-col gap-2"><span className={LABEL}>Short label</span>
+              <input className={FIELD} value={form.label || ''} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Veteran" /></label>
+            <label className="flex flex-col gap-2"><span className={LABEL}>Order</span>
+              <input className={FIELD} type="number" value={form.sort ?? 0} onChange={(e) => setForm({ ...form, sort: Number(e.target.value) })} /></label>
+            <div className="flex items-end pb-2">
+              <CheckField label="Active" hint="Shown on the site." checked={!!form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
+            </div>
+            <label className="flex flex-col gap-2 md:col-span-2"><span className={LABEL}>Name contains (comma separated)</span>
+              <input className={FIELD} value={form.nameContains || ''} onChange={(e) => setForm({ ...form, nameContains: e.target.value })} placeholder="veteran, masters" /></label>
+            <label className="flex flex-col gap-2 md:col-span-2"><span className={LABEL}>Class types (comma separated)</span>
+              <input className={FIELD} value={form.classTypes || ''} onChange={(e) => setForm({ ...form, classTypes: e.target.value })} placeholder="Grand Prix, Open" /></label>
+            <label className="flex flex-col gap-2 md:col-span-2"><span className={LABEL}>Exclude if name contains</span>
+              <input className={FIELD} value={form.excludeName || ''} onChange={(e) => setForm({ ...form, excludeName: e.target.value })} placeholder="schooling" /></label>
           </div>
         </Modal>
       )}

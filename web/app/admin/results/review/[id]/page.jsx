@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BTN, BTN_DANGER, BTN_PRIMARY, CARD, H1, SUB, badge, BADGE } from '../../../../../lib/tokens';
+import { BTN, BTN_DANGER, BTN_PRIMARY, CARD, H1, SUB, badge, BADGE } from '../../../../../lib/admin-tokens';
 import { useAdminApi } from '../../../../../components/useAdminApi';
 import { fmtDay, fmtRange, nzDay } from '../../../../../lib/dates';
 import { classKey, commitLockReason, renameClass, setClassSeries } from '../../../../../lib/importReview';
@@ -376,7 +376,7 @@ export default function ResultDraftReview() {
       )}
 
       {open && (
-        <div className="sticky bottom-3 z-20 mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-card/95 px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.5)] backdrop-blur">
+        <div className="sticky bottom-3 z-20 mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-card/95 px-5 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)] backdrop-blur">
           <div className="min-w-0 flex-1 text-[13px]" aria-live="polite">
             {busy === 'publish' && progress ? (
               <>

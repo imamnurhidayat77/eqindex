@@ -14,6 +14,6 @@ export function usePaged(list, initialPerPage = 25) {
   const view = list.slice((safePage - 1) * perPage, safePage * perPage);
   return {
     view,
-    pager: { page: safePage, pages, setPage, perPage, setPerPage, total, perPageOptions: [25, 50, 100] },
+    pager: { page: safePage, pages, setPage, perPage, setPerPage, total, perPageOptions: [25, 50, 100], variant: 'input' },
   };
 }

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CARD, H1, H2, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_PRIMARY, LINK } from '../../../../lib/tokens';
+import { CARD, H1, H2, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_PRIMARY, LINK } from '../../../../lib/admin-tokens';
 import { useAdminApi } from '../../../../components/useAdminApi';
 import EntityPicker from '../../../../components/EntityPicker';
 import { ConfirmDialog } from '../../../../components/Modal';

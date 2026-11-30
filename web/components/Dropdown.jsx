@@ -105,7 +105,11 @@ export default function Dropdown({
     if (e.key === 'End') { e.preventDefault(); setActive(shown.length - 1); }
   };
 
-  const btnSize = variant === 'bare'
+  // variant="input": admin form control, same height and border as FIELD.
+  const isInput = variant === 'input';
+  const btnSize = isInput
+    ? 'h-9 px-3 text-sm font-normal rounded-md bg-ink border border-line transition-[border-color,box-shadow] duration-150 ease-out hover:border-faint/40 focus-visible:border-muted focus-visible:ring-[3px] focus-visible:ring-white/10'
+    : variant === 'bare'
     ? 'px-1 py-[2px] text-xs bg-transparent border-0'
     : size === 'sm'
       ? 'px-2 py-[3px] text-xs bg-ink border border-line'
@@ -117,10 +121,14 @@ export default function Dropdown({
         ref={btnRef} type="button" disabled={disabled}
         aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}
         onClick={() => (open ? setOpen(false) : openMenu())} onKeyDown={onBtnKey}
-        className={`flex items-center justify-between gap-2 rounded-lg font-semibold text-body hover:border-gold/50 focus:border-gold/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${btnSize} ${variant === 'bare' ? 'hover:bg-line/50' : ''} ${block ? 'w-full' : ''} ${buttonClassName}`}
+        className={`flex items-center justify-between gap-2 text-body focus:outline-none ${isInput ? '' : 'rounded-lg font-semibold hover:border-gold/50 focus:border-gold/60'} disabled:cursor-not-allowed disabled:opacity-40 ${btnSize} ${variant === 'bare' ? 'hover:bg-line/50' : ''} ${block ? 'w-full' : ''} ${buttonClassName}`}
       >
-        <span className="truncate">{current ? current.label : <span className="font-normal text-faint">{placeholder}</span>}</span>
-        <span className={`text-[11px] text-gold transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+        <span className="truncate">{current && !(isInput && current.value === '')
+          ? current.label
+          : <span className="font-normal text-faint">{isInput && current ? current.label : placeholder}</span>}</span>
+        {isInput
+          ? <svg viewBox="0 0 16 16" className={`h-4 w-4 shrink-0 text-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+          : <span className={`text-[11px] text-gold transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>}
       </button>
       {open && !disabled && (
         <div
@@ -146,7 +154,7 @@ export default function Dropdown({
                   <button
                     type="button" onClick={() => pick(o)}
                     onMouseEnter={() => setActive(i)}
-                    className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs ${
+                    className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left ${isInput ? 'text-[13px]' : 'text-xs'} ${
                       i === active ? 'bg-line/70 text-white' : sel ? 'text-gold' : 'text-muted'
                     } hover:bg-line/70 hover:text-white`}
                   >

@@ -1,6 +1,6 @@
 'use client';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CARD } from '../lib/tokens';
+import { CARD } from '../lib/admin-tokens';
 import { fmtDay } from '../lib/dates';
 import { weeklyTotals } from '../lib/admin-stats';
 

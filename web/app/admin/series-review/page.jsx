@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN, BTN_PRIMARY, badge, BADGE } from '../../../lib/tokens';
+import { CARD, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_PRIMARY, badge, BADGE } from '../../../lib/admin-tokens';
+import { FIELD } from '../../../components/AdminForm';
 import { ConfirmDialog } from '../../../components/Modal';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
@@ -166,7 +167,7 @@ export default function AdminSeriesReview() {
   return (
     <>
       <h1 className={H1}>Series review</h1>
-      <p className={SUB}>Every class carries a series tag or a recorded non-series verdict — nothing scores 0 silently.</p>
+      <p className={SUB}>Tag every class with its series, or mark it as not a series class, so no result scores 0 by accident.</p>
       {msg && <section className={CARD} role="alert"><p className="text-sm text-gold">{msg}</p></section>}
 
       <div className="flex gap-1 bg-card2 border border-line rounded p-1 overflow-x-auto w-fit mb-4">
@@ -185,7 +186,7 @@ export default function AdminSeriesReview() {
           {sel.size > 0 && (
             <div className="sticky top-[60px] z-[5] mb-3 flex flex-wrap items-center gap-2 rounded border border-gold/40 bg-goldbg px-3 py-2">
               <span className="text-[13px] font-bold text-white">{sel.size} selected</span>
-              <select value={bulkKey} onChange={(e) => setBulkKey(e.target.value)} className={INP} style={{ maxWidth: 220 }} aria-label="Series for selected classes">
+              <select value={bulkKey} onChange={(e) => setBulkKey(e.target.value)} className={FIELD} style={{ maxWidth: 220 }} aria-label="Series for selected classes">
                 <option value="">Pick series…</option>
                 {seriesList.map((x) => <option key={x.series_key} value={x.series_key}>{x.series_name || x.series_key}</option>)}
               </select>
@@ -194,9 +195,9 @@ export default function AdminSeriesReview() {
               <button onClick={() => setSel(new Set())} className="ml-auto text-[12px] text-muted hover:text-white bg-none border-0 cursor-pointer">Clear selection</button>
             </div>
           )}
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <input className={INP} type="search" value={uq} onChange={(e) => setUq(e.target.value)} placeholder="Search class or event…" aria-label="Search untagged classes" style={{ maxWidth: 320, width: '100%' }} />
-            <Dropdown ariaLabel="Filter by signal" value={sig}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <input className={FIELD} type="search" value={uq} onChange={(e) => setUq(e.target.value)} placeholder="Search class or event…" aria-label="Search untagged classes" style={{ maxWidth: 320, width: '100%' }} />
+            <Dropdown variant="input" ariaLabel="Filter by signal" value={sig}
               options={[{ value: '', label: 'Signal: All' }, { value: 'series', label: 'Signal: Series-like' }, { value: 'generic', label: 'Signal: Generic' }]}
               onSelect={(o) => setSig(o.value)} />
           </div>
@@ -215,11 +216,11 @@ export default function AdminSeriesReview() {
                   <td className={`${TD} text-muted text-[13px]`}>{r.event}</td>
                   <td className={`${TD} ${NUM}`}>{r.rounds}</td>
                   <td className={TD}>{r.series_like
-                    ? <span className="text-[11px] font-bold text-gold">series-like</span>
-                    : <span className="text-[11px] text-faint">generic</span>}</td>
+                    ? <span className="whitespace-nowrap text-[12px] font-medium text-body">series-like</span>
+                    : <span className="whitespace-nowrap text-[12px] text-faint">generic</span>}</td>
                   <td className={TD}>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <select value={picks[r.class_id] || ''} onChange={(e) => setPicks({ ...picks, [r.class_id]: e.target.value })} className={INP} style={{ maxWidth: 190 }}>
+                      <select value={picks[r.class_id] || ''} onChange={(e) => setPicks({ ...picks, [r.class_id]: e.target.value })} className={FIELD} style={{ maxWidth: 190 }}>
                         <option value="">Pick series…</option>
                         {seriesList.map((s) => <option key={s.series_key} value={s.series_key}>{s.series_name || s.series_key}</option>)}
                       </select>
@@ -272,13 +273,13 @@ export default function AdminSeriesReview() {
                 ))}
                 <tr className="border-t-2 border-line">
                   <td className={TD}>
-                    <select value={specForm.series_key} onChange={(e) => setSpecForm({ ...specForm, series_key: e.target.value })} className={INP} style={{ maxWidth: 220 }}>
+                    <select value={specForm.series_key} onChange={(e) => setSpecForm({ ...specForm, series_key: e.target.value })} className={FIELD} style={{ maxWidth: 220 }}>
                       <option value="">Pick series…</option>
                       {seriesList.map((s) => <option key={s.series_key} value={s.series_key}>{s.series_name || s.series_key}</option>)}
                     </select>
                   </td>
-                  <td className={`${TD} ${NUM}`}><input value={specForm.default_height_cm} onChange={(e) => setSpecForm({ ...specForm, default_height_cm: e.target.value })} inputMode="numeric" placeholder="e.g. 135" className={INP} style={{ width: 90 }} /></td>
-                  <td className={TD}><input value={specForm.source} onChange={(e) => setSpecForm({ ...specForm, source: e.target.value })} placeholder="e.g. ESNZ series conditions" className={INP} style={{ minWidth: 200 }} /></td>
+                  <td className={`${TD} ${NUM}`}><input value={specForm.default_height_cm} onChange={(e) => setSpecForm({ ...specForm, default_height_cm: e.target.value })} inputMode="numeric" placeholder="e.g. 135" className={FIELD} style={{ width: 90 }} /></td>
+                  <td className={TD}><input value={specForm.source} onChange={(e) => setSpecForm({ ...specForm, source: e.target.value })} placeholder="e.g. ESNZ series conditions" className={FIELD} style={{ minWidth: 200 }} /></td>
                   <td className={`${TD} text-right`}><button onClick={saveSpec} disabled={busy} className={BTN_PRIMARY}>Add</button></td>
                 </tr>
               </tbody>
@@ -305,7 +306,7 @@ export default function AdminSeriesReview() {
           <p className="text-[13px] text-muted mb-3">EvoEvents boards now need sign-in, so open the board in your browser while signed in, then either copy the whole table (Cmd+A, Cmd+C) and paste it below, or save the page (Cmd+S) and upload it. Both include columns you have to scroll to see. Differences come back for human verdict — never auto-applied.</p>
           <div className="grid gap-2.5 mb-3" style={{ maxWidth: 640 }}>
             <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Our series
-              <select value={checkSeries} onChange={(e) => setCheckSeries(e.target.value)} className={INP}>
+              <select value={checkSeries} onChange={(e) => setCheckSeries(e.target.value)} className={FIELD}>
                 <option value="">Pick series…</option>
                 {seriesList.map((s) => <option key={s.series_key} value={s.series_key}>{s.series_name || s.series_key}</option>)}
               </select></label>

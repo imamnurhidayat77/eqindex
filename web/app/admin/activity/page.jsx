@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Pagination } from '../../../components/list-controls';
 import { usePaged } from '../../../components/usePaged';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, INP, badge, BADGE } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, badge, BADGE } from '../../../lib/admin-tokens';
+import { FIELD, LABEL } from '../../../components/AdminForm';
 import Dropdown from '../../../components/Dropdown';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
@@ -46,21 +47,21 @@ export default function AdminActivity() {
     <>
       <h1 className={H1}>Audit log</h1>
       <p className={SUB}>Every material change, who made it, and when.</p>
-      <div className="mb-4 rounded-lg border border-line bg-card p-4 flex flex-wrap gap-2.5 items-end">
-        <label className="text-xs text-muted flex flex-col gap-1.5">Action
-          <Dropdown ariaLabel="Action filter" value={f.action} placeholder="All actions" searchable
+      <div className="mb-6 rounded-xl border border-line bg-card p-5 flex flex-wrap gap-4 items-end">
+        <label className="flex flex-col gap-2"><span className={LABEL}>Action</span>
+          <Dropdown variant="input" ariaLabel="Action filter" value={f.action} placeholder="All actions" searchable
             options={[{ value: '', label: 'All actions' }, ...actions.map((a) => ({ value: a.action, label: `${actionLabel(a.action)} (${a.n})` }))]}
             onSelect={(o) => setF((p) => ({ ...p, action: o.value }))} buttonClassName="min-w-[190px]" menuClassName="min-w-[220px]" /></label>
-        <label className="text-xs text-muted flex flex-col gap-1.5">Entity
-          <Dropdown ariaLabel="Entity filter" value={f.entity} placeholder="All entities"
+        <label className="flex flex-col gap-2"><span className={LABEL}>Entity</span>
+          <Dropdown variant="input" ariaLabel="Entity filter" value={f.entity} placeholder="All entities"
             options={ENTITIES.map((e) => ({ value: e, label: e || 'All entities' }))}
             onSelect={(o) => setF((p) => ({ ...p, entity: o.value }))} buttonClassName="min-w-[150px]" /></label>
-        <label className="text-xs text-muted flex flex-col gap-1.5">Actor
-          <input className={INP} value={f.actor} onChange={(e) => set('actor')(e.target.value)} placeholder="name or email…" style={{ width: 170 }} /></label>
-        <label className="text-xs text-muted flex flex-col gap-1.5">Since
-          <input className={`${INP} py-[7px]`} type="date" value={f.since} onChange={(e) => set('since')(e.target.value)} /></label>
-        <label className="text-xs text-muted flex flex-col gap-1.5">Until
-          <input className={`${INP} py-[7px]`} type="date" value={f.until} onChange={(e) => set('until')(e.target.value)} /></label>
+        <label className="flex flex-col gap-2"><span className={LABEL}>Actor</span>
+          <input className={FIELD} value={f.actor} onChange={(e) => set('actor')(e.target.value)} placeholder="name or email…" style={{ width: 170 }} /></label>
+        <label className="flex flex-col gap-2"><span className={LABEL}>Since</span>
+          <input className={`${FIELD} py-[7px]`} type="date" value={f.since} onChange={(e) => set('since')(e.target.value)} /></label>
+        <label className="flex flex-col gap-2"><span className={LABEL}>Until</span>
+          <input className={`${FIELD} py-[7px]`} type="date" value={f.until} onChange={(e) => set('until')(e.target.value)} /></label>
         {dirty && <span className="pb-2"><RowBtn onClick={() => setF({ action: '', entity: '', actor: '', since: '', until: '' })} tone="muted">Reset ✕</RowBtn></span>}
         <span className="ml-auto text-[12px] text-faint pb-2">{!loading && <Count n={rows.length} one="entry" many="entries" />}</span>
       </div>

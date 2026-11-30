@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, INP, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN_PRIMARY, BTN_DANGER, badge, BADGE } from '../../../lib/admin-tokens';
+import { FIELD, FormField } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminFormSk, AdminCardsSk } from '../../../components/Skeletons';
 import { RowBtn } from '../../../components/TableBits';
-import Modal, { ConfirmDialog } from '../../../components/Modal';
+import Modal, { ConfirmDialog, BTN_OUTLINE } from '../../../components/Modal';
 import { Sec, Fld, Num, Txt, Check, csvGet, csvSet, parsePairs, fmtSliding, parseSliding, fmtMult, parseMult, fmtOverride, parseOverride, MODELB_DEFAULTS, ModelBSummary } from '../../../components/ScoringForms';
 import { TrashIcon } from '../../../components/AdminTable';
 import { nzDateTime } from '../../../lib/dates';
@@ -98,7 +99,7 @@ function EsnzSections({ draft, setDraft, tab }) {
       {tab === 'rules' && (<Sec title="General rules" hint="Scope is the big switch: strict Charles (series classes only) vs pragmatic (every class scores on its show-tier scale).">
         <div className="flex flex-wrap gap-3 items-end">
           <Fld label="Scope">
-            <select className={INP} value={ez.scope || 'series_only'}
+            <select className={FIELD} value={ez.scope || 'series_only'}
               onChange={(e) => set((n) => { n.scope = e.target.value; })}>
               <option value="series_only">series_only — strict (only series classes score)</option>
               <option value="all_classes">all_classes — every class scores on show-tier scale</option>
@@ -135,7 +136,7 @@ function EsnzSections({ draft, setDraft, tab }) {
                 <Fld label="or sliding held:count,…"><Txt value={fmtSliding(cfg.sliding)} placeholder="15:10, 14:9, …" width={220}
                   onChange={(v) => set((n) => { n.series[key].sliding = parseSliding(v).length ? parseSliding(v) : undefined; })} /></Fld>
                 <Fld label="Scale">
-                  <select className={INP} value={cfg.scale || 'show_rating'}
+                  <select className={FIELD} value={cfg.scale || 'show_rating'}
                     onChange={(e) => set((n) => { n.series[key].scale = e.target.value; })}>
                     {['show_rating', 'grand_prix', 'premier', 'none'].map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
@@ -355,12 +356,12 @@ export default function AdminScoring() {
   return (
     <>
       <h1 className={H1}>Scoring</h1>
-      <p className={SUB}>Every scoring number lives here — series scales, rules and per-series setup, plus display divisions. Edit drafts, preview against the real season, then activate. Active versions lock; clone to change.</p>
+      <p className={SUB}>Every scoring number lives here. Edit a draft, preview it against the real season, then make it live. A live version is locked, so copy it to change it.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
       {/* live banner: exactly which rules the public site uses right now */}
       {!loading && !!seasons.length && (
-        <section className="rounded border px-5 py-3.5 mb-5 border-line bg-card">
+        <section className="rounded-xl border px-5 py-4 md:px-6 mb-6 border-line bg-card">
           <div className="text-[11px] uppercase tracking-[0.8px] text-faint font-bold mb-2">Live on site now</div>
           {seasons.map((s) => {
             const live = liveBySeason[s];
@@ -392,7 +393,7 @@ export default function AdminScoring() {
           })}
         </section>
       )}
-      <div className="grid gap-5 lg:grid-cols-[300px_1fr] items-start">
+      <div className="grid gap-6 lg:grid-cols-[300px_1fr] items-start">
         <section className={CARD} style={{ marginBottom: 0 }}>
           <h2 className="text-[15px] font-bold mb-2">Versions</h2>
           {!rows.length && !loading && <p className={EMPTY}>No versions yet.</p>}
@@ -414,17 +415,21 @@ export default function AdminScoring() {
                   )}
                 </span>
               </div>
-              <div className="text-[12px] text-muted mt-0.5 truncate">{v.label || '—'}{v.status === 'active' && v.activated_at ? ` · live since ${fmtDate(v.activated_at)}` : ''}</div>
+              <div className="text-[12px] text-muted mt-0.5 truncate">{v.label || 'No label'}{v.status === 'active' && v.activated_at ? ` · live since ${fmtDate(v.activated_at)}` : ''}</div>
             </button>
           ))}
-          <div className="mt-3 pt-3 border-t border-line">
-            <div className="text-[12px] text-muted mb-1.5">New draft for season</div>
-            <div className="flex gap-2 mb-2">
-              <input className={INP} value={season} onChange={(e) => setSeason(e.target.value)} placeholder="2026-2027" style={{ width: 110 }} />
-              <button className={BTN_PRIMARY} disabled={busy || !sel} title={sel ? 'Clone the selected version' : 'Select a version to clone'} onClick={create}>Clone selected → draft</button>
+          <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
+            <p className="text-[13px] font-medium text-white">New draft</p>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Season">
+                <input className={FIELD} value={season} onChange={(e) => setSeason(e.target.value)} placeholder="2026-2027" />
+              </FormField>
+              <FormField label="Label" optional>
+                <input className={FIELD} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. New GP scale" />
+              </FormField>
             </div>
-            <button className="w-full rounded border border-line px-3 py-2 text-[13px] text-muted hover:text-white hover:border-faint bg-none cursor-pointer disabled:opacity-60" disabled={busy} onClick={createBlank}>+ Blank draft (fill from scratch)</button>
-            <input className={`${INP} mt-2 w-full`} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label (optional)" />
+            <button className={`${BTN_PRIMARY} w-full`} disabled={busy || !sel} title={sel ? 'Clone the selected version' : 'Select a version to clone'} onClick={create}>Copy selected version</button>
+            <button className={`${BTN_OUTLINE} w-full`} disabled={busy} onClick={createBlank}>Start blank</button>
           </div>
         </section>
         <div className="min-w-0">
@@ -434,7 +439,7 @@ export default function AdminScoring() {
             <>
               <section className={CARD}>
                 <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <h2 className="text-[15px] font-bold mr-auto">{sel.season} · v{sel.version} {sel.label && <span className="text-muted font-normal">— {sel.label}</span>}</h2>
+                  <h2 className="text-[15px] font-bold mr-auto">{sel.season} · v{sel.version} {sel.label && <span className="text-muted font-normal">· {sel.label}</span>}</h2>
                   {sel.status === 'active'
                     ? <span className="inline-flex items-center gap-1 rounded-full bg-greenbg px-2.5 py-[3px] text-[11px] font-bold text-moss">● LIVE{sel.activated_at ? ` since ${fmtDate(sel.activated_at)}` : ''}</span>
                     : <span className={stBadge(sel.status)}>{sel.status}</span>}

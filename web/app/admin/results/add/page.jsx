@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'react';
 import { API } from '../../../../lib/api';
 import { rulePoints, pointsLine } from '../../../../lib/scoring';
-import { CARD, H1, SUB, INP, BTN_PRIMARY, badge, BADGE } from '../../../../lib/tokens';
+import { H1, SUB, BTN_PRIMARY } from '../../../../lib/admin-tokens';
+import { BTN_OUTLINE } from '../../../../components/Modal';
+import { FIELD, AREA, FormCard, FormSection, FormField, FormNotice } from '../../../../components/AdminForm';
 import Dropdown from '../../../../components/Dropdown';
 import { fmtDay } from '../../../../lib/dates';
 
-const CLASS_TYPES = ['Grand Prix', 'Premier', 'Open', 'Standard', 'Young Horse', 'Amateur', 'Pony'];
 const STATUSES = ['finished', 'eliminated', 'withdrawn', 'retired', 'disqualified'];
 
 function useLookup(type, q) {
@@ -56,7 +57,7 @@ export default function AddResult() {
     setClassId(''); setNewClass('');
   }, [eventId]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  // Placing-only preview under live rules (clear/double unknown until saved —
+  // Placing-only preview under live rules (clear/double unknown until saved,
   // the trigger computes the final figure; placing points never depend on them).
   const previewPts = rulePoints({ place: f.placing, clear: false, doubleClear: false, finished: f.status === 'finished' }, rules);
   const canSave = eventId && (classId || newClass.trim()) && (horse.id || horse.name.trim()) && (rider.id || rider.name.trim());
@@ -89,73 +90,112 @@ export default function AddResult() {
     setBusy(false);
   }
 
-  const comboBox = (label, q, setQ, val, setVal, rows) => (
-    <label className="text-xs text-muted flex flex-col gap-1">{label}
-      <span className="relative block">
-        <input className={`${INP} w-full`} value={val.id ? `${val.name} ✓` : q}
-          onChange={(e) => { setQ(e.target.value); setVal({ id: '', name: e.target.value }); }}
-          placeholder="type to search, or new name…" />
-        {!!rows.length && !val.id && (
-          <span className="absolute top-full left-0 mt-1 w-full z-10 block rounded-lg border border-line bg-card2 shadow-xl overflow-hidden">
-            {rows.map((r) => (
-              <button type="button" key={r.id} onClick={() => { setVal({ id: r.id, name: r.name }); setQ(''); }}
-                className="block w-full text-left px-3 py-2 text-[13px] hover:bg-white/5">{r.name}</button>
-            ))}
-          </span>
-        )}
-      </span>
-    </label>
-  );
+  const comboBox = (label, kind, q, setQ, val, setVal, rows) => {
+    const typed = !val.id && val.name.trim();
+    return (
+      <FormField label={label} required
+        hint={val.id ? `Linked to the existing ${kind} record.` : typed ? `No match picked, so a new ${kind} called "${val.name.trim()}" is created.` : `Type 2 letters to search existing ${kind}s.`}>
+        <span className="relative block">
+          <input className={`${FIELD} w-full ${val.id ? "pr-20" : ""}`} value={val.id ? val.name : q}
+            role="combobox" aria-expanded={!!rows.length && !val.id} aria-autocomplete="list"
+            onChange={(e) => { setQ(e.target.value); setVal({ id: '', name: e.target.value }); }}
+            placeholder={`Search or type a new ${kind}`} />
+          {val.id && (
+            <button type="button" onClick={() => { setVal({ id: '', name: '' }); setQ(''); }}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-[12px] text-muted hover:bg-white/[0.06] hover:text-white">
+              Change
+            </button>
+          )}
+          {!!rows.length && !val.id && (
+            <span role="listbox" className="absolute left-0 top-full z-10 mt-1 block w-full overflow-hidden rounded-lg border border-line bg-card2 py-1 shadow-xl shadow-black/50">
+              {rows.map((r) => (
+                <button type="button" role="option" aria-selected="false" key={r.id} onClick={() => { setVal({ id: r.id, name: r.name }); setQ(''); }}
+                  className="block w-full px-3 py-2 text-left text-[13px] text-body hover:bg-white/[0.06]">{r.name}</button>
+              ))}
+            </span>
+          )}
+        </span>
+      </FormField>
+    );
+  };
+
+  const clear = () => {
+    setErr(''); setSaved(null);
+    setF({ placing: '', jump_faults: '', time_faults: '', time_seconds: '', status: 'finished', notes: '' });
+    setHq(''); setRq(''); setHorse({ id: '', name: '' }); setRider({ id: '', name: '' });
+  };
 
   return (
     <>
       <h1 className={H1}>Add result</h1>
-      <p className={SUB}>Manual entry with live points preview — audited, duplicate-checked.</p>
-      {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
-      {saved && (
-        <section className={CARD}>
-          <span className={badge(BADGE.green)}>Saved · {saved.points} pts</span>
-          <span className="ml-2 text-sm text-muted">Round {String(saved.id).slice(0, 8)}… recorded. Form cleared for the next entry.</span>
-        </section>
-      )}
-      <section className={CARD}>
-        <div className="grid md:grid-cols-2 gap-3">
-          <label className="text-xs text-muted flex flex-col gap-1">Event
-            <Dropdown ariaLabel="Event" value={eventId} searchable block placeholder="— select —"
-              options={[{ value: '', label: '— select —' },
-                ...events.map((e) => ({ value: e.id, label: `${e.name} · ${fmtDay(e.date_start)}` }))]}
-              onSelect={(o) => setEventId(o.value)} /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">Class
-            <Dropdown ariaLabel="Class" value={classId} searchable block placeholder="— select or type new below —" disabled={!eventId}
-              options={[{ value: '', label: '— select or type new below —' },
-                ...classes.map((c) => ({ value: c.id, label: `${c.name}${c.class_date ? ` · ${fmtDay(c.class_date)}` : ''}` }))]}
-              onSelect={(o) => { setClassId(o.value); setNewClass(''); }} /></label>
-          {!classId && (
-            <label className="text-xs text-muted flex flex-col gap-1">+ New class name
-              <input className={INP} value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder="e.g. 1.30m Championship" /></label>
-          )}
-          {comboBox('Horse', hq, setHq, horse, setHorse, horses)}
-          {comboBox('Rider', rq, setRq, rider, setRider, riders)}
-          <label className="text-xs text-muted flex flex-col gap-1">Placing
-            <input className={INP} inputMode="numeric" value={f.placing} onChange={set('placing')} placeholder="1" /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">Jump faults
-            <input className={INP} inputMode="decimal" value={f.jump_faults} onChange={set('jump_faults')} placeholder="0" /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">Time faults
-            <input className={INP} inputMode="decimal" value={f.time_faults} onChange={set('time_faults')} placeholder="0" /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">Time (s)
-            <input className={INP} inputMode="decimal" value={f.time_seconds} onChange={set('time_seconds')} placeholder="65.42" /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">Status
-            <Dropdown ariaLabel="Status" value={f.status} block
-              options={STATUSES.map((s) => ({ value: s, label: s }))}
-              onSelect={(o) => setF({ ...f, status: o.value })} /></label>
-          <label className="text-xs text-muted flex flex-col gap-1">Notes
-            <input className={INP} value={f.notes} onChange={set('notes')} placeholder="optional" /></label>
+      <p className={SUB}>Enter one result by hand. Every entry is logged and checked for duplicates.</p>
+      <div className="grid max-w-[1100px] gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+        <div className="min-w-0">
+          <FormNotice tone="error">{err}</FormNotice>
+          <FormNotice tone="success">{saved && <>Saved, worth <b>{saved.points} pts</b>. The form is cleared for the next entry.</>}</FormNotice>
+          <FormCard
+            footer={[
+              <button key="c" type="button" onClick={clear} disabled={busy} className={BTN_OUTLINE}>Clear</button>,
+              <button key="s" type="button" className={BTN_PRIMARY} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save result'}</button>,
+            ]}>
+            <FormSection title="Class" description="Pick the show, then the class. If the class is not listed yet, type its name to create it.">
+              <FormField label="Event" required>
+                <Dropdown ariaLabel="Event" value={eventId} searchable block variant="input" placeholder="Select an event"
+                  options={[{ value: '', label: 'Select an event' },
+                    ...events.map((e) => ({ value: e.id, label: `${e.name} · ${fmtDay(e.date_start)}` }))]}
+                  onSelect={(o) => setEventId(o.value)} />
+              </FormField>
+              <FormField label="Class" required hint={!eventId ? 'Pick an event first.' : undefined}>
+                <Dropdown ariaLabel="Class" value={classId} searchable block variant="input" placeholder="Select a class" disabled={!eventId}
+                  options={[{ value: '', label: 'Select a class' },
+                    ...classes.map((c) => ({ value: c.id, label: `${c.name}${c.class_date ? ` · ${fmtDay(c.class_date)}` : ''}` }))]}
+                  onSelect={(o) => { setClassId(o.value); setNewClass(''); }} />
+              </FormField>
+              {!classId && eventId && (
+                <FormField label="Or create a new class" wide hint="Only fill this in when the class is missing from the list above.">
+                  <input className={FIELD} value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder="e.g. 1.30m Championship" />
+                </FormField>
+              )}
+            </FormSection>
+            <FormSection title="Horse and rider">
+              {comboBox('Horse', 'horse', hq, setHq, horse, setHorse, horses)}
+              {comboBox('Rider', 'rider', rq, setRq, rider, setRider, riders)}
+            </FormSection>
+            <FormSection title="Result" cols={3}>
+              <FormField label="Placing" hint="Leave empty if unplaced.">
+                <input className={`${FIELD} tabular-nums`} inputMode="numeric" value={f.placing} onChange={set('placing')} placeholder="1" />
+              </FormField>
+              <FormField label="Status">
+                <Dropdown ariaLabel="Status" value={f.status} block variant="input"
+                  options={STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }))}
+                  onSelect={(o) => setF({ ...f, status: o.value })} />
+              </FormField>
+              <FormField label="Time" hint="In seconds.">
+                <input className={`${FIELD} tabular-nums`} inputMode="decimal" value={f.time_seconds} onChange={set('time_seconds')} placeholder="65.42" />
+              </FormField>
+              <FormField label="Jump faults">
+                <input className={`${FIELD} tabular-nums`} inputMode="decimal" value={f.jump_faults} onChange={set('jump_faults')} placeholder="0" />
+              </FormField>
+              <FormField label="Time faults">
+                <input className={`${FIELD} tabular-nums`} inputMode="decimal" value={f.time_faults} onChange={set('time_faults')} placeholder="0" />
+              </FormField>
+            </FormSection>
+            <FormSection cols={1}>
+              <FormField label="Notes" optional>
+                <textarea rows={2} className={AREA} value={f.notes} onChange={set('notes')} placeholder="Anything the next admin should know" />
+              </FormField>
+            </FormSection>
+          </FormCard>
         </div>
-        <div className="flex items-center gap-3 mt-4">
-          <button className={BTN_PRIMARY} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save result'}</button>
-          <span className="text-[13px] text-muted">Preview: <b className="text-gold">≈ {previewPts} pts</b>{rules && <span title={pointsLine(rules)}> · {pointsLine(rules)}</span>}</span>
-        </div>
-      </section>
+        <aside className="rounded-xl border border-line bg-card p-5 lg:sticky lg:top-20">
+          <p className="text-[13px] font-medium text-muted">Points preview</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-white">{previewPts}<span className="ml-1 text-base font-normal text-muted">pts</span></p>
+          <p className="mt-3 text-[12px] leading-relaxed text-faint">
+            From the placing only. Clear-round bonuses are added when the result is saved.
+          </p>
+          {rules && <p className="mt-3 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">{pointsLine(rules)}</p>}
+        </aside>
+      </div>
     </>
   );
 }
