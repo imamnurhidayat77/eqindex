@@ -211,6 +211,9 @@
 .st-sp { display: flex; flex-direction: column; align-items: var(--jc); gap: calc(var(--s) * 0.9); flex: none; min-width: 0; }
 .st-sp small { font-size: calc(var(--s) * 1.4); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; line-height: 1; white-space: nowrap; color: #0e2233; opacity: .7; }
 .st-row { display: flex; flex-direction: column; align-items: var(--jc); gap: calc(var(--s) * 1.4); }
+/* Event + rider sponsors: two labelled groups (KIT.groupGap apart). */
+.st-sp-split { gap: calc(var(--s) * 1.6); }
+.st-grp { display: flex; flex-direction: column; align-items: var(--jc); gap: calc(var(--s) * 0.9); }
 .st-line { display: flex; align-items: center; gap: calc(var(--s) * 2); }
 .st-line .st-logo-img { flex: none; height: calc(var(--s) * var(--lh)); width: auto; max-width: calc(var(--s) * var(--lw)); object-fit: contain; }
 .st-card { padding: calc(var(--s) * 1.4) calc(var(--s) * 2.2); background: #fff; border-radius: calc(var(--s) * 1.4); box-shadow: 0 0 0 1px rgba(14,34,51,.12); }

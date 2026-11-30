@@ -5,7 +5,7 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { bakeVariant, isVariant } from './src/lib/logoBake.js';
+import { bakeVariant, isVariant, HIDE_NAMES } from './src/lib/logoBake.js';
 
 async function png(w, h, r, g, b) {
   return sharp({ create: { width: w, height: h, channels: 4, background: { r, g, b, alpha: 1 } } })
@@ -116,6 +116,30 @@ describe('picker templates (short-edge sized, class + moment on all five)', () =
     assert.ok(!none.equals(fallback), 'photo moment is used when nothing is typed');
   });
 
+  test('rider sponsors bake in their own group (kinds)', async () => {
+    const base = {
+      photoBuf: await png(1200, 800, 20, 40, 60), logoBufs: await logos(3),
+      variant: 'fade-footer', positions: [], ctx: { event: 'Spring Festival', className: '1.20m' }, theme: 'light',
+    };
+    const one = await bakeVariant(base);
+    const split = await bakeVariant({ ...base, kinds: ['event', 'event', 'rider'] });
+    assert.ok(!one.equals(split), 'a rider sponsor changes the layout');
+    const allEvent = await bakeVariant({ ...base, kinds: ['event', 'event', 'event'] });
+    assert.ok(one.equals(allEvent), 'event-only designs bake as before');
+  });
+
+  test('horse and rider names are optional (HIDE_NAMES drops them)', async () => {
+    const base = {
+      photoBuf: await png(1200, 800, 20, 40, 60), logoBufs: await logos(1),
+      variant: 'result-card', positions: [], ctx: { event: 'Spring Festival', className: '1.20m' }, theme: 'light',
+    };
+    const plain = await bakeVariant(base);
+    const named = await bakeVariant({ ...base, ctx: { ...base.ctx, subject: 'Bruno × Muzi James' } });
+    const hidden = await bakeVariant({ ...base, ctx: { ...base.ctx, subject: 'Bruno × Muzi James' }, designTags: { subject: HIDE_NAMES } });
+    assert.ok(!plain.equals(named), 'names print by default');
+    assert.ok(plain.equals(hidden), 'hidden names bake exactly like a photo without names');
+  });
+
   test('dark and light bake differently for every picker template', async () => {
     const photoBuf = await png(1200, 800, 20, 40, 60);
     for (const variant of ['fade-footer', 'sponsor-bar', 'mat-frame', 'poster-panel', 'logo-plate',
@@ -139,6 +163,10 @@ describe('outlineText', async () => {
     const svg = outlineText('<text x="10" y="20" font-family="Barlow Condensed" font-size="40" font-weight="800" letter-spacing="2" fill="#0e2233" fill-opacity="0.5">A &amp; B</text>');
     assert.ok(!svg.includes('<text'));
     assert.match(svg, /^<path d="M[^"]+" fill="#0e2233" fill-opacity="0.5"\/>$/);
+  });
+  test('never emits NaN coordinates (opentype toPathData(2) did for "o" at x=114.39875)', () => {
+    const svg = outlineText('<text x="65.54" y="1471.94" font-family="Manrope" font-size="21.5" font-weight="700" fill="#000">Bruno × Muzi James · 1.20m Grand Prix</text>');
+    assert.ok(!/NaN|undefined/.test(svg));
   });
   test('text-anchor end puts the run left of x', () => {
     const svg = outlineText('<text x="500" y="50" text-anchor="end" font-family="Manrope" font-size="30" font-weight="700" fill="#000">SUPPORTED BY</text>');

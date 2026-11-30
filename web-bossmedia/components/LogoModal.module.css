@@ -256,3 +256,9 @@
 @media (prefers-reduced-motion: reduce) {
   .tab, .segBtn, .emptyHint, .thumb, .pick { transition: none; }
 }
+/* Show/hide horse and rider names (Text tab). */
+.namesToggle { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 10px 12px; border: 1px solid #333; cursor: pointer; font-size: 13px; color: #ddd; }
+.namesToggle:hover { border-color: #555; }
+.namesToggle input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: #e3b341; flex: none; }
+.namesToggle span { display: grid; gap: 2px; }
+.namesToggle small { color: #999; font-size: 12px; }

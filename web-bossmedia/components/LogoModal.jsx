@@ -14,7 +14,7 @@ import m from './LogoModal.module.css';
 import SponsorPhoto, { TEMPLATE_VARIANTS, THEMED_VARIANTS, PLATE_MAX_CORNERS, templateOf, clearDesign, saveDesign, loadDesign, isPickerVariant, momentText, variantName, RECOMMENDED_BY_ASPECT, aspectKeyOf } from './SponsorTemplates';
 
 const toSponsors = (list) => (list || []).map((l) => ({
-  id: l.id, label: l.label, src: `${API}/api/sponsor-logos/${l.id}/file`,
+  id: l.id, label: l.label, rider: !!l.mine, src: `${API}/api/sponsor-logos/${l.id}/file`,
 }));
 
 // Editor layout: the photo preview is the biggest thing on screen, one
@@ -32,7 +32,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
   // Draft logo + tag: diisi dari desain tersimpan saat modal dibuka,
   // ditulis balik (parent + localStorage) hanya saat Save.
   const [draftLogos, setDraftLogos] = useState([]);
-  const [draftTags, setDraftTags] = useState({ class: '', result: '' });
+  const [draftTags, setDraftTags] = useState({ class: '', result: '', names: true });
   // Sponsor tabs: event logos (discount-backed, shared) vs the buyer's own
   // uploads (saved to their account, visible only to them).
   const [spTab, setSpTab] = useState('event');
@@ -104,7 +104,8 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
     return next;
   });
   useFocusTrap(rootRef, { onClose, active: open });
-  const previewMeta = { event: meta?.event, className: meta?.className, result: meta?.result || '', moment: meta?.moment || '', subject: meta?.subject };
+  // Horse and rider names are optional: the switch in the Text tab hides them.
+  const previewMeta = { event: meta?.event, className: meta?.className, result: meta?.result || '', moment: meta?.moment || '', subject: draftTags.names === false ? '' : meta?.subject };
   // Owned designs (this photo + current logo): exact variant match only.
   // Every winner variant is its own design; legacy rows (no stored
   // variant, generic bake) never block an exact draft.
@@ -213,7 +214,7 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
   // draft and reports empty selection upward — preview returns to plain.
   const removeAll = () => {
     clearDesign(mediaId);
-    onSave?.({ template: draft, logoIds: [], logoPos: {}, theme: draftTheme, tags: { class: '', result: '' } });
+    onSave?.({ template: draft, logoIds: [], logoPos: {}, theme: draftTheme, tags: { class: '', result: '', names: true } });
     onClose?.();
   };
   const save = () => {
@@ -431,6 +432,13 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
                   <p className={m.panelNote}>Shown on every template. Leave blank to use the photo&apos;s own class and moment.</p>
                   <TagEditor value={draftTags} onChange={setDraftTags}
                     hint={{ class: meta?.className || '', result: momentText(previewMeta.result, previewMeta.moment) }} />
+                  {meta?.subject && (
+                    <label className={m.namesToggle}>
+                      <input type="checkbox" checked={draftTags.names !== false}
+                        onChange={(e) => setDraftTags((v) => ({ ...v, names: e.target.checked }))} />
+                      <span>Show horse and rider names<small>{meta.subject}</small></span>
+                    </label>
+                  )}
                 </div>
               )}
             </div>

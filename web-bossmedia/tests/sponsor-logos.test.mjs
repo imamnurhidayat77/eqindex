@@ -39,9 +39,9 @@ test('winner templates gate on the result text itself, no checkbox', () => {
 });
 
 test('old won-flag drafts read back as the default winner word', () => {
-  assert.deepEqual(normalizeTagDraft(null), { class: '', result: '' });
-  assert.deepEqual(normalizeTagDraft({ won: true }), { class: '', result: 'Winner' });
-  assert.deepEqual(normalizeTagDraft({ won: true, result: 'Clear' }), { class: '', result: 'Clear' });
+  assert.deepEqual(normalizeTagDraft(null), { class: '', result: '', names: true });
+  assert.deepEqual(normalizeTagDraft({ won: true }), { class: '', result: 'Winner', names: true });
+  assert.deepEqual(normalizeTagDraft({ won: true, result: 'Clear' }), { class: '', result: 'Clear', names: true });
   assert.deepEqual(normalizeTagDraft({ class: ' 1.20m ', result: 'x'.repeat(99) }).class, '1.20m');
 });
 

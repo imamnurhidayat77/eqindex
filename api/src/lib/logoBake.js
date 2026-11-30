@@ -812,7 +812,7 @@ Object.assign(painters, {
 // poster-panel, logo-plate). Twin of the layout kit in SponsorTemplates.jsx
 // (+ .module.css): s = min(W, H) / 100, the preview's --s unit. Text is one
 // line each with an ellipsis on overflow, logos sit in balanced rows. —
-const KIT = { gapX: 2, gapY: 1.4, label: 1.4, labelGap: 0.9, cardPadV: 1.4, cardPadH: 2.2, infoGap: 0.8 };
+const KIT = { gapX: 2, gapY: 1.4, label: 1.4, labelGap: 0.9, cardPadV: 1.4, cardPadH: 2.2, infoGap: 0.8, groupGap: 1.6 };
 const INFO_SIZES = {
   base: { event: 1.7, moment: 4.2, cls: 2.4 },
   hero: { event: 1.9, moment: 5, cls: 2.6 },
@@ -825,16 +825,34 @@ function kitRow(count) {
   return { h: 6.5, w: 28 };
 }
 const r1 = (n) => Math.round(n * 10) / 10;
-function kitRows(count, mw) {
-  const { w } = kitRow(count);
+function kitRows(count, mw, total = count) {
+  const { w } = kitRow(total);
   const perRow = Math.max(1, Math.floor((mw + KIT.gapX) / (w + KIT.gapX)));
   return Math.ceil(count / perRow);
 }
-function kitSponsorH(count, mw) {
-  if (!count) return 0;
-  const { h } = kitRow(count);
-  const rows = kitRows(count, mw);
-  return KIT.label + KIT.labelGap + rows * h + (rows - 1) * KIT.gapY;
+// Event sponsors and rider sponsors sit in separate groups, each under
+// its own label. One kind only = one group, as before. A sponsor count
+// may be a number (one group) or the group sizes ([event, rider]).
+// Logo size follows the total so both groups match.
+const SPONSOR_GROUPS = { all: 'Supported by', event: 'Event sponsors', rider: 'Rider sponsors' };
+function kitGroups(list, isRider) {
+  const ev = list.filter((x, i) => !isRider(x, i));
+  const rd = list.filter((x, i) => isRider(x, i));
+  if (!rd.length) return [{ label: SPONSOR_GROUPS.all, list: ev }];
+  if (!ev.length) return [{ label: SPONSOR_GROUPS.rider, list: rd }];
+  return [{ label: SPONSOR_GROUPS.event, list: ev }, { label: SPONSOR_GROUPS.rider, list: rd }];
+}
+const groupSizes = (n) => (Array.isArray(n) ? n : [n]).filter((c) => c > 0);
+const kitTotal = (n) => groupSizes(n).reduce((a, b) => a + b, 0);
+function kitSponsorH(n, mw) {
+  const g = groupSizes(n);
+  if (!g.length) return 0;
+  const total = kitTotal(n);
+  const { h } = kitRow(total);
+  return g.reduce((a, c) => {
+    const rows = kitRows(c, mw, total);
+    return a + KIT.label + KIT.labelGap + rows * h + (rows - 1) * KIT.gapY;
+  }, 0) + (g.length - 1) * KIT.groupGap;
 }
 function kitInfoH(info, size = 'base') {
   const z = INFO_SIZES[size];
@@ -865,8 +883,8 @@ function kitLayout(variant, ar, count, info, theme = 'light') {
     return { mw, card, bandH: r1(6 + Math.max(kitInfoH(info), kitSponsorH(count, mw) + cardH, 8)) };
   }
   if (variant === 'side-column') {
-    const { w } = kitRow(count);
-    const mw = count > 4 ? w * 2 + KIT.gapX : w;
+    const { w } = kitRow(kitTotal(count));
+    const mw = kitTotal(count) > 4 ? w * 2 + KIT.gapX : w;
     return { mw, tagMax: r1(Ws - 10.5 - mw - 2 * KIT.cardPadH) };
   }
   if (variant === 'ribbon-tag') return { mw: r1(0.5 * Ws - 2 * KIT.cardPadH), ribMax: r1(0.62 * Ws) };
@@ -934,7 +952,9 @@ const T_COLORS = {
 };
 const ANGLE_T = 0.3249; // tan(18deg): the Angle slash lean
 // Logo rows without the "Supported by" label.
-function kitLogosH(count, mw) {
+function kitLogosH(n, mw) {
+  if (groupSizes(n).length > 1) return kitSponsorH(n, mw);
+  const count = kitTotal(n);
   if (!count) return 0;
   const rows = kitRows(count, mw);
   return rows * kitRow(count).h + (rows - 1) * KIT.gapY;
@@ -974,9 +994,16 @@ function rosetteSvg(place, serif) {
     + `<circle cx="60" cy="60" r="38" fill="#ffffff" stroke="${pleat}" stroke-width="2"/>`
     + center;
 }
+// Horse × rider joins the class line on every template ("Bruno × Muzi
+// James · 1.20m Grand Prix"). The result card gives each its own cell.
+function infoOf(event, moment, cls, who) {
+  const c = String(cls || ''), w = String(who || '');
+  return { event: event || '', moment: moment || '', cls: [w, c].filter(Boolean).join(' · '), who: w, clsOnly: c };
+}
 // Result card cells: one row, or on portrait the event alone on top.
 function resultCells(info, ar) {
-  const all = [['Event', info.event, 1.3, false], ['Class', info.cls, 1, false], ['Result', info.moment, 1.2, true]]
+  const all = [['Event', info.event, 1.3, false], ['Horse & rider', info.who, 1.3, false],
+    ['Class', info.clsOnly ?? info.cls, 1, false], ['Result', info.moment, 1.2, true]]
     .filter((c) => c[1]).map(([key, text, wt, gold]) => ({ key, text, wt, gold }));
   if (!all.length) return [];
   if (ar < 1 && info.event && all.length > 1) return [all.slice(0, 1), all.slice(1)];
@@ -1017,11 +1044,12 @@ function kitLayoutT(variant, ar, count, info, theme = 'light') {
   return {};
 }
 const PLATE_MAX_CORNERS = 3;
+// Design subject that means "hide horse and rider names" (web lib/sponsor-logos.mjs).
+const HIDE_NAMES = '-';
 const MOMENT_LABELS = { win: 'Winner', clear: 'Clear round', debut: 'Debut', pb: 'Personal best' };
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 // Manrope ascender 1.065 / descender 0.3: baseline inside a CSS line box.
 const baseline = (lh) => (lh - 1.365) / 2 + 1.065;
-const SUPPORTED = 'SUPPORTED BY';
 const INFO_COLORS = {
   dark: { event: '#ffffff', eventOpacity: 0.78, moment: GOLD_LT, cls: '#ffffff' },
   light: { event: '#5a6470', eventOpacity: 1, moment: '#9a6f00', cls: NAVY },
@@ -1056,41 +1084,68 @@ function drawInfo(lines, s, x, y, blockW = 0, align = 'start') {
   }
   return svg;
 }
-// Sponsor block: label + greedily wrapped rows. Returns size + a painter.
+// Sponsor block: label + balanced rows, or (event + rider sponsors) two
+// labelled groups KIT.groupGap apart (Sponsors in the preview). Returns
+// size + a painter. Rider logos carry .rider (see riderTag).
 async function sponsorBlock(bufs, s, mwS, align, label = true) {
-  const { h, w } = kitRow(bufs.length);
+  const total = bufs.length;
+  const { h, w } = kitRow(total);
   const boxH = Math.round(h * s), gapX = KIT.gapX * s, gapY = KIT.gapY * s;
-  const fitted = [];
-  for (const b of bufs) fitted.push(await fitLogo(b, boxH, w * s));
-  // Balanced rows (kitLines in the preview): 8 logos in 2 rows = 4 + 4.
-  const per = Math.ceil(fitted.length / kitRows(fitted.length, mwS));
-  const lines = [];
-  for (let i = 0; i < fitted.length; i += per) lines.push(fitted.slice(i, i + per));
-  const widthOf = (line) => line.reduce((sum, f, i) => sum + f.w + (i ? gapX : 0), 0);
-  const rowsW = Math.max(...lines.map(widthOf));
   const labelFs = KIT.label * s;
-  const labelW = label ? tw(SUPPORTED, labelFs, 0.16, true) : 0;
-  const head = label ? labelFs + KIT.labelGap * s : 0;
-  const blockW = Math.max(labelW, rowsW);
-  const blockH = head + lines.length * boxH + (lines.length - 1) * gapY;
   const offset = (inner, outer) => (align === 'center' ? (outer - inner) / 2 : align === 'end' ? outer - inner : 0);
+  const widthOf = (line) => line.reduce((sum, f, i) => sum + f.w + (i ? gapX : 0), 0);
+  const groups = kitGroups(bufs, (x) => !!x.rider);
+  const split = groups.length > 1;
+  const parts = [];
+  for (const g of groups) {
+    const fitted = [];
+    for (const b of g.list) fitted.push(await fitLogo(b, boxH, w * s));
+    // Balanced rows (kitLines in the preview): 8 logos in 2 rows = 4 + 4.
+    const per = Math.ceil(fitted.length / kitRows(fitted.length, mwS, total));
+    const lines = [];
+    for (let i = 0; i < fitted.length; i += per) lines.push(fitted.slice(i, i + per));
+    const rowsW = Math.max(...lines.map(widthOf));
+    const showLabel = split || label;
+    const text = g.label.toUpperCase();
+    const labelW = showLabel ? tw(text, labelFs, 0.16, true) : 0;
+    const head = showLabel ? labelFs + KIT.labelGap * s : 0;
+    parts.push({ lines, rowsW, text, showLabel, labelW, head,
+      w: Math.max(labelW, rowsW), h: head + lines.length * boxH + (lines.length - 1) * gapY });
+  }
+  const blockW = Math.max(...parts.map((p) => p.w));
+  const groupGap = KIT.groupGap * s;
+  const blockH = parts.reduce((a, p) => a + p.h, 0) + (parts.length - 1) * groupGap;
   const paint = (x, y) => {
-    const svg = label ? `<text x="${r(x + offset(labelW, blockW))}" y="${r(y + baseline(1) * labelFs)}" font-family="${FONT}" font-size="${r(labelFs)}" font-weight="800" letter-spacing="${r(0.16 * labelFs)}" fill="${NAVY}" fill-opacity="0.7">${SUPPORTED}</text>` : '';
+    let svg = '';
     const arts = [];
-    const rowsX = x + offset(rowsW, blockW);
-    let ly = y + head;
-    for (const line of lines) {
-      let lx = rowsX + offset(widthOf(line), rowsW);
-      for (const f of line) {
-        arts.push({ input: f.data, top: Math.round(ly + (boxH - f.h) / 2), left: Math.round(lx) });
-        lx += f.w + gapX;
+    let gy = y;
+    for (const p of parts) {
+      const gx = x + offset(p.w, blockW);
+      if (p.showLabel) svg += `<text x="${r(gx + offset(p.labelW, p.w))}" y="${r(gy + baseline(1) * labelFs)}" font-family="${FONT}" font-size="${r(labelFs)}" font-weight="800" letter-spacing="${r(0.16 * labelFs)}" fill="${NAVY}" fill-opacity="0.7">${esc(p.text)}</text>`;
+      const rowsX = gx + offset(p.rowsW, p.w);
+      let ly = gy + p.head;
+      for (const line of p.lines) {
+        let lx = rowsX + offset(widthOf(line), p.rowsW);
+        for (const f of line) {
+          arts.push({ input: f.data, top: Math.round(ly + (boxH - f.h) / 2), left: Math.round(lx) });
+          lx += f.w + gapX;
+        }
+        ly += boxH + gapY;
       }
-      ly += boxH + gapY;
+      gy += p.h + groupGap;
     }
     return { svg, arts };
   };
   return { w: blockW, h: blockH, paint };
 }
+// A rider (buyer's own) sponsor logo: a view of the same bytes, flagged.
+function riderTag(buf, rider) {
+  if (!rider) return buf;
+  const v = buf.subarray(0);
+  v.rider = true;
+  return v;
+}
+const shapeOf = (bufs) => kitGroups(bufs, (x) => !!x.rider).map((g) => g.list.length);
 // White card around a sponsor block (.st-card). innerW overrides the width
 // when the card is stretched (poster side panel).
 function cardAround(block, s, x, y, innerW = null) {
@@ -1102,7 +1157,7 @@ function cardAround(block, s, x, y, innerW = null) {
   return { w, h, svg: rect + inner.svg, arts: inner.arts };
 }
 const cardSize = (block, s) => ({ w: block.w + 2 * KIT.cardPadH * s, h: block.h + 2 * KIT.cardPadV * s });
-const kitInfo = (b) => ({ event: b.ctx.event || '', moment: b.moment || '', cls: b.ctx.className || '' });
+const kitInfo = (b) => infoOf(b.ctx.event, b.moment, b.ctx.className, b.ctx.subject);
 
 // Footer layout shared by sponsor-bar, header-bar and the gallery-mat band: info left,
 // sponsors right (or centred alone), vertically centred in [top, top+h].
@@ -1143,7 +1198,7 @@ Object.assign(painters, {
   async 'fade-footer'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('fade-footer', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('fade-footer', W / H, shapeOf(bufs), info, toneOf(b));
     const fadeH = L.fadeH * s, inset = 4 * s;
     const c = b.dark ? '#080e16' : '#ffffff';
     const [o1, o2] = b.dark ? [0.55, 0.82] : [0.6, 0.9];
@@ -1163,7 +1218,7 @@ Object.assign(painters, {
   },
   async 'sponsor-bar'(b) {
     const { W, H, s, bufs } = b;
-    const L = kitLayout('sponsor-bar', W / H, bufs.length, kitInfo(b), toneOf(b));
+    const L = kitLayout('sponsor-bar', W / H, shapeOf(bufs), kitInfo(b), toneOf(b));
     const barH = L.barH * s, top = H - barH;
     let svg = `<rect x="0" y="${r(top)}" width="${W}" height="${r(barH)}" fill="${surfOf(b)}"/>` +
       `<rect x="0" y="${r(top)}" width="${W}" height="${r(0.5 * s)}" fill="${GOLD}"/>`;
@@ -1173,7 +1228,7 @@ Object.assign(painters, {
   },
   async 'header-bar'(b) {
     const { W, H, s, bufs } = b;
-    const L = kitLayout('header-bar', W / H, bufs.length, kitInfo(b), toneOf(b));
+    const L = kitLayout('header-bar', W / H, shapeOf(bufs), kitInfo(b), toneOf(b));
     const barH = L.barH * s;
     let svg = `<rect x="0" y="0" width="${W}" height="${r(barH)}" fill="${surfOf(b)}"/>` +
       `<rect x="0" y="${r(barH - 0.5 * s)}" width="${W}" height="${r(0.5 * s)}" fill="${GOLD}"/>`;
@@ -1183,7 +1238,7 @@ Object.assign(painters, {
   },
   async 'mat-frame'(b) {
     const { W, H, s, bufs } = b;
-    const L = kitLayout('mat-frame', W / H, bufs.length, kitInfo(b), toneOf(b));
+    const L = kitLayout('mat-frame', W / H, shapeOf(bufs), kitInfo(b), toneOf(b));
     const m = 3 * s, bandH = L.bandH * s;
     const photoRect = { left: Math.round(m), top: Math.round(m), width: Math.round(W - 2 * m), height: Math.round(H - m - bandH) };
     const row = await footerRow(b, L, m, W - m, H - bandH + 3 * s, bandH - 6 * s, toneOf(b));
@@ -1192,7 +1247,7 @@ Object.assign(painters, {
   async 'poster-panel'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('poster-panel', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('poster-panel', W / H, shapeOf(bufs), info, toneOf(b));
     const P = L.P * s, pad = 4 * s;
     const bg = surfOf(b);
     const block = await sponsorBlock(bufs, s, L.mw, 'center');
@@ -1225,7 +1280,7 @@ Object.assign(painters, {
   },
   async 'logo-plate'(b) {
     const { W, H, s, bufs, positionsAll } = b;
-    const L = kitLayout('logo-plate', W / H, bufs.length, kitInfo(b), toneOf(b));
+    const L = kitLayout('logo-plate', W / H, shapeOf(bufs), kitInfo(b), toneOf(b));
     const o = 3.5 * s;
     const groups = bufs.length > PLATE_MAX_CORNERS
       ? [{ pos: positionsAll[0], list: bufs }]
@@ -1243,7 +1298,7 @@ Object.assign(painters, {
       const card = cardAround(block, s, at.x, at.y);
       svg += card.svg; arts.push(...card.arts);
     }
-    const tagInfo = { event: '', moment: b.moment || '', cls: b.ctx.className || '' };
+    const tagInfo = { event: '', moment: b.moment || '', cls: kitInfo(b).cls };
     const free = CORNERS.find((c) => !groups.some((g) => g.pos === c));
     if (free && hasInfo(tagInfo)) svg += tagBox(b, tagInfo, 'tag', L.tagMax * s, (w, h) => place(free, w, h));
     return { svg, arts };
@@ -1251,7 +1306,7 @@ Object.assign(painters, {
   async 'side-column'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('side-column', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('side-column', W / H, shapeOf(bufs), info, toneOf(b));
     const o = 3.5 * s;
     const block = await sponsorBlock(bufs, s, L.mw, 'center');
     const size = cardSize(block, s);
@@ -1263,7 +1318,7 @@ Object.assign(painters, {
   async 'ribbon-tag'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('ribbon-tag', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('ribbon-tag', W / H, shapeOf(bufs), info, toneOf(b));
     let svg = '';
     if (hasInfo(info)) {
       const edge = 1 * s, padL = 3 * s, padR = 5 * s, padV = 1.8 * s, notch = 2.5 * s, top = 4 * s;
@@ -1285,7 +1340,7 @@ Object.assign(painters, {
   async 'split-footer'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('split-footer', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('split-footer', W / H, shapeOf(bufs), info, toneOf(b));
     const F = L.F * s, top = H - F, pad = 4 * s;
     const solo = !hasInfo(info);
     const infoBg = b.dark ? NAVY : '#ffffff';
@@ -1374,7 +1429,7 @@ Object.assign(painters, {
   async 'broadcast'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('broadcast', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('broadcast', W / H, shapeOf(bufs), info, toneOf(b));
     const c = T_COLORS.broadcast[toneOf(b)];
     const tickH = L.tickH * s, top = H - tickH, rule = 0.6 * s;
     const inTop = top + rule, inH = tickH - rule;
@@ -1407,7 +1462,7 @@ Object.assign(painters, {
   async 'keyline'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('keyline', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('keyline', W / H, shapeOf(bufs), info, toneOf(b));
     const c = T_COLORS.keyline[toneOf(b)];
     const topH = 22 * s, botH = 45 * s, lw = 0.3 * s;
     let svg = `<defs><linearGradient id="klt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>`
@@ -1428,7 +1483,7 @@ Object.assign(painters, {
   async 'result-card'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('result-card', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('result-card', W / H, shapeOf(bufs), info, toneOf(b));
     const c = T_COLORS['result-card'][toneOf(b)];
     const F = L.F * s, top = H - F;
     const photoRect = { left: 0, top: 0, width: W, height: Math.round(top) };
@@ -1460,7 +1515,7 @@ Object.assign(painters, {
   async 'rosette'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('rosette', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('rosette', W / H, shapeOf(bufs), info, toneOf(b));
     const c = T_COLORS.rosette[toneOf(b)];
     const size = L.size * s;
     let svg = `<g transform="translate(${r(W - 4 * s - size)} ${r(4 * s)}) scale(${size / 120})">${rosetteSvg(placingOf(info.moment), T_FAMILY.serif)}</g>`;
@@ -1481,7 +1536,7 @@ Object.assign(painters, {
   async 'angle'(b) {
     const { W, H, s, bufs } = b;
     const info = kitInfo(b);
-    const L = kitLayout('angle', W / H, bufs.length, info, toneOf(b));
+    const L = kitLayout('angle', W / H, shapeOf(bufs), info, toneOf(b));
     const c = T_COLORS.angle[toneOf(b)];
     let svg = '';
     if (hasInfo(info)) {
@@ -1536,15 +1591,19 @@ async function composeRow(bufs, u) {
   }).composite(parts).png().toBuffer();
   return { data: rowSrc, w: totalW, h: maxH };
 }
-async function bakeVariant({ photoBuf, logoBufs, variant, positions, ctx, theme, designTags }) {
+async function bakeVariant({ photoBuf, logoBufs, variant, positions, ctx, theme, designTags, kinds }) {
   if (!isVariant(variant)) throw new Error(`unknown logo variant: ${variant}`);
   const meta = await sharp(photoBuf).metadata();
   const W = meta.width || 1600, H = meta.height || 1000;
   const u = W / 100;
   const sUnit = Math.min(W, H) / 100;
   const dark = theme === 'dark' && THEMED_VARIANTS.includes(variant);
-  const bufs = (logoBufs || []).slice(0, 8);
-  const bakeCtx = { event: ctx?.event || '', className: ctx?.className || '', subject: ctx?.subject || '' };
+  // kinds[i] 'rider' = the buyer's own sponsor (sponsors.kind personal):
+  // drawn in its own "Rider sponsors" group, apart from event sponsors.
+  const bufs = (logoBufs || []).slice(0, 8).map((x, i) => riderTag(x, kinds?.[i] === 'rider'));
+  // Names hidden by the buyer (designTags.subject === HIDE_NAMES) never print.
+  const hideNames = designTags?.subject === HIDE_NAMES || ctx?.subject === HIDE_NAMES;
+  const bakeCtx = { event: ctx?.event || '', className: ctx?.className || '', subject: hideNames ? '' : (ctx?.subject || '') };
   // Current templates show the buyer's moment text, else the photo's
   // canonical moment (same rule as momentText() in SponsorTemplates.jsx).
   const moment = String(designTags?.result || '').trim() || MOMENT_LABELS[ctx?.moment] || '';
@@ -1622,6 +1681,18 @@ function fontFor(family, weight, italic) {
   if (/DM Serif/i.test(family)) return { font: T_FONTS.serif[400], oblique: italic };
   return { font: manrope(weight), oblique: italic };
 }
+// Own path serialiser: opentype's toPathData(2) emits NaN for some
+// coordinates (seen on 'o' at x=114.39875), which drops the rest of the run.
+function pathData(cmds) {
+  let d = '';
+  for (const c of cmds) {
+    if (c.type === 'Z') d += 'Z';
+    else if (c.type === 'Q') d += `Q${r(c.x1)} ${r(c.y1)} ${r(c.x)} ${r(c.y)}`;
+    else if (c.type === 'C') d += `C${r(c.x1)} ${r(c.y1)} ${r(c.x2)} ${r(c.y2)} ${r(c.x)} ${r(c.y)}`;
+    else d += `${c.type}${r(c.x)} ${r(c.y)}`;
+  }
+  return d;
+}
 function outlineText(svg) {
   return svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g, (_, attrs, body) => {
     const a = {};
@@ -1645,7 +1716,7 @@ function outlineText(svg) {
     let d = '';
     glyphs.forEach((g, i) => {
       if (i) x += font.getKerningValue(glyphs[i - 1], g) * scale;
-      d += g.getPath(x, y, fs).toPathData(2);
+      d += pathData(g.getPath(x, y, fs).commands);
       x += g.advanceWidth * scale + ls;
     });
     const paint = ['fill', 'fill-opacity', 'opacity'].filter((k) => a[k] != null).map((k) => ` ${k}="${a[k]}"`).join('');
@@ -1667,4 +1738,4 @@ async function baseFor(photoBuf, W, H, out) {
   return sharp(canvas);
 }
 
-module.exports = { LOGO_VARIANTS, VARIANT_TO_TEMPLATE, THEMED_VARIANTS, templateOf, isVariant, bakeVariant, outlineText, BAKE_REV: 'b2' };
+module.exports = { LOGO_VARIANTS, VARIANT_TO_TEMPLATE, THEMED_VARIANTS, templateOf, isVariant, bakeVariant, outlineText, HIDE_NAMES, BAKE_REV: 'b4' };

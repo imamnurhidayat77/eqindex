@@ -325,3 +325,28 @@ test('photo page quick picks: best three styles, one tap applies, Customize open
   assert.ok(purchase.includes('discountFor(l.id)?.discount_cents'), 'discount only from server-funded budgets');
   assert.ok(purchase.includes('{pickedLogos.length} sponsors'), 'several sponsors: one row with the single best discount, never per-logo amounts that look additive');
 });
+
+test('horse and rider names are optional on a design', async () => {
+  const lib = await import('../lib/sponsor-logos.mjs');
+  assert.equal(lib.HIDE_NAMES, '-');
+  assert.equal(lib.shownSubject(lib.HIDE_NAMES, 'Bruno × Muzi'), '', 'hidden = nothing shown');
+  assert.equal(lib.shownSubject('', 'Bruno × Muzi'), 'Bruno × Muzi', 'default = the photo names');
+  assert.equal(lib.normalizeTagDraft({}).names, true, 'names show unless switched off');
+  assert.equal(lib.normalizeTagDraft({ names: false }).names, false);
+  const bake = readFileSync(join(root, '..', 'api', 'src', 'lib', 'logoBake.js'), 'utf8');
+  assert.ok(bake.includes(`const HIDE_NAMES = '${lib.HIDE_NAMES}';`), 'bake uses the same hide value');
+  const modal = readFileSync(join(root, 'components', 'LogoModal.jsx'), 'utf8');
+  assert.ok(modal.includes('Show horse and rider names'), 'switch lives in the Text tab');
+  const purchase = readFileSync(join(root, 'components', 'MediaPurchase.jsx'), 'utf8');
+  assert.ok(purchase.includes('subject: HIDE_NAMES'), 'hidden names ride design_tags to checkout and unlock');
+});
+
+test('event and rider sponsors: same grouping code in preview and bake', () => {
+  const bake = readFileSync(join(root, '..', 'api', 'src', 'lib', 'logoBake.js'), 'utf8');
+  const grab = (src) => src.slice(src.indexOf('const SPONSOR_GROUPS'), src.indexOf('function kitInfoH')).replace(/export /g, '');
+  const a = grab(jsx);
+  assert.ok(a.includes("rider: 'Rider sponsors'"), 'rider group label');
+  assert.equal(a, grab(bake), 'kitGroups + kitSponsorH match between preview and bake');
+  assert.ok(jsx.includes('(l) => !!l.rider'), 'preview groups by logo.rider');
+  assert.ok(css.includes('.st-grp'), 'group style exists');
+});

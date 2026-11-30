@@ -41,5 +41,16 @@ export function normalizeTagDraft(t) {
   return {
     class: String(t?.class || '').trim().slice(0, 100),
     result: result || (t?.won ? 'Winner' : ''),
+    names: t?.names !== false,
   };
+}
+
+// Horse and rider names are optional on a design. Hidden = this subject
+// value in design_tags (no migration needed). Same constant in
+// api/src/lib/logoBake.js (HIDE_NAMES).
+export const HIDE_NAMES = '-';
+// Subject the template shows: '' when hidden, else the override or the photo's.
+export function shownSubject(designSubject, photoSubject) {
+  if (designSubject === HIDE_NAMES) return '';
+  return designSubject || photoSubject || '';
 }

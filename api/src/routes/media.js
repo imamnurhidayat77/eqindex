@@ -17,7 +17,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const sharp = require('sharp');
 const mediaStore = require('../lib/mediaStore');
-const { BAKE_REV } = require('../lib/logoBake');
+const { BAKE_REV, HIDE_NAMES } = require('../lib/logoBake');
 const { cursorTsSql, readCursor, keysetCond, keysetPage, likeTerm } = require('../lib/http');
 
 const stripe = () => {
@@ -1549,8 +1549,9 @@ module.exports = function mountMediaRoutes(app) {
         );
         for (const v of vers.rows) {
           const lg = await pool.query(
-            `SELECT l.sponsor_logo_id AS id, s.label, l.position FROM purchase_sponsor_logos l
+            `SELECT l.sponsor_logo_id AS id, s.label, l.position, sp.kind FROM purchase_sponsor_logos l
              JOIN sponsor_logos s ON s.id = l.sponsor_logo_id
+             JOIN sponsors sp ON sp.id = s.sponsor_id
              WHERE l.purchase_id = $1 ORDER BY l.position`, [v.id]);
           // The owner sees the exact file the download serves (same baked
           // variant as the library), never a live re-render that can drift.
@@ -1573,7 +1574,7 @@ module.exports = function mountMediaRoutes(app) {
             logo_variant: v.logo_variant, logo_theme: v.logo_theme, logo_template: v.logo_template,
             design_class: v.design_class || null, design_subject: v.design_subject || null,
             design_result: v.design_result || null,
-            logos: lg.rows.map((g) => ({ id: g.id, label: g.label, position: g.position })),
+            logos: lg.rows.map((g) => ({ id: g.id, label: g.label, position: g.position, rider: g.kind === 'personal' })),
           });
         }
         const pkg = ent.rows.length ? await pool.query(
@@ -3348,13 +3349,14 @@ module.exports = function mountMediaRoutes(app) {
         let key = isCurrentBake(c.logo_variant_key) ? c.logo_variant_key : null;
         if (!key) {
           const act = await pool.query(
-            `SELECT s.id, s.r2_key FROM sponsor_logos s WHERE s.id = ANY($1::UUID[]) AND s.is_active`,
+            `SELECT s.id, s.r2_key, sp.kind FROM sponsor_logos s JOIN sponsors sp ON sp.id = s.sponsor_id
+              WHERE s.id = ANY($1::UUID[]) AND s.is_active`,
             [c.sponsor_logo_ids]
           ).catch(() => ({ rows: [] }));
           const pos = c.logo_positions || {};
           const links = (c.sponsor_logo_ids || []).map((id) => {
             const f = act.rows.find((r) => String(r.id) === String(id));
-            return f ? { r2_key: f.r2_key, position: pos[String(id)] || 'bottom-left' } : null;
+            return f ? { r2_key: f.r2_key, position: pos[String(id)] || 'bottom-left', kind: f.kind } : null;
           }).filter(Boolean);
           if (links.length) {
             const variantKey = `logos/credit-${c.bundle_id}-${req.params.id}-${BAKE_REV}.jpg`;
@@ -3593,10 +3595,13 @@ module.exports = function mountMediaRoutes(app) {
     };
     const logoBufs = [];
     const logoPos = [];
+    // Buyer's own (personal) sponsors bake in a separate "Rider sponsors" group.
+    const logoKinds = [];
     for (const l of links) {
       try {
         logoBufs.push(await readKey(l.r2_key));
         logoPos.push(l.position);
+        logoKinds.push(l.kind === 'personal' ? 'rider' : 'event');
       } catch {
         continue;
       }
@@ -3605,7 +3610,8 @@ module.exports = function mountMediaRoutes(app) {
     const bakeCtx = await bakeContext(mediaId);
     // Buyer tag overrides win over canonical tags for this file only.
     if (designTags?.class_name) bakeCtx.className = designTags.class_name;
-    if (designTags?.subject) bakeCtx.subject = designTags.subject;
+    // HIDE_NAMES = the buyer switched horse and rider names off.
+    if (designTags?.subject) bakeCtx.subject = designTags.subject === HIDE_NAMES ? '' : designTags.subject;
     const template = ['corner', 'banner', 'top', 'minimal', 'winner', 'bottombar'].includes(logoTemplate) ? logoTemplate : 'corner';
     const theme = logoTheme === 'dark' ? 'dark' : 'light';
     // Exact-variant bake (WYSIWYG with the buyer preview). Legacy rows
@@ -3615,7 +3621,7 @@ module.exports = function mountMediaRoutes(app) {
     const baked = exactVariant
       ? await require('../lib/logoBake').bakeVariant({
           photoBuf: await readKey(storageKey), logoBufs, variant: exactVariant,
-          positions: logoPos, ctx: bakeCtx, theme, designTags,
+          positions: logoPos, ctx: bakeCtx, theme, designTags, kinds: logoKinds,
         })
       : await bakeLogoTemplate(
           await readKey(storageKey), logoBufs, template,
@@ -3633,8 +3639,9 @@ module.exports = function mountMediaRoutes(app) {
     if (!storageKey) return null;
     if (isCurrentBake(logoVariantKey)) return { key: logoVariantKey, fresh: false };
     const links = await pool.query(
-      `SELECT s.r2_key, l.position FROM purchase_sponsor_logos l
+      `SELECT s.r2_key, l.position, sp.kind FROM purchase_sponsor_logos l
        JOIN sponsor_logos s ON s.id = l.sponsor_logo_id
+       JOIN sponsors sp ON sp.id = s.sponsor_id
        WHERE l.purchase_id = $1 AND s.is_active ORDER BY l.position`,
       [purchaseId]
     );
