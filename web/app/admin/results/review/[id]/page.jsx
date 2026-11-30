@@ -421,5 +421,5 @@ function targetOf(draft) {
 }
 
 function BackLink() {
-  return <Link href="/admin/results/review" className="mb-2 inline-block text-[13px] text-sky no-underline hover:underline">← Results review</Link>;
+  return <Link href="/admin/results/review" className="mb-2 inline-block lg:hidden text-[13px] text-sky no-underline hover:underline">← Results review</Link>;
 }

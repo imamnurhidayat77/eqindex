@@ -54,6 +54,25 @@ export function activeAdminHref(pathname) {
   return best;
 }
 
+// Breadcrumb trail for the console top bar: [{ label, href? }].
+// Section title (no link), the nav page, then a detail crumb for deeper URLs.
+export function adminCrumbs(pathname) {
+  const p = (pathname || '/admin').replace(/\/+$/, '') || '/admin';
+  const href = activeAdminHref(p);
+  const item = ADMIN_ITEMS.find((i) => i.href === href);
+  const section = ADMIN_NAV.find((s) => s.items.some((i) => i.href === href));
+  const crumbs = [];
+  if (section?.title) crumbs.push({ label: section.title });
+  crumbs.push({ label: item?.label || 'Overview', href });
+  if (p !== href && p.startsWith(`${href}/`)) {
+    const rest = p.slice(href.length + 1).split('/');
+    const last = rest[rest.length - 1];
+    const detail = last === 'results' ? 'Edit results' : last === 'new' ? 'New' : href === '/admin/results/review' ? 'Draft' : 'Details';
+    crumbs.push({ label: detail });
+  }
+  return crumbs;
+}
+
 // Audit log action codes ("horse.merge", "import_batch.undo") as words.
 export function actionLabel(action) {
   const words = String(action || '').split(/[._-]/).filter(Boolean);
