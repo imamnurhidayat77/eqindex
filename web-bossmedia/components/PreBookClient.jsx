@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import DateField from './DateField';
 import StepProgress from './StepProgress';
 import { API } from '../lib/api';
@@ -27,13 +27,12 @@ const MUSIC = [
   ['none', 'No music', 'Delivered silent for your own soundtrack.'],
 ];
 
-export default function PreBookClient({ events, products }) {
+// The chosen event lives in the URL (?event=), read on the server, so the browser
+// back button returns to the event list and a link can open the form preselected.
+export default function PreBookClient({ events, products, eventId }) {
   const toast = useToast();
   const { user } = useAuthed();
   const router = useRouter();
-  // The chosen event lives in the URL (?event=) so the browser back button
-  // returns to the event list and a link can open the form preselected.
-  const eventId = useSearchParams().get('event');
   const [productId, setProductId] = useState(products[0]?.id || '');
   const [music, setMusic] = useState('choose_for_me');
   const [added, setAdded] = useState(false);
