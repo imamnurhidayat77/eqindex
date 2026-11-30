@@ -88,7 +88,7 @@ export default async function EventDetail(props) {
   const classOrder = Object.fromEntries((a.classes || []).map((c, i) => [c.class_id, i]));
   const groups = Object.values(byClass).map((g) => {
     const meta = (g.class_id && classMeta[g.class_id]) || {};
-    for (const k of ['class_type', 'class_number', 'format', 'sponsor', 'series_key', 'result_status', 'height_cm', 'arena_type', 'surface']) {
+    for (const k of ['class_type', 'class_number', 'format', 'series_key', 'result_status', 'height_cm', 'arena_type', 'surface']) {
       if (g[k] === null || g[k] === undefined) g[k] = meta[k] ?? g[k];
     }
     if (!g.height_cm && meta.height_cm) g.height_cm = meta.height_cm;

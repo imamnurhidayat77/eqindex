@@ -49,7 +49,8 @@ module.exports = {
         toggle: themeable('toggle', '#00C853'),
         toggleknob: themeable('toggleknob', '#FFFFFF'),
       },
-      maxWidth: { shell: '1240px' },
+      // 1440px of content (the admin console's width) plus 32px gutters.
+      maxWidth: { shell: '1504px' },
       fontFamily: {
         display: ['Oswald', 'Inter', 'system-ui', 'sans-serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
