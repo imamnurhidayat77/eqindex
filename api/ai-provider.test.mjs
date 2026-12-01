@@ -135,3 +135,11 @@ test('lib/ai works unchanged on any provider (map records + chat)', async () => 
   assert.equal(chat.body.system, 'You are the import assistant.');
   assert.match(chat.body.messages[0].content, /^User: hello\n\nAssistant:$/);
 });
+
+test('anthropic: effort goes into output_config', async () => {
+  mockFetch({ content: [{ type: 'text', text: '[]' }] });
+  await complete({ prompt: 'x', effort: 'low' }, { AI_PROVIDER: 'anthropic', AI_API_KEY: FAKE_KEY });
+  assert.deepEqual(calls[0].body.output_config, { effort: 'low' });
+  await complete({ prompt: 'x' }, { AI_PROVIDER: 'anthropic', AI_API_KEY: FAKE_KEY });
+  assert.equal(calls[1].body.output_config, undefined);
+});

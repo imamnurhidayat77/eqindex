@@ -18,6 +18,7 @@ const { importClassParts } = require('../lib/className');
 const {
   isBatchId, emptyCreated, similarNames, isUngroundedCell, fillIfNull, openBatch, closeBatch, undoBatch, UndoError,
 } = require('../lib/importBatch');
+const { scanDuplicates, aiScanConfigured } = require('../lib/duplicateScan');
 
 module.exports = function mountAdminRoutes(app) {
   // ---- Rank snapshots: capture today's points ranks (idempotent per day) ----
@@ -1455,142 +1456,193 @@ module.exports = function mountAdminRoutes(app) {
     res.json({ ok: true });
   }));
 
-  // ---- Merge duplicate horses (migration 113). merge_horse() does all the
-  // re-pointing in one transaction and stores an exact undo record. A
-  // preview runs the same function and rolls back, so its numbers are real.
+  // ---- Merge duplicate horses (migration 113) and riders (migration 129).
+  // merge_<kind>() does all the re-pointing in one transaction and stores an
+  // exact undo record. A preview runs the same function and rolls back, so
+  // its numbers are real. Same routes for both under /admin/<horses|riders>/.
   const MERGE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const humanMergeError = (e) => (e && e.code === 'P0001' ? e.message : null);
-
-  app.get('/admin/horses/duplicates', needRole('ADMIN'), asyncH(async (req, res) => {
-    // Same name ignoring case, spaces and punctuation, or differing only by a
-    // trailing stud/country suffix (NZ, GNZ, MVNZ...). Candidates only: an
-    // admin decides.
-    const { rows } = await pool.query(`
-      WITH h AS (
-        SELECT h.id, h.name, h.slug, h.year_of_birth, h.sire, h.dam,
-          regexp_replace(regexp_replace(lower(h.name), '\\s+(nz|gnz|msnz|mvnz|nzph|z|aus)$', ''), '[^a-z0-9]', '', 'g') AS k,
-          (SELECT COUNT(*) FROM round_results r WHERE r.horse_id = h.id)::INT AS rounds
-        FROM horses h)
-      SELECT k, json_agg(json_build_object('id', id, 'name', name, 'slug', slug, 'yob', year_of_birth,
-        'sire', sire, 'dam', dam, 'rounds', rounds) ORDER BY rounds DESC, name) AS horses
-      FROM h WHERE k <> '' GROUP BY k HAVING COUNT(*) > 1 ORDER BY k LIMIT 200`);
-    // Hide groups where an admin marked every pair as different horses.
-    let marked = new Set();
-    try {
-      const nd = await pool.query('SELECT a_id, b_id FROM horse_not_duplicates');
-      marked = new Set(nd.rows.map((r) => `${r.a_id}|${r.b_id}`));
-    } catch (e) {
-      if (e.code !== '42P01') throw e; // migration 115 not applied yet
-    }
-    const pairKey = (x, y) => (x < y ? `${x}|${y}` : `${y}|${x}`);
-    const open = rows.map((r) => r.horses).filter((g) =>
-      g.some((a, i) => g.slice(i + 1).some((b) => !marked.has(pairKey(a.id, b.id)))));
-    res.json({ data: open });
-  }));
-
-  // "Not a duplicate": remember that these horses are different, so the
-  // finder stops suggesting them. Reversible via /restore.
+  const MERGE_KINDS = {
+    horses: {
+      kind: 'horse',
+      // Same name ignoring case, spaces and punctuation, or differing only by
+      // a trailing stud/country suffix (NZ, GNZ, MVNZ...).
+      duplicatesSql: `
+        WITH h AS (
+          SELECT h.id, h.name, h.slug, h.year_of_birth, h.sire, h.dam,
+            regexp_replace(regexp_replace(lower(h.name), '\\s+(nz|gnz|msnz|mvnz|nzph|z|aus)$', ''), '[^a-z0-9]', '', 'g') AS k,
+            (SELECT COUNT(*) FROM round_results r WHERE r.horse_id = h.id)::INT AS rounds
+          FROM horses h)
+        SELECT k, json_agg(json_build_object('id', id, 'name', name, 'slug', slug, 'yob', year_of_birth,
+          'sire', sire, 'dam', dam, 'rounds', rounds) ORDER BY rounds DESC, name) AS items
+        FROM h WHERE k <> '' GROUP BY k HAVING COUNT(*) > 1 ORDER BY k LIMIT 200`,
+      busts: ['/horses', '/rankings'],
+    },
+    riders: {
+      kind: 'rider',
+      // Same name ignoring case, spaces and punctuation.
+      duplicatesSql: `
+        WITH r AS (
+          SELECT r.id, r.name, r.slug, r.region,
+            regexp_replace(lower(r.name), '[^a-z0-9]', '', 'g') AS k,
+            (SELECT COUNT(*) FROM round_results x WHERE x.rider_id = r.id)::INT AS rounds
+          FROM riders r)
+        SELECT k, json_agg(json_build_object('id', id, 'name', name, 'slug', slug, 'region', region,
+          'rounds', rounds) ORDER BY rounds DESC, name) AS items
+        FROM r WHERE k <> '' GROUP BY k HAVING COUNT(*) > 1 ORDER BY k LIMIT 200`,
+      busts: ['/riders', '/rankings'],
+    },
+  };
+  // "Not a duplicate" pairs are stored once each, smaller id first.
   const notDupPairs = (ids) => {
     const u = [...new Set(ids)].sort();
     const out = [];
     u.forEach((a, i) => u.slice(i + 1).forEach((b) => out.push([a, b])));
     return out;
   };
-  app.get('/admin/horses/not-duplicates', needRole('ADMIN'), asyncH(async (req, res) => {
+  const pairKey = (x, y) => (x < y ? `${x}|${y}` : `${y}|${x}`);
+  // Marked pairs as a Set of pairKey; empty until the kind's migration runs.
+  async function markedPairs(kind) {
     try {
-      const { rows } = await pool.query(`
-        SELECT n.a_id, n.b_id, a.name AS a_name, a.slug AS a_slug, b.name AS b_name, b.slug AS b_slug,
-          n.created_at, u.name AS marked_by
-        FROM horse_not_duplicates n JOIN horses a ON a.id = n.a_id JOIN horses b ON b.id = n.b_id
-        LEFT JOIN users u ON u.id = n.marked_by ORDER BY n.created_at DESC LIMIT 200`);
-      res.json({ data: rows });
+      const nd = await pool.query(`SELECT a_id, b_id FROM ${kind}_not_duplicates`);
+      return new Set(nd.rows.map((r) => `${r.a_id}|${r.b_id}`));
     } catch (e) {
-      if (e.code === '42P01') return res.json({ data: [] });
+      if (e.code === '42P01') return new Set();
       throw e;
     }
-  }));
-  app.post('/admin/horses/not-duplicates', needRole('ADMIN'), asyncH(async (req, res) => {
-    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
-    if (ids.length < 2 || ids.length > 10 || !ids.every((id) => MERGE_UUID.test(id))) {
-      return res.status(400).json({ error: 'need {ids: [2-10 horse ids]}' });
-    }
-    const pairs = notDupPairs(ids);
-    for (const [a, b] of pairs) {
-      await pool.query(`INSERT INTO horse_not_duplicates (a_id, b_id, marked_by) VALUES ($1, $2, $3)
-        ON CONFLICT DO NOTHING`, [a, b, req.authUser?.id || null]);
-    }
-    audit(req, 'horse.not_duplicate', 'horses', ids[0], { ids });
-    res.json({ data: { pairs: pairs.length } });
-  }));
-  app.post('/admin/horses/not-duplicates/restore', needRole('ADMIN'), asyncH(async (req, res) => {
-    const { a_id, b_id } = req.body || {};
-    if (!MERGE_UUID.test(String(a_id)) || !MERGE_UUID.test(String(b_id))) {
-      return res.status(400).json({ error: 'need {a_id, b_id}' });
-    }
-    const [a, b] = [String(a_id), String(b_id)].sort();
-    await pool.query('DELETE FROM horse_not_duplicates WHERE a_id = $1 AND b_id = $2', [a, b]);
-    audit(req, 'horse.not_duplicate_undo', 'horses', a, { a_id: a, b_id: b });
-    res.json({ data: { ok: true } });
-  }));
+  }
 
-  app.post('/admin/horses/merge', needRole('ADMIN'), asyncH(async (req, res) => {
-    const { from_id, into_id } = req.body || {};
-    const dryRun = req.body?.dry_run !== false;
-    if (!MERGE_UUID.test(String(from_id)) || !MERGE_UUID.test(String(into_id))) {
-      return res.status(400).json({ error: 'need {from_id, into_id} horse ids' });
-    }
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const names = (await client.query('SELECT id, name FROM horses WHERE id = ANY($1::uuid[])', [[from_id, into_id]])).rows;
-      const out = (await client.query('SELECT merge_horse($1, $2, $3) AS r', [from_id, into_id, req.authUser?.id || null])).rows[0].r;
-      if (dryRun) {
-        await client.query('ROLLBACK');
-        return res.json({ data: { ...out, merge_id: null, dry_run: true, names } });
+  for (const [path, { kind, duplicatesSql, busts }] of Object.entries(MERGE_KINDS)) {
+    const bust = () => { busts.forEach((b) => bustCache(b)); bustPublic(); };
+
+    app.get(`/admin/${path}/duplicates`, needRole('ADMIN'), asyncH(async (req, res) => {
+      // Candidates only: an admin decides. Groups where every pair was
+      // marked "not a duplicate" are hidden.
+      const { rows } = await pool.query(duplicatesSql);
+      const marked = await markedPairs(kind);
+      const open = rows.map((r) => r.items).filter((g) =>
+        g.some((a, i) => g.slice(i + 1).some((b) => !marked.has(pairKey(a.id, b.id)))));
+      res.json({ data: open });
+    }));
+
+    // AI duplicate scan: suggestions only, nothing is merged or saved.
+    app.post(`/admin/${path}/duplicates/ai-scan`, needRole('ADMIN'), asyncH(async (req, res) => {
+      if (!aiScanConfigured()) {
+        return res.status(503).json({ error: 'AI scan is not set up yet. Add ANTHROPIC_API_KEY to the API service.' });
       }
-      await client.query('COMMIT');
-      audit(req, 'horse.merge', 'horses', into_id, { from_id, merge_id: out.merge_id, moved: out.moved });
-      bustCache('/horses'); bustCache('/rankings'); bustPublic();
-      res.json({ data: { ...out, dry_run: false, names } });
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => {});
-      const msg = humanMergeError(e);
-      if (msg) return res.status(409).json({ error: msg });
-      throw e;
-    } finally {
-      client.release();
-    }
-  }));
+      try {
+        const out = await scanDuplicates(pool, kind, { marked: await markedPairs(kind) });
+        audit(req, `${kind}.ai_duplicate_scan`, path, null, { candidates: out.candidates, suggestions: out.suggestions.length });
+        res.json({ data: out });
+      } catch (e) {
+        console.error(`ai duplicate scan (${kind}) failed:`, e.message);
+        res.status(502).json({ error: 'The AI scan did not finish. Try again in a minute.' });
+      }
+    }));
 
-  app.get('/admin/horses/merges', needRole('ADMIN'), asyncH(async (req, res) => {
-    const { rows } = await pool.query(`
-      SELECT m.id, m.from_id, m.into_id, m.from_row->>'name' AS from_name, h.name AS into_name, h.slug AS into_slug,
-        jsonb_array_length(COALESCE(m.moved->'round_results', '[]')) AS rounds_moved,
-        m.created_at, m.undone_at, u.name AS merged_by
-      FROM horse_merges m LEFT JOIN horses h ON h.id = m.into_id LEFT JOIN users u ON u.id = m.merged_by
-      ORDER BY m.created_at DESC LIMIT 100`);
-    res.json({ data: rows });
-  }));
+    // "Not a duplicate": remember that these are different, so the finders
+    // stop suggesting them. Reversible via /restore.
+    app.get(`/admin/${path}/not-duplicates`, needRole('ADMIN'), asyncH(async (req, res) => {
+      try {
+        const { rows } = await pool.query(`
+          SELECT n.a_id, n.b_id, a.name AS a_name, a.slug AS a_slug, b.name AS b_name, b.slug AS b_slug,
+            n.created_at, u.name AS marked_by
+          FROM ${kind}_not_duplicates n JOIN ${path} a ON a.id = n.a_id JOIN ${path} b ON b.id = n.b_id
+          LEFT JOIN users u ON u.id = n.marked_by ORDER BY n.created_at DESC LIMIT 200`);
+        res.json({ data: rows });
+      } catch (e) {
+        if (e.code === '42P01') return res.json({ data: [] });
+        throw e;
+      }
+    }));
+    app.post(`/admin/${path}/not-duplicates`, needRole('ADMIN'), asyncH(async (req, res) => {
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+      if (ids.length < 2 || ids.length > 10 || !ids.every((id) => MERGE_UUID.test(id))) {
+        return res.status(400).json({ error: `need {ids: [2-10 ${kind} ids]}` });
+      }
+      const pairs = notDupPairs(ids);
+      for (const [a, b] of pairs) {
+        await pool.query(`INSERT INTO ${kind}_not_duplicates (a_id, b_id, marked_by) VALUES ($1, $2, $3)
+          ON CONFLICT DO NOTHING`, [a, b, req.authUser?.id || null]);
+      }
+      audit(req, `${kind}.not_duplicate`, path, ids[0], { ids });
+      res.json({ data: { pairs: pairs.length } });
+    }));
+    app.post(`/admin/${path}/not-duplicates/restore`, needRole('ADMIN'), asyncH(async (req, res) => {
+      const { a_id, b_id } = req.body || {};
+      if (!MERGE_UUID.test(String(a_id)) || !MERGE_UUID.test(String(b_id))) {
+        return res.status(400).json({ error: 'need {a_id, b_id}' });
+      }
+      const [a, b] = [String(a_id), String(b_id)].sort();
+      await pool.query(`DELETE FROM ${kind}_not_duplicates WHERE a_id = $1 AND b_id = $2`, [a, b]);
+      audit(req, `${kind}.not_duplicate_undo`, path, a, { a_id: a, b_id: b });
+      res.json({ data: { ok: true } });
+    }));
 
-  app.post('/admin/horses/merges/:id/undo', needRole('ADMIN'), asyncH(async (req, res) => {
-    if (!MERGE_UUID.test(String(req.params.id))) return res.status(400).json({ error: 'bad merge id' });
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const out = (await client.query('SELECT unmerge_horse($1, $2) AS r', [req.params.id, req.authUser?.id || null])).rows[0].r;
-      await client.query('COMMIT');
-      audit(req, 'horse.unmerge', 'horses', out.restored, { merge_id: req.params.id });
-      bustCache('/horses'); bustCache('/rankings'); bustPublic();
-      res.json({ data: out });
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => {});
-      const msg = humanMergeError(e);
-      if (msg) return res.status(409).json({ error: msg });
-      throw e;
-    } finally {
-      client.release();
-    }
-  }));
+    app.post(`/admin/${path}/merge`, needRole('ADMIN'), asyncH(async (req, res) => {
+      const { from_id, into_id } = req.body || {};
+      const dryRun = req.body?.dry_run !== false;
+      if (!MERGE_UUID.test(String(from_id)) || !MERGE_UUID.test(String(into_id))) {
+        return res.status(400).json({ error: `need {from_id, into_id} ${kind} ids` });
+      }
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const names = (await client.query(`SELECT id, name FROM ${path} WHERE id = ANY($1::uuid[])`, [[from_id, into_id]])).rows;
+        const out = (await client.query(`SELECT merge_${kind}($1, $2, $3) AS r`, [from_id, into_id, req.authUser?.id || null])).rows[0].r;
+        if (dryRun) {
+          await client.query('ROLLBACK');
+          return res.json({ data: { ...out, merge_id: null, dry_run: true, names } });
+        }
+        await client.query('COMMIT');
+        audit(req, `${kind}.merge`, path, into_id, { from_id, merge_id: out.merge_id, moved: out.moved });
+        bust();
+        res.json({ data: { ...out, dry_run: false, names } });
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        const msg = humanMergeError(e);
+        if (msg) return res.status(409).json({ error: msg });
+        throw e;
+      } finally {
+        client.release();
+      }
+    }));
+
+    app.get(`/admin/${path}/merges`, needRole('ADMIN'), asyncH(async (req, res) => {
+      try {
+        const { rows } = await pool.query(`
+          SELECT m.id, m.from_id, m.into_id, m.from_row->>'name' AS from_name, x.name AS into_name, x.slug AS into_slug,
+            jsonb_array_length(COALESCE(m.moved->'round_results', '[]')) AS rounds_moved,
+            m.created_at, m.undone_at, u.name AS merged_by
+          FROM ${kind}_merges m LEFT JOIN ${path} x ON x.id = m.into_id LEFT JOIN users u ON u.id = m.merged_by
+          ORDER BY m.created_at DESC LIMIT 100`);
+        res.json({ data: rows });
+      } catch (e) {
+        if (e.code === '42P01') return res.json({ data: [] });
+        throw e;
+      }
+    }));
+
+    app.post(`/admin/${path}/merges/:id/undo`, needRole('ADMIN'), asyncH(async (req, res) => {
+      if (!MERGE_UUID.test(String(req.params.id))) return res.status(400).json({ error: 'bad merge id' });
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const out = (await client.query(`SELECT unmerge_${kind}($1, $2) AS r`, [req.params.id, req.authUser?.id || null])).rows[0].r;
+        await client.query('COMMIT');
+        audit(req, `${kind}.unmerge`, path, out.restored, { merge_id: req.params.id });
+        bust();
+        res.json({ data: out });
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        const msg = humanMergeError(e);
+        if (msg) return res.status(409).json({ error: msg });
+        throw e;
+      } finally {
+        client.release();
+      }
+    }));
+  }
 
   app.delete('/admin/riders/:id', needRole('ADMIN'), asyncH(async (req, res) => {
     const n = (await pool.query('SELECT COUNT(*)::INT AS n FROM round_results WHERE rider_id = $1', [req.params.id])).rows[0].n;
