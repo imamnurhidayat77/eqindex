@@ -14,8 +14,16 @@ import { nzDateTime } from '../../../lib/dates';
 const stBadge = (s) => s === 'active' ? badge(BADGE.green) : s === 'draft' ? badge(BADGE.goldfill) : badge(BADGE.gray);
 
 const TABS = [
-  ['divisions', 'Divisions'], ['scales', 'Scales'], ['rules', 'Rules'], ['younghorse', 'Young horse'], ['series', 'Series'],
+  ['divisions', 'Divisions'], ['scales', 'Scales'], ['rules', 'Rules'], ['younghorse', 'Young horse'], ['series', 'Series'], ['worldcup', 'World Cup'],
 ];
+// FEI World Cup NZ League runs its own scoring (own tab, never the generic
+// series editor: that one cannot round-trip the event-name multiplier).
+const WC_KEY = 'world-cup-series';
+const WC_DEFAULTS = {
+  byRider: true, bestOf: 3, scale: 'none', table: [20, 17, 15, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+  placesCounted: 16, zeroFaultThreshold: null, moveUp: true,
+  multipliers: [{ eventKinds: [], eventNameContains: ['final'], mult: 1.5 }],
+};
 const EVENT_KINDS = ['regular', 'national_championship', 'series_final', 'islands', 'hoy', 'national_young_horse'];
 
 // Read-only summary of a rules params object (defaults or any version).
@@ -125,7 +133,7 @@ function EsnzSections({ draft, setDraft, tab }) {
       </Sec>)}
       {tab === 'series' && (<Sec title="Per-series rules" hint="bestOf XOR sliding table. Scale: show_rating follows the show tier. Multipliers/overrides as kind:mult pairs (kinds joined by +).">
         <div className="flex flex-col gap-3">
-          {Object.entries(series).map(([key, cfg]) => (
+          {Object.entries(series).filter(([key]) => key !== WC_KEY).map(([key, cfg]) => (
             <div key={key} className="rounded border border-line p-3">
               <div className="flex items-center gap-2 mb-2">
                 <b className="text-[13px]">{key}</b>
@@ -159,6 +167,58 @@ function EsnzSections({ draft, setDraft, tab }) {
           <AddSeriesKey set={set} />
         </div>
       </Sec>)}
+      {tab === 'worldcup' && <WorldCupEditor cfg={series[WC_KEY]} set={set} />}
+    </>
+  );
+}
+
+// World Cup league scoring: placing table, best-of, Final multiplier,
+// fault cut-off. Stored under esnz.series['world-cup-series'].
+function WorldCupEditor({ cfg, set }) {
+  const edit = (fn) => set((n) => {
+    n.series ||= {};
+    n.series[WC_KEY] ||= structuredClone(WC_DEFAULTS);
+    fn(n.series[WC_KEY]);
+    n.series[WC_KEY].placesCounted = n.series[WC_KEY].table.length;
+  });
+  if (!cfg) {
+    return (
+      <Sec title="FEI World Cup NZ League" hint="Not set up in this draft yet. Start from the NZ League rules: 20/17/15/13/12 then one point less per place, best 3, Final x1.5.">
+        <button onClick={() => edit(() => {})}
+          className="rounded-md border border-line px-3 py-2 text-[13px] text-body hover:text-white bg-none cursor-pointer transition-colors">Set up World Cup scoring</button>
+      </Sec>
+    );
+  }
+  const table = cfg.table || [];
+  const finalRule = (cfg.multipliers || [])[0] || { eventKinds: [], eventNameContains: ['final'], mult: 1 };
+  const setFinal = (patch) => edit((c) => { c.multipliers = [{ ...finalRule, eventKinds: [], ...patch }]; });
+  return (
+    <>
+      <Sec title="Placing points" hint="Points per placing, 1st to last scoring place. Places counted follows the length of this list.">
+        <div className="flex flex-wrap gap-1.5 items-end">
+          {table.map((v, i) => (
+            <Fld key={i} label={`${i + 1}`}>
+              <Num value={v} min={0} width={56} onChange={(nv) => edit((c) => { c.table[i] = nv ?? 0; })} />
+            </Fld>
+          ))}
+          <RowBtn onClick={() => edit((c) => { c.table.push(0); })}>+ Place</RowBtn>
+          {table.length > 1 && <RowBtn tone="danger" onClick={() => edit((c) => { c.table.pop(); })}>Remove last</RowBtn>}
+        </div>
+      </Sec>
+      <Sec title="Standings" hint="The league ranks riders, so a rider's best rounds count across all their horses. Equal totals: more wins first, then more 2nd places, and so on.">
+        <div className="flex flex-wrap gap-4 items-end">
+          <Fld label="Best of (rounds)"><Num value={cfg.bestOf} min={1} width={64} onChange={(v) => edit((c) => { c.bestOf = v ?? 1; })} /></Fld>
+          <Fld label="Final multiplier"><Num value={finalRule.mult} min={0.1} step={0.5} width={72} onChange={(v) => setFinal({ mult: v ?? 1 })} /></Fld>
+          <Fld label="Final = event name contains"><Txt value={csvGet(finalRule.eventNameContains)} placeholder="final" width={180}
+            onChange={(v) => setFinal({ eventNameContains: csvSet(v).length ? csvSet(v) : ['final'] })} /></Fld>
+          <Fld label="No points at faults ≥ (empty = off)"><Num value={cfg.zeroFaultThreshold} min={1} width={72}
+            onChange={(v) => edit((c) => { c.zeroFaultThreshold = v ?? null; })} /></Fld>
+          <span className="pb-1"><Check value={cfg.byRider !== false} label="Rank per rider (all horses)"
+            onChange={(v) => edit((c) => { c.byRider = v; })} /></span>
+          <span className="pb-1"><Check value={!!cfg.moveUp} label="Riders below a second (not nominated) horse move up"
+            onChange={(v) => edit((c) => { c.moveUp = v; })} /></span>
+        </div>
+      </Sec>
     </>
   );
 }

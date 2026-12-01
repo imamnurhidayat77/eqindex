@@ -6,6 +6,9 @@
 // with no vocab key) return null — those surface as "verify" instead.
 // Mirror: ingest/series_keys.py — keep the two in sync.
 const RULES = [
+  // FEI Jumping World Cup NZ League qualifiers/final (own scoring, migration 128).
+  // First: WC classes are often also called a Grand Prix.
+  [/world\s*cup/, 'world-cup-series'],
   [/pony\s*grand\s*prix/, 'pony-grand-prix-series'],
   [/\bgrand\s*prix\b/, 'grand-prix-series'],
   [/young\s*rider/, 'young-rider-series'],

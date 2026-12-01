@@ -18,6 +18,27 @@ const { ensureModelbFresh } = require('../lib/modelbFresh');
 
 // Active ESNZ series config (mode='esnz' version), cached 60s.
 let esnzCache = { t: 0, cfg: null };
+// Per-rider standing that rode several horses: list every horse by name,
+// link none (a single horse link would misattribute the other rounds).
+function mergeRiderHorse(standing, row) {
+  const names = new Set(String(standing.horse).split(' / '));
+  names.add(row.horse);
+  standing.horse = [...names].join(' / ');
+  standing.horse_id = null;
+  standing.horse_slug = null;
+}
+
+// Equal totals in a per-rider league (FEI World Cup): more wins first, then
+// more 2nd places, and so on down the scoring places.
+const TIE_BREAK_PLACES = 16;
+function placingsTieBreak(a = [], b = []) {
+  for (let p = 1; p <= TIE_BREAK_PLACES; p++) {
+    const diff = b.filter((x) => x === p).length - a.filter((x) => x === p).length;
+    if (diff) return diff;
+  }
+  return 0;
+}
+
 async function loadEsnzSeries() {
   if (Date.now() - esnzCache.t < 60 * 1000 && esnzCache.cfg !== undefined) return esnzCache.cfg;
   let cfg = null;
@@ -1665,6 +1686,7 @@ module.exports = function mountPublicRoutes(app) {
         `SELECT r.name AS rider, h.name AS horse, e.name AS event, e.id AS event_id,
            c.id AS class_id, c.name AS class_name,
            MIN(c.class_date) AS event_date, SUM(rr.points)::INT AS pts, COUNT(*)::INT AS rounds,
+           MIN(rr.finish_place) FILTER (WHERE rr.points > 0) AS place,
            MIN(r.id::TEXT)::UUID AS rider_id, MIN(r.slug) AS rider_slug,
            MIN(h.id::TEXT)::UUID AS horse_id, MIN(h.slug) AS horse_slug
          FROM round_results rr
@@ -1677,9 +1699,12 @@ module.exports = function mountPublicRoutes(app) {
       // Charles rule: the best-N limit applies to competition ROUNDS, so
       // each class is its own score (first round + jump-off are never split).
       const roundLabel = (row) => `${row.event} — ${row.class_name}`;
+      // byRider (FEI World Cup league): one standing per rider, best-N taken
+      // across all their horses. Otherwise per rider × horse combination.
+      const byRider = !isBreeder && cfg.byRider === true;
       const byCombo = {};
       for (const row of rows) {
-        const k = isBreeder ? `breeder||${row.breeder}` : `${row.rider}||${row.horse}`;
+        const k = isBreeder ? `breeder||${row.breeder}` : byRider ? `rider||${row.rider}` : `${row.rider}||${row.horse}`;
         (byCombo[k] ||= (isBreeder ? { breeder: row.breeder, events: {}, rounds: 0 }
           : { rider: row.rider, horse: row.horse,
               rider_id: row.rider_id, rider_slug: row.rider_slug,
@@ -1688,6 +1713,8 @@ module.exports = function mountPublicRoutes(app) {
         const rk = isBreeder ? row.event : roundLabel(row);
         byCombo[k].events[rk] = (byCombo[k].events[rk] || 0) + row.pts;
         byCombo[k].rounds += row.rounds;
+        if (byRider && byCombo[k].horse !== row.horse) mergeRiderHorse(byCombo[k], row);
+        if (byRider && row.place) (byCombo[k].places ||= []).push(Number(row.place));
       }
       const n = (() => {
         if (cfg && (cfg.bestOf || cfg.sliding || cfg.seasonTotal)) {
@@ -1703,8 +1730,8 @@ module.exports = function mountPublicRoutes(app) {
         return { ...c, total: counted.reduce((s, v) => s + v, 0),
           dropped: scores.length - counted.length,
           dropped_pts: scores.slice(counted.length).reduce((s, v) => s + v, 0) };
-      }).sort((a, b) => b.total - a.total)
-        .map((c, i) => ({ ...c, rank: i + 1 }));
+      }).sort((a, b) => b.total - a.total || (byRider ? placingsTieBreak(a.places, b.places) : 0))
+        .map(({ places, ...c }, i) => ({ ...c, rank: i + 1 }));
       const evMap = {};
       for (const row of rows) {
         (evMap[row.event] ||= { event: row.event, event_id: row.event_id, date: row.event_date, combos: 0 });
@@ -1817,3 +1844,4 @@ module.exports = function mountPublicRoutes(app) {
     res.json({ data: { key, source: info && info.is_official ? 'official' : 'independent', rows: out } });
   }));
 };
+module.exports.placingsTieBreak = placingsTieBreak;

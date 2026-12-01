@@ -108,11 +108,24 @@ function validateEsnz(p, ez) {
     for (const list of ['scaleOverride', 'multipliers']) {
       if (cfg[list] !== undefined && (!Array.isArray(cfg[list]) || !cfg[list].every((r) =>
         Array.isArray(r.eventKinds) && (list === 'multipliers' ? Number(r.mult) > 0 : typeof r.scale === 'string')
-        && (r.classNameContains === undefined || (Array.isArray(r.classNameContains) && r.classNameContains.every((s) => typeof s === 'string')))))) {
+        && ['classNameContains', 'eventNameContains'].every((f) => r[f] === undefined
+          || (Array.isArray(r[f]) && r[f].every((s) => typeof s === 'string')))))) {
         return `esnz.series.${key}.${list} invalid`;
       }
     }
     if (cfg.sources !== undefined && !Array.isArray(cfg.sources)) return `esnz.series.${key}.sources must be an array`;
+    // Per-series overrides (migration 128, FEI World Cup league).
+    if (cfg.table !== undefined && (!Array.isArray(cfg.table) || !cfg.table.length || !cfg.table.every(Number.isFinite))) {
+      return `esnz.series.${key}.table must be a non-empty number array`;
+    }
+    if (cfg.placesCounted !== undefined && !(Number.isInteger(Number(cfg.placesCounted)) && Number(cfg.placesCounted) > 0)) {
+      return `esnz.series.${key}.placesCounted must be a positive integer`;
+    }
+    if (cfg.zeroFaultThreshold !== undefined && cfg.zeroFaultThreshold !== null && !(Number(cfg.zeroFaultThreshold) > 0)) {
+      return `esnz.series.${key}.zeroFaultThreshold must be > 0 or null`;
+    }
+    if (cfg.byRider !== undefined && typeof cfg.byRider !== 'boolean') return `esnz.series.${key}.byRider must be a boolean`;
+    if (cfg.moveUp !== undefined && typeof cfg.moveUp !== 'boolean') return `esnz.series.${key}.moveUp must be a boolean`;
   }
   if (p.modelb !== undefined) {
     const e = validateModelb(p.modelb);
