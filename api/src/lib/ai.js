@@ -176,7 +176,7 @@ format (Jump-off when the class has a jump-off, else null),
 status: finished normally; E eliminated, R retired, W withdrawn (also when a status code E/R/W/DQ/EL/RET/WD/NS appears — record it alongside placing, never instead of it),
 notes (anything else, e.g. prize), series_key (only when the class name clearly names a series,
 e.g. Pro Am -> pro-am-series, Young Rider -> young-rider-series, Junior Rider -> junior-rider-series,
-Amateur -> amateur-rider-series, Grand Prix -> grand-prix-series, Young Horse/5YO/6YO/7YO -> young-horse-series;
+Amateur -> amateur-rider-series, Grand Prix -> grand-prix-series, 5YO/5 year old -> five-yo-series, 6YO/6 year old -> six-yo-series, 7YO/7 year old -> seven-yo-series (young horse classes with no age -> null);
 else null), start_order (start/draw number when shown, else null).
 ${hint || ''}
 ${MAP_GUIDE}

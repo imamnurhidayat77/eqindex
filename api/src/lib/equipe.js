@@ -29,11 +29,14 @@ function rangeUpper(name) {
   return best;
 }
 
+const { youngHorseSeries } = require('./seriesKeys');
+
 function classify(name) {
   const n = (name || '').toLowerCase();
   if (n.includes('grand prix')) return ['Grand Prix', n.includes('pony') ? 'pony-grand-prix-series' : 'grand-prix-series'];
   if (n.includes('mini prix')) return ['Premier', null];
-  if (n.includes('young horse') || n.includes(' year old ')) return ['Young Horse', 'young-horse-series'];
+  // One series per age (five/six/seven-yo-series): there is no single young horse series.
+  if (n.includes('young horse') || / year old /.test(` ${n} `)) return ['Young Horse', youngHorseSeries(name)];
   if (n.includes('young rider')) return ['Open', 'young-rider-series'];
   if (n.includes('junior rider')) return ['Open', 'junior-rider-series'];
   if (n.includes('amateur rider') || n.includes('amateur')) return ['Amateur', 'amateur-rider-series'];

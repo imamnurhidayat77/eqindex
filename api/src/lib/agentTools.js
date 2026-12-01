@@ -11,7 +11,9 @@ const SERIES_FALLBACK = [
   { series_key: 'junior-rider-series', display_name: 'Junior Rider' },
   { series_key: 'amateur-rider-series', display_name: 'Amateur Rider' },
   { series_key: 'grand-prix-series', display_name: 'Grand Prix' },
-  { series_key: 'young-horse-series', display_name: 'Young Horse' },
+  { series_key: 'five-yo-series', display_name: '5 Year Old' },
+  { series_key: 'six-yo-series', display_name: '6 Year Old' },
+  { series_key: 'seven-yo-series', display_name: '7 Year Old' },
 ];
 
 const TOOL_DEFS = [

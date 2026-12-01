@@ -127,7 +127,7 @@ function EsnzSections({ draft, setDraft, tab }) {
             onChange={(v) => set((n) => { n.youngHorse.enabled = v; })} /></span>
           <Fld label="First-round clear"><Num value={ez.youngHorse?.firstClear} min={0} width={72} onChange={(v) => set((n) => { n.youngHorse.firstClear = v ?? 4; })} /></Fld>
           <Fld label="Double-clear total"><Num value={ez.youngHorse?.doubleClearTotal} min={0} width={72} onChange={(v) => set((n) => { n.youngHorse.doubleClearTotal = v ?? 6; })} /></Fld>
-          <Fld label="Series keys (comma separated)"><Txt value={csvGet(ez.youngHorse?.seriesKeys)} placeholder="young-horse-series"
+          <Fld label="Series keys (comma separated)"><Txt value={csvGet(ez.youngHorse?.seriesKeys)} placeholder="five-yo-series, six-yo-series, seven-yo-series"
             onChange={(v) => set((n) => { n.youngHorse.seriesKeys = csvSet(v); })} /></Fld>
         </div>
       </Sec>)}
@@ -320,7 +320,7 @@ export default function AdminScoring() {
       scope: 'series_only',
       scales: { grand_prix: [10, 8, 6, 4, 2, 1], premier: [20, 17, 14, 11, 8, 4] },
       placesCounted: 6, zeroFaultThreshold: 12, shareEqualPlacings: true, defaultScale: 'grand_prix',
-      youngHorse: { enabled: true, seriesKeys: ['young-horse-series'], firstClear: 4, doubleClearTotal: 6 },
+      youngHorse: { enabled: true, seriesKeys: ['five-yo-series', 'six-yo-series', 'seven-yo-series'], firstClear: 4, doubleClearTotal: 6 },
       majorKinds: [...EVENT_KINDS.slice(1)], series: {},
     },
     modelb: JSON.parse(JSON.stringify(MODELB_DEFAULTS)),

@@ -23,7 +23,8 @@ const RULES = [
 ];
 
 // "Young Horse Series", "Breeding", and the breeders' series ("NZPH 7 Year Old Breeders Series")
-const YOUNG_HORSE = /young\s*horse|breed(?:ing|ers?)/;
+// Also Equipe's plain "6 year old horses 1.20m" (no "young horse" in the title).
+const YOUNG_HORSE = /young\s*horse|breed(?:ing|ers?)|\b[567]\s*(?:y\.?o\.?|year[-\s]*old)\s*horses?\b/;
 const YOUNG_AGE = /\b([567])\s*(?:y\.?o\.?|year[-\s]*old)\b/;
 const YOUNG_SERIES = { 5: 'five-yo-series', 6: 'six-yo-series', 7: 'seven-yo-series' };
 
@@ -40,7 +41,7 @@ function suggestSeriesKey(className) {
   for (const [re, key] of RULES) {
     if (re.test(n)) return key;
   }
-  if (YOUNG_HORSE.test(n)) {
+  if (YOUNG_HORSE.test(n) && !/futurity/.test(n)) {
     const m = n.match(YOUNG_AGE);
     if (m) return YOUNG_SERIES[m[1]];
   }
@@ -74,4 +75,12 @@ function autoTagRecords(records) {
   return { tagged, verify: [...verifySet.entries()].map(([name, n]) => ({ name, rows: n })) };
 }
 
-module.exports = { suggestSeriesKey, seriesLike, autoTagRecords };
+// Young horse series key by age (five/six/seven-yo-series), or null.
+function youngHorseSeries(className) {
+  const n = String(className || '').toLowerCase();
+  if (!YOUNG_HORSE.test(n) || /futurity/.test(n)) return null;
+  const m = n.match(YOUNG_AGE);
+  return m ? YOUNG_SERIES[m[1]] : null;
+}
+
+module.exports = { suggestSeriesKey, seriesLike, autoTagRecords, youngHorseSeries };

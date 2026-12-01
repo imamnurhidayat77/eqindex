@@ -60,6 +60,17 @@ def parse_height(class_name):
     return int(round(max(vals)))
 
 
+YOUNG_SERIES = {"5": "five-yo-series", "6": "six-yo-series", "7": "seven-yo-series"}
+
+
+def young_horse_series(n):
+    """One series per age. Young horse classes with no 5/6/7 age get no series."""
+    if "futurity" in n:
+        return None
+    m = re.search(r"\b([567])\s*(?:y\.?o\.?|year[-\s]*old)\b", n)
+    return YOUNG_SERIES[m.group(1)] if m else None
+
+
 def classify(name):
     n = name.lower()
     ctype, series = "Standard", None
@@ -70,7 +81,7 @@ def classify(name):
         ctype = "Premier"
     elif "young horse" in n:
         ctype = "Young Horse"
-        series = "young-horse-series"
+        series = young_horse_series(n)
     elif "young rider" in n:
         ctype, series = "Open", "young-rider-series"
     elif "junior rider" in n:
