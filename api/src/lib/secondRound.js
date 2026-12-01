@@ -46,3 +46,39 @@ function placeSecondRound(rec, kind = secondKindFromName(`${rec.class_name || ''
 }
 
 module.exports = { secondKindFromName, placeSecondRound };
+
+// Checks shown before an import is sent to review, so a source that lost
+// its second-round columns (cut-off PDF print, old export layout) or a class
+// whose rounds cannot be placed is caught instead of published.
+function secondRoundWarnings(records) {
+  const byClass = new Map();
+  for (const r of records || []) {
+    const k = `${r.class_name || ''}|${r.class_date || ''}`;
+    if (!byClass.has(k)) byClass.set(k, []);
+    byClass.get(k).push(r);
+  }
+  const out = [];
+  const label = { jump_off: 'a jump-off', two_phase: 'two phases' };
+  for (const rows of byClass.values()) {
+    const name = String(rows[0].class_name || '').slice(0, 60);
+    const title = `${rows[0].class_name || ''} ${rows[0].class_raw || ''} ${rows[0].rules || ''}`;
+    const kind = secondKindFromName(title);
+    const second = rows.filter((r) => has(r.round2_faults) || has(r.round2_time) || has(r.jumpoff_faults) || has(r.jumpoff_time)
+      || /^(Round 2|Phase II|Jump-off): /.test(r.notes || ''));
+    const cleanFinishers = rows.filter((r) => (r.status || 'finished') === 'finished'
+      && Number(r.faults || 0) + Number(r.time_faults || 0) === 0);
+    if (kind && !second.length && cleanFinishers.length >= 2) {
+      out.push(`"${name}": the article says ${label[kind]}, but no second-round results were read — check the source shows every column (print PDFs in landscape) before sending to review`);
+    }
+    if (second.length && !kind && !rows.some((r) => r.format)) {
+      out.push(`"${name}": has second-round results but the class name gives no article — set the format (Jump-off or Two-phase) in review`);
+    }
+    const zeroNoTime = second.filter((r) => (r.round2_faults === 0 && !has(r.round2_time)) || (r.jumpoff_faults === 0 && !has(r.jumpoff_time)));
+    if (zeroNoTime.length) {
+      out.push(`"${name}": ${zeroNoTime.length} second round(s) with 0 faults but no time — a retired/eliminated round may have been read as clear`);
+    }
+  }
+  return out;
+}
+
+module.exports.secondRoundWarnings = secondRoundWarnings;

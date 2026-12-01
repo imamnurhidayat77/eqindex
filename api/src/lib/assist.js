@@ -74,6 +74,8 @@ async function loadSeriesKeys(db = pool) {
   } catch { return null; }
 }
 
+const { placeSecondRound, secondRoundWarnings } = require('./secondRound');
+
 function summarizeAssist(type, meta, records, skipped) {
   // Built-in series auto-tag runs here so EVERY import flow (csv-rule,
   // evoevents-rule, ai, equipe, evoevents-fetch) gets it — remembered
@@ -95,6 +97,10 @@ function summarizeAssist(type, meta, records, skipped) {
   }
   if (auto.verify.length > 5) warnings.push(`${auto.verify.length - 5} more class(es) need a series verdict`);
   warnings.push(...placingWarnings(records));
+  // PDF/CSV sources only say "Round 2": place it by article. Equipe names its
+  // rounds itself and is left alone.
+  if (type !== 'equipe') for (const r of records) placeSecondRound(r);
+  warnings.push(...secondRoundWarnings(records));
   for (const [, name, why] of (skipped || []).slice(0, 8)) warnings.push(`skipped: ${String(name).slice(0, 50)} — ${why}`);
   return {
     detected: { type, ...meta },

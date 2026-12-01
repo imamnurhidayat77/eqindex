@@ -581,7 +581,14 @@ function parseEvoEvents(text) {
   const problems = [];
   if (missedSections) problems.push(`${missedSections} results table(s) sit under a class title I could not read`);
   if (strayApprovals) problems.push(`${strayApprovals} approved class section(s) did not match a class title`);
-  const blocking = problems.length
+  // A narrow print cuts the right-hand columns: the second round loses its
+  // jump penalties and running total (seen live: CD Spring Fling, Auckland).
+  const cutHeaders = rawLines.filter((l) => /^Back No\b.*\bRnd 1 Place\b/i.test(l.trim())
+    && !/(Rnd 2 Total|Final Total)\s*$/i.test(l.trim())).length;
+
+  const blocking = cutHeaders
+    ? `${cutHeaders} results table(s) are cut off on the right: the second round's jump penalties and total are missing. Print the results page again in landscape at a smaller scale (the header must end with "Rnd 2 Total" or "Final Total"), then upload that file.`
+    : problems.length
     ? `Parsed ${classesFound} classes, but ${problems.join(' and ')} — rows may be under the wrong class. Do not commit this file: send it to the EQIndex team (its layout is new to the reader) or ask the organiser for their official results PDF or CSV.`
     : null;
 

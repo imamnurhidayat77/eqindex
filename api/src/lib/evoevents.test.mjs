@@ -400,3 +400,29 @@ test('class number alone after an E/E row or "No entries" still starts the next 
   assert.equal(cls('Memphis KHH'), '227 Introductory Pony 80cm AM5 IJO');
   assert.equal(records.find((r) => r.horse_name === 'Memphis KHH').jumpoff_faults, 4);
 });
+
+test('a print cut off on the right is refused with a reprint hint', () => {
+  const text = [
+    'Results  /  Float Factory Central Districts Spring Fling 2026',
+    '8  Open Horse 1m Art 274.2.5.1 Special Two Phase  Hide  View full',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PR',
+    'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  JO Time  JO Time Pe',
+    '16  SuperFreak  Libby Warner  1  50.15  0  0  0  1  37.3  0',
+  ].join('\n');
+  assert.match(parseEvoEvents(text).blocking, /cut off on the right/);
+  assert.equal(parseEvoEvents(OLD_JO_EXPORT).blocking, null);
+});
+
+test('second-round warnings: missing second round, unplaced round, 0 without time', async () => {
+  const { secondRoundWarnings } = await import('./secondRound.js');
+  const w = secondRoundWarnings([
+    { class_name: '8 Open Horse 1m Art 274.2.5.1', faults: 0, time_faults: 0 },
+    { class_name: '8 Open Horse 1m Art 274.2.5.1', faults: 0, time_faults: 0 },
+    { class_name: 'Pony Champs', faults: 0, round2_faults: 4, round2_time: 40 },
+    { class_name: '9 Open Art 238.2.2', faults: 0, jumpoff_faults: 0 },
+  ]);
+  assert.equal(w.length, 3);
+  assert.match(w[0], /article says two phases, but no second-round results/);
+  assert.match(w[1], /set the format/);
+  assert.match(w[2], /0 faults but no time/);
+});
