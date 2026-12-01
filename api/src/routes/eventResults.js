@@ -10,7 +10,7 @@ const { needRole } = require('../lib/auth');
 const { bustPublic } = require('../middleware/cache');
 const { normName } = require('../lib/assist');
 const { UUID_RE } = require('../lib/resultDrafts');
-const { cleanRoundPatch } = require('../lib/roundEdit');
+const { cleanRoundPatch, totalFaults } = require('../lib/roundEdit');
 
 const MAX_NAME = 200;
 
@@ -34,6 +34,7 @@ module.exports = function mountEventResultRoutes(app) {
         ORDER BY class_date NULLS LAST, class_number NULLS LAST, name`, [req.params.id]);
     const rounds = await pool.query(
       `SELECT rr.id, rr.class_id, rr.finish_place, rr.jump_faults, rr.time_faults, rr.time_seconds, rr.status, rr.points,
+              rr.round2_faults, rr.round2_time_seconds, rr.jumpoff_faults, rr.jumpoff_time_seconds,
               r.name AS rider, h.name AS horse
          FROM round_results rr JOIN riders r ON r.id = rr.rider_id JOIN horses h ON h.id = rr.horse_id
         WHERE rr.event_id = $1
@@ -62,15 +63,14 @@ module.exports = function mountEventResultRoutes(app) {
           [cur.class_id, horseId, riderId, cur.id]);
         if (dup.rows.length) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'That rider and horse already have a result in this class' }); }
       }
-      const jf = 'jump_faults' in set ? set.jump_faults : Number(cur.jump_faults ?? 0);
-      const tf = 'time_faults' in set ? set.time_faults : Number(cur.time_faults ?? 0);
       const status = set.status || cur.status;
-      set.total_faults = (jf ?? 0) + (tf ?? 0);
+      set.total_faults = totalFaults({ ...cur, ...set });
       set.clear_round = status === 'finished' && set.total_faults === 0;
       const cols = Object.keys(set);
       const { rows } = await client.query(
         `UPDATE round_results SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1
-         RETURNING id, class_id, finish_place, jump_faults, time_faults, time_seconds, status, points`,
+         RETURNING id, class_id, finish_place, jump_faults, time_faults, time_seconds, status, points,
+                   round2_faults, round2_time_seconds, jumpoff_faults, jumpoff_time_seconds`,
         [cur.id, ...cols.map((c) => set[c])]);
       await client.query('COMMIT');
       audit(req, 'result.update', 'result', cur.id, {

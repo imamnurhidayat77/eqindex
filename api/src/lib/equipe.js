@@ -51,6 +51,11 @@ function cleanNum(v) {
   return f;
 }
 
+// Penalties of a second phase or jump-off: fence faults + time faults.
+function secondPenalties(p2) {
+  return (cleanNum(p2.fence_faults) ?? 0) + (cleanNum(p2.time_faults) ?? 0);
+}
+
 function statusOf(start, p1) {
   const rs = String(p1.status || '').trim().toLowerCase();
   if (rs === 'eliminated') return 'E';
@@ -127,13 +132,18 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
             height_cm: height ?? undefined, status, series_key: series || undefined,
             start_order: so ?? undefined, prize: s.prize ?? undefined,
           };
+          // Phase II / jump-off: the stored faults are its penalties (fences +
+          // time), as Equipe shows them. The class format follows from it.
           if (p2.fence_faults !== undefined || p2.time !== undefined) {
+            const pen = secondPenalties(p2);
             if (jo) {
-              rec.jumpoff_faults = cleanNum(p2.fence_faults) ?? 0;
+              rec.jumpoff_faults = pen;
               if (cleanNum(p2.time) !== null) rec.jumpoff_time = cleanNum(p2.time);
+              rec.format = 'Jump-off';
             } else {
-              rec.round2_faults = cleanNum(p2.fence_faults) ?? 0;
+              rec.round2_faults = pen;
               if (cleanNum(p2.time) !== null) rec.round2_time = cleanNum(p2.time);
+              rec.format = 'Two-phase';
             }
           }
           if (name.toLowerCase().includes('practice')) rec.notes = 'practice round';
@@ -146,4 +156,4 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
   return { meeting, records, skipped };
 }
 
-module.exports = { equipeRecords, classify };
+module.exports = { equipeRecords, classify, secondPenalties };

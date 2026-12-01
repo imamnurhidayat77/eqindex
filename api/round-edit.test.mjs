@@ -27,3 +27,26 @@ test('only known fields pass, names are trimmed', () => {
   const out = cleanRoundPatch({ status: 'eliminated', rider: ' Ann Lee ', points: 999, class_id: 'x' });
   assert.deepEqual(out, { fields: { status: 'eliminated' }, rider: 'Ann Lee', horse: null });
 });
+
+test('second phase and jump-off can be set or cleared', () => {
+  assert.deepEqual(cleanRoundPatch({ round2_faults: '4', round2_time_seconds: '38.98' }).fields,
+    { round2_faults: 4, round2_time_seconds: 38.98 });
+  assert.deepEqual(cleanRoundPatch({ jumpoff_faults: '', jumpoff_time_seconds: '' }).fields,
+    { jumpoff_faults: null, jumpoff_time_seconds: null });
+  assert.throws(() => cleanRoundPatch({ round2_faults: '-1' }), /Phase II faults/);
+});
+
+test('Equipe phase II penalties add fence and time faults', () => {
+  const { secondPenalties } = require('./src/lib/equipe.js');
+  assert.equal(secondPenalties({ fence_faults: 4, time_faults: 1 }), 5);
+  assert.equal(secondPenalties({ fence_faults: '0' }), 0);
+  assert.equal(secondPenalties({}), 0);
+});
+
+test('total faults: two-phase adds phase II, a jump-off does not', () => {
+  const { totalFaults } = require('./src/lib/roundEdit.js');
+  assert.equal(totalFaults({ jump_faults: 0, time_faults: 2, round2_faults: 0 }), 2);
+  assert.equal(totalFaults({ jump_faults: 4, time_faults: 1, round2_faults: '1' }), 6);
+  assert.equal(totalFaults({ jump_faults: 0, time_faults: 0, round2_faults: 4, jumpoff_faults: 4 }), 0);
+  assert.equal(totalFaults({ jump_faults: 8 }), 8);
+});

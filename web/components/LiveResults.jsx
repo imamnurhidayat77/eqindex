@@ -13,7 +13,10 @@ import ReviewTable from '../app/admin/assistant/ReviewTable';
 
 const SMALL_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-bold cursor-pointer bg-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 // Review table field → PATCH /admin/rounds/:id field.
-const ROUND_FIELD = { placing: 'finish_place', rider_name: 'rider', horse_name: 'horse', faults: 'jump_faults', time: 'time_seconds', status: 'status' };
+const ROUND_FIELD = {
+  placing: 'finish_place', rider_name: 'rider', horse_name: 'horse', faults: 'jump_faults', time: 'time_seconds', status: 'status',
+  round2_faults: 'round2_faults', round2_time: 'round2_time_seconds', jumpoff_faults: 'jumpoff_faults', jumpoff_time: 'jumpoff_time_seconds',
+};
 const num = (v) => (v === null || v === undefined ? '' : String(Number(v)));
 
 // Live rounds → review records (one per round), in class order.
@@ -30,7 +33,9 @@ function toRecords(classes, rounds) {
         class_name: c.name, class_raw: c.raw_name || c.name, class_date: (c.class_date || '').slice(0, 10),
         ...(c.series_key ? { series_key: c.series_key } : {}),
         placing: r.finish_place ?? '', rider_name: r.rider, horse_name: r.horse,
-        faults: num(r.jump_faults), time: num(r.time_seconds),
+        faults: num(r.jump_faults), time_faults: num(r.time_faults), time: num(r.time_seconds),
+        round2_faults: num(r.round2_faults), round2_time: num(r.round2_time_seconds),
+        jumpoff_faults: num(r.jumpoff_faults), jumpoff_time: num(r.jumpoff_time_seconds),
         ...(r.status && r.status !== 'finished' ? { status: r.status } : {}),
         points: r.points,
       };

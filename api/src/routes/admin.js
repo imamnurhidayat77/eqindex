@@ -5,6 +5,7 @@ const { asyncH } = require('../lib/async');
 const { paging, likeTerm } = require('../lib/http');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
+const { totalFaults } = require('../lib/roundEdit');
 const { bustCache, bustPublic } = require('../middleware/cache');
 const { bustVisibility, excludedClassTypes } = require('../lib/filters');
 const { canonCategoryKey, masterCategoryKeys, bustCategoryKeys } = require('../lib/categories');
@@ -886,7 +887,7 @@ module.exports = function mountAdminRoutes(app) {
           bump(rEvId, rowEv.name, 'failed');
           continue;
         }
-        const tot = (faults ?? 0) + (tf ?? 0);
+        const tot = totalFaults({ jump_faults: faults, time_faults: tf, round2_faults: r2f, jumpoff_faults: jof });
         const ins = await client.query(
           `INSERT INTO round_results (event_id, class_id, horse_id, rider_id, jump_faults, time_faults,
             total_faults, time_seconds, finish_place, clear_round, height_cm, status, notes, source, points,

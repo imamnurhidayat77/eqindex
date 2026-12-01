@@ -58,6 +58,27 @@ const RULES_TEXT = /\b(?:art(?:icle)?s?\.?\s*[\d.\s,/&()i-]+|table\s+[a-c]|ijo\*
 const squashName = (s) => String(s || '').toLowerCase().replace(/^\s*\d{1,4}\s+/, '').replace(RULES_TEXT, ' ').replace(/[^a-z0-9]+/g, '');
 export const rawWorthShowing = (raw, name) => !!raw && raw !== name && squashName(raw) !== squashName(name);
 
+// Second round of a class, if any row has one: Phase II of a two-phase
+// class (round2_*) or a jump-off (jumpoff_*). Labels for its columns.
+const SECOND = {
+  round2: { label: 'Phase II', first: 'Phase I', totalHint: 'Phase I penalties (faults + time faults) plus Phase II penalties. Equipe ranks two-phase classes on this, then Phase II time.' },
+  jumpoff: { label: 'Jump-off', first: 'Round 1', totalHint: 'Round 1 penalties (faults + time faults). The jump-off decides places among the clears.' },
+};
+const n0 = (v) => (Number.isFinite(Number(v)) && v !== '' && v !== null && v !== undefined ? Number(v) : 0);
+// Penalties the class is ranked on: phase I + phase II for two-phase,
+// round 1 only when the second round is a jump-off.
+export function totalPenalties(r, kind) {
+  const first = n0(r.faults) + n0(r.time_faults);
+  return kind === 'round2' ? first + n0(r.round2_faults) : first;
+}
+const has = (v) => v !== undefined && v !== null && v !== '';
+function secondPhase(group) {
+  const rows = group.rows.map((row) => row.record);
+  if (rows.some((r) => has(r.round2_faults) || has(r.round2_time))) return 'round2';
+  if (rows.some((r) => has(r.jumpoff_faults) || has(r.jumpoff_time))) return 'jumpoff';
+  return null;
+}
+
 // Adds a row to one class: rider and horse are required, the rest is edited in the table.
 function AddRow({ columns, group, disabled, onAdd }) {
   const submit = (e) => {
@@ -163,7 +184,9 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
   const hasPoints = !!preview?.dry_run;
   // Rows sharing a name: one "Use" click fixes all of them.
   const sameName = (field, value) => records.filter((x) => x[field] === value).length;
-  const columns = hasPoints ? 8 : 7;
+  // Two-phase classes and jump-offs get more columns (faults, time, total).
+  const anySecond = groups.some((g) => secondPhase(g));
+  const columns = (hasPoints ? 8 : 7) + (anySecond ? 3 : 0);
 
   return (
     <div className="mt-2">
@@ -281,7 +304,16 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                 {open && (
                   <tr className="bg-card2/40">
                     <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Place</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Rider</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Horse</th>
-                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Faults</th><th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Time</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Status</th>
+                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${SECOND[secondPhase(g)].first} faults` : 'Faults'}</th>
+                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${SECOND[secondPhase(g)].first} time` : 'Time'}</th>
+                    {anySecond && (secondPhase(g) ? (
+                      <>
+                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{SECOND[secondPhase(g)].label} faults</th>
+                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{SECOND[secondPhase(g)].label} time</th>
+                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`} title={SECOND[secondPhase(g)].totalHint}>Total</th>
+                      </>
+                    ) : <th scope="col" colSpan={3} className={`${TH} !pt-2 !pb-2`}><span className="sr-only">No second round</span></th>)}
+                    <th scope="col" className={`${TH} !pt-2 !pb-2`}>Status</th>
                     {hasPoints && <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Pts</th>}
                     <th scope="col" className={`${TH} !pt-2 !pb-2`}><span className="sr-only">Remove</span></th>
                   </tr>
@@ -314,6 +346,19 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                         <EditCell value={r.time} label={`Time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
                           onSave={(v) => onEdit(index, 'time', v)} />
                       </td>
+                      {anySecond && (secondPhase(g) ? (
+                        <>
+                          <td className={`${cell} ${NUM}`}>
+                            <EditCell value={r[`${secondPhase(g)}_faults`]} label={`${SECOND[secondPhase(g)].label} faults, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
+                              onSave={(v) => onEdit(index, `${secondPhase(g)}_faults`, v)} />
+                          </td>
+                          <td className={`${cell} ${NUM}`}>
+                            <EditCell value={r[`${secondPhase(g)}_time`]} label={`${SECOND[secondPhase(g)].label} time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
+                              onSave={(v) => onEdit(index, `${secondPhase(g)}_time`, v)} />
+                          </td>
+                          <td className={`${cell} ${NUM}`}><span className="inline-block border border-transparent px-1.5 py-1 text-[13px] font-semibold text-white tabular-nums">{totalPenalties(r, secondPhase(g))}</span></td>
+                        </>
+                      ) : <td colSpan={3} className={cell} />)}
                       <td className={cell}>
                         <select aria-label={`Status, row ${n}`} value={STATUSES.includes(r.status) ? r.status : 'finished'} disabled={disabled}
                           onChange={(e) => onEdit(index, 'status', e.target.value === 'finished' ? '' : e.target.value)} className={SELECT}>
