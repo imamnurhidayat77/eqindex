@@ -67,7 +67,7 @@ const REF_LABELS = {
   horse_aliases: 'name aliases', rider_aliases: 'name aliases', health_records: 'health records',
   training_records: 'training records', credit_bundles: 'credit bundles', rider_claims: 'profile claims',
   coach_athletes: 'coach rosters', saved_comparisons: 'saved comparisons', correction_reports: 'correction reports',
-  horse_merges: 'horse merges', horse_not_duplicates: 'duplicate checks', sire_cleanup_log: 'sire clean-up history',
+  horse_merges: 'horse merges', horse_not_duplicates: 'duplicate checks', rider_merges: 'rider merges', rider_not_duplicates: 'duplicate checks', sire_cleanup_log: 'sire clean-up history',
   venue_aliases: 'venue aliases', credit_packs: 'credit packs', event_volunteers: 'volunteers',
   reel_orders: 'reel orders', reel_products: 'reel products', sponsor_budgets: 'sponsor budgets',
   upload_intakes: 'photo uploads', wallet_transactions: 'wallet transactions',
@@ -201,16 +201,23 @@ async function undoBatch(client, batchId, { actorId } = {}) {
   const results = (await client.query(
     'SELECT id, class_id FROM round_results WHERE import_batch_id = $1', [batchId])).rows;
   const created = mergeCreated(batch.created, null);
-  // A horse merge re-pointed rows this import added (or swallowed a horse it
-  // created); undoing now would break that merge's own undo.
-  const merges = (await client.query(
-    `SELECT m.id, m.from_row->>'name' AS from_name, h.name AS into_name, m.created_at
-       FROM horse_merges m LEFT JOIN horses h ON h.id = m.into_id
-      WHERE m.undone_at IS NULL AND (m.from_id = ANY($1::UUID[])
-        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(m.moved->'round_results', '[]'::JSONB)) x WHERE x = ANY($2::TEXT[])))`,
-    [created.horses, results.map((r) => r.id)])).rows;
+  // A horse or rider merge re-pointed rows this import added (or swallowed a
+  // horse/rider it created); undoing now would break that merge's own undo.
+  const resultIds = results.map((r) => r.id);
+  const mergesOf = async (kind, table, ids) => {
+    // rider_merges arrives with migration 128; checked first because a
+    // failed query would abort the caller's transaction.
+    if (!(await client.query('SELECT to_regclass($1) AS t', [`${kind}_merges`])).rows[0].t) return [];
+    return (await client.query(
+      `SELECT m.id, m.from_row->>'name' AS from_name, x.name AS into_name, m.created_at, '${kind}' AS kind
+         FROM ${kind}_merges m LEFT JOIN ${table} x ON x.id = m.into_id
+        WHERE m.undone_at IS NULL AND (m.from_id = ANY($1::UUID[]) OR m.into_id = ANY($1::UUID[])
+          OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(m.moved->'round_results', '[]'::JSONB)) r WHERE r = ANY($2::TEXT[])))`,
+      [ids, resultIds])).rows;
+  };
+  const merges = [...await mergesOf('horse', 'horses', created.horses), ...await mergesOf('rider', 'riders', created.riders)];
   if (merges.length) {
-    throw new UndoError(409, `Undo blocked: ${merges.map((m) => `"${m.from_name}" was merged into "${m.into_name || 'another horse'}"`).join('; ')} after this import. Undo that merge first (Admin → Horses → Merges), then undo this import.`,
+    throw new UndoError(409, `Undo blocked: ${merges.map((m) => `"${m.from_name}" was merged into "${m.into_name || `another ${m.kind}`}"`).join('; ')} after this import. Undo that merge first (Admin → Records → Merge horses / Merge riders), then undo this import.`,
       { merges });
   }
 

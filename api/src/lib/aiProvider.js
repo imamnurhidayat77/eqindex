@@ -4,7 +4,8 @@
 //   AI_API_KEY, AI_MODEL, AI_BASE_URL (optional overrides)
 // OPENCODE_GO_API_KEY / ZEN_API_KEY keep working for the default provider.
 // Callers (lib/ai.js) speak one shape: complete({ system, prompt, tools, maxTokens,
-// session, json }) → { text, calls: [{ name, args (JSON string) }] }.
+// session, json, effort }) → { text, calls: [{ name, args (JSON string) }] }.
+// effort (low|medium|high) is sent to Anthropic only; other providers ignore it.
 // Files are never sent: the browser extracts PDF text first, so every
 // provider receives plain text. Keys never appear in errors or logs.
 
@@ -85,9 +86,10 @@ const ADAPTERS = {
   },
   // Anthropic Messages API: system prompt is its own field.
   anthropic: {
-    request(cfg, { system, prompt, tools, maxTokens }) {
+    request(cfg, { system, prompt, tools, maxTokens, effort }) {
       const body = { model: cfg.model, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] };
       if (system) body.system = system;
+      if (effort) body.output_config = { effort };
       if (tools?.length) body.tools = tools.map((t) => { const s = toolSpec(t); return { name: s.name, description: s.description, input_schema: s.parameters }; });
       return { url: `${cfg.baseUrl}/messages`, headers: { 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01' }, body };
     },
@@ -145,12 +147,12 @@ const ADAPTERS = {
 
 // The one call ai.js makes. json: the caller expects a JSON payload (only
 // providers with a native JSON mode that allows arrays use it).
-async function complete({ system = '', prompt, tools, maxTokens = 3000, session, json = false }, env = process.env) {
+async function complete({ system = '', prompt, tools, maxTokens = 3000, session, json = false, effort }, env = process.env) {
   const cfg = resolveConfig(env);
   if (cfg.error) throw new Error(cfg.error);
   const compatible = cfg.name === 'openai-compatible';
   const adapter = ADAPTERS[compatible ? 'openai' : cfg.name];
-  const req = adapter.request(cfg, { system, prompt, tools, maxTokens: Math.min(maxTokens, cfg.maxOutputTokens), session, json }, { compatible });
+  const req = adapter.request(cfg, { system, prompt, tools, maxTokens: Math.min(maxTokens, cfg.maxOutputTokens), session, json, effort }, { compatible });
   const res = await fetch(req.url, {
     method: 'POST',
     headers: { 'User-Agent': UA, 'Content-Type': 'application/json', ...req.headers },

@@ -72,3 +72,8 @@ test('adminCrumbs: section, page, then a detail crumb', async () => {
   assert.deepEqual(adminCrumbs('/admin/results/review/abc').map((c) => c.label), ['Results', 'Review results', 'Draft']);
   assert.equal(adminCrumbs('/admin/results/review/abc')[1].href, '/admin/results/review');
 });
+
+test('merge riders has its own nav item', () => {
+  assert.equal(activeAdminHref('/admin/riders/merge'), '/admin/riders/merge');
+  assert.equal(activeAdminHref('/admin/riders'), '/admin/riders');
+});

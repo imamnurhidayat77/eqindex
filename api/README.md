@@ -23,6 +23,16 @@ when you switch.
 also accept `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`.
 `AI_API_KEY` wins when both are set.
 
+### AI duplicate scan (Merge horses / Merge riders)
+
+The admin duplicate scan (`src/lib/duplicateScan.js`) always uses the Claude
+API, whatever `AI_PROVIDER` says: set `ANTHROPIC_API_KEY` on the API service
+(or run the whole app with `AI_PROVIDER=anthropic`). Optional
+`AI_DUPLICATE_MODEL` overrides the model (default `claude-opus-5-5`). Without a
+key the scan button answers "AI scan is not set up yet". It only suggests
+pairs: merges still go through preview and confirm. Rider merges need
+migration `128_rider_merge.sql`.
+
 ### What to set per provider
 
 | Provider | Set | Defaults used when unset |
