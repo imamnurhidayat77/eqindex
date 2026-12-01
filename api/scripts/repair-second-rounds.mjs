@@ -28,108 +28,26 @@ import pg from 'pg';
 const require = createRequire(import.meta.url);
 const { secondKindFromName, placeSecondRound } = require('../src/lib/secondRound.js');
 const { totalFaults } = require('../src/lib/roundEdit.js');
+const { SECOND_NOTE, sourceRecords: readSource, parseSourceArgs, indexSource } = require('../src/lib/sourceMatch.js');
 
 const PREVIEW_FILE = 'second-rounds-preview.json';
 const ROUND_FIELDS = ['round2_faults', 'round2_time_seconds', 'jumpoff_faults', 'jumpoff_time_seconds', 'notes', 'total_faults', 'clear_round'];
-const SECOND_NOTE = /^(Round 2|Phase II|Jump-off): /;
 
 const args = process.argv.slice(2);
 const mode = args[0] === '--apply' ? 'apply' : args[0] === '--rollback' ? 'rollback' : 'dry';
-const sources = { equipe: new Map(), evo: new Map() };
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--equipe' || args[i] === '--evo') {
-    const [ev, val] = String(args[i + 1] || '').split('=');
-    if (!ev || !val) { console.error(`${args[i]} needs <eventId>=<value>`); process.exit(1); }
-    const m = sources[args[i].slice(2)];
-    m.set(ev, [...(m.get(ev) || []), val]); // several PDFs (days, rings) per event
-    i++;
-  }
-}
+let sources;
+try { sources = parseSourceArgs(args); } catch (e) { console.error(e.message); process.exit(1); }
 const file = mode === 'dry' ? PREVIEW_FILE : args[1];
 if (mode !== 'dry' && (!file || !fs.existsSync(file))) {
   console.error('usage: node scripts/repair-second-rounds.mjs [--apply|--rollback] <second-rounds-preview.json>');
   process.exit(1);
 }
 
-const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
-// Same class title? Sources and DB differ in the class number prefix and in
-// a trailing sponsor clause: compare without the number (numbers, when both
-// have one, must agree) and accept one title as the start of the other.
-const leadNo = (s) => (String(s || '').trim().match(/^(\d+)\s/) || [])[1] || null;
-const noNum = (s) => norm(String(s || '').trim().replace(/^\d+\s+/, ''));
-function sameTitle(a, b) {
-  const na = leadNo(a), nb = leadNo(b);
-  if (na && nb && na !== nb) return false;
-  const x = noNum(a), y = noNum(b);
-  if (x === y) return true;
-  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
-  return short.length >= 10 && long.startsWith(short);
-}
 const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 const same = (a, b) => (a === null || a === undefined ? null : a) === (b === null || b === undefined ? null : b)
   || (a !== null && b !== null && a !== undefined && b !== undefined && Number(a) === Number(b) && typeof a !== 'boolean');
 
-async function sourceRecords(eventId) {
-  if (sources.equipe.has(eventId)) {
-    const { equipeRecords } = require('../src/lib/equipe.js');
-    const out = [];
-    for (const id of sources.equipe.get(eventId)) out.push(...(await equipeRecords(id)).records);
-    return out;
-  }
-  if (sources.evo.has(eventId)) {
-    const { parseEvoEvents } = require('../src/lib/evoevents.js');
-    const out = [];
-    for (const f of sources.evo.get(eventId)) {
-      // The EvoEvents reader needs the line layout the admin assistant makes
-      // from a PDF (pdfjs, one line per row). Plain PDF text loses it, so
-      // pass that text as a .txt file.
-      if (/\.pdf$/i.test(f)) throw new Error(`${f}: pass the extracted text (.txt), not the PDF`);
-      const text = fs.readFileSync(f, 'utf8');
-      out.push(...parseEvoEvents(text).records);
-    }
-    return out;
-  }
-  return null;
-}
-
-// Source record lookup: class title (+ date when the source has one), rider, horse.
-function indexSource(recs) {
-  const byKey = new Map();
-  for (const r of recs) {
-    const k = `${norm(r.rider_name)}|${norm(r.horse_name)}`;
-    const list = byKey.get(k) || [];
-    list.push(r);
-    byKey.set(k, list);
-  }
-  return (row) => {
-    const list = byKey.get(`${norm(row.rider)}|${norm(row.horse)}`) || [];
-    // The original title (raw_name) first, the cleaned name only as fallback:
-    // cleaned names repeat across days ("Intro Horse 70cm" on Sat and Sun).
-    // A numbered raw_name is precise: never fall back to the cleaned name then.
-    const titles = row.raw_name && leadNo(row.raw_name) ? [row.raw_name] : [row.raw_name, row.class_name].filter(Boolean);
-    const hasSecond = row.round2_faults !== null || row.round2_time_seconds !== null
-      || row.jumpoff_faults !== null || row.jumpoff_time_seconds !== null;
-    const srcSecond = (r) => [r.round2_faults, r.round2_time, r.jumpoff_faults, r.jumpoff_time].some((v) => v !== undefined && v !== null)
-      || SECOND_NOTE.test(r.notes || '');
-    for (const title of titles) {
-      const hits = list.filter((r) => sameTitle(title, r.class_name)
-        && (!r.class_date || !row.class_date || r.class_date === row.class_date));
-      if (hits.length === 1) return hits[0];
-      if (hits.length > 1 && row.start_order) {
-        const so = hits.filter((r) => Number(r.start_order) === Number(row.start_order));
-        if (so.length === 1) return so[0];
-      }
-      if (hits.length > 1) {
-        // Same pair in two classes of one name: the one that matches whether
-        // this row has a second round.
-        const sec = hits.filter((r) => srcSecond(r) === hasSecond);
-        if (sec.length === 1) return sec[0];
-      }
-      if (hits.length > 1) return null; // ambiguous: keep the row as it is
-    }
-    return null;
-  };
-}
+const sourceRecords = (eventId) => readSource(sources, eventId);
 
 async function dryRun() {
   const evIds = [...sources.equipe.keys(), ...sources.evo.keys()];
