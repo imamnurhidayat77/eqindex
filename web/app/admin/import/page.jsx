@@ -265,7 +265,7 @@ export default function AdminImport() {
       </FormCard>
 
       <details className={`${CARD} group`}>
-        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-[15px] font-bold">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-[15px] font-semibold">
           <span>Format reference <span className="text-[12px] text-faint font-normal">· every column the importer understands</span></span>
           <span className="text-faint text-[12px] font-normal group-open:hidden">Show</span>
           <span className="text-faint text-[12px] font-normal hidden group-open:inline">Hide</span>
@@ -287,7 +287,7 @@ export default function AdminImport() {
 
       {preview && (
         <section className={CARD}>
-          <h2 className="text-[15px] font-bold mb-1">
+          <h2 className="text-[15px] font-semibold mb-1">
             Preview (nothing saved)
             <span className="ml-2 text-[12px] text-muted font-semibold">{preview.summary.ok} ok · {preview.summary.failed} failed · {preview.summary.total} rows</span>
             {!!(preview.summary.events || []).length && (
@@ -340,7 +340,7 @@ export default function AdminImport() {
       <ImportBatches />
       {!!history.length && (
         <section className={CARD}>
-          <h2 className="text-[15px] font-bold mb-2">Import history</h2>
+          <h2 className="text-[15px] font-semibold mb-2">Import history</h2>
           <div className={TABLEWRAP}>
           <table className={TABLE}>
             <thead><tr><th className={TH}>When</th><th className={TH}>Actor</th><th className={TH}>Event</th><th className={`${TH} ${NUM}`}>OK</th><th className={`${TH} ${NUM}`}>Failed</th></tr></thead>

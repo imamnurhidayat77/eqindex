@@ -20,7 +20,7 @@ const FAILURE_CHIP = 'rounded-full border px-2.5 py-1 text-[12px] cursor-pointer
 const DUPLICATE_HINT = 'Every failure is a duplicate: that horse and rider already have a round in the same class — either earlier in this file (often a second round or day listed under the same class name) or from an earlier import of this event. Duplicates are never saved twice.';
 // "similar_horse" → which record field a "Use X" click replaces.
 const SIMILAR_FIELD = { similar_horse: ['horse', 'horse_name'], similar_rider: ['rider', 'rider_name'] };
-const USE_BTN = 'text-left [overflow-wrap:anywhere] rounded border border-gold/50 px-2 py-0.5 text-[12px] font-semibold text-gold bg-transparent cursor-pointer hover:bg-goldbg active:scale-[0.97] transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
+const USE_BTN = 'text-left [overflow-wrap:anywhere] rounded-md border border-line bg-card2 px-2 py-0.5 text-[12px] font-medium text-body bg-transparent cursor-pointer hover:bg-goldbg active:scale-[0.97] transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 const PLACE_INPUT_WIDTH = 'w-14';
 // Class name in a group header: wide enough to read, shrinks on phones.
 const CLASS_NAME_BOX = 'flex-1 min-w-[160px] max-w-[420px]';
@@ -192,7 +192,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
     <div className="mt-2">
       {confirmDialog}
       <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-        <span className="font-bold">{plural(records.length, 'result', 'results')} in {plural(groups.length, 'class', 'classes')}</span>
+        <span className="font-semibold">{plural(records.length, 'result', 'results')} in {plural(groups.length, 'class', 'classes')}</span>
         {issueRows > 0 ? (
           <label className="flex items-center gap-2 text-gold cursor-pointer">
             <input type="checkbox" className="h-4 w-4 accent-gold" checked={filtered}
@@ -229,7 +229,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
       )}
       {failures.length > 0 && (
         <div className="mb-2 rounded-md border border-blood/40 bg-ink p-2.5 text-[13px]">
-          <p className="font-bold text-blood">{failedTotal} row(s) failed validation — they will not be saved</p>
+          <p className="font-semibold text-blood">{failedTotal} row(s) failed validation — they will not be saved</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Filter by failure reason">
             {failures.map((f) => {
               const on = errorFilter === f.message;

@@ -18,7 +18,7 @@ export default function EditEventResults() {
   const hiddenN = classes.filter((c) => c.is_active === false).length;
   return (
     <>
-      <Link href="/admin/events" className="mb-2 inline-block lg:hidden text-[13px] text-sky no-underline hover:underline">← Events</Link>
+      <Link href="/admin/events" className="mb-2 inline-block lg:hidden text-[13px] text-muted no-underline hover:text-white">← Events</Link>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{event?.name || 'Edit results'}</h1>
       {event && (
         <p className={SUB}>
@@ -27,7 +27,7 @@ export default function EditEventResults() {
       )}
       <LiveNote />
       <LiveResults eventId={id} onLoaded={setInfo} />
-      <p className="mt-4 text-[12px] text-faint">Deleted results are kept in the Audit log. To take back a whole import, use Undo under <Link href="/admin/import" className="text-sky">Import</Link>.</p>
+      <p className="mt-4 text-[12px] text-faint">Deleted results are kept in the Audit log. To take back a whole import, use Undo under <Link href="/admin/import" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">CSV import</Link>.</p>
     </>
   );
 }

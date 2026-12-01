@@ -53,12 +53,12 @@ export function FilterSelect({ value, onChange, options = [], ariaLabel, classNa
   return (
     <span className={`relative inline-flex items-center ${className}`} style={style}>
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={ariaLabel}
-        className="appearance-none bg-ink border border-line text-body rounded-md pl-2.5 pr-8 py-2 text-[13px] focus:border-gold/60 focus:outline-none cursor-pointer">
+        className="appearance-none bg-ink border border-line text-body rounded-md pl-2.5 pr-8 py-2 text-[13px] focus:border-muted focus:outline-none cursor-pointer">
         {list.map((o) => (
           <option key={String(o.value)} value={o.value}>{o.label}</option>
         ))}
       </select>
-      <span aria-hidden="true" className="pointer-events-none absolute right-2.5 text-[11px] text-gold">▾</span>
+      <span aria-hidden="true" className="pointer-events-none absolute right-2.5 text-[11px] text-muted">▾</span>
     </span>
   );
 }

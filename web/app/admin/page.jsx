@@ -133,7 +133,7 @@ export default async function AdminOverview() {
                   <li key={key}>
                     <Link href={href}
                       className="group flex items-center gap-3 px-5 md:px-6 py-3 border-t border-rowline no-underline hover:bg-white/[0.03] transition-colors duration-150 ease-out">
-                      <span className={`w-8 h-8 rounded-md inline-flex items-center justify-center shrink-0 ${n ? 'bg-goldbg text-gold' : 'bg-card2 text-faint'}`}>
+                      <span className={`w-8 h-8 rounded-md inline-flex items-center justify-center shrink-0 ${n ? 'bg-card2 text-body' : 'bg-card2 text-faint'}`}>
                         <AdminIcon name={icon} />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -141,7 +141,7 @@ export default async function AdminOverview() {
                         <span className="block text-[12px] text-faint truncate">{sub}</span>
                       </span>
                       {n
-                        ? <span className="shrink-0 text-[15px] font-bold text-gold tabular-nums">{n.toLocaleString()}</span>
+                        ? <span className="shrink-0 text-[15px] font-semibold text-white tabular-nums">{n.toLocaleString()}</span>
                         : <span className="shrink-0 text-[12px] text-faint">Clear</span>}
                     </Link>
                   </li>
@@ -162,11 +162,11 @@ export default async function AdminOverview() {
                 </p>
                 <div className="flex gap-8 mt-4">
                   <div>
-                    <div className="text-[20px] font-bold text-white tabular-nums">{Number(imp.rows_ok).toLocaleString()}</div>
+                    <div className="text-[20px] font-semibold text-white tabular-nums">{Number(imp.rows_ok).toLocaleString()}</div>
                     <div className="text-[12px] text-muted">rows imported</div>
                   </div>
                   <div>
-                    <div className={`text-[20px] font-bold tabular-nums ${impFailed ? 'text-blood' : 'text-white'}`}>{Number(imp.rows_failed).toLocaleString()}</div>
+                    <div className={`text-[20px] font-semibold tabular-nums ${impFailed ? 'text-blood' : 'text-white'}`}>{Number(imp.rows_failed).toLocaleString()}</div>
                     <div className="text-[12px] text-muted">rows failed</div>
                   </div>
                 </div>

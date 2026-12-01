@@ -97,7 +97,7 @@ export default function MergeHorses() {
       <div className="mb-1 text-[12px] text-faint"><Link href="/admin/horses" className="text-muted hover:text-white">Horses</Link></div>
       <h1 className={H1}>Merge horses</h1>
       <p className={SUB}>Combine two records of the same horse. Results, photos and follows move to the horse you keep. Every merge is previewed first and can be undone.</p>
-      {msg && <section className={CARD} role="status"><p className="text-sm text-gold">{msg}</p></section>}
+      {msg && <section className={CARD} role="status"><p className="text-sm text-body">{msg}</p></section>}
 
       <section className={CARD}>
         <h2 className={H2}>Possible duplicates</h2>
@@ -153,7 +153,7 @@ export default function MergeHorses() {
                 <span className="text-muted">and</span>
                 <Link className={LINK} href={`/horses/${p.b_slug || p.b_id}`} target="_blank">{p.b_name}</Link>
                 <span className="text-faint">· {fmtDay(p.created_at)}{p.marked_by ? ` · ${p.marked_by}` : ''}</span>
-                <button disabled={busy} className="text-[13px] text-sky hover:underline bg-none border-0 cursor-pointer" onClick={() => restorePair(p)}>Restore</button>
+                <button disabled={busy} className="text-[13px] text-body underline decoration-line underline-offset-4 hover:decoration-muted bg-none border-0 cursor-pointer" onClick={() => restorePair(p)}>Restore</button>
               </li>
             ))}
           </ul>
@@ -206,7 +206,7 @@ export default function MergeHorses() {
                   <td className={`${TD} text-muted`}>{m.merged_by || '—'}</td>
                   <td className={TD}>{m.undone_at
                     ? <span className="text-[12px] text-muted">Undone {fmtDay(m.undone_at)}</span>
-                    : <button disabled={busy} className="text-[13px] text-sky hover:underline bg-none border-0 cursor-pointer" onClick={() => setUndo(m)}>Undo</button>}</td>
+                    : <button disabled={busy} className="text-[13px] text-body underline decoration-line underline-offset-4 hover:decoration-muted bg-none border-0 cursor-pointer" onClick={() => setUndo(m)}>Undo</button>}</td>
                 </tr>
               ))}
               {!history.length && <tr><td colSpan={6} className="px-2 py-4 text-[13px] text-muted">No merges yet.</td></tr>}

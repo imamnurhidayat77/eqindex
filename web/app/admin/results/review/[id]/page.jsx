@@ -16,7 +16,7 @@ import ReviewTable from '../../../assistant/ReviewTable';
 import LiveResults from '../../../../../components/LiveResults';
 import { useConfirm } from '../../../../../components/useConfirm';
 
-const APPROVE_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-bold cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
+const APPROVE_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 const ACK_BOX = 'mb-2 rounded-md border border-gold/50 bg-ink p-2.5 text-[13px]';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // The shared lock reasons speak of the import's "Validate"; here it is "Check for problems".
@@ -320,14 +320,14 @@ export default function ResultDraftReview() {
             )}
             {ungroundedCount > 0 && (
               <div className={ACK_BOX}>
-                <p className="font-bold text-gold">{plural(ungroundedCount, 'approved row has', 'approved rows have')} names the assistant could not find in the source</p>
+                <p className="font-semibold text-gold">{plural(ungroundedCount, 'approved row has', 'approved rows have')} names the assistant could not find in the source</p>
                 <p className="mt-0.5 text-faint">They are marked red in the table. Check them against the results file.</p>
                 <Ack checked={namesAck} onChange={setNamesAck}>I checked these names</Ack>
               </div>
             )}
             {provisionalCount > 0 && (
               <div className={ACK_BOX}>
-                <p className="font-bold text-gold">{plural(provisionalCount, 'approved row is', 'approved rows are')} provisional: the organiser has not approved them yet</p>
+                <p className="font-semibold text-gold">{plural(provisionalCount, 'approved row is', 'approved rows are')} provisional: the organiser has not approved them yet</p>
                 <Ack checked={provisionalAck} onChange={setProvisionalAck}>Publish provisional results anyway</Ack>
               </div>
             )}
@@ -362,7 +362,7 @@ export default function ResultDraftReview() {
 
           {skipped.length > 0 && (
             <div className="mt-4 border-t border-line pt-3">
-              <h2 className="text-[14px] font-bold">Not publishing ({skipped.length})</h2>
+              <h2 className="text-[14px] font-semibold">Not publishing ({skipped.length})</h2>
               <p className="mt-0.5 text-[12px] text-faint">Changed your mind? Bring a class back and approve it. Until you publish, every choice can be changed.</p>
               <ul className="mt-2 flex flex-wrap gap-2 text-[13px] text-muted">
                 {skipped.map((k) => (
@@ -370,7 +370,7 @@ export default function ResultDraftReview() {
                     <span className="line-through decoration-faint [overflow-wrap:anywhere]">{classLabel(records, k)}</span>
                     <button type="button" disabled={!!busy} onClick={() => setSkip(k, false)}
                       title="Put this class back in the table to approve it after all"
-                      className="whitespace-nowrap bg-transparent border-0 p-0 text-[12px] font-bold text-sky cursor-pointer hover:underline disabled:opacity-50">Bring back</button>
+                      className="whitespace-nowrap bg-transparent border-0 p-0 text-[12px] font-medium text-body underline decoration-line underline-offset-4 cursor-pointer hover:decoration-muted disabled:opacity-50">Bring back</button>
                   </li>
                 ))}
               </ul>
@@ -408,7 +408,7 @@ export default function ResultDraftReview() {
 
       {published.length > 0 && (
         <section className={CARD}>
-          <h2 className="text-[15px] font-bold">Live results</h2>
+          <h2 className="text-[15px] font-semibold">Live results</h2>
           <p className="mb-3 mt-1 text-[13px] text-muted">
             {plural(published.length, 'class is', 'classes are')} already on the site. Fix anything here, it saves at once and points are recalculated.
             To take back the whole publish, use Undo under Admin → Import.
@@ -436,5 +436,5 @@ function targetOf(draft) {
 }
 
 function BackLink() {
-  return <Link href="/admin/results/review" className="mb-2 inline-block lg:hidden text-[13px] text-sky no-underline hover:underline">← Results review</Link>;
+  return <Link href="/admin/results/review" className="mb-2 inline-block lg:hidden text-[13px] text-muted no-underline hover:text-white">← Results review</Link>;
 }

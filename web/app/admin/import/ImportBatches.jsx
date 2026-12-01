@@ -56,11 +56,11 @@ export default function ImportBatches() {
     setBusy(null);
   }
 
-  if (loadErr) return <section className={CARD}><h2 className="text-[15px] font-bold mb-1">Undoable imports</h2><p className="text-blood text-sm">Could not load imports: {loadErr}</p></section>;
+  if (loadErr) return <section className={CARD}><h2 className="text-[15px] font-semibold mb-1">Undoable imports</h2><p className="text-blood text-sm">Could not load imports: {loadErr}</p></section>;
   if (!batches) return null;
   return (
     <section className={CARD}>
-      <h2 className="text-[15px] font-bold mb-0.5">Undoable imports</h2>
+      <h2 className="text-[15px] font-semibold mb-0.5">Undoable imports</h2>
       <p className="text-[13px] text-muted mb-2">Every commit since undo support was added. Imports before that cannot be undone here.</p>
       {!batches.length ? <p className="text-[13px] text-muted">No undoable imports yet.</p> : (
         <div className={TABLEWRAP}>
@@ -98,7 +98,7 @@ export default function ImportBatches() {
                           {open.phase === 'error' && <p className="text-[13px] text-blood [overflow-wrap:anywhere]">{open.error}</p>}
                           {open.phase === 'preview' && (
                             <>
-                              <p className="text-[13px] font-bold">Undo will:</p>
+                              <p className="text-[13px] font-semibold">Undo will:</p>
                               <UndoSummary s={open.data} />
                               <p className="mt-2 text-[12px] text-faint">Results corrected by hand after this import are deleted with it. Nothing is changed until you confirm.</p>
                               <div className="mt-2 flex flex-wrap gap-2">
@@ -110,7 +110,7 @@ export default function ImportBatches() {
                           )}
                           {open.phase === 'done' && (open.data.already_undone
                             ? <p className="text-[13px] text-muted">{open.data.message}</p>
-                            : <><p className="text-[13px] font-bold text-moss">Import undone.</p><UndoSummary s={open.data} /></>)}
+                            : <><p className="text-[13px] font-semibold text-moss">Import undone.</p><UndoSummary s={open.data} /></>)}
                         </div>
                       </td>
                     </tr>
