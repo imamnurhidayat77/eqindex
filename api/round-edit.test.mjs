@@ -83,7 +83,7 @@ test('Equipe second round: time faults count, a failed round is not a clear', ()
 
   const wc = {};
   applySecond(wc, { phase: 2, time: 70.1, fence_faults: 0, time_faults: 4 }, 'two_round');
-  assert.deepEqual(wc, { round2_faults: 4, round2_time: 70.1 });
+  assert.deepEqual(wc, { round_kind: 'two_round', round2_faults: 4, round2_time: 70.1 });
 
   const none = {};
   applySecond(none, {}, 'jump_off');
