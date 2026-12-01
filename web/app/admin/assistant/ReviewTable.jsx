@@ -89,15 +89,17 @@ function secondPhase(group) {
   return null;
 }
 
-// Phase I/II only for two-phase classes: a two-round class (Equipe
-// "Round 1 / Round 2", no format) stores its second round in round2_* too.
+// Phase I/II by default: a two-round class (Equipe "Round 1 / Round 2",
+// marked round_kind by the import) stores its second round in round2_* too.
 const ROUND_TWO = { label: 'Round 2', first: 'Round 1', totalHint: 'Round 1 penalties plus Round 2 penalties. Riders who did not go through to Round 2 have no Round 2 score.' };
 function secondLabels(group) {
   const kind = secondPhase(group);
   if (kind !== 'round2') return SECOND[kind];
   const rows = group.rows.map((row) => row.record);
-  const twoPhase = rows.some((r) => r.format === 'Two-phase' || /^Phase II: /.test(r.notes || ''));
-  return twoPhase ? SECOND.round2 : ROUND_TWO;
+  // Only when the import says so: older drafts carry no format at all.
+  const twoRound = rows.some((r) => r.round_kind === 'two_round' || /^Round 2: /.test(r.notes || ''))
+    && !rows.some((r) => r.format === 'Two-phase' || /^Phase II: /.test(r.notes || ''));
+  return twoRound ? ROUND_TWO : SECOND.round2;
 }
 
 // Adds a row to one class: rider and horse are required, the rest is edited in the table.

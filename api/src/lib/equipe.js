@@ -83,6 +83,9 @@ function applySecond(rec, p2, kind) {
   const jo = kind === 'jump_off';
   if (jo) rec.format = 'Jump-off';
   else if (kind === 'two_phase') rec.format = 'Two-phase';
+  // Two rounds (Round 1 / Round 2) store like Phase II but have no class
+  // format of their own: marked for the review screen only.
+  else if (kind === 'two_round') rec.round_kind = 'two_round';
   const failed = roundFailed(p2);
   const label = jo ? 'Jump-off' : kind === 'two_phase' ? 'Phase II' : 'Round 2';
   if (failed) {
