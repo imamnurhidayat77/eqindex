@@ -18,6 +18,16 @@ const { ensureModelbFresh } = require('../lib/modelbFresh');
 
 // Active ESNZ series config (mode='esnz' version), cached 60s.
 let esnzCache = { t: 0, cfg: null };
+// Per-rider standing that rode several horses: list every horse by name,
+// link none (a single horse link would misattribute the other rounds).
+function mergeRiderHorse(standing, row) {
+  const names = new Set(String(standing.horse).split(' / '));
+  names.add(row.horse);
+  standing.horse = [...names].join(' / ');
+  standing.horse_id = null;
+  standing.horse_slug = null;
+}
+
 async function loadEsnzSeries() {
   if (Date.now() - esnzCache.t < 60 * 1000 && esnzCache.cfg !== undefined) return esnzCache.cfg;
   let cfg = null;
@@ -1677,9 +1687,12 @@ module.exports = function mountPublicRoutes(app) {
       // Charles rule: the best-N limit applies to competition ROUNDS, so
       // each class is its own score (first round + jump-off are never split).
       const roundLabel = (row) => `${row.event} — ${row.class_name}`;
+      // byRider (FEI World Cup league): one standing per rider, best-N taken
+      // across all their horses. Otherwise per rider × horse combination.
+      const byRider = !isBreeder && cfg.byRider === true;
       const byCombo = {};
       for (const row of rows) {
-        const k = isBreeder ? `breeder||${row.breeder}` : `${row.rider}||${row.horse}`;
+        const k = isBreeder ? `breeder||${row.breeder}` : byRider ? `rider||${row.rider}` : `${row.rider}||${row.horse}`;
         (byCombo[k] ||= (isBreeder ? { breeder: row.breeder, events: {}, rounds: 0 }
           : { rider: row.rider, horse: row.horse,
               rider_id: row.rider_id, rider_slug: row.rider_slug,
@@ -1688,6 +1701,7 @@ module.exports = function mountPublicRoutes(app) {
         const rk = isBreeder ? row.event : roundLabel(row);
         byCombo[k].events[rk] = (byCombo[k].events[rk] || 0) + row.pts;
         byCombo[k].rounds += row.rounds;
+        if (byRider && byCombo[k].horse !== row.horse) mergeRiderHorse(byCombo[k], row);
       }
       const n = (() => {
         if (cfg && (cfg.bestOf || cfg.sliding || cfg.seasonTotal)) {
