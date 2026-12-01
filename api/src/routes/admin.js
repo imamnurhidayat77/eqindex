@@ -400,6 +400,8 @@ module.exports = function mountAdminRoutes(app) {
   // first (upper bound of ranges), then bare "1.10" style — never Article
   // numbers (238.2.2), years, or money. JS-import-only (the Python mirror
   // has its own parser); returns cm or null.
+  const hasName = (s) => (String(s || '').match(/\p{L}/gu) || []).length >= 2;
+
   function parseClassHeight(name) {
     const s = String(name || '');
     let m = s.match(/(\d+(?:\.\d+)?)\s*[-/]\s*(\d+(?:\.\d+)?)\s*(cm|m)\b/i);
@@ -704,6 +706,10 @@ module.exports = function mountAdminRoutes(app) {
         const cls = cp.name, clsTitle = cp.raw_name;
         if (!rider) errs.push('rider_name required');
         if (!horse) errs.push('horse_name required');
+        // A name needs at least two letters: "$", "ā" or "2" are parse leftovers
+        // (seen live), never a rider or horse.
+        if (rider && !hasName(rider)) errs.push(`rider_name "${rider.slice(0, 20)}" is not a name`);
+        if (horse && !hasName(horse)) errs.push(`horse_name "${horse.slice(0, 20)}" is not a name`);
         if (!cls) errs.push('class_name required');
         let ctype = g(ci.ctype) || 'Standard';
         if (!CLASS_TYPES.includes(ctype)) errs.push(`class_type must be ${CLASS_TYPES.join('|')}`);
