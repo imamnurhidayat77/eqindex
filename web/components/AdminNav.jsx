@@ -14,7 +14,7 @@ const ICON_BTN = `w-8 h-8 shrink-0 rounded-md text-faint hover:text-white hover:
 
 function Brand({ className = '' }) {
   return (
-    <Link href="/admin" className={`${className} flex items-center gap-2 no-underline font-extrabold text-[15px] whitespace-nowrap`}>
+    <Link href="/admin" className={`${className} flex items-center gap-2 no-underline font-semibold text-[15px] whitespace-nowrap`}>
       <span className="text-gold border-[1.5px] border-gold rounded-full w-[20px] h-[20px] inline-flex items-center justify-center text-[11px]" aria-hidden="true">✕</span>
       <span><span className="text-white">EQ</span><span className="text-gold">Index</span></span>
       <span className="hidden sm:inline rounded border border-line px-1.5 py-px text-[11px] font-semibold text-muted">Admin</span>

@@ -42,7 +42,7 @@ export default function Stallions() {
         <div className="flex gap-1 bg-card2 border border-line rounded-md p-1 overflow-x-auto w-fit">
           {[['total', 'Total points'], ['avg', 'Average / offspring']].map(([k, lbl]) => (
             <button key={k} onClick={() => { setSort(k); setPage(1); }}
-              className={`px-3.5 py-[7px] rounded text-[13px] whitespace-nowrap cursor-pointer border-0 transition-colors ${sort === k ? 'bg-card text-gold font-bold' : 'bg-transparent text-muted hover:text-white'}`}>
+              className={`px-3.5 py-[7px] rounded text-[13px] whitespace-nowrap cursor-pointer border-0 transition-colors ${sort === k ? 'bg-ink text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
               {lbl}
             </button>
           ))}
@@ -73,7 +73,7 @@ export default function Stallions() {
               const rank = (safePage - 1) * perPage + i + 1;
               return (
                 <tr key={x.stallion}>
-                  <td className={rank === 1 && safePage === 1 ? 'text-gold font-bold' : 'text-muted'}>#{rank}</td>
+                  <td className={rank === 1 && safePage === 1 ? 'text-gold font-semibold' : 'text-muted'}>#{rank}</td>
                   <td className={TD}><Link href={`/stallions/${encodeURIComponent(x.stallion)}`} className="text-white font-semibold">{x.stallion}</Link></td>
                   <td className={`${TD} ${NUM} text-muted`}>{x.offspring}</td>
                   <td className={`${TD} ${NUM}`}><b className={rank === 1 && safePage === 1 ? 'text-gold' : ''}>{x.total_points}</b></td>
@@ -95,7 +95,7 @@ export default function Stallions() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty icon="🐴" title="No stallions found" hint="Sires appear once offspring with recorded rounds exist (min 2 competing offspring)." />
+                <TableEmpty title="No stallions found" hint="Sires appear once offspring with recorded rounds exist (min 2 competing offspring)." />
               )
             )}
           </tbody>

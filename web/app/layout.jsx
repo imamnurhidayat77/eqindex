@@ -32,9 +32,9 @@ export default function RootLayout({ children }) {
         <PublicChrome>
         <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-5 h-[60px]">
-            <Link href="/" className="font-extrabold text-lg text-white no-underline flex items-center gap-2 whitespace-nowrap">
+            <Link href="/" className="font-semibold text-lg text-white no-underline flex items-center gap-2 whitespace-nowrap">
               <span className="text-gold border-[1.5px] border-gold rounded-full w-[22px] h-[22px] inline-flex items-center justify-center text-xs">✕</span>
-              <span className="font-extrabold"><b className="text-white font-extrabold">EQ</b><span className="text-gold font-extrabold">Index</span></span>
+              <span className="tracking-tight"><span className="text-white">EQ</span><span className="text-gold">Index</span></span>
             </Link>
             <Navbar />
             <div className="flex-1" />
@@ -50,7 +50,7 @@ export default function RootLayout({ children }) {
         <footer className="border-t border-rowline mt-12 flex justify-center">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
-              <div className="font-display text-[15px] font-bold uppercase tracking-tight"><span className="text-white">EQ</span><span className="text-gold">Index</span></div>
+              <div className="font-display text-[15px] font-semibold tracking-tight"><span className="text-white">EQ</span><span className="text-gold">Index</span></div>
               <p className="text-faint text-xs mt-1">New Zealand show-jumping results &amp; photos · © 2026</p>
             </div>
             <nav className="flex gap-5 text-[13px]">

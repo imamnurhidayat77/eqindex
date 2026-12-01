@@ -43,7 +43,7 @@ export default function Riders() {
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">Search
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rider…"
             className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" style={{ width: 200 }} /></label>
-        <span className="ml-auto text-[12px] text-faint">Best-12 · min 20 rounds to rank · <Link href="/standings" className="text-sky no-underline hover:underline">Combination standings →</Link></span>
+        <span className="ml-auto text-[12px] text-faint">Best-12 · min 20 rounds to rank · <Link href="/standings" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">Combination standings →</Link></span>
       </div>
       <section className={CARD}>
         <div className="overflow-x-auto">
@@ -72,7 +72,7 @@ export default function Riders() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty icon="🏇" title="No riders match these filters" hint="Try widening the season, region or search — or reset the filters." />
+                <TableEmpty title="No riders match these filters" hint="Try widening the season, region or search — or reset the filters." />
               )
             )}
           </tbody>

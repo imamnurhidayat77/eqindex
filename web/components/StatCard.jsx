@@ -1,10 +1,10 @@
 // Shared stat-card primitives — one tidy visual language for every metric
 // grid on EQIndex (profiles, events, dashboard, series, stable, about).
-// Server-safe: sparklines are fixed-size inline SVG, no chart library needed.
+// Stat cards are numbers: label, figure, optional change. No sparklines.
 //
 // Layout contract (identical on every page):
-//   row 1: truncated UPPERCASE label + delta (plain or pill)
-//   row 2: 26px tabular value + fixed 76×30 sparkline (or sub-line)
+//   row 1: truncated label
+//   row 2: tabular value
 // Cards share min-height so rows stay aligned across breakpoints.
 
 const TONE = {
@@ -21,40 +21,6 @@ const PILL_TONE = {
   faint: 'text-faint bg-line/60',
 };
 
-// Fixed-size SVG sparkline. Thin data (<2 points) and flat series render the
-// same centered dashed track in every card — never a misleading floating line.
-export function StatSpark({ data, color = '#FFD700', w = 76, h = 30 }) {
-  const vals = (data || []).map(Number).filter((v) => Number.isFinite(v));
-  const track = (
-    <line x1="2" y1={h / 2} x2={w - 2} y2={h / 2} stroke={color} strokeWidth="1.5"
-      strokeDasharray="3 3" strokeLinecap="round" opacity="0.45" />
-  );
-  if (vals.length < 2) {
-    return (
-      <svg width={w} height={h} className="shrink-0" aria-hidden="true" role="presentation">{track}</svg>
-    );
-  }
-  const min = Math.min(...vals), max = Math.max(...vals);
-  if (max === min) {
-    return (
-      <svg width={w} height={h} className="shrink-0" aria-hidden="true" role="presentation">{track}</svg>
-    );
-  }
-  const pts = vals.map((v, i) => {
-    const x = (i / (vals.length - 1)) * (w - 4) + 2;
-    const y = h - 3 - ((v - min) / (max - min)) * (h - 6);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(' ');
-  const lastY = h - 3 - ((vals[vals.length - 1] - min) / (max - min)) * (h - 6);
-  return (
-    <svg width={w} height={h} className="shrink-0" aria-hidden="true" role="presentation">
-      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5"
-        strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={w - 2} cy={lastY.toFixed(1)} r={2.5} fill={color} />
-    </svg>
-  );
-}
-
 export function StatCard({
   label,
   delta = null,
@@ -64,8 +30,6 @@ export function StatCard({
   valueTone = null,
   sub = null,
   subTone = 'muted',
-  spark = null,
-  sparkColor = '#FFD700',
   highlight = false,
   title = null,
   compact = false,
@@ -83,11 +47,10 @@ export function StatCard({
       <div className={`truncate font-medium text-muted ${compact ? 'text-[12px]' : 'text-[13px]'}`}>{label}</div>
       <div className="mt-2 flex flex-1 items-end justify-between gap-2">
         <span className={`font-semibold tracking-tight leading-none tabular-nums ${compact ? 'text-[20px]' : 'text-[24px]'} ${valueCls}`}>{value}</span>
-        {spark && <StatSpark data={spark} color={sparkColor} w={compact ? 60 : 76} h={compact ? 24 : 30} />}
       </div>
       <div className="mt-1.5 min-h-[18px] truncate text-[12px] tabular-nums">
         {hasDelta && (pill ? (
-          <span className={`inline-block whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold ${PILL_TONE[tone] || PILL_TONE.gold}`}>{delta}</span>
+          <span className={`inline-block whitespace-nowrap rounded-md px-2 py-px text-[11px] font-medium ${PILL_TONE[tone] || PILL_TONE.gold}`}>{delta}</span>
         ) : (
           <span className={`font-semibold ${TONE[tone] || TONE.gold}`}>{delta}</span>
         ))}

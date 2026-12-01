@@ -76,7 +76,6 @@ export default function DataTable({
               ) : (
                 <TableEmpty
                   colSpan={colSpan}
-                  icon="◌"
                   title={emptyText}
                   hint="Try widening the search or clearing the filter."
                 />

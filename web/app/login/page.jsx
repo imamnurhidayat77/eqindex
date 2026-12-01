@@ -52,7 +52,7 @@ function LoginForm() {
   if (done) {
     return (
       <div className="mx-auto w-full max-w-[520px] rounded border border-line bg-card p-6 sm:p-8 text-center">
-        <h1 className="font-display text-[24px] font-bold uppercase tracking-tight">Signing you in…</h1>
+        <h1 className="font-display text-[24px] font-semibold tracking-tight">Signing you in…</h1>
         <p className="text-muted text-sm mt-2 mb-5 flex items-center justify-center gap-2">
           <span className="spinner spinner-gold" aria-hidden="true" />
           Taking you to your workspace…
@@ -64,7 +64,7 @@ function LoginForm() {
   if (!loading && user) {
     return (
       <div className="mx-auto w-full max-w-[520px] rounded border border-line bg-card p-6 sm:p-8 text-center">
-        <h1 className="font-display text-[24px] font-bold uppercase tracking-tight">Already logged in</h1>
+        <h1 className="font-display text-[24px] font-semibold tracking-tight">Already logged in</h1>
         <p className="text-muted text-sm mt-2 mb-5">
           You are logged in as <b className="text-body">{user.name}</b> ({user.email}).
           Taking you to your workspace…
@@ -73,7 +73,7 @@ function LoginForm() {
         <button
           onClick={async () => { if (busyOut) return; setBusyOut(true); try { await logout(); } finally { setBusyOut(false); router.refresh(); } }}
           disabled={busyOut}
-          className="inline-flex items-center gap-2 border border-blood/60 text-blood rounded-md px-5 py-2.5 text-sm font-bold hover:bg-redbg/40 disabled:opacity-60 disabled:cursor-wait"
+          className="inline-flex items-center gap-2 border border-blood/60 text-blood rounded-md px-5 py-2.5 text-sm font-semibold hover:bg-redbg/40 disabled:opacity-60 disabled:cursor-wait"
         >
           {busyOut && <span className="spinner" aria-hidden="true" />}
           {busyOut ? 'Logging out…' : `Switch accounts (log out ${user.name.split(' ')[0]})`}
@@ -86,7 +86,7 @@ function LoginForm() {
       {/* brand panel */}
       <div className="hidden md:flex flex-col justify-between bg-gold p-8 text-black">
         <div>
-          <div className="font-display text-[22px] font-bold uppercase tracking-tight">EQIndex</div>
+          <div className="font-display text-[22px] font-semibold tracking-tight">EQIndex</div>
           <p className="mt-1 text-[13px] opacity-70">New Zealand show jumping rankings</p>
         </div>
         <div className="space-y-2.5 text-[13px] font-semibold leading-snug">
@@ -106,7 +106,7 @@ function LoginForm() {
               placeholder="you@stable.co.nz" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="text-xs text-muted flex flex-col gap-1.5">
             <span className="flex items-center justify-between">Password
-              <Link href="/forgot" className="text-[12px] text-sky no-underline hover:underline">Forgot password?</Link></span>
+              <Link href="/forgot" className="text-[12px] text-body underline decoration-line underline-offset-4 hover:decoration-muted">Forgot password?</Link></span>
             <span className="relative block">
               <input className={`${INP} py-2.5 w-full pr-14`} type={show ? 'text' : 'password'} required
                 autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />

@@ -5,7 +5,7 @@ export default function SurfaceSplits({ rows, subject }) {
   const known = list.filter((r) => r.surface && r.surface !== 'Unknown');
   return (
     <>
-      <h2 className="text-[15px] font-bold">Surface splits</h2>
+      <h2 className="text-[15px] font-semibold">Surface splits</h2>
       <p className="mb-3 mt-0.5 text-[13px] text-muted">
         How {subject} performs by arena type and surface — one venue can host many arenas.
       </p>
@@ -26,7 +26,7 @@ export default function SurfaceSplits({ rows, subject }) {
                 <td className="px-3 py-2.5">{r.arena_type}</td>
                 <td className="px-3 py-2.5 text-muted">{r.surface}</td>
                 <td className="px-3 py-2.5 text-right text-muted">{r.starts}</td>
-                <td className={`px-3 py-2.5 text-right font-bold ${Number(r.clear_pct) >= 60 ? 'text-mint' : ''}`}>{Number(r.clear_pct).toFixed(0)}%</td>
+                <td className={`px-3 py-2.5 text-right font-semibold ${Number(r.clear_pct) >= 60 ? 'text-mint' : ''}`}>{Number(r.clear_pct).toFixed(0)}%</td>
                 <td className="px-3 py-2.5 text-right text-muted">{Number(r.avg_faults).toFixed(2)}</td>
               </tr>
             ))}

@@ -80,7 +80,6 @@ export default function ClassResults({ groups }) {
     return (
       <section className={CARD}>
         <EmptyState
-          icon="🏟"
           title="No class results recorded"
           hint="Results appear here once the organiser's file is imported and reviewed."
         />
@@ -111,7 +110,6 @@ export default function ClassResults({ groups }) {
       {!matched.length && gs && (
         <section className={CARD}>
           <EmptyState
-            icon="🔍"
             title="No classes match"
             hint="Try a different class name, number or height."
           />
@@ -126,14 +124,14 @@ export default function ClassResults({ groups }) {
             <button onClick={() => selectClass(isOpen ? null : g.class_id)}
               className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 text-left bg-none border-0 p-0 cursor-pointer">
               <span className={`text-muted text-xs w-4 inline-block transition-transform duration-150 motion-reduce:transition-none ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true">▸</span>
-              {g.class_number && <span className="text-[11px] text-faint font-bold">#{g.class_number}</span>}
+              {g.class_number && <span className="text-[11px] text-faint font-semibold">#{g.class_number}</span>}
               <span className="font-semibold text-[14px] text-white">{g.name}</span>
               {g.height_cm && <span className={badge(BADGE.gray)}>{(Number(g.height_cm) / 100).toFixed(2)}m</span>}
-              {g.format && <span className={badge(g.format === 'Two-phase' ? BADGE.goldfill : BADGE.gray)}>{g.format}</span>}
+              {g.format && <span className={badge(BADGE.gray)}>{g.format}</span>}
               {g.series_key
-                ? <span className={badge(BADGE.goldfill)} title={`Series: ${g.series_key}`}>{seriesLabel(g.series_key)}</span>
+                ? <span className={badge(BADGE.gray)} title={`Series: ${g.series_key}`}>{seriesLabel(g.series_key)}</span>
                 : g.class_type && g.class_type !== 'Standard' && (
-                  <span className={badge(BADGE.blue)}>{g.class_type}</span>
+                  <span className={badge(BADGE.gray)}>{g.class_type}</span>
                 )}
               {(g.surface || g.arena_type) && (
                 <span className="text-[11px] text-muted">{[g.arena_type, g.surface].filter(Boolean).join(' · ')}</span>
@@ -211,16 +209,16 @@ export default function ClassResults({ groups }) {
                         <td className={TD}><Link className={LINK} href={`/horses/${r.horse_slug || r.horse_id}`}>{r.horse}</Link></td>
                         {g._hasJO ? (
                           <>
-                            <td className={`${TD} ${NUM} ${r1zero ? 'text-moss font-bold' : 'text-muted'}`}>{f(r.total_faults)}</td>
+                            <td className={`${TD} ${NUM} ${r1zero ? 'text-body font-medium' : 'text-muted'}`}>{f(r.total_faults)}</td>
                             <td className={`${TD} text-muted`}>{t(r.time_seconds)}</td>
-                            <td className={`${TD} ${NUM} ${Number(r.jumpoff_faults) === 0 ? 'text-moss font-bold' : 'text-muted'}`}>
+                            <td className={`${TD} ${NUM} ${Number(r.jumpoff_faults) === 0 ? 'text-body font-medium' : 'text-muted'}`}>
                               {joDead ? <span className="text-faint">{joCode}</span> : f(r.jumpoff_faults)}
                             </td>
                             <td className={`${TD} text-muted`}>{joDead ? '–' : t(r.jumpoff_time_seconds)}</td>
                           </>
                         ) : (
                           <>
-                            <td className={`${TD} ${NUM} ${r1zero ? 'text-moss font-bold' : 'text-muted'}`}>
+                            <td className={`${TD} ${NUM} ${r1zero ? 'text-body font-medium' : 'text-muted'}`}>
                               {f(r.total_faults)}
                             </td>
                             <td className={`${TD} text-muted`}>{t(r.time_seconds)}</td>
@@ -231,7 +229,6 @@ export default function ClassResults({ groups }) {
                   })}
                   {!view.length && (
                     <TableEmpty
-                      icon="◌"
                       title="No rounds match this filter"
                       hint="Try a different rider or horse name."
                     />

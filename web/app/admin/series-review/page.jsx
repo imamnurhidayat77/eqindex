@@ -305,20 +305,20 @@ export default function AdminSeriesReview() {
           <h2 className="text-[14px] font-bold mb-1">Cross-check against the official board</h2>
           <p className="text-[13px] text-muted mb-3">EvoEvents boards now need sign-in, so open the board in your browser while signed in, then either copy the whole table (Cmd+A, Cmd+C) and paste it below, or save the page (Cmd+S) and upload it. Both include columns you have to scroll to see. Differences come back for human verdict — never auto-applied.</p>
           <div className="grid gap-2.5 mb-3" style={{ maxWidth: 640 }}>
-            <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Our series
+            <label className="flex flex-col gap-1 text-[12px] text-muted">Our series
               <select value={checkSeries} onChange={(e) => setCheckSeries(e.target.value)} className={FIELD}>
                 <option value="">Pick series…</option>
                 {seriesList.map((s) => <option key={s.series_key} value={s.series_key}>{s.series_name || s.series_key}</option>)}
               </select></label>
-            <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Official board URL (optional)
+            <label className="flex flex-col gap-1 text-[12px] text-muted">Official board URL (optional)
               <input value={checkUrl} onChange={(e) => setCheckUrl(e.target.value)} placeholder="https://www.evoevents.co.nz/resultClass/…"
                 className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" /></label>
-            <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">Saved board page (.html)
+            <label className="flex flex-col gap-1 text-[12px] text-muted">Saved board page (.html)
               <input type="file" accept=".html,.htm,text/html" onChange={(e) => { loadBoardFile(e.target.files?.[0]); e.target.value = ''; }}
                 className="text-[13px] text-body normal-case tracking-normal file:mr-3 file:rounded-md file:border file:border-line file:bg-card2 file:px-3 file:py-1.5 file:text-body file:cursor-pointer" />
               {boardFile && <span className="normal-case tracking-normal text-[12px] text-moss">Loaded {boardFile}</span>}
             </label>
-            <label className="flex flex-col gap-1 text-[11px] uppercase tracking-wide text-faint">…or paste the copied table
+            <label className="flex flex-col gap-1 text-[12px] text-muted">…or paste the copied table
               <textarea value={checkText} onChange={(e) => { setCheckText(e.target.value); setBoardFile(''); }} rows={5} spellCheck={false}
                 placeholder={'Paste the table copied from the board page (Cmd+A, Cmd+C)\n…or "Name points" lines: Lucy Fell 122'}
                 className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] font-mono text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" /></label>

@@ -130,7 +130,7 @@ export default function AdminSettings() {
                 })}
               </div>
             ) : (
-              <EmptyState icon="⚙" title="Visibility settings unavailable" hint="Reload the page or check the API connection." compact />
+              <EmptyState title="Visibility settings unavailable" hint="Reload the page or check the API connection." compact />
             )}
           </div>
         </FormCard>

@@ -45,7 +45,7 @@ const MedalIcon = ({ color, elite, label, detail }) => {
         <circle cx="10" cy="21.5" r="1.6" fill="#ffffff" opacity="0.5" />
       </svg>
       <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-line bg-card2 px-2.5 py-1.5 text-center opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100">
-        <span className="block text-[12px] font-bold text-white">{elite ? `Elite ${label} Medal` : `${label} Medal`}</span>
+        <span className="block text-[12px] font-semibold text-white">{elite ? `Elite ${label} Medal` : `${label} Medal`}</span>
         <span className="block text-[11px] text-muted">{detail}</span>
       </span>
     </span>
@@ -195,21 +195,14 @@ export default async function RiderProfile(props) {
       return { ...m, clear, faults: avg };
     });
 
-  // ---- sparklines ----
-  const chrono = [...history].reverse();
-  const sparkClear = chrono.map((_, i, arr) => {
-    const slice = arr.slice(0, i + 1).slice(-5);
-    return (100 * slice.filter((x) => x.clear_round).length) / Math.max(slice.length, 1);
-  });
-  const sparkFaults = chrono.map((x) => num(x.total_faults));
   const markers = [
-    { label: 'Total rounds', value: String(starts), data: null, color: '#FFD700' },
-    { label: 'Events entered', value: String(eventsEntered), data: null, color: '#FFD700' },
-    { label: 'Horses ridden', value: String(horsesRidden), data: null, color: '#FFD700' },
-    { label: 'Clear rate', value: `${Math.round(clearPct)}%`, data: sparkClear, color: '#00C853' },
-    { label: 'Avg faults', value: avgFaults.toFixed(2), data: sparkFaults, color: '#00C853' },
-    { label: 'Wins', value: String(wins), data: null, color: '#FFD700' },
-    { label: 'Top 10 finishes', value: String(top10), data: null, color: '#FFD700' },
+    { label: 'Total rounds', value: String(starts) },
+    { label: 'Events entered', value: String(eventsEntered) },
+    { label: 'Horses ridden', value: String(horsesRidden) },
+    { label: 'Clear rate', value: `${Math.round(clearPct)}%` },
+    { label: 'Avg faults', value: avgFaults.toFixed(2) },
+    { label: 'Wins', value: String(wins) },
+    { label: 'Top 10 finishes', value: String(top10) },
   ];
 
   // ---- partnerships ----
@@ -272,7 +265,7 @@ export default async function RiderProfile(props) {
       <div className="mb-1 text-[12px] text-faint">
         <Link href="/riders" className="text-muted hover:text-white">Riders</Link>
         <span className="mx-1.5">/</span>
-        <span className="text-gold">{r.name}</span>
+        <span className="text-body">{r.name}</span>
       </div>
       {/* hero */}
       <div className="mb-6">
@@ -280,7 +273,7 @@ export default async function RiderProfile(props) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Rider</div>
-              <div className="mt-1 text-[24px] font-extrabold leading-none break-words">{r.name}</div>
+              <div className="mt-1 text-[24px] font-semibold tracking-tight leading-none break-words">{r.name}</div>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
                   {earnedBadges.map((d) => (
@@ -294,7 +287,7 @@ export default async function RiderProfile(props) {
               <div className="mt-2"><WatchButton entityType="rider" entityId={params.id} /></div>
             </div>
             <div className="text-center">
-              <div className="text-[22px] font-extrabold leading-none tabular-nums text-gold">{riderRating === null || !formEligible ? '–' : riderRating.toFixed(1)}</div>
+              <div className="text-[22px] font-semibold leading-none tabular-nums text-gold">{riderRating === null || !formEligible ? '–' : riderRating.toFixed(1)}</div>
               <div className="mt-1 text-[12px] text-muted">Rating{formRank ? ` · #${formRank}` : ''}</div>
               {!!roundsNeeded && (
                 <div className="mt-1 text-[11px] text-faint">needs {roundsNeeded} more round{roundsNeeded === 1 ? '' : 's'} to rank</div>
@@ -305,15 +298,13 @@ export default async function RiderProfile(props) {
       </div>
 
       {/* markers */}
-      <h2 className="text-[15px] font-bold">Career summary</h2>
+      <h2 className="text-[15px] font-semibold">Career summary</h2>
       <StatGrid cols={7} className="mt-3">
         {markers.map((m) => (
           <StatCard
             key={m.label}
             label={m.label}
             value={m.value}
-            spark={m.data}
-            sparkColor={m.color}
             compact
           />
         ))}
@@ -321,7 +312,7 @@ export default async function RiderProfile(props) {
 
       {!!divSummary.length && (
         <>
-          <h2 className="text-[15px] font-bold">Division summary</h2>
+          <h2 className="text-[15px] font-semibold">Division summary</h2>
           <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division across the full record.</p>
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
             <div className="overflow-x-auto">
@@ -357,9 +348,9 @@ export default async function RiderProfile(props) {
                 <tr className="hover:bg-white/[0.02]">
                   <td className="px-3 py-2.5 text-muted">Clear %</td>
                   {divSummary.map((d) => (
-                    <td key={d.key} className="px-3 py-2.5 text-right font-bold text-moss">{d.pct.toFixed(1)}%</td>
+                    <td key={d.key} className="px-3 py-2.5 text-right tabular-nums">{d.pct.toFixed(1)}%</td>
                   ))}
-                  <td className="px-3 py-2.5 text-right font-bold text-gold">
+                  <td className="px-3 py-2.5 text-right font-medium tabular-nums">
                     {divTotals.rounds ? `${((100 * divTotals.clears) / divTotals.rounds).toFixed(1)}%` : '–'}
                   </td>
                 </tr>
@@ -370,18 +361,18 @@ export default async function RiderProfile(props) {
         </>
       )}
 
-      <h2 className="text-[15px] font-bold">Season timeline</h2>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted">Every result on every horse at a glance — place, clear/faults, height and horse.</p>
+      <h2 className="text-[15px] font-semibold">Season timeline</h2>
+      <p className="mb-3 mt-0.5 text-[13px] text-muted">Every round on every horse: place, clear or faults, height and horse.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <SeasonTimeline history={history} partnerKey="horse" partnerTitle="Horse" />
       </section>
 
       {/* competition history */}
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-bold">Competition history</h2>
+        <h2 className="text-[15px] font-semibold">Competition history</h2>
         <ExportCsv rows={history} filename={`${r.name}-record.csv`} />
       </div>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted">Rider performance logs from official New Zealand showjumping rounds.</p>
+      <p className="mb-3 mt-0.5 text-[13px] text-muted">Every recorded round, newest first.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <HistoryTable rows={history} mode="rider" />
       </section>

@@ -88,7 +88,7 @@ export default function Filters({ current, seasons, regions, arenas }) {
           options={RANGES.map(([k, l]) => ({ value: k, label: l }))}
           onSelect={(o) => go({ range: o.value })} />
       </Pill>
-      <span className="text-sky text-xs cursor-pointer" onClick={() => router.push('/dashboard')}>Reset Filters</span>
+      <span className="text-muted hover:text-white text-xs cursor-pointer" onClick={() => router.push('/dashboard')}>Reset Filters</span>
     </div>
   );
 }

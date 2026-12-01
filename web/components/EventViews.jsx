@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { API } from '../lib/api';
 import { H1, INP, badge, BADGE } from '../lib/tokens';
+import AdminIcon from './AdminIcon';
 import { Pagination } from './list-controls';
 import { EmptyState } from './EmptyState';
 import { nzDay, fmtDay, fmtRange } from '../lib/dates';
@@ -33,20 +34,11 @@ function statusOf(e, today) {
 }
 const STATUS_BADGE = {
   live: BADGE.red,
-  upcoming: BADGE.blue,
-  results: BADGE.green,
+  upcoming: BADGE.gold,
+  results: BADGE.gray,
   finished: BADGE.gray,
 };
 const STATUS_LABEL = { live: 'Live now', upcoming: 'Upcoming', results: 'Results', finished: 'Finished' };
-
-function CalendarGlyph({ className = 'h-5 w-5' }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className={className} aria-hidden="true">
-      <rect x="3" y="5" width="18" height="15" rx="2" />
-      <path d="M3 9.5h18M8 3v3.5M16 3v3.5" />
-    </svg>
-  );
-}
 
 function Badges({ e, today }) {
   const st = statusOf(e, today);
@@ -73,7 +65,7 @@ function EventCard({ e, today }) {
   return (
     <article className="group flex h-full flex-col rounded-xl border border-line bg-card p-5 transition-colors hover:border-faint/60">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-gold">{eventRange(e)}</span>
+        <span className="text-[13px] tabular-nums text-muted">{eventRange(e)}</span>
         <Badges e={e} today={today} />
       </div>
       <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="mt-2 block font-semibold text-[16px] tracking-tight leading-[1.3] text-white no-underline hover:text-gold line-clamp-2 transition-colors">
@@ -91,7 +83,7 @@ function EventCard({ e, today }) {
         </div>
       )}
       <div className="mt-auto pt-4">
-        <Link href={hrefOf(e)} className="text-[13px] font-semibold text-gold no-underline hover:brightness-110">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
+        <Link href={hrefOf(e)} className="text-[13px] font-medium text-body no-underline hover:text-white">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
       </div>
     </article>
   );
@@ -110,7 +102,7 @@ function EventRow({ e, today }) {
           {statLine(e) ? ` · ${statLine(e)}` : ''}
         </div>
       </div>
-      <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="shrink-0 text-[13px] font-semibold text-gold no-underline hover:brightness-110">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
+      <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="shrink-0 text-[13px] font-medium text-body no-underline hover:text-white">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
     </article>
   );
 }
@@ -200,9 +192,9 @@ export default function EventViews() {
           <h1 className={H1}>Events</h1>
         </div>
         <div className="flex overflow-hidden rounded-md border border-line bg-card" role="tablist" aria-label="View mode">
-          {[['cards', '▦', 'Cards'], ['list', '☰', 'List'], ['calendar', '▤', 'Calendar']].map(([v, icon, lbl]) => (
+          {[['cards', 'grid', 'Cards'], ['list', 'list', 'List'], ['calendar', 'calendar', 'Calendar']].map(([v, icon, lbl]) => (
             <button key={v} role="tab" aria-selected={mode === v} onClick={() => switchMode(v)} className={segBtn(mode === v)}>
-              <span aria-hidden="true">{icon}</span>{lbl}
+              <AdminIcon name={icon} className="w-4 h-4" />{lbl}
             </button>
           ))}
         </div>
@@ -221,14 +213,14 @@ export default function EventViews() {
             <button onClick={() => { setYm(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 })); setSel(null); }}
               aria-label="Previous month"
               className="h-9 w-9 rounded-md border border-line bg-card2 text-body hover:text-gold hover:border-gold/50 transition-colors">←</button>
-            <div className="font-display text-[18px] font-bold">{MONTHS[ym.m]} {ym.y}</div>
+            <div className="font-display text-[18px] font-semibold">{MONTHS[ym.m]} {ym.y}</div>
             <button onClick={() => { setYm(({ y, m }) => (m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 })); setSel(null); }}
               aria-label="Next month"
               className="h-9 w-9 rounded-md border border-line bg-card2 text-body hover:text-gold hover:border-gold/50 transition-colors">→</button>
           </div>
           <div className="grid grid-cols-7 overflow-hidden rounded-md border border-line">
             {WDAYS.map((w) => (
-              <div key={w} className="border-b border-line bg-card2 px-2 py-2 text-center text-[11px] font-bold tracking-wide text-muted">{w}</div>
+              <div key={w} className="border-b border-line bg-card2 px-2 py-2 text-center text-[11px] font-semibold tracking-wide text-muted">{w}</div>
             ))}
             {cells.map((d) => {
               const k = dayKey(d);
@@ -241,20 +233,20 @@ export default function EventViews() {
                   className={`min-h-[64px] border-b border-r border-line/60 px-2 py-1.5 text-left align-top transition-colors last:border-r-0
                     ${inMonth ? 'bg-ink hover:bg-card2' : 'bg-card text-faint'}
                     ${isSel ? 'outline outline-2 outline-gold -outline-offset-2 bg-goldbg/10' : ''}`}>
-                  <span className={`text-[13px] tabular-nums ${isToday ? 'font-extrabold text-gold' : inMonth ? 'text-body' : 'text-faint'}`}>{d.getDate()}</span>
+                  <span className={`text-[13px] tabular-nums ${isToday ? 'font-semibold text-gold' : inMonth ? 'text-body' : 'text-faint'}`}>{d.getDate()}</span>
                   {n > 0 && (
-                    <span className="mt-1 block w-fit rounded-full bg-gold px-1.5 py-px text-[11px] font-extrabold tabular-nums text-black">{n}</span>
+                    <span className="mt-1 block w-fit rounded-full bg-gold px-1.5 py-px text-[11px] font-semibold tabular-nums text-black">{n}</span>
                   )}
                 </button>
               );
             })}
           </div>
           <div className="mt-5 border-t border-line pt-3">
-            <div className="mb-2 text-[14px] font-bold text-white">
+            <div className="mb-2 text-[14px] font-semibold text-white">
               {activeDay ? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][parseDay(activeDay).getDay()]} ${fmtDay(activeDay)}` : 'Select a day'}
             </div>
             {dayEvents.length ? dayEvents.map((e) => <EventRow key={e.id} e={e} today={today} />) : (
-              <EmptyState icon={<CalendarGlyph />} title={loading ? 'Loading events…' : 'No events this day'} hint="Pick a highlighted date to see its events." />
+              <EmptyState title={loading ? 'Loading events…' : 'No events this day'} hint="Pick a highlighted date to see its events." />
             )}
           </div>
         </section>
@@ -277,7 +269,7 @@ export default function EventViews() {
               <div>{view.map((e) => <EventRow key={e.id} e={e} today={today} />)}</div>
             )
           ) : (
-            <EmptyState icon={<CalendarGlyph />} title="No events match your search" hint="Try a different event, venue or region — or clear the search." />
+            <EmptyState title="No events match your search" hint="Try a different event, venue or region — or clear the search." />
           )}
           <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage}
             total={filtered.length} perPageOptions={mode === 'cards' ? [9, 18, 36] : [10, 25, 50]} />

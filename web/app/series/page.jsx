@@ -14,7 +14,7 @@ function SeriesBox({ x }) {
       className="group flex items-center justify-between rounded-lg border border-line bg-card p-4 no-underline transition hover:border-gold/50"
     >
       <div className="min-w-0">
-        <div className="text-[15px] font-bold text-white group-hover:text-gold leading-tight">{x.series_name}</div>
+        <div className="text-[15px] font-semibold text-white group-hover:text-gold leading-tight">{x.series_name}</div>
         <div className="mt-1 text-[12px] text-muted">
           {x.entries} entries · {x.events} events · {x.classes} classes
         </div>

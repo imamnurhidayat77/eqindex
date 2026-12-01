@@ -15,6 +15,7 @@ import { withRecords, renameClass, setClassSeries } from '../../../lib/importRev
 import { runImportChunks } from '../../../lib/importRun';
 import { SOURCE_OPTIONS, guessSource } from '../../../lib/resultDrafts';
 import ReviewTable from './ReviewTable';
+import AdminIcon from '../../../components/AdminIcon';
 
 const LS_KEY = 'eq-assistant-chats';
 // Matches the server's ungrounded-names warning (api/src/lib/assist.js).
@@ -23,9 +24,9 @@ const uid = () => Math.random().toString(36).slice(2);
 const QUICK = ['How do I import EvoEvents results?', 'What formats can you read?', 'Why would a row score 0?'];
 const HELLO = 'Hi — send me an Equipe show link, paste results text, or upload a file (PDF, CSV, TXT, JSON). For EvoEvents, open the results while signed in, Print → Save as PDF and upload it. I’ll map it and show a summary before anything is saved.';
 const SUGGESTIONS = [
-  ['🔗', 'Import a show', 'Paste an Equipe link and I’ll pull every class. EvoEvents: upload the results PDF.'],
-  ['📄', 'Upload results', 'Drop a PDF or CSV from the organiser.'],
-  ['❓', 'Ask about scoring', 'Why a row scores 0, what a series needs…'],
+  ['external', 'Import a show', 'Paste an Equipe link and I’ll pull every class. EvoEvents: upload the results PDF.'],
+  ['upload', 'Upload results', 'Drop a PDF or CSV from the organiser.'],
+  ['search', 'Ask about scoring', 'Why a row scores 0, what a series needs…'],
 ];
 
 // Tiny markdown-lite: **bold**, `code`, line breaks.
@@ -338,7 +339,7 @@ export default function AdminAssistant() {
       });
       patchActive((c) => ({
         ...c, updatedAt: Date.now(),
-        msgs: [...c.msgs, { id: uid(), role: 'assistant', content: `📋 Sent **${d.rows}** rows to **Admin → Results review**. Nothing is public yet: approve each class there, then publish. Open it at \`/admin/results/review/${d.id}\`.` }],
+        msgs: [...c.msgs, { id: uid(), role: 'assistant', content: `Sent **${d.rows}** rows to **Admin → Results review**. Nothing is public yet: approve each class there, then publish. Open it at \`/admin/results/review/${d.id}\`.` }],
         analysis: null,
       }));
     } catch (e) { setErr(e.message); }
@@ -430,14 +431,13 @@ export default function AdminAssistant() {
           <div className="mx-auto w-full max-w-[780px] flex flex-col grow">
             {isFresh ? (
               <div className="flex flex-col items-center justify-center text-center py-14">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gold text-[20px] font-extrabold text-black mb-4">✦</span>
-                <h2 className="text-[22px] font-extrabold">What are we importing today?</h2>
+                                <h2 className="text-[22px] font-semibold">Import results</h2>
                 <p className="text-muted text-[14px] mt-1 mb-6">A show link, a results file, or just a question.</p>
                 <div className="grid gap-2.5 sm:grid-cols-3 w-full max-w-[640px]">
                   {SUGGESTIONS.map(([icon, t, d]) => (
                     <button key={t} disabled={!!busy} onClick={() => send(t === 'Ask about scoring' ? 'Why would a row score 0?' : t === 'Upload results' ? 'What formats can you read?' : 'Import an Equipe show URL')}
                       className="rounded-xl border border-line bg-card p-3.5 text-left hover:border-gold/50 bg-none cursor-pointer disabled:opacity-50">
-                      <div className="text-[20px]">{icon}</div>
+                      <AdminIcon name={icon} className="w-5 h-5 text-muted" />
                       <div className="text-[14px] font-bold text-white mt-1.5">{t}</div>
                       <div className="text-[12px] text-muted mt-0.5">{d}</div>
                     </button>
@@ -453,7 +453,7 @@ export default function AdminAssistant() {
                     </div>
                   ) : (
                     <div key={m.id} className="group flex gap-3 items-start">
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold text-[13px] font-extrabold text-black">✦</span>
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-card2 text-[11px] font-semibold text-muted">AI</span>
                       <div className="min-w-0 grow">
                         <div className={`text-[14px] leading-relaxed ${m.error ? 'text-blood' : 'text-body'}`}>
                           <Rich text={m.content} />
@@ -465,7 +465,7 @@ export default function AdminAssistant() {
                 ))}
                 {busy === 'chat' && (
                   <div className="flex gap-3 items-center">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gold text-[13px] font-extrabold text-black">✦</span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-card2 text-[11px] font-semibold text-muted">AI</span>
                     <div className="flex gap-1.5 py-2">
                       {[0, 1, 2].map((i) => <span key={i} className="sk h-2 w-2 rounded-full" style={{ animationDelay: `${i * 0.15}s` }} />)}
                     </div>
@@ -583,13 +583,13 @@ export default function AdminAssistant() {
               <div className="rounded-2xl border border-line bg-card p-2 focus-within:border-gold/60">
                 {file && (
                   <div className="flex items-center gap-2 px-2 pt-1 text-[13px] text-gold">
-                    <span className="truncate">📎 {file.name} ({(file.size / 1024).toFixed(0)} KB{/\.pdf$/i.test(file.name) && fileText ? ` → ${(fileText.length / 1024).toFixed(0)} KB text` : ''})</span>
+                    <span className="truncate">{file.name} ({(file.size / 1024).toFixed(0)} KB{/\.pdf$/i.test(file.name) && fileText ? ` → ${(fileText.length / 1024).toFixed(0)} KB text` : ''})</span>
                     <button onClick={() => { setFile(null); setFileText(''); }} className="text-faint hover:text-blood bg-none border-0 cursor-pointer">×</button>
                   </div>
                 )}
                 <div className="flex gap-2 items-end p-1">
                   <button title="Attach PDF, CSV, TXT or JSON" onClick={() => fileRef.current?.click()}
-                    className="rounded-xl px-2.5 py-2 text-[16px] text-muted hover:text-white hover:bg-white/5 bg-none border-0 cursor-pointer shrink-0">📎</button>
+                    className="rounded-xl px-2.5 py-2 text-[16px] text-muted hover:text-white hover:bg-white/5 bg-none border-0 cursor-pointer shrink-0"><AdminIcon name="paperclip" className="w-4 h-4" /></button>
                   <input ref={fileRef} type="file" accept=".pdf,.csv,.txt,.json,text/*,application/json" className="hidden"
                     onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
                   <textarea ref={ta} rows={1} value={extracting ? 'Reading PDF…' : input} disabled={extracting} onChange={(e) => setInput(e.target.value)}

@@ -166,7 +166,7 @@ export function ProfileSk() {
           </div>
         </div>
       </section>
-      <h2 className="text-[15px] font-bold mb-3"><Sk className="h-5 w-56" /></h2>
+      <h2 className="text-[15px] font-semibold mb-3"><Sk className="h-5 w-56" /></h2>
       <StatGrid n={7} cols="grid-cols-2 sm:grid-cols-4 xl:grid-cols-7" />
       <TableSk cols={6} rows={6} />
       <Sk className="h-20 w-full !rounded-lg mb-6" />

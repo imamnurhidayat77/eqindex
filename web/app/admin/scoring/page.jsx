@@ -362,7 +362,7 @@ export default function AdminScoring() {
       {/* live banner: exactly which rules the public site uses right now */}
       {!loading && !!seasons.length && (
         <section className="rounded-xl border px-5 py-4 md:px-6 mb-6 border-line bg-card">
-          <div className="text-[11px] uppercase tracking-[0.8px] text-faint font-bold mb-2">Live on site now</div>
+          <div className="text-[12px] text-muted font-medium mb-2">Live on site now</div>
           {seasons.map((s) => {
             const live = liveBySeason[s];
             return live ? (
@@ -449,7 +449,7 @@ export default function AdminScoring() {
                 ) : (
                   <>
                     <div className="flex gap-1 bg-card2 border border-line rounded p-1 mb-3 overflow-x-auto items-center">
-                      <span className="text-[11px] uppercase tracking-wide text-faint font-bold px-2">Series rules</span>
+                      <span className="text-[12px] text-muted font-medium px-2">Series rules</span>
                       <span className="ml-auto text-[11px] text-faint pr-2">Series scales · every number editable · points follow series scales</span>
                     </div>
                     <div className="flex gap-1 bg-card2 border border-line rounded p-1 mb-3 overflow-x-auto">
@@ -484,7 +484,7 @@ export default function AdminScoring() {
                       </p>
                       {Object.keys(preview.tables || {}).length ? Object.entries(preview.tables).map(([key, t]) => (
                         <div key={key} className="mb-4">
-                          <div className="text-[12px] font-bold uppercase tracking-wide text-gold mb-1.5">{key} <span className="text-faint font-semibold normal-case">· {t.held} round{t.held === 1 ? '' : 's'} held → {t.counted ?? 'all'} count</span></div>
+                          <div className="text-[13px] font-semibold text-body mb-1.5">{key} <span className="text-faint font-semibold">· {t.held} round{t.held === 1 ? '' : 's'} held → {t.counted ?? 'all'} count</span></div>
                           <div className={TABLEWRAP}>
                           <table className={TABLE}>
                             <thead><tr><th className={TH}>#</th><th className={TH}>Rider</th><th className={TH}>Horse</th><th className={`${TH} ${NUM}`}>Total</th><th className={`${TH} ${NUM}`}>Dropped</th></tr></thead>
@@ -515,7 +515,7 @@ export default function AdminScoring() {
                   </p>
                   {Object.keys(preview.tables || {}).length ? Object.entries(preview.tables).map(([div, leaders]) => (
                     <div key={div} className="mb-4">
-                      <div className="text-[12px] font-bold uppercase tracking-wide text-gold mb-1.5">{div}</div>
+                      <div className="text-[13px] font-semibold text-body mb-1.5">{div}</div>
                       <div className={TABLEWRAP}>
                       <table className={TABLE}>
                         <thead><tr><th className={TH}>#</th><th className={TH}>Horse</th><th className={`${TH} ${NUM}`}>Best-ten</th><th className={`${TH} ${NUM}`}>Counted</th></tr></thead>

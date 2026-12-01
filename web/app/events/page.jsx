@@ -94,7 +94,7 @@ export default function Events() {
                   {showHeader && (
                     <tr key={`s-${x.season || 'none'}-${i}`}>
                       <td colSpan={6} className="px-2 pt-3 pb-1.5">
-                        <span className="inline-flex items-center gap-2 rounded-full bg-goldbg px-3 py-1 text-[12px] font-bold text-gold">
+                        <span className="inline-flex items-center gap-2 rounded-full bg-goldbg px-3 py-1 text-[12px] font-semibold text-gold">
                           Season {seasonLabel(x.season)}
                         </span>
                         <span className="ml-2 text-[12px] text-faint">{seasonCount(x.season)} event{seasonCount(x.season) === 1 ? '' : 's'}</span>
@@ -102,7 +102,7 @@ export default function Events() {
                     </tr>
                   )}
                   <tr key={x.id}>
-                    <td className={TD}><Link className="text-sky no-underline" href={`/events/${x.slug || x.id}`}>{x.name}</Link></td>
+                    <td className={TD}><Link className="text-body no-underline hover:text-white" href={`/events/${x.slug || x.id}`}>{x.name}</Link></td>
                     <td className={TD}>{x.venue}</td>
                     <td className={TD}>{fmtRange(x.date_start, x.date_end)}</td>
                     <td className={TD}><span className="text-gold font-semibold">{seasonLabel(x.season)}</span></td><td className={TD}>{x.class_count}</td><td className={TD}>{x.round_count}</td>
@@ -118,7 +118,7 @@ export default function Events() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty icon="📅" title="No events match these filters" hint="Try widening the season, region or search — or reset the filters." />
+                <TableEmpty title="No events match these filters" hint="Try widening the season, region or search — or reset the filters." />
               )
             )}
           </tbody>

@@ -51,7 +51,6 @@ export default function EventCarousel({ events, kind = 'results' }) {
     return (
       <section className={CARD}>
         <EmptyState
-          icon="📅"
           title={upcoming ? 'No upcoming events scheduled' : 'No events to show'}
           hint={upcoming
             ? 'Future fixtures will appear here once the calendar is published.'
@@ -84,18 +83,18 @@ export default function EventCarousel({ events, kind = 'results' }) {
               <span className="text-[13px] font-medium text-gold">{fmtRange(e.date_start, e.date_end)}</span>
               {upcoming && <span className={badge(BADGE.goldfill)}>Upcoming</span>}
             </div>
-            <div className="mt-2 font-extrabold text-[18px] leading-[1.2] text-white group-hover:text-gold line-clamp-2 min-h-[41px] transition-colors">{e.name}</div>
+            <div className="mt-2 font-semibold text-[18px] leading-[1.2] text-white group-hover:text-gold line-clamp-2 min-h-[41px] transition-colors">{e.name}</div>
             <div className="mt-1 text-[12px] text-muted truncate">{e.venue || '—'}{e.region ? ` · ${e.region}` : ''}</div>
             {upcoming ? (
-              <div className="mt-3 text-[12px] font-bold text-gold">VIEW DETAILS <span className="inline-block transition-transform group-hover:translate-x-1">→</span></div>
+              <div className="mt-3 text-[12px] font-semibold text-gold">VIEW DETAILS <span className="inline-block transition-transform group-hover:translate-x-1">→</span></div>
             ) : (
               <>
                 <div className="mt-3 flex gap-5">
-                  <span><span className="block text-[18px] font-extrabold leading-none tabular-nums text-white">{e.class_count ?? '–'}</span><span className="mt-1 block text-[12px] text-muted">classes</span></span>
-                  <span><span className="block text-[18px] font-extrabold leading-none tabular-nums text-white">{e.combo_count ?? e.round_count ?? '–'}</span><span className="mt-1 block text-[12px] text-muted">combos</span></span>
+                  <span><span className="block text-[18px] font-semibold leading-none tabular-nums text-white">{e.class_count ?? '–'}</span><span className="mt-1 block text-[12px] text-muted">classes</span></span>
+                  <span><span className="block text-[18px] font-semibold leading-none tabular-nums text-white">{e.combo_count ?? e.round_count ?? '–'}</span><span className="mt-1 block text-[12px] text-muted">combos</span></span>
                 </div>
                 {e.updated_at && <div className="mt-2 text-[11px] text-faint">Updated {fmtUpdated(e.updated_at)}</div>}
-                <div className="mt-auto pt-3 text-[12px] font-bold text-gold">VIEW RESULTS <span className="inline-block transition-transform group-hover:translate-x-1">→</span></div>
+                <div className="mt-auto pt-3 text-[12px] font-semibold text-gold">VIEW RESULTS <span className="inline-block transition-transform group-hover:translate-x-1">→</span></div>
               </>
             )}
           </Link>

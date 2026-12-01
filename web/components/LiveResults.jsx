@@ -11,7 +11,7 @@ import { useAdminApi } from './useAdminApi';
 import Modal, { EditActions, Field } from './Modal';
 import ReviewTable from '../app/admin/assistant/ReviewTable';
 
-const SMALL_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-bold cursor-pointer bg-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
+const SMALL_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold cursor-pointer bg-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 // Review table field → PATCH /admin/rounds/:id field.
 const ROUND_FIELD = {
   placing: 'finish_place', rider_name: 'rider', horse_name: 'horse', faults: 'jump_faults', time: 'time_seconds', status: 'status',

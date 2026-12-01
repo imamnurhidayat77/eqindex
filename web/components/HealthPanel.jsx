@@ -51,14 +51,14 @@ export default function HealthPanel({ horseId, compact = false }) {
   }
   return (
     <section className="mb-6 overflow-hidden rounded-lg border border-line bg-card">
-      {!compact && <h2 className="px-5 pt-4 text-[15px] font-bold">Health &amp; care</h2>}
+      {!compact && <h2 className="px-5 pt-4 text-[15px] font-semibold">Health &amp; care</h2>}
       <div className="flex justify-end px-4 pt-3">
         {user ? (
           <button onClick={() => setOpen((o) => !o)} className="rounded border border-line bg-card2 px-3 py-1.5 text-[12px] font-semibold text-muted hover:text-white">
             {open ? '− Close' : '+ Log record'}
           </button>
         ) : (
-          <Link href="/login" className="text-[12px] text-sky hover:text-white">Log in to log records →</Link>
+          <Link href="/login" className="text-[12px] text-muted hover:text-white">Log in to log records →</Link>
         )}
       </div>
       {err && <p className="mx-5 mt-2 rounded border border-blood/40 bg-redbg/40 px-3 py-2 text-blood text-[13px]">{err}</p>}
@@ -72,7 +72,7 @@ export default function HealthPanel({ horseId, compact = false }) {
           </label>
           <label className="min-w-[220px] flex-1 text-[12px] text-muted">Description<br /><input required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Check-up, shoeing, booster..." className="mt-1 w-full rounded border border-line bg-ink px-2.5 py-2 text-slate-100" /></label>
           <label className="text-[12px] text-muted">Provider<br /><input value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} placeholder="Clinic / farrier" className="mt-1 rounded border border-line bg-ink px-2.5 py-2 text-slate-100" /></label>
-          <button className="rounded bg-gold px-4 py-2 text-[13px] font-bold text-black">Add</button>
+          <button className="rounded bg-gold px-4 py-2 text-[13px] font-semibold text-black">Add</button>
         </form>
       )}
       <div className="overflow-x-auto">
@@ -90,7 +90,7 @@ export default function HealthPanel({ horseId, compact = false }) {
             {items.map((x) => (
               <tr key={x.id} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted">{nzDay(x.date)}</td>
-                <td className="px-4 py-2.5"><span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${CAT_STYLE[x.category] || CAT_STYLE.OTHER}`}>{x.category}</span></td>
+                <td className="px-4 py-2.5"><span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CAT_STYLE[x.category] || CAT_STYLE.OTHER}`}>{x.category}</span></td>
                 <td className="px-4 py-2.5 text-body">{x.description}</td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted">{x.provider || '—'}</td>
                 <td className="px-4 py-2.5 text-right">{canDelete(x) && <button onClick={() => setConfirming(x.id)} className="text-[12px] text-faint hover:text-danger">Delete</button>}</td>
@@ -98,7 +98,6 @@ export default function HealthPanel({ horseId, compact = false }) {
             ))}
             {!items.length && (
               <TableEmpty
-                icon="✚"
                 title="No health records yet"
                 hint="Vet, farrier and treatment entries will appear here once logged."
               />

@@ -45,7 +45,7 @@ export default function Register() {
     return (
       <div className="py-6 md:py-10">
         <div className="mx-auto w-full max-w-[520px] rounded border border-line bg-card p-6 sm:p-8 text-center">
-          <h1 className="font-display text-[24px] font-bold uppercase tracking-tight">Creating your stable…</h1>
+          <h1 className="font-display text-[24px] font-semibold tracking-tight">Creating your stable…</h1>
           <p className="text-muted text-sm mt-2 mb-5 flex items-center justify-center gap-2">
             <span className="spinner spinner-gold" aria-hidden="true" />
             Taking you to your workspace…
@@ -58,7 +58,7 @@ export default function Register() {
     <div className="py-6 md:py-10">
       {!loading && user ? (
         <div className="mx-auto w-full max-w-[520px] rounded border border-line bg-card p-6 sm:p-8 text-center">
-          <h1 className="font-display text-[24px] font-bold uppercase tracking-tight">Already logged in</h1>
+          <h1 className="font-display text-[24px] font-semibold tracking-tight">Already logged in</h1>
           <p className="text-muted text-sm mt-2 mb-5">
             You are logged in as <b className="text-body">{user.name}</b> ({user.email}).
             Taking you to your workspace…
@@ -67,7 +67,7 @@ export default function Register() {
           <button
             onClick={async () => { if (busyOut) return; setBusyOut(true); try { await logout(); } finally { setBusyOut(false); router.refresh(); } }}
             disabled={busyOut}
-            className="inline-flex items-center gap-2 border border-blood/60 text-blood rounded-md px-5 py-2.5 text-sm font-bold hover:bg-redbg/40 disabled:opacity-60 disabled:cursor-wait"
+            className="inline-flex items-center gap-2 border border-blood/60 text-blood rounded-md px-5 py-2.5 text-sm font-semibold hover:bg-redbg/40 disabled:opacity-60 disabled:cursor-wait"
           >
             {busyOut && <span className="spinner" aria-hidden="true" />}
             {busyOut ? 'Logging out…' : `Switch accounts (log out ${user.name.split(' ')[0]})`}
@@ -78,7 +78,7 @@ export default function Register() {
         {/* brand panel */}
         <div className="hidden md:flex flex-col justify-between bg-gold p-8 text-black">
           <div>
-            <div className="font-display text-[22px] font-bold uppercase tracking-tight">Join EQIndex</div>
+            <div className="font-display text-[22px] font-semibold tracking-tight">Join EQIndex</div>
             <p className="mt-1 text-[13px] opacity-70">One account, full circuit</p>
           </div>
           <div className="space-y-2.5 text-[13px] font-semibold leading-snug">
@@ -97,7 +97,7 @@ export default function Register() {
               {ROLES.map(([v, t, d]) => (
                 <button type="button" key={v} onClick={() => setForm({ ...form, role: v })}
                   className={`rounded-md border p-2.5 text-left transition-colors active:scale-[0.99] ${form.role === v ? 'border-gold bg-goldbg' : 'border-line bg-card2 hover:border-faint'}`}>
-                  <div className={`text-[13px] font-bold ${form.role === v ? 'text-gold' : 'text-white'}`}>{t}</div>
+                  <div className={`text-[13px] font-semibold ${form.role === v ? 'text-gold' : 'text-white'}`}>{t}</div>
                   <div className="text-[11px] text-muted mt-0.5 leading-snug">{d}</div>
                 </button>
               ))}

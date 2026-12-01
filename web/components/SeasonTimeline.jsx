@@ -76,7 +76,7 @@ function Dot({ r }) {
   return (
     <span
       title={title}
-      className="inline-flex items-center justify-center w-[28px] h-[28px] rounded-full text-[12px] font-extrabold tabular-nums"
+      className="inline-flex items-center justify-center w-[28px] h-[28px] rounded-full text-[12px] font-semibold tabular-nums"
       style={{
         border: `${jumpOff ? 3 : 2}px solid ${jumpOff ? '#000' : color}`,
         boxShadow: jumpOff ? `0 0 0 1.5px ${color}, 0 0 0 3px #000` : `0 0 0 3px #141414`,
@@ -191,14 +191,14 @@ export default function SeasonTimeline({ history, limit = 20, partnerKey = 'ride
           <tr className="border-t border-line/50">
             <td className="px-2 py-2 text-muted sticky left-0 bg-card z-[1] whitespace-nowrap">{partnerTitle}</td>
             {rounds.map((r, i) => (
-              <td key={r.id || i} className="px-2 py-2 text-center text-[12px] font-bold min-w-[64px]">{initials(r[partnerKey])}</td>
+              <td key={r.id || i} className="px-2 py-2 text-center text-[12px] font-semibold min-w-[64px]">{initials(r[partnerKey])}</td>
             ))}
           </tr>
         </tbody>
       </table>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-muted">
-        <span className="font-bold text-white text-[13px]">Key</span>
+        <span className="font-semibold text-white text-[13px]">Key</span>
         <span className="flex items-center gap-1.5">
           <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2l2.29 6.84 7.22 0.07-5.8 4.3 2.17 6.88L12 15.9l-5.88 4.19 2.17-6.88-5.8-4.3 7.22-0.07z" fill="#FFD700" /></svg>
           Clear

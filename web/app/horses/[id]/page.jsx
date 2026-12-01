@@ -40,7 +40,7 @@ const MedalIcon = ({ color, elite, label, detail }) => {
         <circle cx="10" cy="21.5" r="1.6" fill="#ffffff" opacity="0.5" />
       </svg>
       <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-line bg-card2 px-2.5 py-1.5 text-center opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100">
-        <span className="block text-[12px] font-bold text-white">{elite ? `Elite ${label} Medal` : `${label} Medal`}</span>
+        <span className="block text-[12px] font-semibold text-white">{elite ? `Elite ${label} Medal` : `${label} Medal`}</span>
         <span className="block text-[11px] text-muted">{detail}</span>
       </span>
     </span>
@@ -115,24 +115,17 @@ export default async function HorseProfile(props) {
   const formRounds = mbRow ? Number(mbRow.rounds) || 0 : 0;
   const roundsNeeded = fg?.data && !formEligible && horseRating !== null ? Math.max(0, formMin - formRounds) : 0;
 
-  const chrono = [...history].reverse();
-  const sparkFaults = chrono.map((r) => num(r.total_faults));
-  const sparkClear = chrono.map((_, i, arr) => {
-    const slice = arr.slice(0, i + 1).slice(-5);
-    return (100 * slice.filter((x) => x.clear_round).length) / Math.max(slice.length, 1);
-  });
-
   const placed = history.map((r) => Number(r.finish_place)).filter((p) => p >= 1);
   const bestPlace = placed.length ? Math.min(...placed) : null;
   // Deltas shown only when computed from real data — never invented.
   const metrics = [
-    { label: 'Total rounds', value: String(starts), data: null, color: '#FFD700' },
-    { label: 'Events entered', value: String(eventsEntered || s?.starts ? eventsEntered : starts), data: null, color: '#FFD700' },
-    { label: 'Clear rate', value: `${Math.round(clearPct)}%`, data: sparkClear, color: '#00C853', good: true },
-    { label: 'Avg faults', value: avgFaults.toFixed(2), data: sparkFaults, color: '#00C853', good: true },
-    { label: 'Wins', value: String(wins), data: null, color: '#FFD700' },
-    { label: 'Top 10 finishes', value: String(top10), data: null, color: '#FFD700' },
-    { label: 'Best place', value: bestPlace === null ? '–' : `#${bestPlace}`, data: null, color: '#FFD700' },
+    { label: 'Total rounds', value: String(starts) },
+    { label: 'Events entered', value: String(eventsEntered || s?.starts ? eventsEntered : starts) },
+    { label: 'Clear rate', value: `${Math.round(clearPct)}%` },
+    { label: 'Avg faults', value: avgFaults.toFixed(2) },
+    { label: 'Wins', value: String(wins) },
+    { label: 'Top 10 finishes', value: String(top10) },
+    { label: 'Best place', value: bestPlace === null ? '–' : `#${bestPlace}` },
   ];
 
   const bandHistory = history.filter((r) => {
@@ -162,7 +155,7 @@ export default async function HorseProfile(props) {
 
   const ageYears = h.age ?? (h.year_of_birth ? new Date().getFullYear() - Number(h.year_of_birth) : null);
   const registry = [
-    ['Age', ageYears !== null && ageYears !== undefined ? `${ageYears} Years${h.year_of_birth && !h.age ? ` (b. ${h.year_of_birth})` : ''}` : '—'],
+    ['Age', ageYears !== null && ageYears !== undefined ? `${ageYears} years${h.year_of_birth && !h.age ? ` (b. ${h.year_of_birth})` : ''}` : '—'],
     ['Breed', h.breed || '—'],
     ['Gender', h.gender || '—'],
     ['Sire', h.sire || '—'],
@@ -176,7 +169,7 @@ export default async function HorseProfile(props) {
       <div className="mb-1 text-[12px] text-faint">
         <Link href="/horses" className="text-muted hover:text-white">Horses</Link>
         <span className="mx-1.5">/</span>
-        <span className="text-gold">{h.name}</span>
+        <span className="text-body">{h.name}</span>
       </div>
       {/* hero */}
       <div className="mb-6">
@@ -184,7 +177,7 @@ export default async function HorseProfile(props) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Horse</div>
-              <div className="mt-1 text-[24px] font-extrabold leading-none break-words">{h.name}</div>
+              <div className="mt-1 text-[24px] font-semibold tracking-tight leading-none break-words">{h.name}</div>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
                   {earnedBadges.map((d) => (
@@ -198,7 +191,7 @@ export default async function HorseProfile(props) {
             </div>
             <div className="flex flex-col items-end gap-2.5 shrink-0">
               <div className="text-center">
-                <div className="text-[22px] font-extrabold leading-none tabular-nums text-gold">{horseRating === null || !formEligible ? '–' : horseRating.toFixed(1)}</div>
+                <div className="text-[22px] font-semibold leading-none tabular-nums text-gold">{horseRating === null || !formEligible ? '–' : horseRating.toFixed(1)}</div>
                 <div className="mt-1 text-[12px] text-muted">Rating{formRank ? ` · #${formRank}` : ''}</div>
                 {!!roundsNeeded && (
                   <div className="mt-1 text-[11px] text-faint">needs {roundsNeeded} more round{roundsNeeded === 1 ? '' : 's'} to rank</div>
@@ -212,16 +205,13 @@ export default async function HorseProfile(props) {
       </div>
 
       {/* metrics */}
-      <h2 className="text-[15px] font-bold">Career summary</h2>
+      <h2 className="text-[15px] font-semibold">Career summary</h2>
       <StatGrid cols={7} className="mt-3">
         {metrics.map((m) => (
           <StatCard
             key={m.label}
             label={m.label}
-            tone={m.good ? 'mint' : 'gold'}
             value={m.value}
-            spark={m.data}
-            sparkColor={m.color}
             compact
           />
         ))}
@@ -230,7 +220,7 @@ export default async function HorseProfile(props) {
       {/* division summary — rounds, clears and clear rate per division */}
       {!!divSummary.length && (
         <>
-          <h2 className="text-[15px] font-bold">Division summary</h2>
+          <h2 className="text-[15px] font-semibold">Division summary</h2>
           <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division across the full record.</p>
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
             <div className="overflow-x-auto">
@@ -266,9 +256,9 @@ export default async function HorseProfile(props) {
                 <tr className="hover:bg-white/[0.02]">
                   <td className="px-3 py-2.5 text-muted">Clear %</td>
                   {divSummary.map((d) => (
-                    <td key={d.key} className="px-3 py-2.5 text-right font-bold text-moss">{d.pct.toFixed(1)}%</td>
+                    <td key={d.key} className="px-3 py-2.5 text-right tabular-nums">{d.pct.toFixed(1)}%</td>
                   ))}
-                  <td className="px-3 py-2.5 text-right font-bold text-gold">
+                  <td className="px-3 py-2.5 text-right font-medium tabular-nums">
                     {divTotals.rounds ? `${((100 * divTotals.clears) / divTotals.rounds).toFixed(1)}%` : '–'}
                   </td>
                 </tr>
@@ -279,23 +269,23 @@ export default async function HorseProfile(props) {
         </>
       )}
 
-      <h2 className="text-[15px] font-bold">Season timeline</h2>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted">Last rounds at a glance — place, clear/faults, height and rider.</p>
+      <h2 className="text-[15px] font-semibold">Season timeline</h2>
+      <p className="mb-3 mt-0.5 text-[13px] text-muted">Recent rounds: place, clear or faults, height and rider.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <SeasonTimeline history={history} />
       </section>
 
       {/* competition */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[15px] font-bold">Competition performance</h2>        <span className="flex items-center gap-1.5">
+        <h2 className="text-[15px] font-semibold">Competition performance</h2>        <span className="flex items-center gap-1.5">
           <ExportCsv rows={history} filename={`${h.name}-record.csv`} />
           {[['', 'All'], ['110-120', '1.10–1.20'], ['120-130', '1.20–1.30'], ['130-140', '1.30–1.40'], ['140-', '1.40m+']].map(([v, l]) => {
             const href = `/horses/${params.id}${v ? `?h=${v}` : ''}`;
-            return <Link key={v || 'all'} href={href} className={`text-[11px] rounded-full px-2 py-0.5 border no-underline ${hBand === v ? 'bg-goldbg border-gold text-gold font-bold' : 'border-line text-muted'}`}>{l}</Link>;
+            return <Link key={v || 'all'} href={href} className={`text-[11px] rounded-md px-2 py-0.5 border no-underline transition-colors ${hBand === v ? 'bg-card2 border-muted/50 text-white font-medium' : 'border-line text-muted hover:text-white'}`}>{l}</Link>;
           })}
         </span>
       </div>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted">Historical performance records from the NZ Showjumping Circuit.</p>
+      <p className="mb-3 mt-0.5 text-[13px] text-muted">Every recorded round, newest first.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <HistoryTable rows={bandHistory} mode="horse" />
       </section>
@@ -305,13 +295,13 @@ export default async function HorseProfile(props) {
       <PhotoStrip query={{ horse_id: h.id, kind: 'reel' }} title="Reels" moreHref={bossPhotosUrl({ q: h.name, kind: 'reel' })} />
 
       <section className="rounded-lg border border-line bg-card p-5">
-        <h2 className="mb-2 text-[15px] font-bold">Registry</h2>
+        <h2 className="mb-2 text-[15px] font-semibold">Registry</h2>
         <dl>
           {registry.map(([k, v]) => (
             <div key={k} className="flex items-center justify-between border-b border-line/60 py-[9px] text-[13px] last:border-0">
               <dt className="text-muted">{k}</dt>
               <dd className="font-semibold text-white">{k === 'Breeder' && v !== '—'
-                ? <Link href={`/breeders/${encodeURIComponent(v)}`} className="text-sky hover:text-white">{v}</Link>
+                ? <Link href={`/breeders/${encodeURIComponent(v)}`} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">{v}</Link>
                 : v}</dd>
             </div>
           ))}
