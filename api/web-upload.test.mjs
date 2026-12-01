@@ -43,3 +43,11 @@ test('Raws uploads by event id reject anything that is not a UUID before touchin
   assert.equal(await findUploadEvent({ event_id: 'not-a-uuid' }), null);
   assert.equal(await findUploadEvent({ event_code: 'nope' }), null); // bad code, no DB hit either
 });
+
+test('a signed-in account only vouches for its own email', () => {
+  const { sameEmail } = require('./src/routes/inbound.js');
+  assert.equal(sameEmail({ id: 'u', email: 'Jess@Example.nz' }, ' jess@example.nz '), true);
+  assert.equal(sameEmail({ id: 'u', email: 'jess@example.nz' }, 'other@example.nz'), false);
+  assert.equal(sameEmail(null, 'jess@example.nz'), false);
+  assert.equal(sameEmail({ id: 'u', email: '' }, ''), false);
+});

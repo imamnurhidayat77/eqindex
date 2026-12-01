@@ -208,10 +208,23 @@ async function storeWebPhotos(files, photographer, eventId, msgId) {
   return { accepted, rejected };
 }
 
-async function ensureWebSender(email, phone) {
+// A signed-in account only vouches for its own address.
+function sameEmail(authUser, email) {
+  return !!authUser?.email && String(authUser.email).trim().toLowerCase() === String(email || '').trim().toLowerCase();
+}
+
+// A signed-in user whose account email is already verified uploading with
+// that same email skips the one-tap verify email: the account is the proof.
+async function ensureWebSender(email, phone, authUser) {
   await pool.query(`INSERT INTO upload_senders (email) VALUES ($1) ON CONFLICT (email) DO NOTHING`, [email]);
   if (phone) {
     await pool.query(`UPDATE upload_senders SET phone = COALESCE($2, phone) WHERE email = $1`, [email, phone]);
+  }
+  if (sameEmail(authUser, email)) {
+    await pool.query(
+      `UPDATE upload_senders SET verified_at = COALESCE(verified_at, NOW())
+        WHERE email = $1 AND EXISTS (SELECT 1 FROM users WHERE id = $2 AND email_verified_at IS NOT NULL)`,
+      [email, authUser.id]);
   }
   const { rows } = await pool.query(`SELECT verified_at FROM upload_senders WHERE email = $1`, [email]);
   return !!rows[0]?.verified_at;
@@ -544,6 +557,15 @@ module.exports = function mountInboundRoutes(app) {
     res.json({ data: pub });
   }));
 
+  // Prefill for the upload form: the signed-in user's email and the mobile
+  // they last uploaded with. Never another user's data (scope = session).
+  app.get('/api/upload/me', asyncH(async (req, res) => {
+    if (!req.authUser) return res.status(401).json({ error: 'not logged in' });
+    const email = String(req.authUser.email || '').toLowerCase();
+    const { rows } = await pool.query(`SELECT phone FROM upload_senders WHERE email = $1`, [email]);
+    res.json({ data: { email, phone: rows[0]?.phone || '' } });
+  }));
+
   // Raws event picker: public events that have started, newest first, with
   // how many Raws each already has. Plain list, the page filters it.
   app.get('/api/raws/events', asyncH(async (req, res) => {
@@ -595,7 +617,7 @@ module.exports = function mountInboundRoutes(app) {
     );
     const intakeId = rows[0].id;
     const { accepted, rejected } = await storeWebPhotos(files, photographer, event.id, msgId);
-    const verified = await ensureWebSender(contact.email, contact.phone);
+    const verified = await ensureWebSender(contact.email, contact.phone, req.authUser);
     if (!verified) {
       await pool.query(`UPDATE upload_intakes SET status = 'awaiting_verify' WHERE id = $1`, [intakeId]);
       await issueWebVerifyMail(contact.email, event.name, accepted.length, intakeId);
@@ -681,7 +703,7 @@ module.exports = function mountInboundRoutes(app) {
     const intake = intakeRows[0];
     if (!intake) return res.status(404).json({ error: 'upload not found — please start the upload again' });
     setImmediate(() => finalizeReel(m.id).catch((e) => console.error('[web-finalize] failed:', e.message)));
-    const verified = await ensureWebSender(intake.sender_email, intake.sender_phone);
+    const verified = await ensureWebSender(intake.sender_email, intake.sender_phone, req.authUser);
     if (!verified) {
       await pool.query(`UPDATE upload_intakes SET status = 'awaiting_verify' WHERE id = $1`, [intake.id]);
       await issueWebVerifyMail(intake.sender_email, m.event_name || 'your event', 1, intake.id);
@@ -702,3 +724,4 @@ module.exports.cleanWebContact = cleanWebContact;
 module.exports.webContactError = webContactError;
 module.exports.normalizeUploadCode = normalizeUploadCode;
 module.exports.findUploadEvent = findUploadEvent;
+module.exports.sameEmail = sameEmail;

@@ -82,6 +82,16 @@ export default function UploadQrClient({ code, eventId }) {
       .catch(() => { setEvent(false); setLoading(false); });
   }, [eventQuery]);
 
+  // Signed in: prefill email + mobile from the account (only empty fields).
+  useEffect(() => {
+    fetch(`${API}/api/upload/me`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((j) => {
+        if (!j?.data?.email) return;
+        setForm((f) => ({ ...f, email: f.email || j.data.email, phone: f.phone || j.data.phone || '' }));
+      });
+  }, []);
+
   function pickPhotos(e) {
     const fresh = [...(e.target.files || [])].filter((f) => f.type.startsWith('image/'));
     if (fresh.length) setPhotos((prev) => [...prev, ...fresh].slice(0, MAX_PHOTOS));
@@ -120,7 +130,7 @@ export default function UploadQrClient({ code, eventId }) {
         const fd = new FormData();
         for (const [k, v] of Object.entries(contact)) fd.append(k, v);
         for (const f of photos) fd.append('files', f, f.name);
-        const res = await fetch(`${API}/api/upload/web`, { method: 'POST', body: fd });
+        const res = await fetch(`${API}/api/upload/web`, { method: 'POST', body: fd, credentials: 'include' });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(j.error || 'Photo upload failed — try again.');
         accepted += j.data.accepted || 0;
@@ -130,7 +140,7 @@ export default function UploadQrClient({ code, eventId }) {
       if (video) {
         setPhase('Preparing video upload…');
         const init = await fetch(`${API}/api/upload/web-url`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...contact, mimetype: video.type, size_bytes: video.size, filename: video.name }),
         });
         const ij = await init.json().catch(() => ({}));
@@ -142,7 +152,7 @@ export default function UploadQrClient({ code, eventId }) {
         if (!put.ok) throw new Error('Video did not arrive — check your connection and retry.');
         setPhase('Processing video…');
         const fin = await fetch(`${API}/api/upload/web-finalize`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ media_id: ij.data.media_id }),
         });
         const fj = await fin.json().catch(() => ({}));
@@ -233,7 +243,7 @@ export default function UploadQrClient({ code, eventId }) {
                   placeholder="you@example.nz" autoComplete="email" inputMode="email" />
               </label>
               <label className={styles.field}>
-                <span>Mobile (for upload credit + photo-live texts)</span>
+                <span>Mobile</span>
                 <input type="tel" value={form.phone} maxLength={20}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="e.g. 021 123 456" autoComplete="tel" />
