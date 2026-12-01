@@ -19,6 +19,30 @@ const seriesLabel = (key) => SERIES_SHORT[key]
   || String(key || '').replace(/-series$/, '').split('-')
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
 
+// Second round of a class: a jump-off (jumpoff_*, not in the total), Phase
+// II of a two-phase class or Round 2 of a two-round class (round2_*, both
+// added to the total). Equipe's captions decide; the class format records it.
+const SECOND_LABELS = {
+  jumpoff: { first: 'Round 1', second: 'Jump-off', total: null },
+  phase2: { first: 'Phase I', second: 'Phase II', total: 'Phase I + Phase II penalties' },
+  round2: { first: 'Round 1', second: 'Round 2', total: 'Round 1 + Round 2 penalties' },
+};
+const SECOND_NOTE_RE = /^(Round 2|Phase II|Jump-off): (.+)$/;
+const CODES = { eliminated: 'E', retired: 'R', withdrawn: 'W', 'did not start': 'W', disqualified: 'DQ', suspended: 'DQ' };
+const SECOND_NOTE_CODE = (notes) => {
+  const m = String(notes || '').match(SECOND_NOTE_RE);
+  return m ? (CODES[m[2].trim().toLowerCase()] || m[2].trim()) : null;
+};
+const present = (v) => v !== null && v !== undefined;
+function secondOf(g) {
+  const rs = g.rounds || [];
+  if (rs.some((r) => present(r.jumpoff_faults) || present(r.jumpoff_time_seconds)) || g.format === 'Jump-off') {
+    return rs.some((r) => present(r.jumpoff_faults) || present(r.jumpoff_time_seconds) || /^Jump-off: /.test(r.notes || '')) ? 'jumpoff' : null;
+  }
+  if (!rs.some((r) => present(r.round2_faults) || present(r.round2_time_seconds) || /^(Round 2|Phase II): /.test(r.notes || ''))) return null;
+  return g.format === 'Two-phase' || rs.some((r) => /^Phase II: /.test(r.notes || '')) ? 'phase2' : 'round2';
+}
+
 function placeCell(r) {
   // A classified-but-not-finished round (e.g. retired in the jump-off but
   // officially 2nd) shows its placing plainly; the status lives in the
@@ -180,12 +204,14 @@ export default function ClassResults({ groups }) {
                 <thead><tr>
                   <th className={TH}>Place</th><th className={TH}>Rider</th><th className={TH}>Horse</th>
                   {(() => {
-                    const hasJO = g.rounds.some((r) => r.jumpoff_faults !== null && r.jumpoff_faults !== undefined
-                      || r.jumpoff_time_seconds !== null && r.jumpoff_time_seconds !== undefined
-                      || r.round2_faults !== null && r.round2_faults !== undefined);
-                    g._hasJO = hasJO;
-                    return hasJO
-                      ? <><th className={`${TH} ${NUM}`}>R1 Faults</th><th className={TH}>R1 Time</th><th className={`${TH} ${NUM}`}>JO Faults</th><th className={TH}>JO Time</th></>
+                    g._second = secondOf(g);
+                    const L = g._second && SECOND_LABELS[g._second];
+                    return L
+                      ? <>
+                          <th className={`${TH} ${NUM}`}>{L.first} faults</th><th className={TH}>{L.first} time</th>
+                          <th className={`${TH} ${NUM}`}>{L.second} faults</th><th className={TH}>{L.second} time</th>
+                          {L.total && <th className={`${TH} ${NUM}`} title={L.total}>Total</th>}
+                        </>
                       : <><th className={`${TH} ${NUM}`}>Faults</th><th className={TH}>Time</th></>;
                   })()}
                 </tr></thead>
@@ -196,25 +222,34 @@ export default function ClassResults({ groups }) {
                     // has a first-round score); '–' only for genuinely missing.
                     const f = (v) => (v === null || v === undefined ? '–' : fmt1(v));
                     const t = (v) => (v === null || v === undefined ? '–' : `${v}s`);
-                    // Retired/eliminated IN the jump-off: R1 exists, JO is null.
-                    const joDead = dead && r.time_seconds !== null && r.time_seconds !== undefined
-                      && (r.jumpoff_faults === null || r.jumpoff_faults === undefined)
-                      && (r.jumpoff_time_seconds === null || r.jumpoff_time_seconds === undefined);
-                    const joCode = { eliminated: 'E', retired: 'R', withdrawn: 'W', disqualified: 'DQ' }[r.status];
-                    const r1zero = Number(r.total_faults) === 0 && !dead;
+                    // Failed second round: no score, the note says why ("Phase II: retired").
+                    const sec = g._second;
+                    const secFaults = sec === 'jumpoff' ? r.jumpoff_faults : r.round2_faults;
+                    const secTime = sec === 'jumpoff' ? r.jumpoff_time_seconds : r.round2_time_seconds;
+                    const noteCode = SECOND_NOTE_CODE(r.notes);
+                    const secDead = (dead || noteCode) && r.time_seconds !== null && r.time_seconds !== undefined
+                      && (secFaults === null || secFaults === undefined) && (secTime === null || secTime === undefined);
+                    const secCode = noteCode || { eliminated: 'E', retired: 'R', withdrawn: 'W', disqualified: 'DQ' }[r.status];
+                    const firstFaults = r.jump_faults === null || r.jump_faults === undefined
+                      ? (sec === 'jumpoff' ? r.total_faults : null)
+                      : Number(r.jump_faults) + Number(r.time_faults || 0);
+                    const r1zero = Number(firstFaults) === 0 && !dead;
                     return (
                       <tr key={r.id} title={r.notes || undefined}>
                         <td className={TD}>{placeCell(r)}</td>
                         <td className={TD}><Link className={LINK} href={`/riders/${r.rider_slug || r.rider_id}`}>{r.rider}</Link></td>
                         <td className={TD}><Link className={LINK} href={`/horses/${r.horse_slug || r.horse_id}`}>{r.horse}</Link></td>
-                        {g._hasJO ? (
+                        {sec ? (
                           <>
-                            <td className={`${TD} ${NUM} ${r1zero ? 'text-body font-medium' : 'text-muted'}`}>{f(r.total_faults)}</td>
+                            <td className={`${TD} ${NUM} ${r1zero ? 'text-body font-medium' : 'text-muted'}`}>{f(firstFaults)}</td>
                             <td className={`${TD} text-muted`}>{t(r.time_seconds)}</td>
-                            <td className={`${TD} ${NUM} ${Number(r.jumpoff_faults) === 0 ? 'text-body font-medium' : 'text-muted'}`}>
-                              {joDead ? <span className="text-faint">{joCode}</span> : f(r.jumpoff_faults)}
+                            <td className={`${TD} ${NUM} ${Number(secFaults) === 0 && !secDead ? 'text-body font-medium' : 'text-muted'}`}>
+                              {secDead ? <span className="text-faint">{secCode}</span> : f(secFaults)}
                             </td>
-                            <td className={`${TD} text-muted`}>{joDead ? '–' : t(r.jumpoff_time_seconds)}</td>
+                            <td className={`${TD} text-muted`}>{secDead ? '–' : t(secTime)}</td>
+                            {SECOND_LABELS[sec].total && (
+                              <td className={`${TD} ${NUM} ${Number(r.total_faults) === 0 && !dead ? 'text-body font-medium' : 'text-muted'}`}>{f(r.total_faults)}</td>
+                            )}
                           </>
                         ) : (
                           <>

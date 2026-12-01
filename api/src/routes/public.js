@@ -1358,9 +1358,9 @@ module.exports = function mountPublicRoutes(app) {
         `SELECT rr.id, rr.class_id, rr.horse_id, rr.rider_id,
          h.name AS horse, h.slug AS horse_slug, r.name AS rider, r.slug AS rider_slug,
          c.name AS class_name, c.class_date, COALESCE(rr.height_cm, c.height_cm) AS height_cm,
-         rr.jump_faults, rr.total_faults, rr.time_seconds, rr.finish_place, rr.clear_round,
+         rr.jump_faults, rr.time_faults, rr.total_faults, rr.time_seconds, rr.finish_place, rr.clear_round,
          rr.status, rr.notes, rr.points,
-         rr.round2_faults, rr.jumpoff_faults, rr.jumpoff_time_seconds, rr.prize_money
+         rr.round2_faults, rr.round2_time_seconds, rr.jumpoff_faults, rr.jumpoff_time_seconds, rr.prize_money
         FROM round_results rr
         JOIN horses h ON h.id = rr.horse_id
         JOIN riders r ON r.id = rr.rider_id
