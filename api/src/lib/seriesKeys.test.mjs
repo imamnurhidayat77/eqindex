@@ -88,6 +88,8 @@ test('young horse classes split by age (no single young horse series)', () => {
   assert.equal(youngHorseSeries('6 year old horses 1.20m - special 2 phase'), 'six-yo-series');
   assert.equal(youngHorseSeries('5 Year Old Young Horse Series 1.05m'), 'five-yo-series');
   assert.equal(youngHorseSeries('NZPH 7yo Breeders Series'), 'seven-yo-series');
+  assert.equal(youngHorseSeries('NZPH 7-Year-Old Young Horse Series'), 'seven-yo-series');
+  assert.equal(youngHorseSeries('5-yo horses 1.05m'), 'five-yo-series');
   assert.equal(youngHorseSeries('Young Horse 1.10m'), null);
   assert.equal(youngHorseSeries('7 Year Old Futurity'), null);
   assert.equal(suggestSeriesKey('6 year old horses 1.20m - special 2 phase'), 'six-yo-series');

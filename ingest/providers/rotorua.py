@@ -67,7 +67,7 @@ def young_horse_series(n):
     """One series per age. Young horse classes with no 5/6/7 age get no series."""
     if "futurity" in n:
         return None
-    m = re.search(r"\b([567])\s*(?:y\.?o\.?|year[-\s]*old)\b", n)
+    m = re.search(r"\b([567])[-\s]*(?:y\.?o\.?|year[-\s]*old)\b", n)
     return YOUNG_SERIES[m.group(1)] if m else None
 
 

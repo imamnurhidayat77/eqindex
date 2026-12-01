@@ -24,8 +24,8 @@ const RULES = [
 
 // "Young Horse Series", "Breeding", and the breeders' series ("NZPH 7 Year Old Breeders Series")
 // Also Equipe's plain "6 year old horses 1.20m" (no "young horse" in the title).
-const YOUNG_HORSE = /young\s*horse|breed(?:ing|ers?)|\b[567]\s*(?:y\.?o\.?|year[-\s]*old)\s*horses?\b/;
-const YOUNG_AGE = /\b([567])\s*(?:y\.?o\.?|year[-\s]*old)\b/;
+const YOUNG_HORSE = /young\s*horse|breed(?:ing|ers?)|\b[567][-\s]*(?:y\.?o\.?|year[-\s]*old)[-\s]*horses?\b/;
+const YOUNG_AGE = /\b([567])[-\s]*(?:y\.?o\.?|year[-\s]*old)\b/;
 const YOUNG_SERIES = { 5: 'five-yo-series', 6: 'six-yo-series', 7: 'seven-yo-series' };
 
 // Mentions a series-like concept but with no confident mapping — needs a
