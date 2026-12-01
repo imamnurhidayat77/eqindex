@@ -128,10 +128,11 @@ async function findCodedEvent(code) {
   return rows[0] || null;
 }
 
-// Public, approved events that have started can take Raws uploads straight
-// from the Raws page (no venue code). Future and hidden events cannot.
+// Public, approved events that have started (today or earlier, NZ time) can
+// take Raws uploads straight from the Raws page (no venue code). Future and
+// hidden events cannot.
 const RAWS_EVENT_SQL = `e.is_active IS NOT FALSE AND e.review_status IS NULL
-  AND e.date_start <= CURRENT_DATE + 1`;
+  AND e.date_start <= (NOW() AT TIME ZONE 'Pacific/Auckland')::date`;
 
 async function findRawsEvent(eventId) {
   const id = String(eventId || '');

@@ -1,22 +1,71 @@
-.bar { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+.bar { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 8px; }
 .title { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -.035em; }
-.search { flex: 0 1 360px; }
-.search input { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid #333; background: #111; color: #f2f2f2; font: inherit; font-size: 16px; }
+.controls { display: flex; align-items: center; gap: 12px; }
+
+.toggle { display: inline-flex; padding: 3px; border: 1px solid #2c2c2c; background: #111; }
+.toggle button { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border: 0; background: transparent; color: #9a9a9a; font: inherit; font-size: 13px; cursor: pointer; transition: background-color 160ms ease, color 160ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.toggle button span { color: inherit; opacity: .7; font-variant-numeric: tabular-nums; }
+.toggle button[aria-pressed="true"] { background: #f2f2f2; color: #0a0a0a; }
+.toggle button:active { transform: scale(0.97); }
+.toggle button:focus-visible { outline: 2px solid #f2f2f2; outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .toggle button[aria-pressed="false"]:hover { color: #f2f2f2; } }
+
+.search { width: 300px; }
+.search input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid #2c2c2c; background: #111; color: #f2f2f2; font: inherit; font-size: 16px; }
+.search input::placeholder { color: #8a8a8a; }
 .search input:focus-visible { outline: 2px solid #f2f2f2; outline-offset: 2px; }
-.list { list-style: none; margin: 0; padding: 0; border-top: 1px solid #262626; }
+
+.month { margin-top: 36px; }
+.monthLabel { margin: 0 0 14px; color: #8a8a8a; font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+
 /* ol + tripled class: beats the global .prose-page .body ul/li rules. */
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .item.item.item { margin: 0; padding: 0; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding: 14px 4px; border-bottom: 1px solid #262626; color: inherit; text-decoration: none; transition: background-color 160ms ease; }
-.row:focus-visible { outline: 2px solid #f2f2f2; outline-offset: -2px; }
-@media (hover: hover) and (pointer: fine) { .row:hover { background-color: #141414; } }
-.main { display: grid; gap: 4px; min-width: 0; }
-.main strong { font-weight: 500; overflow-wrap: anywhere; }
+
+.card { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 18px; min-height: 92px; height: 100%; padding: 16px 18px; border: 1px solid #262626; background: #101010; color: inherit; text-decoration: none; transition: border-color 160ms ease, background-color 160ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.card:active { transform: scale(0.99); }
+.card:focus-visible { outline: 2px solid #f2f2f2; outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .card:hover { border-color: #4a4a4a; background: #151515; } }
+
+.date { display: grid; justify-items: center; align-content: center; gap: 2px; width: 56px; height: 56px; border: 1px solid #2c2c2c; }
+.date strong { font-size: 20px; font-weight: 500; line-height: 1; letter-spacing: -.03em; }
+.date small { color: #8a8a8a; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+
+.main { display: grid; gap: 6px; min-width: 0; }
+.main strong { font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .main small { color: #8a8a8a; font-size: 13px; overflow-wrap: anywhere; }
-.count { flex: none; color: #e6e6e6; font-size: 13px; }
-.none { color: #8a8a8a; }
-.empty { color: #8a8a8a; padding: 28px 0; }
-@media (max-width: 700px) {
+
+.count { flex: none; padding: 5px 10px; border: 1px solid #2c2c2c; color: #8a8a8a; font-size: 12px; white-space: nowrap; }
+.has { border-color: #f2f2f2; background: #f2f2f2; color: #0a0a0a; font-weight: 500; }
+
+.empty { color: #8a8a8a; padding: 36px 0; }
+.section { scroll-margin-top: 96px; }
+
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 32px; padding-top: 20px; border-top: 1px solid #262626; }
+.range { color: #8a8a8a; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.pages button { min-width: 40px; min-height: 40px; padding: 0 10px; border: 1px solid #2c2c2c; background: #111; color: #cfcfcf; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.pages button[aria-current="page"] { border-color: #f2f2f2; background: #f2f2f2; color: #0a0a0a; }
+.pages button:disabled { opacity: .35; cursor: default; }
+.pages button:not(:disabled):active { transform: scale(0.97); }
+.pages button:focus-visible { outline: 2px solid #f2f2f2; outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .pages button:not(:disabled):not([aria-current="page"]):hover { border-color: #4a4a4a; color: #f2f2f2; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .toggle button { transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease; }
+  .card:active, .toggle button:active, .pages button:active { transform: none; }
+}
+@media (max-width: 1000px) {
   .bar { flex-direction: column; align-items: stretch; }
-  .search { flex: none; }
-  .row { align-items: flex-start; }
+  .controls { flex-wrap: wrap; }
+  .search { flex: 1 1 240px; width: auto; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .toggle { width: 100%; }
+  .toggle button { flex: 1; justify-content: center; }
+  .card { grid-template-columns: 48px minmax(0, 1fr); gap: 14px; padding: 14px; }
+  .date { width: 48px; height: 48px; }
+  .count { grid-column: 2; justify-self: start; }
+  .pager { flex-direction: column; align-items: flex-start; }
 }
