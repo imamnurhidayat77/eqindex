@@ -87,6 +87,8 @@ function cleanTitle(raw) {
   name = name.replace(/\s+Hide(\s+View full)?\s*$/i, '').replace(APPROVED_TAIL, '').trim();
   name = name.replace(/\s+Per Series Conditions\.?\s*$/i, '')
     .replace(/\s+As per series conditions\.?\s*$/i, '').trim();
+  // Timetabled exports: "12:40  Property Brokers …" / "14:30  29  Mainland …".
+  name = name.replace(/^(\d+\s+)?\d{1,2}:\d{2}\s+/, '$1');
   const lead = name.match(/^(\d+)\s+(.+)$/);
   if (lead) name = `${lead[1]} ${lead[2].trim()}`;
   return name;
@@ -132,9 +134,30 @@ function isTitleBlock(lines, li) {
   return false;
 }
 
+// Timetabled exports put the start time next to the class number:
+// "9:20  1  Hide", "14:41  6" + "\tHide", or "2" + "10:42  Hide". Fold each
+// into the plain "<no>  Hide" line the title rules know.
+function joinTimedHide(lines) {
+  const out = [];
+  const T = '\\d{1,2}:\\d{2}';
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    const nxt = (lines[i + 1] || '').trim();
+    let m = t.match(new RegExp(`^${T}\\s+(\\d+)\\s+(?:SJ (?:plan|map)\\s+)?(Hide(?:\\s+View full)?)$`, 'i'));
+    if (m) { out.push(`${m[1]}  ${m[2]}`); continue; }
+    m = t.match(new RegExp(`^${T}\\s+(\\d+)$`));
+    if (m && /^Hide(\s+View full)?$/i.test(nxt)) { out.push(`${m[1]}  ${nxt}`); i++; continue; }
+    m = t.match(/^(\d+)$/);
+    const h = nxt.match(new RegExp(`^${T}\\s+(Hide(?:\\s+View full)?)$`, 'i'));
+    if (m && h) { out.push(`${m[1]}  ${h[1]}`); i++; continue; }
+    out.push(lines[i]);
+  }
+  return out;
+}
+
 function parseEvoEvents(text) {
   const src = String(text || '');
-  const rawLines = src.split(/\r?\n/);
+  const rawLines = joinTimedHide(src.split(/\r?\n/));
   const hasTabs = /^\t/m.test(src);
   const records = [];
   let dropped = 0;
@@ -308,6 +331,15 @@ function parseEvoEvents(text) {
       || /EvoEvents\. All rights|What should we build/i.test(trimmed)) {
       finalizePending();
       inResults = false; mode = null; titleTail = false;
+      continue;
+    }
+    // Show hunter tables (scored, no faults or times) are not show jumping
+    // results: skip their rows until the next show jumping table.
+    if (/SHOW HUNTER RESULTS|^Back No\s.*\bSH Results\b/i.test(trimmed)) {
+      finalizePending();
+      inResults = false; mode = null; titleTail = false;
+      titleishSinceRows = false;
+      pendH = []; pendR = []; pendSingles = [];
       continue;
     }
     if (/RESULTS|FIRST ROUND|Back No/i.test(trimmed)) {
@@ -569,4 +601,4 @@ function parseEvoEvents(text) {
 
 const { placeSecondRound } = require('./secondRound');
 
-module.exports = { parseEvoEvents, looksEvoEvents, isTitleBlock };
+module.exports = { parseEvoEvents, looksEvoEvents, isTitleBlock, joinTimedHide };

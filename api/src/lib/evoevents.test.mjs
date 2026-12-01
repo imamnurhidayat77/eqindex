@@ -337,3 +337,42 @@ test('split titles: "33  Hide  View full" before, "2004  Hide" after the title',
   assert.equal(records.find((r) => r.horse_name === 'Southcote Cornelius').jumpoff_faults, 6);
   assert.equal(cls('Glenara Kodiac'), '2004 Performance Hoofcare Rising Stars open to 7yo & 8 yo 1.30m');
 });
+
+test('timetabled export: "9:20  1  Hide" titles, start times dropped, show hunter tables skipped', () => {
+  const H1 = 'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total';
+  const H2 = `${H1}  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total`;
+  const text = [
+    'Results  /  Show Jumping Waitemata GJ Gardner Homes GP Show',
+    'SATURDAY 10 OCTOBER · RING 1',
+    'Nelson Truman Open Horse 1m Art 238.2.1',
+    '9:20  1  Hide',
+    'Sponsored by Nelson Truman',
+    '\tRESULTS (PRELIMINARY IF LIVE)', H1,
+    '2  River Oaks Speed Bump  Briar Woolley  4  64.55  0  0  0',
+    'Groom & Gallop Open Horse 1.10m Art 238 2.1',
+    '2',
+    '10:42  Hide',
+    'Sponsored by Groom & Gallop',
+    '\tRESULTS (PRELIMINARY IF LIVE)', H1,
+    '30  River Oaks Speed Bump  Briar Woolley  7  61.95  0  0  0',
+    '25',
+    '12:40  Property Brokers Horse Grand Prix 1.40m - 1.50m Sponsored by GJ GARDNER HOMES Art 261.5.1.2  Hide',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)', H2,
+    '8  Grand Horse  Some Rider  1  70.5  0  0  0  1  40.2  0  4  4',
+    '51  Welcome Hunter Introductory 60cm Cat A  Hide',
+    '\tSHOW HUNTER RESULTS',
+    'Back No  Horse  Rider  SH Results  Place',
+    '29  Afallons Royal Salute  Harriet McAree  79  1',
+    '14:30  29  Mainland Coachwork Junior Rider Series 1.15m-1.25m Art 238 2.2  Hide',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)', H2,
+    '4  Junior Horse  Junior Rider  1  71.1  0  0  0  1  39.9  0  0  0',
+  ].join('\n');
+  const { records, blocking } = parseEvoEvents(text);
+  assert.equal(blocking, null);
+  const cls = (h) => records.filter((r) => r.horse_name === h).map((r) => r.class_name);
+  assert.deepEqual(cls('River Oaks Speed Bump'), ['1 Nelson Truman Open Horse 1m Art 238.2.1', '2 Groom & Gallop Open Horse 1.10m Art 238 2.1']);
+  assert.deepEqual(cls('Grand Horse'), ['25 Property Brokers Horse Grand Prix 1.40m - 1.50m']);
+  assert.equal(records.find((r) => r.horse_name === 'Grand Horse').jumpoff_faults, 4);
+  assert.deepEqual(cls('Junior Horse'), ['29 Mainland Coachwork Junior Rider Series 1.15m-1.25m Art 238 2.2']);
+  assert.deepEqual(cls('Afallons Royal Salute'), []); // show hunter row is not a jumping result
+});
