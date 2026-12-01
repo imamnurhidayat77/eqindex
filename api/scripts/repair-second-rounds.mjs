@@ -52,6 +52,19 @@ if (mode !== 'dry' && (!file || !fs.existsSync(file))) {
 }
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+// Same class title? Sources and DB differ in class number prefix and in a
+// trailing sponsor clause, so accept one inside the other, but only when the
+// class numbers (if both have one) agree and the shorter title is not tiny.
+const leadNo = (s) => (String(s || '').trim().match(/^(\d+)\s/) || [])[1] || null;
+function sameTitle(a, b) {
+  const na = leadNo(a), nb = leadNo(b);
+  if (na && nb && na !== nb) return false;
+  const x = norm(a), y = norm(b);
+  if (x === y) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length < 10) return false;
+  return long.endsWith(short) || long.startsWith(short) || long.includes(short);
+}
 const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 const same = (a, b) => (a === null || a === undefined ? null : a) === (b === null || b === undefined ? null : b)
   || (a !== null && b !== null && a !== undefined && b !== undefined && Number(a) === Number(b) && typeof a !== 'boolean');
@@ -90,18 +103,19 @@ function indexSource(recs) {
   }
   return (row) => {
     const list = byKey.get(`${norm(row.rider)}|${norm(row.horse)}`) || [];
-    const titles = [row.raw_name, row.class_name].filter(Boolean).map(norm);
-    const hits = list.filter((r) => {
-      const t = norm(r.class_name);
-      const titleOk = titles.some((x) => x === t || t.endsWith(x) || x.endsWith(t));
-      const dateOk = !r.class_date || !row.class_date || r.class_date === row.class_date;
-      return titleOk && dateOk;
-    });
-    if (hits.length > 1 && row.start_order) {
-      const so = hits.filter((r) => Number(r.start_order) === Number(row.start_order));
-      if (so.length === 1) return so[0];
+    // The original title (raw_name) first, the cleaned name only as fallback:
+    // cleaned names repeat across days ("Intro Horse 70cm" on Sat and Sun).
+    for (const title of [row.raw_name, row.class_name].filter(Boolean)) {
+      const hits = list.filter((r) => sameTitle(title, r.class_name)
+        && (!r.class_date || !row.class_date || r.class_date === row.class_date));
+      if (hits.length === 1) return hits[0];
+      if (hits.length > 1 && row.start_order) {
+        const so = hits.filter((r) => Number(r.start_order) === Number(row.start_order));
+        if (so.length === 1) return so[0];
+      }
+      if (hits.length > 1) return null; // ambiguous: keep the row as it is
     }
-    return hits.length === 1 ? hits[0] : null;
+    return null;
   };
 }
 
