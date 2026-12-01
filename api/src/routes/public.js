@@ -28,6 +28,17 @@ function mergeRiderHorse(standing, row) {
   standing.horse_slug = null;
 }
 
+// Equal totals in a per-rider league (FEI World Cup): more wins first, then
+// more 2nd places, and so on down the scoring places.
+const TIE_BREAK_PLACES = 16;
+function placingsTieBreak(a = [], b = []) {
+  for (let p = 1; p <= TIE_BREAK_PLACES; p++) {
+    const diff = b.filter((x) => x === p).length - a.filter((x) => x === p).length;
+    if (diff) return diff;
+  }
+  return 0;
+}
+
 async function loadEsnzSeries() {
   if (Date.now() - esnzCache.t < 60 * 1000 && esnzCache.cfg !== undefined) return esnzCache.cfg;
   let cfg = null;
@@ -1675,6 +1686,7 @@ module.exports = function mountPublicRoutes(app) {
         `SELECT r.name AS rider, h.name AS horse, e.name AS event, e.id AS event_id,
            c.id AS class_id, c.name AS class_name,
            MIN(c.class_date) AS event_date, SUM(rr.points)::INT AS pts, COUNT(*)::INT AS rounds,
+           MIN(rr.finish_place) FILTER (WHERE rr.points > 0) AS place,
            MIN(r.id::TEXT)::UUID AS rider_id, MIN(r.slug) AS rider_slug,
            MIN(h.id::TEXT)::UUID AS horse_id, MIN(h.slug) AS horse_slug
          FROM round_results rr
@@ -1702,6 +1714,7 @@ module.exports = function mountPublicRoutes(app) {
         byCombo[k].events[rk] = (byCombo[k].events[rk] || 0) + row.pts;
         byCombo[k].rounds += row.rounds;
         if (byRider && byCombo[k].horse !== row.horse) mergeRiderHorse(byCombo[k], row);
+        if (byRider && row.place) (byCombo[k].places ||= []).push(Number(row.place));
       }
       const n = (() => {
         if (cfg && (cfg.bestOf || cfg.sliding || cfg.seasonTotal)) {
@@ -1717,8 +1730,8 @@ module.exports = function mountPublicRoutes(app) {
         return { ...c, total: counted.reduce((s, v) => s + v, 0),
           dropped: scores.length - counted.length,
           dropped_pts: scores.slice(counted.length).reduce((s, v) => s + v, 0) };
-      }).sort((a, b) => b.total - a.total)
-        .map((c, i) => ({ ...c, rank: i + 1 }));
+      }).sort((a, b) => b.total - a.total || (byRider ? placingsTieBreak(a.places, b.places) : 0))
+        .map(({ places, ...c }, i) => ({ ...c, rank: i + 1 }));
       const evMap = {};
       for (const row of rows) {
         (evMap[row.event] ||= { event: row.event, event_id: row.event_id, date: row.event_date, combos: 0 });
@@ -1831,3 +1844,4 @@ module.exports = function mountPublicRoutes(app) {
     res.json({ data: { key, source: info && info.is_official ? 'official' : 'independent', rows: out } });
   }));
 };
+module.exports.placingsTieBreak = placingsTieBreak;

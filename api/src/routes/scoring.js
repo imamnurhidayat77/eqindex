@@ -125,6 +125,7 @@ function validateEsnz(p, ez) {
       return `esnz.series.${key}.zeroFaultThreshold must be > 0 or null`;
     }
     if (cfg.byRider !== undefined && typeof cfg.byRider !== 'boolean') return `esnz.series.${key}.byRider must be a boolean`;
+    if (cfg.moveUp !== undefined && typeof cfg.moveUp !== 'boolean') return `esnz.series.${key}.moveUp must be a boolean`;
   }
   if (p.modelb !== undefined) {
     const e = validateModelb(p.modelb);

@@ -21,7 +21,7 @@ const TABS = [
 const WC_KEY = 'world-cup-series';
 const WC_DEFAULTS = {
   byRider: true, bestOf: 3, scale: 'none', table: [20, 17, 15, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
-  placesCounted: 16, zeroFaultThreshold: null,
+  placesCounted: 16, zeroFaultThreshold: null, moveUp: true,
   multipliers: [{ eventKinds: [], eventNameContains: ['final'], mult: 1.5 }],
 };
 const EVENT_KINDS = ['regular', 'national_championship', 'series_final', 'islands', 'hoy', 'national_young_horse'];
@@ -205,7 +205,7 @@ function WorldCupEditor({ cfg, set }) {
           {table.length > 1 && <RowBtn tone="danger" onClick={() => edit((c) => { c.table.pop(); })}>Remove last</RowBtn>}
         </div>
       </Sec>
-      <Sec title="Standings" hint="The league ranks riders, so a rider's best rounds count across all their horses.">
+      <Sec title="Standings" hint="The league ranks riders, so a rider's best rounds count across all their horses. Equal totals: more wins first, then more 2nd places, and so on.">
         <div className="flex flex-wrap gap-4 items-end">
           <Fld label="Best of (rounds)"><Num value={cfg.bestOf} min={1} width={64} onChange={(v) => edit((c) => { c.bestOf = v ?? 1; })} /></Fld>
           <Fld label="Final multiplier"><Num value={finalRule.mult} min={0.1} step={0.5} width={72} onChange={(v) => setFinal({ mult: v ?? 1 })} /></Fld>
@@ -215,6 +215,8 @@ function WorldCupEditor({ cfg, set }) {
             onChange={(v) => edit((c) => { c.zeroFaultThreshold = v ?? null; })} /></Fld>
           <span className="pb-1"><Check value={cfg.byRider !== false} label="Rank per rider (all horses)"
             onChange={(v) => edit((c) => { c.byRider = v; })} /></span>
+          <span className="pb-1"><Check value={!!cfg.moveUp} label="Riders below a second (not nominated) horse move up"
+            onChange={(v) => edit((c) => { c.moveUp = v; })} /></span>
         </div>
       </Sec>
     </>

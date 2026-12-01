@@ -34,3 +34,20 @@ test('broken World Cup overrides are rejected', () => {
   assert.match(validateParams(params({ ...WC, byRider: 'yes' })), /byRider/);
   assert.match(validateParams(params({ ...WC, multipliers: [{ eventKinds: [], eventNameContains: [1], mult: 1.5 }] })), /multipliers/);
 });
+
+test('moveUp must be a boolean', () => {
+  assert.equal(validateParams(params({ ...WC, moveUp: true })), null);
+  assert.match(validateParams(params({ ...WC, moveUp: 'yes' })), /moveUp/);
+});
+
+test('equal totals: more wins first, then more 2nd places', () => {
+  const { placingsTieBreak } = require('./src/routes/public.js');
+  const rows = [
+    { name: 'two seconds', places: [2, 2, 5] },
+    { name: 'one win', places: [1, 6, 9] },
+    { name: 'one second', places: [2, 3, 3] },
+  ];
+  rows.sort((a, b) => placingsTieBreak(a.places, b.places));
+  assert.deepEqual(rows.map((r) => r.name), ['one win', 'two seconds', 'one second']);
+  assert.equal(placingsTieBreak([1, 4], [1, 4]), 0);
+});

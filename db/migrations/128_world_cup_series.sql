@@ -8,6 +8,9 @@
 --   esnz.series.<key>.placesCounted    places that score for this series
 --   esnz.series.<key>.zeroFaultThreshold  null = no fault cut-off
 --   esnz.series.<key>.byRider          standings per rider, not rider+horse
+--                                      (final ties: more wins, then 2nds, ...)
+--   esnz.series.<key>.moveUp           riders not going for points (second
+--                                      horse) give up their place (FEI 656.2)
 --   multipliers[].eventKinds []        empty = any event kind
 --   multipliers[].eventNameContains / classNameContains  narrow a multiplier
 -- Idempotent: safe to re-run.
@@ -38,6 +41,7 @@ DECLARE
     ARRAY['national_championship','series_final','islands','hoy','national_young_horse']);
   is_major BOOLEAN := kind_v = ANY(majors);
   nomRule BOOLEAN := COALESCE((ez->>'nominationRule')::BOOLEAN, TRUE);
+  move_up BOOLEAN := FALSE;
   skey TEXT; cname TEXT; ename TEXT; cfg JSONB;
   scale_name TEXT; mult NUMERIC := 1;
   sc_arr JSONB; use_arr JSONB;
@@ -52,6 +56,7 @@ BEGIN
   -- deeper placings and no fault cut-off).
   IF cfg ? 'placesCounted' THEN places := (cfg->>'placesCounted')::INT; END IF;
   IF cfg ? 'zeroFaultThreshold' THEN threshold := (cfg->>'zeroFaultThreshold')::NUMERIC; END IF;
+  move_up := COALESCE((cfg->>'moveUp')::BOOLEAN, FALSE);
 
   -- scale resolution
   scale_name := COALESCE(cfg->>'scale', 'show_rating');
@@ -111,11 +116,11 @@ BEGIN
           WHERE r2.class_id = cid AND r2.start_order IS NOT NULL) t
     WHERE rn = 1
   ),
-  base AS (
-    SELECT rr.id, rr.finish_place,
-      (rr.finish_place IS NULL OR rr.finish_place > places
+  base0 AS (
+    SELECT rr.id, rr.finish_place, rr.nominated_manual,
+      (rr.finish_place IS NULL
         OR (threshold IS NOT NULL AND rr.total_faults IS NOT NULL AND rr.total_faults >= threshold)
-        OR (skey IS NULL AND scope = 'series_only')) AS is_out,
+        OR (skey IS NULL AND scope = 'series_only')) AS out0,
       CASE WHEN applyNom
         AND EXISTS (SELECT 1 FROM round_results x
                     WHERE x.class_id = cid AND x.rider_id = rr.rider_id
@@ -125,16 +130,34 @@ BEGIN
         CASE WHEN (rr.jumpoff_faults IS NOT NULL AND rr.jumpoff_faults = 0)
               OR (rr.round2_faults IS NOT NULL AND rr.round2_faults = 0)
           THEN yh_double ELSE yh_first END
-      ELSE 0 END AS clear_pts,
-      CASE WHEN use_arr IS NOT NULL AND rr.finish_place BETWEEN 1 AND places
-        THEN COALESCE((use_arr->>(rr.finish_place - 1))::NUMERIC, 0) ELSE 0 END AS place_val
+      ELSE 0 END AS clear_pts
     FROM round_results rr
     LEFT JOIN firsts f ON f.rider_id = rr.rider_id AND f.horse_id = rr.horse_id
     WHERE rr.class_id = cid
   ),
+  -- 128: moveUp (FEI Art. 656.2): riders not going for points (second,
+  -- non-nominated horse) give up their place, those below move up. Without
+  -- moveUp the scoring place is the official placing, as before.
+  elig AS (
+    SELECT b.*, (NOT b.out0 AND COALESCE(b.nominated_manual, b.auto_nom, TRUE)) AS for_points
+    FROM base0 b
+  ),
+  ranked AS (
+    SELECT e.*,
+      CASE WHEN move_up AND e.for_points
+        THEN (RANK() OVER (PARTITION BY e.for_points ORDER BY e.finish_place))::INT
+        ELSE e.finish_place END AS place
+    FROM elig e
+  ),
+  base AS (
+    SELECT r.*, (r.out0 OR r.place > places) AS is_out,
+      CASE WHEN use_arr IS NOT NULL AND r.place BETWEEN 1 AND places
+        THEN COALESCE((use_arr->>(r.place - 1))::NUMERIC, 0) ELSE 0 END AS place_val
+    FROM ranked r
+  ),
   ties AS (
-    SELECT finish_place AS fp, COUNT(*)::INT AS k
-    FROM base WHERE NOT is_out AND finish_place IS NOT NULL
+    SELECT place AS fp, COUNT(*)::INT AS k
+    FROM base WHERE NOT is_out AND place IS NOT NULL AND (NOT move_up OR for_points)
     GROUP BY 1
   ),
   pools AS (
@@ -156,7 +179,7 @@ BEGIN
       + b.clear_pts END,
     points_version = ver
   FROM base b
-  LEFT JOIN shared sh ON sh.fp = b.finish_place
+  LEFT JOIN shared sh ON sh.fp = b.place
   WHERE rr.id = b.id;
 END;
 $$ LANGUAGE plpgsql;
@@ -173,6 +196,7 @@ DECLARE
     "table": [20,17,15,13,12,11,10,9,8,7,6,5,4,3,2,1],
     "placesCounted": 16,
     "zeroFaultThreshold": null,
+    "moveUp": true,
     "multipliers": [{"eventKinds": [], "eventNameContains": ["final"], "mult": 1.5}]
   }';
 BEGIN
