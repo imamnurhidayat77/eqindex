@@ -6,6 +6,7 @@ import { useAdminApi } from './useAdminApi';
 import EntityPicker from './EntityPicker';
 import { ConfirmDialog } from './Modal';
 import { fmtDay } from '../lib/dates';
+import { groupKey, planMerges } from '../lib/merge-plan.mjs';
 
 // Merge duplicate horses or riders (/admin/horses/merge, /admin/riders/merge).
 // Every merge is previewed first (the API runs the real merge and rolls it
@@ -26,9 +27,9 @@ const REMOVED_LABELS = {
 const KINDS = {
   horses: {
     one: 'horse', One: 'Horse', many: 'horses', title: 'Merge horses', publicPath: '/horses',
-    intro: 'Combine two records of the same horse. Results, photos and follows move to the horse you keep. Every merge is previewed first and can be undone.',
+    intro: 'Combine records of the same horse. Results, photos and follows move to the horse you keep. Tick several groups to merge them in one go. Every merge is previewed first and can be undone.',
     ruleNote: 'Same name ignoring case, spaces and punctuation, or only a stud suffix apart (NZ, GNZ, MVNZ). Check birth year and parents before merging: similar names can be different horses.',
-    aiNote: 'The AI compares similar names with birth year, sire and dam, riders and events, and suggests pairs that look like the same horse, also with typos or a different spelling. It never merges: you preview and confirm each one.',
+    aiNote: 'The AI compares similar names with birth year, sire and dam, riders and events, and suggests pairs that look like the same horse, also with typos or a different spelling. It never merges: you preview and confirm.',
     partners: 'Riders',
     columns: [
       { label: 'Born', cell: (h) => h.yob || '—' },
@@ -37,17 +38,18 @@ const KINDS = {
   },
   riders: {
     one: 'rider', One: 'Rider', many: 'riders', title: 'Merge riders', publicPath: '/riders',
-    intro: 'Combine two records of the same rider. Results, photos, follows and claims move to the rider you keep. Every merge is previewed first and can be undone.',
+    intro: 'Combine records of the same rider. Results, photos, follows and claims move to the rider you keep. Tick several groups to merge them in one go. Every merge is previewed first and can be undone.',
     ruleNote: 'Same name ignoring case, spaces and punctuation. Check region and horses before merging: two riders can share a name.',
-    aiNote: 'The AI compares similar names with region, horses and events, and suggests pairs that look like the same rider, also with typos, initials or a different spelling. It never merges: you preview and confirm each one.',
+    aiNote: 'The AI compares similar names with region, horses and events, and suggests pairs that look like the same rider, also with typos, initials or a different spelling. It never merges: you preview and confirm.',
     partners: 'Horses',
     columns: [{ label: 'Region', cell: (r) => r.region || '—' }],
   },
 };
 const CONFIDENCE_BADGE = { high: BADGE.green, medium: BADGE.goldfill };
 const years = (x) => (x.first_year ? (x.first_year === x.last_year ? String(x.first_year) : `${x.first_year}–${x.last_year}`) : '—');
+const NOTHING = 'nothing to move';
 const summary = (moved = {}) => Object.entries(moved).filter(([, n]) => n > 0)
-  .map(([k, n]) => `${n} ${MOVED_LABELS[k] || REMOVED_LABELS[k] || k}`).join(', ') || 'nothing to move';
+  .map(([k, n]) => `${n} ${MOVED_LABELS[k] || REMOVED_LABELS[k] || k}`).join(', ') || NOTHING;
 
 export default function MergeRecords({ kind }) {
   const K = KINDS[kind];
@@ -55,16 +57,16 @@ export default function MergeRecords({ kind }) {
   const [groups, setGroups] = useState(null);
   const [history, setHistory] = useState([]);
   const [hidden, setHidden] = useState([]);
-  const [keep, setKeep] = useState({}); // group index -> id to keep
-  const [dup, setDup] = useState(null);
-  const [into, setInto] = useState(null);
-  const [preview, setPreview] = useState(null); // {from, into, data}
+  const [keep, setKeep] = useState({}); // group key -> id to keep
+  const [selected, setSelected] = useState({}); // group key -> items, for "Merge selected"
+  const [dups, setDups] = useState([]); // manual merge: records to remove
+  const [into, setInto] = useState(null); // manual merge: record to keep
+  const [preview, setPreview] = useState(null); // {pairs, results} from a dry run
   const [confirm, setConfirm] = useState(false);
   const [undo, setUndo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [ai, setAi] = useState(null); // {candidates, suggestions} from the AI scan
-  const [aiKeep, setAiKeep] = useState({}); // suggestion index -> id to keep
   const [scanning, setScanning] = useState(false);
   const [aiError, setAiError] = useState('');
 
@@ -82,30 +84,47 @@ export default function MergeRecords({ kind }) {
   const previewRef = useRef(null);
   useEffect(() => { if (preview) previewRef.current?.scrollIntoView({ block: 'nearest' }); }, [preview]);
 
-  async function runPreview(from, to) {
+  const keepOf = (items) => keep[groupKey(items)] || items[0].id;
+  const selectedGroups = Object.values(selected).map((items) => ({ items, keepId: keepOf(items) }));
+  const selectedPairs = planMerges(selectedGroups);
+  const toggle = (items) => setSelected((cur) => {
+    const k = groupKey(items);
+    const next = { ...cur };
+    if (next[k]) delete next[k]; else next[k] = items;
+    return next;
+  });
+  const selectAll = (lists) => setSelected((cur) => ({ ...cur, ...Object.fromEntries(lists.map((items) => [groupKey(items), items])) }));
+
+  async function runPreview(pairs) {
+    if (!pairs.length) return;
     setBusy(true); setMsg(''); setPreview(null);
     try {
-      const d = await call(`/admin/${kind}/merge`, { method: 'POST', body: JSON.stringify({ from_id: from.id, into_id: to.id, dry_run: true }) });
-      setPreview({ from, into: to, data: d });
+      const d = await call(`/admin/${kind}/merge`, { method: 'POST', body: JSON.stringify({
+        pairs: pairs.map((p) => ({ from_id: p.from.id, into_id: p.into.id })), dry_run: true }) });
+      setPreview({ pairs, results: d.results });
     } catch (e) { setMsg(e.message); }
     setBusy(false);
   }
   // Drop AI suggestions a merge (record gone) or a "not a duplicate" mark settled.
   const dropAi = (keepIf) => setAi((a) => (a ? { ...a, suggestions: a.suggestions.filter(keepIf) } : a));
-  const settleMerged = (id) => dropAi((s) => !s.items.some((x) => x.id === id));
-  const settleMarked = (ids) => dropAi((s) => !s.items.every((x) => ids.includes(x.id)));
   async function runScan() {
-    setScanning(true); setAiError(''); setAiKeep({});
+    setScanning(true); setAiError('');
     try { setAi(await call(`/admin/${kind}/duplicates/ai-scan`, { method: 'POST' })); } catch (e) { setAiError(e.message); }
     setScanning(false);
   }
+  const okPairs = (preview?.results || []).filter((r) => r.ok);
   async function doMerge() {
     setBusy(true); setMsg('');
     try {
-      const d = await call(`/admin/${kind}/merge`, { method: 'POST', body: JSON.stringify({ from_id: preview.from.id, into_id: preview.into.id, dry_run: false }) });
-      setMsg(`Merged ${preview.from.name} into ${preview.into.name}: moved ${summary(d.moved)}. You can undo it below.`);
-      settleMerged(preview.from.id);
-      setPreview(null); setDup(null); setInto(null); setKeep({});
+      const d = await call(`/admin/${kind}/merge`, { method: 'POST', body: JSON.stringify({
+        pairs: okPairs.map((r) => ({ from_id: r.from_id, into_id: r.into_id })), dry_run: false }) });
+      const done = d.results.filter((r) => r.ok);
+      const failed = d.results.filter((r) => !r.ok);
+      setMsg(`Merged ${done.length} ${done.length === 1 ? K.one : K.many}${done.length === 1 ? `: ${done[0].from_name} into ${done[0].into_name}` : ''}. You can undo each one under Merge history.`
+        + (failed.length ? ` Not merged: ${failed.map((r) => `${r.from_name} (${r.error})`).join('; ')}.` : ''));
+      const gone = new Set(done.map((r) => r.from_id));
+      dropAi((sg) => !sg.items.some((x) => gone.has(x.id)));
+      setPreview(null); setSelected({}); setDups([]); setInto(null);
       await load();
     } catch (e) { setMsg(e.message); }
     setBusy(false); setConfirm(false);
@@ -115,8 +134,10 @@ export default function MergeRecords({ kind }) {
     try {
       await call(`/admin/${kind}/not-duplicates`, { method: 'POST', body: JSON.stringify({ ids: g.map((h) => h.id) }) });
       setMsg(`Marked ${g.map((h) => h.name).join(' and ')} as different ${K.many}. They won't be suggested again.`);
-      settleMarked(g.map((h) => h.id));
-      setPreview(null); setKeep({});
+      const ids = g.map((h) => h.id);
+      dropAi((sg) => !sg.items.every((x) => ids.includes(x.id)));
+      setSelected((cur) => { const next = { ...cur }; delete next[groupKey(g)]; return next; });
+      setPreview(null);
       await load();
     } catch (e) { setMsg(e.message); }
     setBusy(false);
@@ -141,11 +162,60 @@ export default function MergeRecords({ kind }) {
   }
 
   const nameLink = (x) => <Link className={LINK} href={`${K.publicPath}/${x.slug || x.id}`} target="_blank">{x.name}</Link>;
-  const keepRadio = (group, x, checked, onPick) => (
-    <input type="radio" name={group} checked={checked} onChange={onPick} aria-label={`Keep ${x.name}`} />
+  const names = (items) => items.map((x) => x.name).join(' and ');
+
+  // One duplicate group (rule-based or AI): select box, keep radios, actions.
+  // Called as a function (not <GroupCard/>) so React keeps the DOM between renders.
+  function groupCard({ items, header, extraCols = false }) {
+    const k = groupKey(items);
+    const keepId = keepOf(items);
+    const isSel = Boolean(selected[k]);
+    return (
+      <div key={k} className={`rounded-lg border bg-ink p-3 ${isSel ? 'border-muted' : 'border-line'}`}>
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+          <label className="flex min-h-[24px] cursor-pointer items-center gap-2 text-[13px] text-muted">
+            <input type="checkbox" checked={isSel} onChange={() => toggle(items)} aria-label={`Select ${names(items)}`} />
+            Select
+          </label>
+          {header}
+        </div>
+        <div className={`${TABLEWRAP} mt-2`}>
+          <table className={TABLE}>
+            <thead><tr>
+              <th className={TH}>Keep</th><th className={TH}>{K.One}</th><th className={`${TH} ${NUM}`}>Rounds</th>
+              {extraCols && <th className={TH}>Years</th>}
+              {K.columns.map((c) => <th key={c.label} className={TH}>{c.label}</th>)}
+              {extraCols && <th className={TH}>{K.partners}</th>}
+            </tr></thead>
+            <tbody>
+              {items.map((x) => (
+                <tr key={x.id}>
+                  <td className={TD}><input type="radio" name={`keep-${k}`} checked={keepId === x.id}
+                    onChange={() => setKeep({ ...keep, [k]: x.id })} aria-label={`Keep ${x.name}`} /></td>
+                  <td className={TD}>{nameLink(x)}</td>
+                  <td className={`${TD} ${NUM}`}>{x.rounds}</td>
+                  {extraCols && <td className={TD}>{years(x)}</td>}
+                  {K.columns.map((c) => <td key={c.label} className={`${TD} ${c.muted ? 'text-muted' : ''}`}>{c.cell(x)}</td>)}
+                  {extraCols && <td className={`${TD} text-muted`}>{x.partners?.length ? x.partners.join(', ') : '—'}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button disabled={busy} className={BTN} onClick={() => runPreview(planMerges([{ items, keepId }]))}>
+            {items.length > 2 ? `Preview merge of ${items.length - 1}` : 'Preview merge'}
+          </button>
+          <button disabled={busy} className={BTN} onClick={() => markDifferent(items)}>Not a duplicate</button>
+        </div>
+      </div>
+    );
+  }
+  const selectAllButton = (lists) => lists.length > 1 && (
+    <button disabled={busy} className="text-[13px] text-body underline decoration-line underline-offset-4 hover:decoration-muted bg-none border-0 cursor-pointer"
+      onClick={() => selectAll(lists)}>Select all {lists.length}</button>
   );
-  // Preview with the picked record kept and the other one merged into it.
-  const previewPair = (pair, keepId) => runPreview(pair.find((x) => x.id !== keepId), pair.find((x) => x.id === keepId));
+  const manualPairs = into ? planMerges([{ items: [into, ...dups.filter((d) => d.id !== into.id)], keepId: into.id }]) : [];
 
   return (
     <>
@@ -167,90 +237,35 @@ export default function MergeRecords({ kind }) {
         {scanning && <p className="mt-3 text-[13px] text-muted" role="status">Checking similar names. This can take up to a minute.</p>}
         {aiError && <p className="mt-3 rounded-md border border-blood/40 bg-redbg/40 px-3 py-2 text-[13px] text-blood" role="alert">{aiError}</p>}
         {ai && !scanning && (
-          <p className="mt-3 text-[13px] text-muted" role="status">
-            {ai.suggestions.length
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px] text-muted" role="status">
+            <span>{ai.suggestions.length
               ? `${ai.suggestions.length} likely ${ai.suggestions.length === 1 ? 'duplicate' : 'duplicates'} out of ${ai.candidates} similar-name pairs checked.`
-              : `No likely duplicates among ${ai.candidates} similar-name pairs checked.`}
-          </p>
+              : `No likely duplicates among ${ai.candidates} similar-name pairs checked.`}</span>
+            {selectAllButton(ai.suggestions.map((sg) => sg.items))}
+          </div>
         )}
         {ai && ai.suggestions.length > 0 && (
           <div className="mt-3 flex flex-col gap-3">
-            {ai.suggestions.map((sg, si) => {
-              const keepId = aiKeep[si] || sg.items[0].id;
-              return (
-                <div key={sg.items.map((x) => x.id).join('|')} className="rounded-lg border border-line bg-ink p-3">
-                  <p className="flex flex-wrap items-baseline gap-2 text-[13px]">
-                    <span className={badge(CONFIDENCE_BADGE[sg.confidence])}>{sg.confidence === 'high' ? 'Likely' : 'Possible'}</span>
-                    <span className="text-body">{sg.reason}</span>
-                  </p>
-                  <div className={`${TABLEWRAP} mt-2`}>
-                    <table className={TABLE}>
-                      <thead><tr>
-                        <th className={TH}>Keep</th><th className={TH}>{K.One}</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={TH}>Years</th>
-                        {K.columns.map((c) => <th key={c.label} className={TH}>{c.label}</th>)}
-                        <th className={TH}>{K.partners}</th>
-                      </tr></thead>
-                      <tbody>
-                        {sg.items.map((x) => (
-                          <tr key={x.id}>
-                            <td className={TD}>{keepRadio(`ai-keep-${si}`, x, keepId === x.id, () => setAiKeep({ ...aiKeep, [si]: x.id }))}</td>
-                            <td className={TD}>{nameLink(x)}</td>
-                            <td className={`${TD} ${NUM}`}>{x.rounds}</td>
-                            <td className={TD}>{years(x)}</td>
-                            {K.columns.map((c) => <td key={c.label} className={`${TD} ${c.muted ? 'text-muted' : ''}`}>{c.cell(x)}</td>)}
-                            <td className={`${TD} text-muted`}>{x.partners?.length ? x.partners.join(', ') : '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <button disabled={busy} className={BTN} onClick={() => previewPair(sg.items, keepId)}>Preview merge</button>
-                    <button disabled={busy} className={BTN} onClick={() => markDifferent(sg.items)}>Not a duplicate</button>
-                  </div>
-                </div>
-              );
-            })}
+            {ai.suggestions.map((sg) => groupCard({ items: sg.items, extraCols: true, header: (
+                <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2 text-[13px]">
+                  <span className={badge(CONFIDENCE_BADGE[sg.confidence])}>{sg.confidence === 'high' ? 'Likely' : 'Possible'}</span>
+                  <span className="text-body">{sg.reason}</span>
+                </p>
+              ) }))}
           </div>
         )}
       </section>
 
       <section className={CARD}>
-        <h2 className={H2}>Possible duplicates</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className={H2}>Possible duplicates</h2>
+          {selectAllButton(groups || [])}
+        </div>
         <p className="text-[13px] text-muted mb-3">{K.ruleNote}</p>
         {groups === null && <p className="text-[13px] text-muted">Looking for duplicates…</p>}
         {groups && !groups.length && <p className="text-[13px] text-muted">No likely duplicates found.</p>}
         <div className="flex flex-col gap-3">
-          {(groups || []).map((g, gi) => {
-            const keepId = keep[gi] || g[0].id;
-            return (
-              <div key={g.map((x) => x.id).join('|')} className="rounded-lg border border-line bg-ink p-3">
-                <div className={TABLEWRAP}>
-                  <table className={TABLE}>
-                    <thead><tr>
-                      <th className={TH}>Keep</th><th className={TH}>{K.One}</th><th className={`${TH} ${NUM}`}>Rounds</th>
-                      {K.columns.map((c) => <th key={c.label} className={TH}>{c.label}</th>)}
-                    </tr></thead>
-                    <tbody>
-                      {g.map((x) => (
-                        <tr key={x.id}>
-                          <td className={TD}>{keepRadio(`keep-${gi}`, x, keepId === x.id, () => setKeep({ ...keep, [gi]: x.id }))}</td>
-                          <td className={TD}>{nameLink(x)}</td>
-                          <td className={`${TD} ${NUM}`}>{x.rounds}</td>
-                          {K.columns.map((c) => <td key={c.label} className={`${TD} ${c.muted ? 'text-muted' : ''}`}>{c.cell(x)}</td>)}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {g.length === 2 && <button disabled={busy} className={BTN} onClick={() => previewPair(g, keepId)}>Preview merge</button>}
-                  <button disabled={busy} className={BTN} onClick={() => markDifferent(g)}>Not a duplicate</button>
-                </div>
-                {g.length > 2 && <p className="mt-2 text-[12px] text-muted">More than two records: merge them one pair at a time below.</p>}
-              </div>
-            );
-          })}
+          {(groups || []).map((g) => groupCard({ items: g }))}
         </div>
       </section>
 
@@ -273,31 +288,55 @@ export default function MergeRecords({ kind }) {
       )}
 
       <section className={CARD}>
-        <h2 className={H2}>Merge any two {K.many}</h2>
+        <h2 className={H2}>Merge {K.many} by hand</h2>
+        <p className="text-[13px] text-muted">Pick the {K.one} to keep, then add every duplicate that should fold into it.</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-[12px] text-muted">Duplicate (will be removed)
-            <EntityPicker kind={K.one} value={dup} onPick={setDup} placeholder={`Search ${K.one}…`} width={260} /></label>
-          <span aria-hidden="true" className="pb-2 text-muted">→</span>
           <label className="flex flex-col gap-1 text-[12px] text-muted">{K.One} to keep
             <EntityPicker kind={K.one} value={into} onPick={setInto} placeholder={`Search ${K.one}…`} width={260} /></label>
-          <button disabled={busy || !dup || !into || dup.id === into.id} className={BTN} onClick={() => runPreview(dup, into)}>Preview merge</button>
+          <label className="flex flex-col gap-1 text-[12px] text-muted">Add a duplicate (will be removed)
+            <EntityPicker kind={K.one} value={null} placeholder={`Search ${K.one}…`} width={260}
+              onPick={(x) => x && setDups((cur) => (cur.some((d) => d.id === x.id) ? cur : [...cur, x]))} /></label>
+          <button disabled={busy || !manualPairs.length} className={BTN} onClick={() => runPreview(manualPairs)}>
+            {manualPairs.length > 1 ? `Preview merge of ${manualPairs.length}` : 'Preview merge'}
+          </button>
         </div>
+        {dups.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-2" aria-label="Duplicates to merge">
+            {dups.map((d) => (
+              <li key={d.id} className="flex items-center gap-1 rounded-full border border-line bg-ink py-1 pl-3 pr-1 text-[13px]">
+                <span className={d.id === into?.id ? 'text-faint line-through' : 'text-body'}>{d.name}</span>
+                <button className="flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-card2 hover:text-white"
+                  aria-label={`Remove ${d.name}`} onClick={() => setDups((cur) => cur.filter((x) => x.id !== d.id))}>×</button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {preview && (
         <section ref={previewRef} className={`${CARD} border-gold/50`}>
           <h2 className={H2}>Preview</h2>
-          <p className="mt-2 text-sm">
-            <b className="text-white">{preview.from.name}</b> <span className="text-muted">merges into</span> <b className="text-white">{preview.into.name}</b>
+          <p className="text-[13px] text-muted">
+            {okPairs.length} of {preview.results.length} {preview.results.length === 1 ? 'merge' : 'merges'} ready. Each old name becomes an alias, so future imports land on the {K.one} you keep, and old page links redirect.
           </p>
-          <ul className="mt-2 list-disc pl-5 text-[13px] text-muted">
-            <li>Moves {summary(preview.data.moved)}.</li>
-            {Object.keys(preview.data.filled || {}).length > 0 && <li>Fills empty fields on {preview.into.name}: {Object.keys(preview.data.filled).join(', ')}.</li>}
-            {Object.values(preview.data.removed || {}).some((n) => n > 0) && <li>Clears {summary(preview.data.removed)} of {preview.from.name}.</li>}
-            <li>&ldquo;{preview.from.name}&rdquo; becomes a name alias, so future imports land on {preview.into.name}. Its old page link redirects.</li>
+          <ul className="mt-3 flex flex-col divide-y divide-rowline text-[13px]">
+            {preview.results.map((r) => (
+              <li key={`${r.from_id}>${r.into_id}`} className="py-2">
+                <p><b className="text-white">{r.from_name}</b> <span className="text-muted">merges into</span> <b className="text-white">{r.into_name}</b></p>
+                {r.ok ? (
+                  <p className="text-muted">
+                    {summary(r.moved) === NOTHING ? 'Nothing to move.' : `Moves ${summary(r.moved)}.`}
+                    {Object.keys(r.filled || {}).length > 0 && ` Fills ${Object.keys(r.filled).join(', ')}.`}
+                    {Object.values(r.removed || {}).some((n) => n > 0) && ` Clears ${summary(r.removed)}.`}
+                  </p>
+                ) : <p className="text-blood">Can&rsquo;t merge: {r.error}</p>}
+              </li>
+            ))}
           </ul>
           <div className="mt-3 flex gap-2">
-            <button disabled={busy} className={BTN_PRIMARY} onClick={() => setConfirm(true)}>Merge</button>
+            <button disabled={busy || !okPairs.length} className={BTN_PRIMARY} onClick={() => setConfirm(true)}>
+              {okPairs.length > 1 ? `Merge ${okPairs.length}` : 'Merge'}
+            </button>
             <button disabled={busy} className={BTN} onClick={() => setPreview(null)}>Cancel</button>
           </div>
         </section>
@@ -327,10 +366,22 @@ export default function MergeRecords({ kind }) {
         </div>
       </section>
 
+      {selectedPairs.length > 0 && !preview && (
+        <div className="sticky bottom-4 z-10 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card2 px-4 py-3 shadow-lg" role="region" aria-label="Selected merges">
+          <span className="text-[13px] text-body">
+            {selectedGroups.length} {selectedGroups.length === 1 ? 'group' : 'groups'} selected · {selectedPairs.length} {selectedPairs.length === 1 ? K.one : K.many} to merge
+          </span>
+          <div className="flex gap-2">
+            <button disabled={busy} className={BTN_PRIMARY} onClick={() => runPreview(selectedPairs)}>Preview merge of {selectedPairs.length}</button>
+            <button disabled={busy} className={BTN} onClick={() => setSelected({})}>Clear</button>
+          </div>
+        </div>
+      )}
+
       {confirm && preview && (
-        <ConfirmDialog title={`Merge ${preview.from.name} into ${preview.into.name}?`}
-          body={`Results, photos and follows move to ${preview.into.name} and ratings recalculate. ${preview.from.name} is removed as a separate ${K.one}. You can undo this from Merge history.`}
-          confirmLabel="Merge" danger={false} busy={busy} onCancel={() => setConfirm(false)} onConfirm={doMerge} />
+        <ConfirmDialog title={okPairs.length > 1 ? `Merge ${okPairs.length} ${K.many}?` : `Merge ${okPairs[0]?.from_name} into ${okPairs[0]?.into_name}?`}
+          body={`Results, photos and follows move to the ${K.one} you keep and ratings recalculate. Each duplicate is removed as a separate ${K.one}. You can undo every merge from Merge history.`}
+          confirmLabel={okPairs.length > 1 ? `Merge ${okPairs.length}` : 'Merge'} danger={false} busy={busy} onCancel={() => setConfirm(false)} onConfirm={doMerge} />
       )}
       {undo && (
         <ConfirmDialog title={`Undo merge of ${undo.from_name}?`}

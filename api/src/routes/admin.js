@@ -1467,6 +1467,7 @@ module.exports = function mountAdminRoutes(app) {
   // its numbers are real. Same routes for both under /admin/<horses|riders>/.
   const MERGE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const humanMergeError = (e) => (e && e.code === 'P0001' ? e.message : null);
+  const MAX_MERGE_PAIRS = 50; // one admin selection; each pair is a full merge
   const MERGE_KINDS = {
     horses: {
       kind: 'horse',
@@ -1584,29 +1585,51 @@ module.exports = function mountAdminRoutes(app) {
       res.json({ data: { ok: true } });
     }));
 
+    // Merge one or more pairs: {pairs: [{from_id, into_id}], dry_run}.
+    // Pairs run in order inside one transaction, each behind a savepoint, so
+    // a pair that can't merge is reported and skipped instead of blocking the
+    // rest. dry_run (default) rolls everything back: a preview with real numbers.
     app.post(`/admin/${path}/merge`, needRole('ADMIN'), asyncH(async (req, res) => {
-      const { from_id, into_id } = req.body || {};
+      const pairs = Array.isArray(req.body?.pairs) ? req.body.pairs : [];
       const dryRun = req.body?.dry_run !== false;
-      if (!MERGE_UUID.test(String(from_id)) || !MERGE_UUID.test(String(into_id))) {
-        return res.status(400).json({ error: `need {from_id, into_id} ${kind} ids` });
+      if (!pairs.length || pairs.length > MAX_MERGE_PAIRS
+        || !pairs.every((p) => MERGE_UUID.test(String(p?.from_id)) && MERGE_UUID.test(String(p?.into_id)))) {
+        return res.status(400).json({ error: `need {pairs: [1-${MAX_MERGE_PAIRS} {from_id, into_id}]} ${kind} ids` });
       }
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const names = (await client.query(`SELECT id, name FROM ${path} WHERE id = ANY($1::uuid[])`, [[from_id, into_id]])).rows;
-        const out = (await client.query(`SELECT merge_${kind}($1, $2, $3) AS r`, [from_id, into_id, req.authUser?.id || null])).rows[0].r;
+        const ids = pairs.flatMap((p) => [String(p.from_id), String(p.into_id)]);
+        const names = new Map((await client.query(`SELECT id, name FROM ${path} WHERE id = ANY($1::uuid[])`, [ids])).rows
+          .map((r) => [r.id, r.name]));
+        const results = [];
+        for (const p of pairs) {
+          const from_id = String(p.from_id), into_id = String(p.into_id);
+          const row = { from_id, into_id, from_name: names.get(from_id) || null, into_name: names.get(into_id) || null };
+          await client.query('SAVEPOINT pair');
+          try {
+            const out = (await client.query(`SELECT merge_${kind}($1, $2, $3) AS r`, [from_id, into_id, req.authUser?.id || null])).rows[0].r;
+            await client.query('RELEASE SAVEPOINT pair');
+            results.push({ ...row, ok: true, ...out, merge_id: dryRun ? null : out.merge_id });
+          } catch (e) {
+            await client.query('ROLLBACK TO SAVEPOINT pair');
+            const msg = humanMergeError(e);
+            if (!msg) throw e;
+            results.push({ ...row, ok: false, error: msg });
+          }
+        }
         if (dryRun) {
           await client.query('ROLLBACK');
-          return res.json({ data: { ...out, merge_id: null, dry_run: true, names } });
+          return res.json({ data: { dry_run: true, results } });
         }
         await client.query('COMMIT');
-        audit(req, `${kind}.merge`, path, into_id, { from_id, merge_id: out.merge_id, moved: out.moved });
-        bust();
-        res.json({ data: { ...out, dry_run: false, names } });
+        for (const r of results.filter((x) => x.ok)) {
+          audit(req, `${kind}.merge`, path, r.into_id, { from_id: r.from_id, merge_id: r.merge_id, moved: r.moved });
+        }
+        if (results.some((x) => x.ok)) bust();
+        res.json({ data: { dry_run: false, results } });
       } catch (e) {
         await client.query('ROLLBACK').catch(() => {});
-        const msg = humanMergeError(e);
-        if (msg) return res.status(409).json({ error: msg });
         throw e;
       } finally {
         client.release();
