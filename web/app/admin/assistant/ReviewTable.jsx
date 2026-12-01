@@ -39,6 +39,8 @@ export const statusWord = (s) => {
   return STATUSES.includes(w) ? w : 'finished';
 };
 const NUM_INPUT_WIDTH = 'w-16';
+// Faults and time faults under the Phase I penalties: as wide as their text, like Equipe's "(4 + 1)".
+const PART_INPUT = '!w-auto [field-sizing:content] min-w-[2ch] !px-0.5 !py-0 text-center !text-[11px] !text-faint focus:!text-body';
 const SELECT = 'rounded border border-line bg-ink px-1.5 py-1 text-[13px] text-body focus:border-gold/60 focus:outline-none disabled:opacity-60';
 
 // Series of one class, picked once in its header (the import stores it on
@@ -363,11 +365,11 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       </td>
                       <td className={`${cell} ${NUM}`}>
                         {/* Like Equipe: penalties (faults + time faults), the two parts below. */}
-                        <span className="block px-1.5 pt-1 text-[13px] font-medium text-white tabular-nums">{n0(r.faults) + n0(r.time_faults)}</span>
-                        <span className="flex items-center justify-end gap-0.5 text-[11px] text-faint tabular-nums">
-                          (<EditCell value={r.faults} label={`Faults, row ${n}`} className="w-9 !px-1 !py-0 text-right text-[11px]"
+                        <span className="block px-1.5 pt-1 pb-0.5 text-[13px] font-medium text-white tabular-nums">{n0(r.faults) + n0(r.time_faults)}</span>
+                        <span className="flex items-center justify-end pr-1.5 text-[11px] leading-none text-faint tabular-nums">
+                          (<EditCell value={r.faults ?? 0} label={`Faults, row ${n}`} className={PART_INPUT}
                             onSave={(v) => onEdit(index, 'faults', v)} />
-                          +<EditCell value={r.time_faults} label={`Time faults, row ${n}`} className="w-9 !px-1 !py-0 text-right text-[11px]"
+                          <span className="px-0.5">+</span><EditCell value={r.time_faults ?? 0} label={`Time faults, row ${n}`} className={PART_INPUT}
                             onSave={(v) => onEdit(index, 'time_faults', v)} />)
                         </span>
                       </td>
