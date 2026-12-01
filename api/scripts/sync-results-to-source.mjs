@@ -89,14 +89,19 @@ async function dryRun() {
     const plannedFor = (src) => [...newClasses.values()].find((c) => c.event_id === ev
       && sameTitle(c.raw_name, src.class_name) && (!src.class_date || src.class_date === c.class_date));
     const used = new Set();
+    // Direct matches first, so a pair that also rode other classes only has
+    // its leftover source records to pick from when it was filed wrong.
+    const direct = new Map(evRows.map((row) => [row.id, lookup(row)]));
+    const directSrc = new Set([...direct.values()].filter(Boolean));
+    const unmatchedIds = new Set();
     for (const row of evRows) {
-      let src = lookup(row);
+      let src = direct.get(row.id);
       let move = null;
       if (!src) {
-        // Filed under the wrong class? The pair's only source record sits in
-        // another class of this event that exists in the DB, and that class
-        // has no row for the pair yet.
-        const all = lookup.allFor(row).filter((r) => !used.has(r));
+        // Filed under the wrong class? The pair's only source record not
+        // matched by another row sits in another class of this event, and
+        // that class has no row for the pair yet (or is not in the DB).
+        const all = lookup.allFor(row).filter((r) => !used.has(r) && !directSrc.has(r));
         if (all.length === 1) {
           const target = classFor(all[0]);
           const taken = target && evRows.some((o) => o.class_id === target.id && o.rider === row.rider && o.horse === row.horse);
@@ -114,7 +119,7 @@ async function dryRun() {
           }
         }
       }
-      if (!src) { unmatched.push(`${row.event} | ${row.class_name} | ${row.rider} / ${row.horse}`); continue; }
+      if (!src) { unmatchedIds.add(row.id); unmatched.push(`${row.event} | ${row.class_name} | ${row.rider} / ${row.horse}`); continue; }
       used.add(src);
       const status = dbStatus(src.status);
       const finished = status === 'finished';
@@ -162,7 +167,10 @@ async function dryRun() {
           reason: hits ? `${hits} classes match` : 'no class', rider: src.rider_name, horse: src.horse_name });
         continue;
       }
-      const stored = evRows.some((o) => o.class_id === cls.id
+      // Stored under a title the source does not match (row left unmatched)?
+      // Then it is not missing. A row matched to another start of the same
+      // pair (rode the class twice) does not count.
+      const stored = evRows.some((o) => o.class_id === cls.id && unmatchedIds.has(o.id)
         && lookup.allFor(o).includes(src));
       if (stored) continue;
       missing.push({ event: evRows[0]?.event || ev, class_name: cls.raw_name || cls.name, class_date: cls.class_date, ...src });
