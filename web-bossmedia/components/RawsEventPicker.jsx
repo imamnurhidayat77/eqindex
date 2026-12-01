@@ -4,29 +4,36 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Icon } from './figma';
+import GalleryPager from './GalleryPager';
 import {
   eventsWithRaws, filterRawsEvents, groupRawsEventsByMonth, isRawsEventLive, rawsCountLabel, rawsDateBlock, startedRawsEvents,
 } from '../lib/raws-events.mjs';
 import s from './RawsEventPicker.module.css';
 
+const EVENTS_PER_PAGE = 15;
+
 export default function RawsEventPicker({ events }) {
   const [query, setQuery] = useState('');
   const [withRawsOnly, setWithRawsOnly] = useState(false);
+  const [page, setPage] = useState(1);
   const started = startedRawsEvents(events);
   const pool = withRawsOnly ? eventsWithRaws(started) : started;
-  const groups = groupRawsEventsByMonth(filterRawsEvents(pool, query));
+  const matches = filterRawsEvents(pool, query);
+  const pages = Math.max(1, Math.ceil(matches.length / EVENTS_PER_PAGE));
+  const safePage = Math.min(page, pages);
+  const groups = groupRawsEventsByMonth(matches.slice((safePage - 1) * EVENTS_PER_PAGE, safePage * EVENTS_PER_PAGE));
   return (
-    <section aria-labelledby="raws-pick">
+    <section aria-labelledby="raws-pick" data-page-top>
       <div className={s.bar}>
         <h2 id="raws-pick" className={s.title}>Pick an event</h2>
         <div className={s.controls}>
           <button type="button" className={s.toggle} aria-pressed={withRawsOnly}
-            onClick={() => setWithRawsOnly((on) => !on)}>
+            onClick={() => { setWithRawsOnly((on) => !on); setPage(1); }}>
             With Raws only
           </button>
           <label className={s.search}>
             <span className="sr-only">Search events</span>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+            <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }}
               placeholder="Search by event, venue or region" autoComplete="off" />
           </label>
         </div>
@@ -41,6 +48,7 @@ export default function RawsEventPicker({ events }) {
       )) : (
         <p className={s.empty}>{emptyMessage({ started: started.length, pool: pool.length, query, withRawsOnly })}</p>
       )}
+      <GalleryPager page={safePage} pages={pages} onPage={setPage} />
     </section>
   );
 }

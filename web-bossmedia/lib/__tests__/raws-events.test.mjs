@@ -53,7 +53,7 @@ test('events group into month sections in list order', () => {
 
 test('date block shows the day range and month in NZ time', () => {
   assert.deepEqual(rawsDateBlock({ date_start: '2026-11-28T00:00:00Z', date_end: '2026-11-29T00:00:00Z' }), { days: '28–29', month: 'Nov' });
-  assert.deepEqual(rawsDateBlock({ date_start: '2026-11-30T00:00:00Z', date_end: '2026-12-02T00:00:00Z' }), { days: '30–2', month: 'Nov – Dec' });
+  assert.deepEqual(rawsDateBlock({ date_start: '2026-11-30T00:00:00Z', date_end: '2026-12-02T00:00:00Z' }), { days: '30–2', month: 'Nov–Dec' });
   assert.deepEqual(rawsDateBlock({ date_start: '2026-11-14T00:00:00Z', date_end: null }), { days: '14', month: 'Nov' });
 });
 

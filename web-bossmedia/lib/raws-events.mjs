@@ -50,12 +50,12 @@ export function groupRawsEventsByMonth(events) {
 }
 
 // Calendar block on each row: { days: '28–29', month: 'Nov' } or, across
-// months, { days: '30–2', month: 'Nov – Dec' }.
+// months, { days: '30–2', month: 'Nov–Dec' }.
 export function rawsDateBlock(event) {
   const start = event.date_start;
   const end = event.date_end || start;
   const [d1, d2] = [nzPart(start, 'day'), nzPart(end, 'day')];
   const [m1, m2] = [nzPart(start, 'month'), nzPart(end, 'month')];
   const sameDay = isoDayNZ(start) === isoDayNZ(end);
-  return { days: sameDay ? d1 : `${d1}–${d2}`, month: m1 === m2 ? m1 : `${m1} – ${m2}` };
+  return { days: sameDay ? d1 : `${d1}–${d2}`, month: m1 === m2 ? m1 : `${m1}–${m2}` };
 }
