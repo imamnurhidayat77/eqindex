@@ -172,6 +172,9 @@ export default function UploadQrClient({ code, eventId }) {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
+        <Link href={eventId ? `/raws?event_id=${encodeURIComponent(eventId)}` : '/raws'} className={styles.back}>
+          <span aria-hidden="true">←</span> Back to Raws
+        </Link>
         <p className={styles.eyebrow}>Boss Media · Raws upload</p>
         {loading ? (
           <p className={styles.lede}>Finding your event…</p>

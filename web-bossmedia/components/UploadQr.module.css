@@ -252,3 +252,19 @@
 @media (prefers-reduced-motion: reduce) {
   .pick, .primary { transition: none; }
 }
+
+/* Way out of the full-screen form (no site header here). */
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -8px 0 4px;
+  color: #d8d8d3;
+  font-size: 14px;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+.back:focus-visible { outline: 2px solid #f7f7f5; outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .back:hover { color: #ffffff; } }
