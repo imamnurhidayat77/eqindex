@@ -89,6 +89,17 @@ function secondPhase(group) {
   return null;
 }
 
+// Phase I/II only for two-phase classes: a two-round class (Equipe
+// "Round 1 / Round 2", no format) stores its second round in round2_* too.
+const ROUND_TWO = { label: 'Round 2', first: 'Round 1', totalHint: 'Round 1 penalties plus Round 2 penalties. Riders who did not go through to Round 2 have no Round 2 score.' };
+function secondLabels(group) {
+  const kind = secondPhase(group);
+  if (kind !== 'round2') return SECOND[kind];
+  const rows = group.rows.map((row) => row.record);
+  const twoPhase = rows.some((r) => r.format === 'Two-phase' || /^Phase II: /.test(r.notes || ''));
+  return twoPhase ? SECOND.round2 : ROUND_TWO;
+}
+
 // Adds a row to one class: rider and horse are required, the rest is edited in the table.
 function AddRow({ columns, group, disabled, onAdd }) {
   const submit = (e) => {
@@ -314,13 +325,13 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                 {open && (
                   <tr className="bg-card2/40">
                     <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Place</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Rider</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Horse</th>
-                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${SECOND[secondPhase(g)].first} faults` : 'Faults'}</th>
-                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${SECOND[secondPhase(g)].first} time` : 'Time'}</th>
+                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${secondLabels(g).first} faults` : 'Faults'}</th>
+                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${secondLabels(g).first} time` : 'Time'}</th>
                     {anySecond && (secondPhase(g) ? (
                       <>
-                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{SECOND[secondPhase(g)].label} faults</th>
-                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{SECOND[secondPhase(g)].label} time</th>
-                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`} title={SECOND[secondPhase(g)].totalHint}>Total</th>
+                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondLabels(g).label} faults</th>
+                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondLabels(g).label} time</th>
+                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`} title={secondLabels(g).totalHint}>Total</th>
                       </>
                     ) : <th scope="col" colSpan={3} className={`${TH} !pt-2 !pb-2`}><span className="sr-only">No second round</span></th>)}
                     <th scope="col" className={`${TH} !pt-2 !pb-2`}>Status</th>
@@ -359,11 +370,11 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       {anySecond && (secondPhase(g) ? (
                         <>
                           <td className={`${cell} ${NUM}`}>
-                            <EditCell value={r[`${secondPhase(g)}_faults`]} label={`${SECOND[secondPhase(g)].label} faults, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
+                            <EditCell value={r[`${secondPhase(g)}_faults`]} label={`${secondLabels(g).label} faults, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
                               onSave={(v) => onEdit(index, `${secondPhase(g)}_faults`, v)} />
                           </td>
                           <td className={`${cell} ${NUM}`}>
-                            <EditCell value={r[`${secondPhase(g)}_time`]} label={`${SECOND[secondPhase(g)].label} time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
+                            <EditCell value={r[`${secondPhase(g)}_time`]} label={`${secondLabels(g).label} time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
                               onSave={(v) => onEdit(index, `${secondPhase(g)}_time`, v)} />
                           </td>
                           <td className={`${cell} ${NUM}`}><span className="inline-block border border-transparent px-1.5 py-1 text-[13px] font-semibold text-white tabular-nums">{totalPenalties(r, secondPhase(g))}</span></td>
