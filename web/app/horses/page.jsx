@@ -97,7 +97,7 @@ export default function Horses() {
         <div className="flex gap-1 bg-card2 border border-line rounded p-1 overflow-x-auto w-fit">
           {TABS.map(([k, lbl]) => (
             <button key={k} onClick={() => { setTab(k); setPage(1); setRows([]); }}
-              className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-gold font-bold' : 'bg-transparent text-muted hover:text-white'}`}>
+              className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-ink text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
               {lbl}
             </button>
           ))}
@@ -106,7 +106,7 @@ export default function Horses() {
           <span className="text-[11px] text-faint">Age:</span>
           {AGE_GROUPS.map(([v, lbl]) => (
             <button key={v || 'all'} onClick={() => { setAgeGroup(v); setPage(1); }}
-              className={`text-[12px] no-underline px-2.5 py-1 rounded-full border ${ageGroup === v ? 'bg-goldbg text-gold border-gold/50 font-bold' : 'text-muted border-line hover:text-white'}`}>{lbl}</button>
+              className={`text-[12px] no-underline px-2.5 py-1 rounded-md border transition-colors ${ageGroup === v ? 'bg-card2 text-white border-muted/50 font-medium' : 'text-muted border-line hover:text-white'}`}>{lbl}</button>
           ))}
         </div>
       </div>
@@ -115,7 +115,7 @@ export default function Horses() {
           <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">Search
             <input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Horse…"
               className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" style={{ width: 200 }} /></label>
-          <span className="ml-auto text-[12px] text-faint">Best-12 · min 10 rounds to rank · <Link href="/standings" className="text-sky no-underline hover:underline">Combination standings →</Link></span>
+          <span className="ml-auto text-[12px] text-faint">Best-12 · min 10 rounds to rank · <Link href="/standings" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">Combination standings →</Link></span>
         </div>
       ) : (
         <FilterBar f={f} set={setF} seasons={opts.seasons} regions={opts.regions} arenas={opts.arenas} showMinStarts />
@@ -158,7 +158,7 @@ export default function Horses() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty icon="🐎" title="No horses match these filters" hint="Try widening the season, region or search — or reset the filters." />
+                <TableEmpty title="No horses match these filters" hint="Try widening the season, region or search — or reset the filters." />
               )
             )}
           </tbody>

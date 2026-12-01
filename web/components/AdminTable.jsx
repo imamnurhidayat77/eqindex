@@ -387,7 +387,6 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
             ))}
             {!filtered.length && !loading && (
               <TableEmpty
-                icon="◌"
                 title="No records found"
                 hint={activeFilters ? 'Try another filter, or Reset.' : 'Try a different search.'}
               />

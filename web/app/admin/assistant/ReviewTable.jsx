@@ -260,7 +260,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
               {newDay && (
                 <tbody>
                   <tr>
-                    <th colSpan={columns} scope="colgroup" className={`bg-ink px-3 pb-2 text-left text-[12px] font-medium uppercase tracking-wide text-faint ${gi === 0 ? 'pt-3' : 'pt-6'}`}>
+                    <th colSpan={columns} scope="colgroup" className={`bg-ink px-3 pb-2 text-left text-[12px] font-medium text-muted ${gi === 0 ? 'pt-3' : 'pt-6'}`}>
                       {g.date ? new Date(`${String(g.date).slice(0, 10)}T12:00:00`).toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' }) : 'No date'}
                       <span className="ml-2 normal-case tracking-normal text-faint">· {plural(dayCount, 'class', 'classes')}</span>
                     </th>

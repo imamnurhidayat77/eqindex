@@ -78,7 +78,7 @@ export default async function BreederProfile(props) {
       </StatGrid>
       {!!divSummary.length && (
         <>
-          <h2 className="text-[15px] font-bold">Division summary</h2>
+          <h2 className="text-[15px] font-semibold">Division summary</h2>
           <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division across all offspring.</p>
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
             <div className="overflow-x-auto">
@@ -113,9 +113,9 @@ export default async function BreederProfile(props) {
                 <tr className="border-b border-line/50 hover:bg-white/[0.02]">
                   <td className="px-3 py-2.5 text-muted">Clear %</td>
                   {divSummary.map((x) => (
-                    <td key={x.key} className="px-3 py-2.5 text-right font-bold text-moss">{x.pct.toFixed(1)}%</td>
+                    <td key={x.key} className="px-3 py-2.5 text-right font-semibold text-moss">{x.pct.toFixed(1)}%</td>
                   ))}
-                  <td className="px-3 py-2.5 text-right font-bold text-gold">
+                  <td className="px-3 py-2.5 text-right font-semibold text-gold">
                     {divTotals.rounds ? `${((100 * divTotals.clears) / divTotals.rounds).toFixed(1)}%` : '–'}
                   </td>
                 </tr>
@@ -152,11 +152,11 @@ export default async function BreederProfile(props) {
         {pages > 1 && (
           <nav aria-label="Horses pages" className="mt-3 flex items-center justify-between text-[13px] text-muted">
             {page > 1
-              ? <Link href={pageHref(page - 1)} className="text-sky no-underline hover:underline">← Prev</Link>
+              ? <Link href={pageHref(page - 1)} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">← Prev</Link>
               : <span />}
             <span>Page {page} of {pages} · {horses.length} horses</span>
             {page < pages
-              ? <Link href={pageHref(page + 1)} className="text-sky no-underline hover:underline">Next →</Link>
+              ? <Link href={pageHref(page + 1)} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">Next →</Link>
               : <span />}
           </nav>
         )}

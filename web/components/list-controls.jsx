@@ -68,7 +68,7 @@ export function FilterBar({ f, set, seasons, regions, arenas, categories = null,
         </label>
       )}
       {active && (
-        <button onClick={clear} className="rounded px-2 py-2 text-[13px] text-sky hover:underline">
+        <button onClick={clear} className="rounded px-2 py-2 text-[13px] text-muted hover:text-white">
           Reset
         </button>
       )}

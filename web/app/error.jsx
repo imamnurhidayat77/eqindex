@@ -12,8 +12,7 @@ export default function Error({ error, reset }) {
   }, [error]);
   return (
     <section role="alert" className="mx-auto flex max-w-[520px] flex-col items-center px-4 py-16 text-center">
-      <span aria-hidden="true" className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-line bg-card2 text-2xl text-gold/80">!</span>
-      <h1 className="mt-4 font-display text-[22px] font-bold uppercase tracking-tight text-white">We couldn&apos;t load this page</h1>
+      <h1 className="font-display text-[22px] font-semibold tracking-tight text-white">We couldn&apos;t load this page</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
         The results service didn&apos;t answer in time or returned an error. Nothing you did caused this.
         Try again in a moment.

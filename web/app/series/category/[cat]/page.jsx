@@ -57,14 +57,13 @@ export default async function SeriesCategory(props) {
       <div className="mb-4 flex flex-wrap gap-2">
         {opts.map((o) => (
           <Link key={o.value} href={`/series/category/${o.value}`}
-            className={`text-xs rounded-full px-3 py-[6px] border no-underline ${o.value === key ? 'bg-goldbg border-gold text-gold font-bold' : 'bg-card2 border-line text-muted'}`}>{o.label}</Link>
+            className={`text-xs rounded-md px-3 py-1.5 border no-underline transition-colors ${o.value === key ? 'bg-card2 border-muted/50 text-white font-medium' : 'bg-card2 border-line text-muted'}`}>{o.label}</Link>
         ))}
       </div>
       <section className={CARD}>
         <CategoryTable rows={rows} />
         {!rows.length && (
           <EmptyState
-            icon="🏇"
             title="No ranked riders in this category yet"
             hint="Categories are assigned per rider — ask an admin to set them under Admin → Riders."
             action={<Link className={LINK} href="/riders">Rider ratings →</Link>}

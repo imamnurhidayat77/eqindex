@@ -6,7 +6,7 @@ import { FIELD } from './AdminForm';
 
 export const Sec = ({ title, hint, children }) => (
   <div className="rounded border border-line bg-card2/50 p-3.5 mb-3">
-    <div className="text-[13px] font-bold">{title}</div>
+    <div className="text-[13px] font-semibold">{title}</div>
     {hint && <div className="text-[12px] text-muted mt-0.5 mb-2">{hint}</div>}
     {children}
   </div>
@@ -84,7 +84,7 @@ export function ModelBSummary({ mb }) {
   const row = 'flex justify-between gap-3 py-1 border-b border-rowline/60 last:border-0 text-[13px]';
   return (
     <div className="mt-2.5 rounded border border-line bg-card2/40 p-3.5 text-muted">
-      <div className="mb-2"><span className="inline-flex items-center rounded-full bg-goldbg px-2 py-[3px] text-[11px] font-bold text-gold">MODEL B RATING</span></div>
+      <div className="mb-2"><span className="inline-flex items-center rounded-full bg-goldbg px-2 py-[3px] text-[11px] font-semibold text-gold">MODEL B RATING</span></div>
       <div className={row}><span>Height base</span><span className="text-body text-right">{(mb.heightBase || []).map(([h, v]) => `${h}:${v}`).join(' · ')}</span></div>
       <div className={row}><span>Events</span><span className="text-body text-right">HOY {mb.eventMult?.HOY} · Finals {mb.eventMult?.Finals} · Premier {mb.eventMult?.Premier} · Other {mb.eventMult?.Other}</span></div>
       <div className={row}><span>Rules</span><span className="text-body text-right">best {mb.bestN} · double-clear ×{mb.dcBonus} · elim {mb.elimMult}</span></div>

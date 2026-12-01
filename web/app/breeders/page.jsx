@@ -48,7 +48,7 @@ export default function Breeders() {
         <div className="flex gap-1 bg-card2 border border-line rounded p-1 w-fit" role="group" aria-label="Sort breeders">
           {[['horses', 'Most horses'], ['points', 'Most points'], ['wins', 'Most wins']].map(([k, lbl]) => (
             <button key={k} onClick={() => setSortBy(k)} aria-pressed={sortBy === k}
-              className={`px-3 py-[6px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${sortBy === k ? 'bg-card text-gold font-bold' : 'bg-transparent text-muted hover:text-white'}`}>
+              className={`px-3 py-[6px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${sortBy === k ? 'bg-ink text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
               {lbl}
             </button>
           ))}
@@ -80,7 +80,7 @@ export default function Breeders() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty icon="🏇" title="No breeders found" hint="Try a different search." />
+                <TableEmpty title="No breeders found" hint="Try a different search." />
               )
             )}
           </tbody>

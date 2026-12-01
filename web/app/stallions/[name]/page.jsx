@@ -49,7 +49,7 @@ export default async function StallionProfile(props) {
               <tr key={h.horse_id}>
                 <td className={TD}><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link></td>
                 <td className={TD}>{h.dam || '—'}</td>
-                <td className={TD}>{h.breeder ? <Link href={`/breeders/${encodeURIComponent(h.breeder)}`} className="text-sky hover:text-white">{h.breeder}</Link> : '—'}</td>
+                <td className={TD}>{h.breeder ? <Link href={`/breeders/${encodeURIComponent(h.breeder)}`} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">{h.breeder}</Link> : '—'}</td>
                 <td className={TD}>{h.year_of_birth || '—'}</td>
                 <td className={`${TD} ${NUM}`}>{h.starts}</td>
                 <td className={`${TD} ${NUM}`}>{h.wins}</td>
@@ -63,11 +63,11 @@ export default async function StallionProfile(props) {
         {pages > 1 && (
           <nav aria-label="Offspring pages" className="mt-3 flex items-center justify-between text-[13px] text-muted">
             {page > 1
-              ? <Link href={pageHref(page - 1)} className="text-sky no-underline hover:underline">← Prev</Link>
+              ? <Link href={pageHref(page - 1)} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">← Prev</Link>
               : <span />}
             <span>Page {page} of {pages} · {horses.length} offspring</span>
             {page < pages
-              ? <Link href={pageHref(page + 1)} className="text-sky no-underline hover:underline">Next →</Link>
+              ? <Link href={pageHref(page + 1)} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">Next →</Link>
               : <span />}
           </nav>
         )}

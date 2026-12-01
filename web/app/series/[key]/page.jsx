@@ -72,13 +72,12 @@ export default async function SeriesPage(props) {
         <span className="rounded-md border border-gold/50 px-2.5 py-1 text-[12px] font-medium text-gold">◦ Points Race</span>
       </div>
 
-      <h2 className="text-[15px] font-bold">Standings</h2>
+      <h2 className="text-[15px] font-semibold">Standings</h2>
       <p className="mb-3 mt-0.5 text-[13px] text-muted">Rider totals across all horses — click a row for the per-horse breakdown, then per event.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <SeriesRiderTable riders={table} seriesKey={key} />
         {!table.length && (
           <EmptyState
-            icon="🏆"
             title="No standings for this series yet"
             hint="Standings appear once classes in this series publish results."
             compact

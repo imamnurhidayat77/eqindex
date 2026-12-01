@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getEntityJSON } from '../../../lib/api';
 import { ordinal } from '../../../lib/eq';
-import { BADGE, CARD, H1, H2, LINK, NUM, SUB, TABLE, TABLEWRAP, TD, TH, badge } from '../../../lib/tokens';
+import { CARD, H1, H2, LINK, NUM, SUB, TABLE, TABLEWRAP, TD, TH } from '../../../lib/tokens';
 import { fmtRange, fmtDay } from '../../../lib/dates';
 import ClassResults from '../../../components/ClassResults';
 import { EventDifficultyTable } from '../../../components/EventTables';
@@ -48,14 +48,14 @@ export default async function EventDetail(props) {
   const buckets = [[100, 110], [110, 120], [120, 130], [130, 140], [140, 999]];
   const hb = buckets.map(([lo, hi]) => {
     const rs = rounds.filter((r) => Number(r.height_cm) >= lo && Number(r.height_cm) < hi);
-    return { label: hi >= 999 ? '1.40m - 1.50m+' : `1.${String(lo).slice(1)}0m - 1.${String(hi).slice(1)}0m`, n: rs.length, p: rs.length ? 100 * rs.filter((r) => r.clear_round).length / rs.length : 0 };
+    return { label: hi >= 999 ? '1.40m and up' : `1.${String(lo).slice(1)}0 to 1.${String(hi).slice(1)}0m`, n: rs.length, p: rs.length ? 100 * rs.filter((r) => r.clear_round).length / rs.length : 0 };
   }).filter((b) => b.n > 0);
   const fb = [
-    ['Clear (0 Faults)', rounds.filter((r) => Number(r.total_faults) === 0).length, '#00C853'],
-    ['1 - 4 Faults', rounds.filter((r) => Number(r.total_faults) >= 1 && Number(r.total_faults) <= 4).length, '#4C9AFF'],
-    ['5 - 8 Faults', rounds.filter((r) => Number(r.total_faults) >= 5 && Number(r.total_faults) <= 8).length, '#FFD700'],
-    ['9+ Faults', rounds.filter((r) => Number(r.total_faults) >= 9).length, '#FF1744'],
-  ].map(([label, c, color]) => ({ label, p: n ? 100 * c / n : 0, color }));
+    ['Clear', rounds.filter((r) => Number(r.total_faults) === 0).length],
+    ['1 to 4 faults', rounds.filter((r) => Number(r.total_faults) >= 1 && Number(r.total_faults) <= 4).length],
+    ['5 to 8 faults', rounds.filter((r) => Number(r.total_faults) >= 5 && Number(r.total_faults) <= 8).length],
+    ['9 or more faults', rounds.filter((r) => Number(r.total_faults) >= 9).length],
+  ].map(([label, c]) => ({ label, p: n ? 100 * c / n : 0 }));
 
   // Top lists derived from rounds (saves 3 aggregate queries in the API).
   const grades = (r) => [(r.finish_place ?? 9999), Number(r.total_faults), (r.time_seconds ?? 9999)];
@@ -107,7 +107,7 @@ export default async function EventDetail(props) {
           <p className={SUB}>{fmtDate}{e.venue ? ` · ${e.venue}` : ''}</p>
         </div>
         <div className="flex gap-2.5 items-center shrink-0 pt-1.5">
-          {e.updated_at && <span className="text-muted border border-line rounded-full px-3 py-[5px] text-xs">Updated {fmtDay(e.updated_at)}</span>}
+          {e.updated_at && <span className="text-muted text-xs">Updated {fmtDay(e.updated_at)}</span>}
         </div>
       </div>
 
@@ -115,19 +115,19 @@ export default async function EventDetail(props) {
         <div className="flex items-center gap-2 mb-3">
           <h2 className={H2}>Details</h2>
           <div className="flex-1" />
-          <span className={badge(BADGE.gold)}>{grade}</span>
+          <span className="text-[13px] text-muted">{grade}</span>
         </div>
         <div className="flex gap-5 items-center">
           <div>
             <div className="text-muted text-xs">
               {e.region && <>Region: <b className="text-body">{e.region}, NZ</b>&nbsp;&nbsp;</>}
               {e.arena_type && <>Arena: <b className="text-body">{e.arena_type}</b>&nbsp;&nbsp;</>}
-              {e.tier && <>Tier: <b className="text-gold">{e.tier}</b></>}
+              {e.tier && <>Tier: <b className="text-body">{e.tier}</b></>}
             </div>
             {(e.series_flags || []).length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {e.series_flags.map((f) => (
-                  <span key={f} className="text-[11px] font-bold border border-line text-muted rounded-full px-2 py-[2px]">{f}</span>
+                  <span key={f} className="text-[11px] font-medium border border-line text-muted rounded-md px-2 py-0.5">{f}</span>
                 ))}
               </div>
             )}
@@ -139,7 +139,7 @@ export default async function EventDetail(props) {
       {(a.hidden?.hidden_classes > 0) && (
         <p className="text-[12px] text-faint -mt-3 mb-6">
           {a.hidden.hidden_classes} class{a.hidden.hidden_classes === 1 ? '' : 'es'} ({a.hidden.hidden_rounds} rounds)
-          excluded from analytics by admin — data retained in the DB.
+          left out of these numbers by an admin.
         </p>
       )}
       <StatGrid cols={7} className="mt-3">
@@ -150,14 +150,14 @@ export default async function EventDetail(props) {
           ['Riders', null, ridersN],
           ['Clear rate', null, `${clearPct.toFixed(0)}%`],
           ['Avg faults', null, avgF.toFixed(1)],
-          ['Clear rounds', `of ${n} rounds`, clears],
+          ['Clear rounds', null, clears],
         ].map(([lbl, delta, big]) => (
           <StatCard key={lbl} label={lbl} delta={delta} value={big} />
         ))}
       </StatGrid>
 
       <h2 className={H2}>Class results</h2>
-      <p className={SUB}>Every round of this event, grouped by class — expand to inspect placings, faults and times.</p>
+      <p className={SUB}>Open a class to see placings, faults and times.</p>
       <ClassResults groups={groups} />
 
       <h2 className={H2}>Class difficulty</h2>
@@ -173,38 +173,38 @@ export default async function EventDetail(props) {
           <h2 className={H2}>Clear rounds by height</h2>
           {hb.map((b) => (
             <div className="my-3" key={b.label}>
-              <div className="flex justify-between text-[13px] mb-[5px]"><span className="text-muted">{b.label}</span><span className="text-gold font-semibold">{b.p.toFixed(0)}%</span></div>
-              <div className="bg-line rounded h-2"><div className="h-2 rounded bg-gold" style={{ width: `${b.p}%` }} /></div>
+              <div className="flex justify-between text-[13px] mb-1"><span className="text-muted">{b.label}</span><span className="font-medium tabular-nums">{b.p.toFixed(0)}%</span></div>
+              <div className="bg-line rounded h-2"><div className="h-2 rounded bg-muted" style={{ width: `${b.p}%` }} /></div>
             </div>
           ))}
         </section>
         <section className={CARD}>
           <h2 className={H2}>Faults per round</h2>
-          {fb.map((x) => (
+          {fb.map((x, i) => (
             <div className="my-3" key={x.label}>
-              <div className="flex justify-between text-[13px] mb-[5px]"><span className="text-muted">{x.label}</span><span className="font-semibold" style={{ color: x.color }}>{x.p.toFixed(0)}% of rounds</span></div>
-              <div className="bg-line rounded h-2"><div className="h-2 rounded" style={{ width: `${x.p}%`, background: x.color }} /></div>
+              <div className="flex justify-between text-[13px] mb-1"><span className="text-muted">{x.label}</span><span className="font-medium tabular-nums">{x.p.toFixed(0)}%</span></div>
+              <div className="bg-line rounded h-2"><div className={`h-2 rounded ${i === 0 ? 'bg-gold' : 'bg-muted'}`} style={{ width: `${x.p}%` }} /></div>
             </div>
           ))}
         </section>
       </div>
 
       <h2 className={H2}>Top horses</h2>
-      <p className={SUB}>Leading equine ranking generated for the {e.name} class structure.</p>
+      <p className={SUB}>Best placed horses at this show, one round each.</p>
       <section className={CARD}>
         <div className={TABLEWRAP}>
         <table className={TABLE}>
-          <thead><tr><th className={TH}>Rank</th><th className={TH}>Horse Name</th><th className={TH}>Rider Name</th><th className={TH}>Height Class</th><th className={`${TH} ${NUM}`}>Jump Faults</th><th className={TH}>Time</th><th>Placing</th></tr></thead>
+          <thead><tr><th className={TH}>Rank</th><th className={TH}>Horse</th><th className={TH}>Rider</th><th className={TH}>Height</th><th className={`${TH} ${NUM}`}>Jump faults</th><th className={`${TH} ${NUM}`}>Time</th><th className={TH}>Placing</th></tr></thead>
           <tbody>
             {topHorses.map((h, i) => (
               <tr key={h.horse_id}>
-                <td className={i === 0 ? 'text-gold font-bold' : ''}>#{i + 1}</td>
+                <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
                 <td className={TD}><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link></td>
                 <td className={TD}>{h.rider_slug || h.rider_id ? <Link className={LINK} href={`/riders/${h.rider_slug || h.rider_id}`}>{h.rider}</Link> : h.rider}</td>
                 <td className={TD}>{h.height_cm ? `${(Number(h.height_cm) / 100).toFixed(2)}m` : '–'}</td>
-                <td className={`${TD} ${NUM} ${Number(h.jump_faults) === 0 ? 'text-moss' : 'text-blood'}`}>{h.jump_faults}</td>
-                <td className={TD}>{h.time_seconds === null ? '–' : `${h.time_seconds}s`}</td>
-                <td className={TD}>{i === 0 ? <span className={badge(BADGE.goldfill)}>{ordinal(h.finish_place)}</span> : ordinal(h.finish_place)}</td>
+                <td className={`${TD} ${NUM} ${Number(h.jump_faults) === 0 ? '' : 'text-blood'}`}>{h.jump_faults}</td>
+                <td className={`${TD} ${NUM}`}>{h.time_seconds === null ? '–' : `${h.time_seconds}s`}</td>
+                <td className={TD}>{ordinal(h.finish_place)}</td>
               </tr>
             ))}
           </tbody>
@@ -213,19 +213,19 @@ export default async function EventDetail(props) {
       </section>
 
       <h2 className={H2}>Top riders</h2>
-      <p className={SUB}>Leading national showjumping athletes.</p>
+      <p className={SUB}>Riders with the highest clear rate at this show.</p>
       <section className={CARD}>
         <div className={TABLEWRAP}>
         <table className={TABLE}>
-          <thead><tr><th className={TH}>Rank</th><th className={TH}>Rider Name</th><th className={TH}>Horses Ridden</th><th className={TH}>Rounds</th><th className={`${TH} ${NUM}`}>Clear %</th><th className={`${TH} ${NUM}`}>Avg Faults</th></tr></thead>
+          <thead><tr><th className={TH}>Rank</th><th className={TH}>Rider</th><th className={`${TH} ${NUM}`}>Horses</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={`${TH} ${NUM}`}>Clear %</th><th className={`${TH} ${NUM}`}>Avg faults</th></tr></thead>
           <tbody>
             {topRiders.map((r, i) => (
               <tr key={r.rider_id}>
-                <td className={i === 0 ? 'text-gold font-bold' : ''}>#{i + 1}</td>
-                  <td className={TD}><Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-white font-semibold">{r.rider}</Link></td>
-                <td className={TD}>{r.horses_ridden} Horse{r.horses_ridden === 1 ? '' : 's'}</td>
-                <td className={TD}>{r.starts} Round{r.starts === 1 ? '' : 's'}</td>
-                <td className={`${TD} ${NUM} text-moss`}>{pct1(r.clear_pct)}</td>
+                <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
+                <td className={TD}><Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-white font-semibold">{r.rider}</Link></td>
+                <td className={`${TD} ${NUM}`}>{r.horses_ridden}</td>
+                <td className={`${TD} ${NUM}`}>{r.starts}</td>
+                <td className={`${TD} ${NUM}`}>{pct1(r.clear_pct)}</td>
                 <td className={`${TD} ${NUM}`}>{Number(r.avg_faults).toFixed(2)}</td>
               </tr>
             ))}

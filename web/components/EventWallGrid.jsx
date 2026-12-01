@@ -5,10 +5,11 @@ import { bossPhotoUrl } from '../lib/bossmedia';
 import Dropdown from './Dropdown';
 import { CARD, INP } from '../lib/tokens';
 import { PhotoCardSk } from './Skeletons';
+import AdminIcon from './AdminIcon';
 
 const PAGE = 48;
 const MOMENT = {
-  win: '🏆 Win', clear: '✨ Clear round', debut: '🌟 Debut', pb: '⚡ PB',
+  win: 'Win', clear: 'Clear round', debut: 'Debut', pb: 'Personal best',
 };
 
 // Event photo wall grid: paged loading (48 at a time) so big events stay
@@ -140,7 +141,7 @@ export default function EventWallGrid({ initialRows = [], eventId, kind }) {
       ) : !filtered.length ? (
         <section className={CARD}>
           <div className="flex flex-col items-center py-10 text-center">
-            <h2 className="mt-3 text-[16px] font-bold text-white">No photos match</h2>
+            <h2 className="mt-3 text-[16px] font-semibold text-white">No photos match</h2>
             <p className="mt-1 text-[13px] text-muted">Try a different horse, rider or search.</p>
           </div>
         </section>
@@ -148,20 +149,20 @@ export default function EventWallGrid({ initialRows = [], eventId, kind }) {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {filtered.map((x, i) => (
-              <a key={x.id} href={bossPhotoUrl(x.id)} target="_blank" rel="noreferrer" style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }} aria-label={[x.horse, x.rider].filter(Boolean).join(' × ') || x.other_people || x.event_name || 'Photo'} className="rise group flex flex-col rounded-lg border border-line bg-card overflow-hidden no-underline hover:border-gold/50 transition">
+              <a key={x.id} href={bossPhotoUrl(x.id)} target="_blank" rel="noreferrer" style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }} aria-label={[x.horse, x.rider].filter(Boolean).join(' × ') || x.other_people || x.event_name || 'Photo'} className="rise group flex flex-col rounded-lg border border-line bg-card overflow-hidden no-underline hover:border-muted/60 transition-colors">
                 <div className="relative aspect-[4/3] bg-card2 flex items-center justify-center overflow-hidden">
                   {x.thumb_url || x.preview_url
-                    ? <img src={x.thumb_url || x.preview_url} alt={[x.horse, x.rider].filter(Boolean).join(' × ') || x.other_people || `${x.event_name || 'Show-jumping'} photo`} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-[1.03] transition duration-200 motion-reduce:transition-none" />
-                    : <span className="text-xl" aria-hidden="true">📷</span>}
+                    ? <img src={x.thumb_url || x.preview_url} alt={[x.horse, x.rider].filter(Boolean).join(' × ') || x.other_people || `${x.event_name || 'Show-jumping'} photo`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                    : <AdminIcon name="camera" className="w-6 h-6 text-faint" />}
                   {x.kind === 'reel' && (
-                    <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">▶ Reel</span>
+                    <span className="absolute left-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white">Reel</span>
                   )}
                   {x.moment && MOMENT[x.moment] && (
-                    <span className="absolute right-2 top-2 rounded-full bg-goldbg/80 px-2 py-0.5 text-[11px] font-bold text-gold">{MOMENT[x.moment]}</span>
+                    <span className="absolute right-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white">{MOMENT[x.moment]}</span>
                   )}
                 </div>
                 <div className="flex grow flex-col gap-0.5 p-2.5">
-                  <div className="text-[13px] font-bold text-white truncate group-hover:text-gold transition">
+                  <div className="text-[13px] font-semibold text-white truncate group-hover:text-gold transition-colors">
                     {[x.horse, x.rider].filter(Boolean).join(' × ') || x.other_people || x.event_name || 'Untagged'}
                   </div>
                   <div className="text-[11px] text-faint truncate">{x.class_name || ''}</div>
@@ -178,7 +179,7 @@ export default function EventWallGrid({ initialRows = [], eventId, kind }) {
               <p className="text-[13px] text-faint">Loading all photos for search…</p>
             ) : hasMore && !dq ? (
               <button onClick={loadMore} disabled={busy}
-                className="rounded-md border border-line bg-card2 px-5 py-2.5 text-[13px] font-bold text-white hover:border-gold/50 hover:text-gold cursor-pointer disabled:opacity-60">
+                className="rounded-md border border-line bg-card2 px-5 py-2.5 text-[13px] font-semibold text-white hover:border-gold/50 hover:text-gold cursor-pointer disabled:opacity-60">
                 {busy ? 'Loading…' : `Load more (${rows.length} shown)`}
               </button>
             ) : null}

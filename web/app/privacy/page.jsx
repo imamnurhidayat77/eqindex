@@ -17,7 +17,7 @@ export default function Privacy() {
         <p>Riders (or parents/guardians of young riders) can ask for a name to be
         withheld from public display — for example junior and pony riders. An
         opted-out rider or horse appears under a stable pseudonym
-        (e.g. “Rider 3F9A”) with a 🔒 Private badge.</p>
+        (e.g. “Rider 3F9A”) with a Private badge.</p>
         <p className={MUT}>The underlying results still count toward rankings,
         partnerships and trends — only the displayed name (plus profile photo
         and bio, where present) is hidden. Verified riders can toggle this

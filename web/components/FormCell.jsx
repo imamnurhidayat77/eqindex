@@ -22,7 +22,7 @@ export default function FormCell({ eligible, formScore, rounds, minRounds, windo
   }
   if (formScore === null || formScore === undefined) return <span className="text-faint">–</span>;
   return (
-    <b className="font-bold text-white tabular-nums" title={windowNote || 'Recent window score, worst rounds dropped'}>
+    <b className="font-semibold text-white tabular-nums" title={windowNote || 'Recent window score, worst rounds dropped'}>
       {Number(formScore).toFixed(1)}
     </b>
   );

@@ -188,12 +188,12 @@ function RiderRoundsTable({ rider, horses, seriesKey }) {
               <td className="px-2 py-1.5 text-body">{r.class || '—'}</td>
               <td className="px-2 py-1.5 text-body">
                 {r.event_id
-                  ? <Link href={`/events/${r.event_id}`} className="text-sky hover:underline">{r.event}</Link>
+                  ? <Link href={`/events/${r.event_id}`} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">{r.event}</Link>
                   : (r.event || <span className="text-faint">—</span>)}
               </td>
               <td className="whitespace-nowrap px-2 py-1.5 text-muted">{r.height_cm ? `${(Number(r.height_cm) / 100).toFixed(2)}m` : '—'}</td>
               <td className="whitespace-nowrap px-2 py-1.5 text-white">{r.horse || '—'}</td>
-              <td className="px-2 py-1.5 text-right font-bold tabular-nums text-gold">
+              <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-gold">
                 {r.pts ?? '–'}
               </td>
               <td className="px-2 py-1.5 text-right">{placingBadge(r.place)}</td>
@@ -280,7 +280,7 @@ export function CategoryTable({ rows }) {
       </tr>}
       renderRow={(x) => (
         <tr key={x.rider_id}>
-          <td className={x._rank === 1 ? 'text-gold font-bold' : 'text-muted'}>#{x._rank}</td>
+          <td className={x._rank === 1 ? 'text-gold font-semibold' : 'text-muted'}>#{x._rank}</td>
           <td className={TD}><Link href={`/riders/${x.rider_slug || x.rider_id}`} className="text-white font-semibold no-underline hover:text-gold">{x.rider}</Link></td>
           <td className={`${TD} ${NUM}`}><b className={x._rank === 1 ? 'text-gold' : ''}>{x.total_points}</b></td>
           <td className={`${TD} ${NUM} text-muted`}>{x.podiums ?? '–'}</td>

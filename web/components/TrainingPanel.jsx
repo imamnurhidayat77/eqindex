@@ -48,14 +48,14 @@ export default function TrainingPanel({ horseId, riders = [], compact = false })
   }
   return (
     <section className="mb-6 overflow-hidden rounded-lg border border-line bg-card">
-      {!compact && <h2 className="px-5 pt-4 text-[15px] font-bold">Training</h2>}
+      {!compact && <h2 className="px-5 pt-4 text-[15px] font-semibold">Training</h2>}
       <div className="flex justify-end px-4 pt-3">
         {user ? (
           <button onClick={() => setOpen((o) => !o)} className="rounded border border-line bg-card2 px-3 py-1.5 text-[12px] font-semibold text-muted hover:text-white">
             {open ? '− Close' : '+ Log session'}
           </button>
         ) : (
-          <Link href="/login" className="text-[12px] text-sky hover:text-white">Log in to log sessions →</Link>
+          <Link href="/login" className="text-[12px] text-muted hover:text-white">Log in to log sessions →</Link>
         )}
       </div>
       {err && <p className="mx-5 mt-2 rounded border border-blood/40 bg-redbg/40 px-3 py-2 text-blood text-[13px]">{err}</p>}
@@ -80,7 +80,7 @@ export default function TrainingPanel({ horseId, riders = [], compact = false })
             </label>
           )}
           <label className="min-w-[220px] flex-1 text-[12px] text-muted">Notes / Objective<br /><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Focus, distances, response..." className="mt-1 w-full rounded border border-line bg-ink px-2.5 py-2 text-slate-100" /></label>
-          <button className="rounded bg-gold px-4 py-2 text-[13px] font-bold text-black">Add</button>
+          <button className="rounded bg-gold px-4 py-2 text-[13px] font-semibold text-black">Add</button>
         </form>
       )}
       <div className="overflow-x-auto">
@@ -100,7 +100,7 @@ export default function TrainingPanel({ horseId, riders = [], compact = false })
               <tr key={t.id} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted">{nzDay(t.date)}</td>
                 <td className="px-4 py-2.5 font-medium">{t.type}</td>
-                <td className="px-4 py-2.5"><span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${INTENSITY_STYLE[t.intensity] || 'bg-card2 text-muted border border-line'}`}>{t.intensity}</span></td>
+                <td className="px-4 py-2.5"><span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${INTENSITY_STYLE[t.intensity] || 'bg-card2 text-muted border border-line'}`}>{t.intensity}</span></td>
                 <td className="whitespace-nowrap px-4 py-2.5">{t.rider || '-'}</td>
                 <td className="px-4 py-2.5 text-muted">{t.notes || '—'}</td>
                 <td className="px-4 py-2.5 text-right">{canDelete(t) && <button onClick={() => setConfirming(t.id)} className="text-[12px] text-faint hover:text-danger">Delete</button>}</td>
@@ -108,7 +108,6 @@ export default function TrainingPanel({ horseId, riders = [], compact = false })
             ))}
             {!items.length && (
               <TableEmpty
-                icon="◷"
                 title="No training sessions logged yet"
                 hint="Sessions added for this horse will appear here."
               />

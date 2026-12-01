@@ -8,6 +8,7 @@ import Dropdown from './Dropdown';
 import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { PUBLIC_PATHS } from '../lib/public-paths';
+import AdminIcon from './AdminIcon';
 
 // Minimal header for logged-out visitors: logo + Join only.
 // While /auth/me is still loading, show the app nav when the visitor is
@@ -57,12 +58,12 @@ export default function Navbar() {
         ))}
       </nav>
       <button
-        className="lg:hidden bg-card border border-line rounded text-body w-8 h-8"
+        className="lg:hidden inline-flex items-center justify-center bg-card border border-line rounded-md text-body w-8 h-8"
         onClick={() => setOpen((o) => !o)}
         aria-label="Menu"
         aria-expanded={open}
       >
-        ☰
+        <AdminIcon name="menu" className="w-4 h-4" />
       </button>
       {/* 1024-1279px: tabs fit but the search box doesn't, so it opens in the panel. */}
       <button
@@ -71,7 +72,7 @@ export default function Navbar() {
         aria-label="Search"
         aria-expanded={open}
       >
-        ⌕
+        <AdminIcon name="search" className="w-4 h-4" />
       </button>
       {open && (
         <div className="absolute top-[60px] left-0 right-0 xl:hidden bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto">
@@ -86,7 +87,7 @@ export default function Navbar() {
                 href={item.href}
                 onClick={() => setOpen(false)}
                 className={`lg:hidden no-underline text-sm py-2.5 border-b border-line/50 last:border-0 ${
-                  active ? 'text-gold font-bold' : 'text-muted'
+                  active ? 'text-gold font-semibold' : 'text-muted'
                 }`}
               >
                 {item.label}
@@ -176,8 +177,8 @@ export function NavSearch({ mobile = false, onGo = null }) {
                 <span className="block truncate font-semibold text-white">{t.name}</span>
                 {t.sub ? <span className="block truncate text-[11px] text-muted">{t.sub}</span> : null}
               </span>
-              <span className={`ml-2 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${t.kind === 'horse' ? 'bg-goldbg text-gold' : t.kind === 'rider' ? 'bg-bluebg text-sky' : 'bg-green-500/15 text-green-400'}`}>
-                {t.kind === 'horse' ? 'HORSE' : t.kind === 'rider' ? 'RIDER' : 'EVENT'}
+              <span className="ml-2 shrink-0 text-[12px] text-muted">
+                {t.kind === 'horse' ? 'Horse' : t.kind === 'rider' ? 'Rider' : 'Event'}
               </span>
             </button>
           ))}

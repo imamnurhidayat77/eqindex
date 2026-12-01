@@ -306,8 +306,8 @@ export default async function Watchlist() {
         <section className={CARD}>
           <p className={SUB}>Your watchlist is empty — watch horses and riders to track them here.</p>
           <div className="flex gap-4">
-            <Link href="/horses" className="text-sky no-underline hover:underline text-sm">Browse horses →</Link>
-            <Link href="/riders" className="text-sky no-underline hover:underline text-sm">Browse riders →</Link>
+            <Link href="/horses" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted text-sm">Browse horses →</Link>
+            <Link href="/riders" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted text-sm">Browse riders →</Link>
           </div>
         </section>
       ) : (

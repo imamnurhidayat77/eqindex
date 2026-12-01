@@ -83,7 +83,7 @@ export default function Standings() {
         <div className="flex gap-1 bg-card2 border border-line rounded p-1 overflow-x-auto w-fit mb-4">
           {[['avg', 'Average'], ['clear', 'Clear %']].map(([k, lbl]) => (
             <button key={k} onClick={() => { setMetric(k); setPage(1); }}
-              className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${metric === k ? 'bg-card text-gold font-bold' : 'bg-transparent text-muted hover:text-white'}`}>
+              className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${metric === k ? 'bg-ink text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
               {lbl}
             </button>
           ))}
@@ -100,7 +100,7 @@ export default function Standings() {
           <button key={d.key} onClick={() => { setOpen(d.key); setPage(1); }}
             className="group flex items-center justify-between rounded-lg border border-line bg-card p-4 text-left transition-colors duration-150 hover:border-gold/50">
             <div>
-              <div className={`text-[15px] font-bold ${open === d.key ? 'text-gold' : 'text-white group-hover:text-gold'} leading-tight`}>{d.label}{divRange(d) ? ` (${divRange(d)})` : ''}</div>
+              <div className={`text-[15px] font-semibold ${open === d.key ? 'text-gold' : 'text-white group-hover:text-gold'} leading-tight`}>{d.label}{divRange(d) ? ` (${divRange(d)})` : ''}</div>
               <div className="mt-1 text-[12px] text-muted">View combinations</div>
             </div>
             <span aria-hidden="true" className="text-gold transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none">→</span>
@@ -148,7 +148,7 @@ export default function Standings() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty icon="🏆" title="No combinations match" hint="Try a different search." />
+                <TableEmpty title="No combinations match" hint="Try a different search." />
               )
             )}
           </tbody>

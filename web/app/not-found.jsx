@@ -8,8 +8,8 @@ export const metadata = { title: 'Page not found' };
 export default function NotFound() {
   return (
     <section className="mx-auto flex max-w-[520px] flex-col items-center px-4 py-16 text-center">
-      <span aria-hidden="true" className="font-display text-[56px] font-bold leading-none text-gold/80">404</span>
-      <h1 className="mt-4 font-display text-[22px] font-bold uppercase tracking-tight text-white">Page not found</h1>
+      <span aria-hidden="true" className="font-display text-[56px] font-semibold leading-none tabular-nums text-faint">404</span>
+      <h1 className="mt-4 font-display text-[22px] font-semibold tracking-tight text-white">Page not found</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
         This horse, rider or event may have been renamed, merged or removed, or the link is mistyped.
         Try searching, or start from one of the lists below.

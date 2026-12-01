@@ -200,7 +200,7 @@ export default function AdminClasses() {
               );
             })}
             {!view.length && !loading && (
-              <TableEmpty icon="📋" title={q || anyFilter ? 'No classes match' : 'No classes recorded yet'} hint={q || anyFilter ? 'Try a different search or filter.' : 'Classes appear here once results are imported.'} />
+              <TableEmpty title={q || anyFilter ? 'No classes match' : 'No classes recorded yet'} hint={q || anyFilter ? 'Try a different search or filter.' : 'Classes appear here once results are imported.'} />
             )}
             {loading && <tr><td colSpan={10} className="px-2 py-4">
               <span className="flex flex-col gap-2 py-1" aria-hidden="true" aria-label="Loading">
