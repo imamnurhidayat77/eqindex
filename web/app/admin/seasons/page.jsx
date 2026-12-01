@@ -64,7 +64,7 @@ export default function AdminSeasons() {
                 <td className={`${TD} text-muted`}>{fmtDay(s.date_start)}</td>
                 <td className={`${TD} text-muted`}>{fmtDay(s.date_end)}</td>
                 <td className={TD}>{s.is_current
-                  ? <span className="inline-flex items-center rounded-full bg-greenbg px-2 py-[3px] text-[11px] font-bold text-moss">● CURRENT</span>
+                  ? <span className="inline-flex items-center rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Current</span>
                   : <span className="text-faint text-[12px]">—</span>}</td>
                 <td className={`${TD} ${NUM} text-muted`}>{s.events}</td>
               </tr>

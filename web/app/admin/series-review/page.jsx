@@ -168,12 +168,12 @@ export default function AdminSeriesReview() {
     <>
       <h1 className={H1}>Series review</h1>
       <p className={SUB}>Tag every class with its series, or mark it as not a series class, so no result scores 0 by accident.</p>
-      {msg && <section className={CARD} role="alert"><p className="text-sm text-gold">{msg}</p></section>}
+      {msg && <section className={CARD} role="alert"><p className="text-sm text-body">{msg}</p></section>}
 
       <div className="flex gap-1 bg-card2 border border-line rounded p-1 overflow-x-auto w-fit mb-4">
         {TABS.map(([k, lbl]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-gold font-bold' : 'bg-transparent text-muted hover:text-white'}`}>
+            className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
             {lbl}{k === 'untagged' && rows.length ? ` (${rows.length})` : ''}
           </button>
         ))}
@@ -181,11 +181,11 @@ export default function AdminSeriesReview() {
 
       {tab === 'untagged' && (
         <section className={CARD}>
-          <h2 className="text-[14px] font-bold mb-1">Classes without a series tag</h2>
+          <h2 className="text-[14px] font-semibold mb-1">Classes without a series tag</h2>
           <p className="text-[13px] text-muted mb-3">Tag to a series (points recalculate at once) or judge non-series (never asked again). <span className="text-gold">Series-like</span> names matched our patterns but no rule.</p>
           {sel.size > 0 && (
             <div className="sticky top-[60px] z-[5] mb-3 flex flex-wrap items-center gap-2 rounded border border-gold/40 bg-goldbg px-3 py-2">
-              <span className="text-[13px] font-bold text-white">{sel.size} selected</span>
+              <span className="text-[13px] font-semibold text-white">{sel.size} selected</span>
               <select value={bulkKey} onChange={(e) => setBulkKey(e.target.value)} className={FIELD} style={{ maxWidth: 220 }} aria-label="Series for selected classes">
                 <option value="">Pick series…</option>
                 {seriesList.map((x) => <option key={x.series_key} value={x.series_key}>{x.series_name || x.series_key}</option>)}
@@ -255,7 +255,7 @@ export default function AdminSeriesReview() {
       {tab === 'heights' && (
         <>
           <section className={CARD}>
-            <h2 className="text-[14px] font-bold mb-1">Per-series standard heights</h2>
+            <h2 className="text-[14px] font-semibold mb-1">Per-series standard heights</h2>
             <p className="text-[13px] text-muted mb-3">Applied to classes with no height ("as per series conditions"). Rows below are manual overrides — without them, the official ESNZ bands apply automatically (Premier shows upper band, 5/6YO by calendar, 7YO by championship status, tertiary never).</p>
             <div className={TABLEWRAP}>
             <table className={TABLE}>
@@ -291,7 +291,7 @@ export default function AdminSeriesReview() {
           </section>
           {!!noHeight.length && (
             <section className={CARD}>
-              <h2 className="text-[14px] font-bold mb-1">Still missing height ({noHeight.length})</h2>
+              <h2 className="text-[14px] font-semibold mb-1">Still missing height ({noHeight.length})</h2>
               <ul className="text-[13px] text-muted space-y-1">
                 {noHeight.slice(0, 20).map((r) => <li key={r.class_id}>{r.name} <span className="text-faint">· {r.event} · {r.rounds} rounds</span></li>)}
               </ul>
@@ -302,7 +302,7 @@ export default function AdminSeriesReview() {
 
       {tab === 'official' && (
         <section className={CARD}>
-          <h2 className="text-[14px] font-bold mb-1">Cross-check against the official board</h2>
+          <h2 className="text-[14px] font-semibold mb-1">Cross-check against the official board</h2>
           <p className="text-[13px] text-muted mb-3">EvoEvents boards now need sign-in, so open the board in your browser while signed in, then either copy the whole table (Cmd+A, Cmd+C) and paste it below, or save the page (Cmd+S) and upload it. Both include columns you have to scroll to see. Differences come back for human verdict — never auto-applied.</p>
           <div className="grid gap-2.5 mb-3" style={{ maxWidth: 640 }}>
             <label className="flex flex-col gap-1 text-[12px] text-muted">Our series
@@ -333,7 +333,7 @@ export default function AdminSeriesReview() {
               </p>
               {!!diff.events?.length && (
                 <>
-                  <h3 className="font-bold text-[13px] mt-3 mb-1">Shows on the official board</h3>
+                  <h3 className="font-semibold text-[13px] mt-3 mb-1">Shows on the official board</h3>
                   <p className="text-[12px] text-faint mb-1">
                     {diff.events.filter((e) => e.status === 'missing').length} not imported ·{' '}
                     {diff.events.filter((e) => e.status === 'no_series_results').length} imported without this series ·{' '}
@@ -361,7 +361,7 @@ export default function AdminSeriesReview() {
               )}
               {!!diff.eventDeltas?.length && (
                 <>
-                  <h3 className="font-bold text-[13px] mt-3 mb-1">Points per show that differ ({diff.eventDeltas.length})</h3>
+                  <h3 className="font-semibold text-[13px] mt-3 mb-1">Points per show that differ ({diff.eventDeltas.length})</h3>
                   <div className={TABLEWRAP}>
                     <table className={TABLE}>
                       <thead><tr><th className={TH}>Rider</th><th className={TH}>Show</th><th className={`${TH} ${NUM}`}>Official</th><th className={`${TH} ${NUM}`}>EQIndex</th></tr></thead>
@@ -380,7 +380,7 @@ export default function AdminSeriesReview() {
               )}
               {!!diff.deltas?.length && (
                 <>
-                  <h3 className="font-bold text-[13px] mt-3 mb-1">Point differences</h3>
+                  <h3 className="font-semibold text-[13px] mt-3 mb-1">Point differences</h3>
                   <ul className="space-y-1">{diff.deltas.slice(0, 30).map((d, i) => (
                     <li key={i}>{d.rider}: ours <b>{d.ours}</b> vs official <b>{d.official}</b> (<span className={d.diff > 0 ? 'text-gold' : 'text-blood'}>{d.diff > 0 ? '+' : ''}{d.diff}</span>)</li>
                   ))}</ul>
@@ -388,24 +388,24 @@ export default function AdminSeriesReview() {
               )}
               {!!diff.missingHere?.length && (
                 <>
-                  <h3 className="font-bold text-[13px] mt-3 mb-1">On the official board, missing here</h3>
+                  <h3 className="font-semibold text-[13px] mt-3 mb-1">On the official board, missing here</h3>
                   <ul className="space-y-1 text-muted">{diff.missingHere.slice(0, 30).map((d, i) => <li key={i}>{d.rider} — official {d.official}</li>)}</ul>
                 </>
               )}
               {!!diff.extraHere?.length && (
                 <>
-                  <h3 className="font-bold text-[13px] mt-3 mb-1">Scored here, absent officially</h3>
+                  <h3 className="font-semibold text-[13px] mt-3 mb-1">Scored here, absent officially</h3>
                   <ul className="space-y-1 text-muted">{diff.extraHere.slice(0, 30).map((d, i) => <li key={i}>{d.rider} — ours {d.ours}</li>)}</ul>
                 </>
               )}
               {!!diff.uncertain?.length && (
                 <>
-                  <h3 className="font-bold text-[13px] mt-3 mb-1 text-gold">Uncertain matches (verify by eye)</h3>
+                  <h3 className="font-semibold text-[13px] mt-3 mb-1 text-gold">Uncertain matches (verify by eye)</h3>
                   <ul className="space-y-1 text-muted">{diff.uncertain.slice(0, 20).map((d, i) => <li key={i}>{d.official} ↔ {d.ours}</li>)}</ul>
                 </>
               )}
               {!diff.deltas?.length && !diff.missingHere?.length && !diff.extraHere?.length && !diff.eventDeltas?.length && !diff.events?.some((e) => e.status !== 'ok') && (
-                <p className="text-gold font-bold">Boards agree.</p>
+                <p className="text-gold font-semibold">Boards agree.</p>
               )}
             </div>
           )}

@@ -55,7 +55,7 @@ function EsnzSummary({ ez, divisions }) {
   const series = ez.series || {};
   return (
     <div className="mt-2.5 rounded-lg border border-line bg-card2/40 p-3.5 text-muted">
-      <div className="mb-2"><span className="inline-flex items-center rounded-full bg-goldbg px-2 py-[3px] text-[11px] font-bold text-gold">SERIES SCORING · {ez.scope === 'all_classes' ? 'all classes score' : 'series classes only'}</span></div>
+      <div className="mb-2"><span className="inline-flex items-center rounded-md bg-card2 px-2 py-0.5 text-[12px] font-medium text-muted">Series scoring · {ez.scope === 'all_classes' ? 'all classes score' : 'series classes only'}</span></div>
       <div className={row}><span>Divisions</span><span className="text-body text-right">{(divisions || []).map((d) => d.label).join(' · ') || '—'}</span></div>
       <div className={row}><span>Grand Prix scale</span><span className="text-body text-right">{(ez.scales?.grand_prix || []).join(' / ')}</span></div>
       <div className={row}><span>Premier scale</span><span className="text-body text-right">{(ez.scales?.premier || []).join(' / ')}</span></div>
@@ -169,7 +169,7 @@ function AddSeriesKey({ set }) {
     <div className="flex gap-2 items-end">
       <Fld label="New series key"><Txt value={v} placeholder="e.g. pro-am-series" width={220} onChange={setV} /></Fld>
       <button onClick={() => { const k = v.trim(); if (k) set((n) => { n.series ||= {}; n.series[k] ||= { bestOf: 12, scale: 'show_rating' }; }); setV(''); }}
-        className="rounded border border-line px-3 py-2 text-[13px] text-gold hover:border-gold/60 bg-none cursor-pointer">+ Add series</button>
+        className="rounded-md border border-line px-3 py-2 text-[13px] text-body hover:text-white bg-none cursor-pointer transition-colors">+ Add series</button>
     </div>
   );
 }
@@ -196,7 +196,7 @@ function DivisionsEditor({ draft, set }) {
           </div>
         ))}
         <button onClick={() => set((n) => { (n.divisions ||= []).push({ key: `div-${Date.now() % 100000}`, label: 'New division', min: null, max: null, color: '#A0A0A0' }); })}
-          className="self-start text-[12px] text-gold hover:text-white bg-none border border-line rounded px-2.5 py-1.5 cursor-pointer">+ Add division</button>
+          className="self-start text-[12px] text-body hover:text-white bg-none border border-line rounded-md px-2.5 py-1.5 cursor-pointer transition-colors">+ Add division</button>
       </div>
     </Sec>
   );
@@ -367,23 +367,23 @@ export default function AdminScoring() {
             const live = liveBySeason[s];
             return live ? (
               <div key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-greenbg px-2.5 py-[3px] text-[11px] font-bold text-moss">● LIVE</span>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live</span>
                 <b className="text-[13px]">{s} · v{live.version}</b>
                 <span className="text-[12px] text-muted">{live.label || 'unlabeled'}{live.activated_at ? ` · activated ${fmtDate(live.activated_at)}` : ''}</span>
               </div>
             ) : (
               <div key={s} className="py-1">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-goldbg px-2.5 py-[3px] text-[11px] font-bold text-gold">● NO ACTIVE VERSION</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-card2 px-2 py-0.5 text-[12px] font-medium text-muted">No active version</span>
                   <span className="text-[12px] text-muted">{s} runs on built-in v0.3 defaults.</span>
                   <span className="ml-auto flex gap-2">
                     <button onClick={() => setShowDefaults((x) => !x)} disabled={!defaults}
                       className="rounded border border-line px-3 py-1.5 text-[12px] text-muted hover:text-white bg-none cursor-pointer disabled:opacity-40">
-                      {showDefaults ? 'Hide defaults ▲' : 'Show defaults ▼'}
+                      {showDefaults ? 'Hide defaults' : 'Show defaults'}
                     </button>
                     <button onClick={() => cloneDefaults(s)} disabled={busy || !defaults}
-                      className="rounded border border-gold/60 px-3 py-1.5 text-[12px] font-bold text-gold bg-none cursor-pointer hover:bg-goldbg/40 disabled:opacity-40">
-                      Clone defaults → draft
+                      className="rounded-md border border-line bg-card2 px-3 py-1.5 text-[12px] font-medium text-body cursor-pointer hover:text-white disabled:opacity-40">
+                      Copy defaults to a draft
                     </button>
                   </span>
                 </div>
@@ -395,7 +395,7 @@ export default function AdminScoring() {
       )}
       <div className="grid gap-6 lg:grid-cols-[300px_1fr] items-start">
         <section className={CARD} style={{ marginBottom: 0 }}>
-          <h2 className="text-[15px] font-bold mb-2">Versions</h2>
+          <h2 className="text-[15px] font-semibold mb-2">Versions</h2>
           {!rows.length && !loading && <p className={EMPTY}>No versions yet.</p>}
           {loading && <AdminCardsSk n={2} />}
           {rows.map((v) => (
@@ -405,7 +405,7 @@ export default function AdminScoring() {
                 <b className="text-[13px] whitespace-nowrap">{v.season} · v{v.version}</b>
                 <span className="ml-auto flex items-center gap-1.5">
                   {v.status === 'active'
-                    ? <span className="inline-flex items-center gap-1 rounded-full bg-greenbg px-2 py-[3px] text-[11px] font-bold text-moss">● LIVE</span>
+                    ? <span className="inline-flex items-center gap-1 rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live</span>
                     : <span className={stBadge(v.status)}>{v.status}</span>}
                   {v.status === 'draft' && (
                     <span role="button" tabIndex={0} title={`Delete draft v${v.version}`}
@@ -439,9 +439,9 @@ export default function AdminScoring() {
             <>
               <section className={CARD}>
                 <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <h2 className="text-[15px] font-bold mr-auto">{sel.season} · v{sel.version} {sel.label && <span className="text-muted font-normal">· {sel.label}</span>}</h2>
+                  <h2 className="text-[15px] font-semibold mr-auto">{sel.season} · v{sel.version} {sel.label && <span className="text-muted font-normal">· {sel.label}</span>}</h2>
                   {sel.status === 'active'
-                    ? <span className="inline-flex items-center gap-1 rounded-full bg-greenbg px-2.5 py-[3px] text-[11px] font-bold text-moss">● LIVE{sel.activated_at ? ` since ${fmtDate(sel.activated_at)}` : ''}</span>
+                    ? <span className="inline-flex items-center gap-1 rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live{sel.activated_at ? ` since ${fmtDate(sel.activated_at)}` : ''}</span>
                     : <span className={stBadge(sel.status)}>{sel.status}</span>}
                 </div>
                 {sel.status !== 'draft' ? (
@@ -455,7 +455,7 @@ export default function AdminScoring() {
                     <div className="flex gap-1 bg-card2 border border-line rounded p-1 mb-3 overflow-x-auto">
                       {TABS.map(([k, lbl]) => (
                         <button key={k} onClick={() => setTab(k)}
-                          className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-gold font-bold' : 'bg-transparent text-muted hover:text-white'}`}>
+                          className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
                           {lbl}
                         </button>
                       ))}
@@ -478,7 +478,7 @@ export default function AdminScoring() {
                 <section className={CARD}>
                   {preview.mode === 'esnz' ? (
                     <>
-                      <h2 className="text-[15px] font-bold mb-1">Preview — series under this draft ({preview.scope === 'all_classes' ? 'all classes score' : 'series classes only'})</h2>
+                      <h2 className="text-[15px] font-semibold mb-1">Preview — series under this draft ({preview.scope === 'all_classes' ? 'all classes score' : 'series classes only'})</h2>
                       <p className="text-muted text-[13px] mb-3">
                         {preview.rounds} season rounds rescored · {preview.scoringRounds} in series classes.
                       </p>
@@ -491,7 +491,7 @@ export default function AdminScoring() {
                             <tbody>
                               {t.top.map((c, i) => (
                                 <tr key={`${c.rider}-${c.horse}`}>
-                                  <td className={i === 0 ? 'text-gold font-bold' : 'text-muted'}>#{i + 1}</td>
+                                  <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
                                   <td className={TD}>{c.rider}</td>
                                   <td className={TD}><b>{c.horse}</b></td>
                                   <td className={`${TD} ${NUM}`}><b className={i === 0 ? 'text-gold' : ''}>{c.total}</b></td>
@@ -506,7 +506,7 @@ export default function AdminScoring() {
                     </>
                   ) : (
                     <>
-                      <h2 className="text-[15px] font-bold mb-1">Preview — best-ten under this version</h2>
+                      <h2 className="text-[15px] font-semibold mb-1">Preview — best-ten under this version</h2>
                   <p className="text-muted text-[13px] mb-3">
                     {preview.rounds} season rounds scored
                     {!!preview.excludedSmallField && <> · {preview.excludedSmallField} excluded (field below minimum {preview.minField ?? 3})</>}
@@ -522,7 +522,7 @@ export default function AdminScoring() {
                         <tbody>
                           {leaders.map((h, i) => (
                             <tr key={h.horse_id}>
-                              <td className={i === 0 ? 'text-gold font-bold' : 'text-muted'}>#{i + 1}</td>
+                              <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
                               <td className={TD}><b>{h.horse}</b></td>
                               <td className={`${TD} ${NUM}`}><b className={i === 0 ? 'text-gold' : ''}>{h.total}</b></td>
                               <td className={`${TD} ${NUM} text-muted`}>{h.counted} of 10</td>
@@ -539,7 +539,7 @@ export default function AdminScoring() {
               )}
               {!!divs.length && (
                 <section className={CARD}>
-                  <h2 className="text-[15px] font-bold mb-2">Divisions in this version</h2>
+                  <h2 className="text-[15px] font-semibold mb-2">Divisions in this version</h2>
                   <div className="flex flex-wrap gap-2">
                     {divs.map((d) => (
                       <span key={d.key} className="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1 text-[12px]"

@@ -3,7 +3,7 @@
 // classes are approved and published (migration 127).
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CARD, EMPTY, H1, SUB, badge, BADGE } from '../../../../lib/admin-tokens';
+import { CARD, EMPTY, H1, LINK, SUB, badge, BADGE } from '../../../../lib/admin-tokens';
 import { useAdminApi } from '../../../../components/useAdminApi';
 import { fmtDay } from '../../../../lib/dates';
 import { sourceLabel } from '../../../../lib/resultDrafts';
@@ -59,14 +59,14 @@ export default function ResultsReviewInbox() {
         <div className="flex gap-1 rounded bg-card2 p-1 text-[13px] w-fit mb-3" role="tablist" aria-label="Draft status">
           {TABS.map(([v, l]) => (
             <button key={v} role="tab" aria-selected={status === v} onClick={() => setStatus(v)}
-              className={`${TAB_BTN} ${status === v ? 'bg-[#2a3342] text-gold' : 'text-muted hover:text-white'}`}>{l}</button>
+              className={`${TAB_BTN} ${status === v ? 'bg-card text-white shadow-sm' : 'text-muted hover:text-white'}`}>{l}</button>
           ))}
         </div>
         {loading && <p className="px-1 py-6 text-sm text-muted">Loading…</p>}
         {!loading && !rows.length && (
           <p className={EMPTY}>
             {status === 'open'
-              ? <>Nothing waiting. Import results with the <Link href="/admin/assistant" className="text-gold">Import Assistant</Link> or <Link href="/admin/import" className="text-gold">CSV import</Link> and they land here.</>
+              ? <>Nothing waiting. Import results with the <Link href="/admin/assistant" className={LINK}>Import assistant</Link> or <Link href="/admin/import" className={LINK}>CSV import</Link> and they land here.</>
               : 'Nothing here yet.'}
           </p>
         )}
@@ -77,8 +77,8 @@ export default function ResultsReviewInbox() {
                 <Link href={`/admin/results/review/${d.id}`} className={ROW_LINK}>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-white group-hover:underline [overflow-wrap:anywhere]">{d.event_name || 'Events named in the rows'}</span>
-                      <span className={`${badge(BADGE.gold)} whitespace-nowrap`}>{sourceLabel(d.source)}</span>
+                      <span className="font-semibold text-white group-hover:underline [overflow-wrap:anywhere]">{d.event_name || 'Events named in the rows'}</span>
+                      <span className={`${badge(BADGE.gray)} whitespace-nowrap`}>{sourceLabel(d.source)}</span>
                     </div>
                     <p className="mt-1 text-[12px] text-muted [overflow-wrap:anywhere]">
                       {d.event_date ? `${fmtDay(d.event_date)} · ` : ''}{plural(d.rows, 'row', 'rows')}
@@ -87,7 +87,7 @@ export default function ResultsReviewInbox() {
                     <p className="mt-0.5 text-[12px] text-faint">Sent {fmtDay(d.created_at)}{d.created_by_name ? ` by ${d.created_by_name}` : ''}</p>
                   </div>
                   <DraftProgress d={d} />
-                  <span className="whitespace-nowrap text-[13px] font-bold text-gold">{status === 'open' ? 'Review →' : 'View →'}</span>
+                  <span className="whitespace-nowrap text-[13px] font-medium text-body group-hover:text-white">{status === 'open' ? 'Review →' : 'View →'}</span>
                 </Link>
               </li>
             ))}

@@ -395,12 +395,12 @@ export default function AdminAssistant() {
     <>
       <div className="mb-4 flex items-center gap-3">
         <div>
-          <h1 className={H1}>Import Assistant</h1>
+          <h1 className={H1}>Import assistant</h1>
           <p className={SUB}>Send a link, paste results or upload a file. The assistant maps them, you send them to Results review. Nothing is public until it is approved there.</p>
         </div>
         <span className="flex-1" />
         <button onClick={() => setDrawer((o) => !o)}
-          className="rounded border border-line px-3 py-2 text-[13px] text-muted hover:text-white bg-none cursor-pointer">☰ History</button>
+          className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-2 text-[13px] text-muted hover:text-white bg-none cursor-pointer transition-colors"><AdminIcon name="history" className="w-4 h-4" />History</button>
       </div>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       <div className="flex gap-4 items-start">
@@ -408,7 +408,7 @@ export default function AdminAssistant() {
         <aside className={`${drawer ? 'block' : 'hidden'} fixed inset-y-0 left-0 z-40 w-72 p-3 bg-card border-r border-line overflow-y-auto lg:static lg:z-auto lg:w-60 lg:shrink-0 lg:rounded lg:border lg:border-line lg:bg-card lg:p-2`}>
           <div className="flex items-center gap-2 mb-2">
             <button onClick={newChat}
-              className="grow rounded-lg border border-gold/60 px-3 py-2 text-[13px] font-bold text-gold bg-none cursor-pointer hover:bg-goldbg/40">＋ New chat</button>
+              className="grow rounded-md border border-line bg-card2 px-3 py-2 text-[13px] font-medium text-body cursor-pointer hover:text-white transition-colors">New chat</button>
             <button onClick={() => setDrawer(false)} aria-label="Close history"
               className="lg:hidden rounded-lg border border-line px-2.5 py-2 text-muted bg-none cursor-pointer">×</button>
           </div>
@@ -438,7 +438,7 @@ export default function AdminAssistant() {
                     <button key={t} disabled={!!busy} onClick={() => send(t === 'Ask about scoring' ? 'Why would a row score 0?' : t === 'Upload results' ? 'What formats can you read?' : 'Import an Equipe show URL')}
                       className="rounded-xl border border-line bg-card p-3.5 text-left hover:border-gold/50 bg-none cursor-pointer disabled:opacity-50">
                       <AdminIcon name={icon} className="w-5 h-5 text-muted" />
-                      <div className="text-[14px] font-bold text-white mt-1.5">{t}</div>
+                      <div className="text-[14px] font-semibold text-white mt-1.5">{t}</div>
                       <div className="text-[12px] text-muted mt-0.5">{d}</div>
                     </button>
                   ))}
@@ -479,20 +479,20 @@ export default function AdminAssistant() {
                 <div className="mb-3 rounded-2xl border border-gold/40 bg-goldbg/20 p-3.5">
                   {analysis && (
                     <>
-                      <div className="mb-1 text-[14px] font-bold">Mapped: {analysis.detected.type}
+                      <div className="mb-1 text-[14px] font-semibold">Mapped: {analysis.detected.type}
                         <span className="ml-2 text-[12px] text-muted font-semibold">{analysis.stats.rounds} rounds · {analysis.stats.with_series} with series</span></div>
                       {!!analysis.warnings.length && (
                         <ul className="text-[13px] text-gold mb-2">{analysis.warnings.slice(0, 4).map((w, i) => <li key={i}>{w}</li>)}</ul>
                       )}
                       {fileBlocked && (
                         <div role="alert" className="mb-2 rounded-md border border-blood/60 bg-redbg p-2.5 text-[13px] text-body [overflow-wrap:anywhere]">
-                          <p className="font-bold text-blood">This file cannot be imported as read</p>
+                          <p className="font-semibold text-blood">This file cannot be imported as read</p>
                           <p className="mt-1">{fileBlocked}</p>
                         </div>
                       )}
                       {provisionalClasses.length > 0 && (
                         <div className="mb-2 rounded-md border border-gold/50 bg-ink p-2.5 text-[13px]">
-                          <p className="font-bold text-gold">{provisionalClasses.length} class(es) are provisional — the organiser has not approved these results yet</p>
+                          <p className="font-semibold text-gold">{provisionalClasses.length} class(es) are provisional — the organiser has not approved these results yet</p>
                           <p className="mt-0.5 text-faint">Placings and times may still change. Importing now means re-checking later (or undoing and importing again).</p>
                           <ul className="mt-1 text-muted">
                             {provisionalClasses.slice(0, 6).map((c) => <li key={c.name} className="[overflow-wrap:anywhere]">{c.name} · {c.rows} row(s)</li>)}
@@ -503,7 +503,7 @@ export default function AdminAssistant() {
                       )}
                       {ungroundedRows.length > 0 && (
                         <div className="mb-2 rounded-md border border-gold/50 bg-ink p-2.5 text-[13px]">
-                          <p className="font-bold text-gold">{ungroundedRows.length} row(s) have names not found in the source text</p>
+                          <p className="font-semibold text-gold">{ungroundedRows.length} row(s) have names not found in the source text</p>
                           <p className="mt-0.5 text-faint">The AI may have misread or invented these. Check them against the file.</p>
                           <ul className="mt-1 text-muted">
                             {ungroundedRows.slice(0, 8).map((r, i) => (
@@ -546,17 +546,17 @@ export default function AdminAssistant() {
                   )}
                   {preview && (
                     <div className="mt-2 border-t border-gold/30 pt-2">
-                      <div className="mb-1 text-[14px] font-bold">Preview (nothing saved)
+                      <div className="mb-1 text-[14px] font-semibold">Preview (nothing saved)
                         <span className="ml-2 text-[12px] text-muted font-semibold">{preview.summary.ok} ok · {preview.summary.failed} failed</span></div>
                       {preview.stale && (
                         <p role="status" className="mb-1.5 rounded-md border border-gold/50 bg-ink px-2.5 py-1.5 text-[13px] text-gold">
                           You changed rows since this preview — the checks below are from the last Validate.{' '}
-                          <button type="button" className="font-bold underline underline-offset-2 bg-transparent border-0 p-0 text-gold cursor-pointer disabled:opacity-50" disabled={!!busy} onClick={validate}>Validate now</button>
+                          <button type="button" className="font-semibold underline underline-offset-2 bg-transparent border-0 p-0 text-gold cursor-pointer disabled:opacity-50" disabled={!!busy} onClick={validate}>Validate now</button>
                         </p>
                       )}
                       {seriesBlocking.length > 0 && (
                         <div className="mt-2 rounded-md border border-gold/50 bg-ink p-2.5 text-[13px]">
-                          <p className="font-bold text-gold">{seriesBlocking.length} class(es) look like series classes but have no series tag</p>
+                          <p className="font-semibold text-gold">{seriesBlocking.length} class(es) look like series classes but have no series tag</p>
                           <ul className="mt-1 text-muted">
                             {seriesBlocking.slice(0, 6).map((b) => <li key={b.name} className="[overflow-wrap:anywhere]">{b.name} · {b.rows} row(s)</li>)}
                             {seriesBlocking.length > 6 && <li>…and {seriesBlocking.length - 6} more</li>}
@@ -576,7 +576,7 @@ export default function AdminAssistant() {
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {QUICK.map((q) => (
                     <button key={q} disabled={!!busy} onClick={() => send(q)}
-                      className="text-[12px] rounded-full border border-line px-2.5 py-1 text-muted hover:text-gold hover:border-gold/50 bg-none cursor-pointer disabled:opacity-50">{q}</button>
+                      className="text-[12px] rounded-full border border-line px-2.5 py-1 text-muted hover:text-white hover:border-muted/60 bg-none cursor-pointer disabled:opacity-50">{q}</button>
                   ))}
                 </div>
               )}
@@ -599,7 +599,7 @@ export default function AdminAssistant() {
                     className="grow bg-transparent px-1 py-2 text-[14px] text-body placeholder:text-faint focus:outline-none resize-none" />
                   <button disabled={!!busy || (!input.trim() && !file)} onClick={() => send(input.trim() || 'Please read this file.', file)}
                     aria-label="Send"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold text-[16px] font-bold text-black cursor-pointer disabled:opacity-40">↑</button>
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold text-black cursor-pointer disabled:opacity-40"><AdminIcon name="arrow" className="w-4 h-4 -rotate-90" /></button>
                 </div>
               </div>
               <p className="mt-1.5 text-center text-[12px] text-faint">Assistant maps results only. Send them to review, then approve and publish there.</p>

@@ -118,7 +118,7 @@ export default function AdminNav({ user, brandClassName }) {
       </nav>
 
       <div className="hidden lg:flex items-center gap-2.5 border-t border-line px-4 py-3">
-        <span className="w-8 h-8 shrink-0 rounded-full bg-card2 border border-line inline-flex items-center justify-center text-[13px] font-bold text-gold" aria-hidden="true">
+        <span className="w-8 h-8 shrink-0 rounded-full bg-card2 border border-line inline-flex items-center justify-center text-[13px] font-semibold text-gold" aria-hidden="true">
           {(user?.name || '?').trim().charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
