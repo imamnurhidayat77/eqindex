@@ -8,7 +8,8 @@ import { CARD, H1, SUB, BTN, BTN_PRIMARY, LINK } from '../../../lib/admin-tokens
 import { ConfirmDialog } from '../../../components/Modal';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminFormSk } from '../../../components/Skeletons';
-import { ModelBSections } from '../../../components/ScoringForms';
+import ModelBEditor, { SampleRound } from '../../../components/ModelBEditor';
+import { effectiveModelb, modelbProblems } from '../../../lib/modelb.mjs';
 
 export default function AdminRating() {
   const call = useAdminApi();
@@ -20,6 +21,8 @@ export default function AdminRating() {
   const [savedAt, setSavedAt] = useState(null);
   const [asking, setAsking] = useState(false);
   const dirty = !!(meta && draft) && JSON.stringify(draft) !== JSON.stringify(meta.params || {});
+  const problems = modelbProblems(effectiveModelb(draft));
+  const problemCount = Object.keys(problems).length;
 
   async function load() {
     setErr('');
@@ -36,7 +39,9 @@ export default function AdminRating() {
     if (!draft) return;
     setBusy(true); setErr(''); setNotice('');
     try {
-      const v = await call('/admin/rating/active', { method: 'PUT', body: JSON.stringify({ modelb: draft.modelb || {} }) });
+      // Table rows are stored low to high, whatever order they were typed in.
+      const modelb = draft.modelb ? { ...draft.modelb, heightBase: [...draft.modelb.heightBase].sort((a, b) => a[0] - b[0]) } : {};
+      const v = await call('/admin/rating/active', { method: 'PUT', body: JSON.stringify({ modelb }) });
       setMeta(v);
       setDraft(v.params ? JSON.parse(JSON.stringify(v.params)) : {});
       setSavedAt(new Date());
@@ -48,19 +53,27 @@ export default function AdminRating() {
   return (
     <>
       <h1 className={H1}>Rating</h1>
-      <p className={SUB}>Model B weights, live now{meta ? ` · ${meta.season} v${meta.version}` : ''}. Changes go live for every visitor when you save. Each save is kept as a version, so you can roll back under <Link className={LINK} href="/admin/scoring">Scoring</Link>.</p>
+      <p className={SUB}>How every horse and rider rating on the site is worked out{meta ? ` (${meta.season}, version ${meta.version})` : ''}. Each round gets points for its fence height, then those points go up or down for faults, placing, class size, difficulty, event and format. Saving puts the changes live for every visitor. Every save is kept, so you can roll back under <Link className={LINK} href="/admin/scoring">Scoring</Link>.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
       {draft ? (
-        <section className={CARD}>
-          <ModelBSections draft={draft} setDraft={setDraft} />
-          <div className="flex flex-wrap items-center gap-2 mt-4 sticky bottom-0 py-3 border-t border-line" style={{ backgroundColor: '#141414' }}>
-            <button className={`${BTN_PRIMARY} disabled:opacity-40 disabled:cursor-not-allowed`} disabled={busy || !dirty} onClick={() => setAsking(true)}>{busy ? 'Saving…' : 'Save — go live'}</button>
-            {dirty && !busy && <button className={BTN} onClick={() => setDraft(JSON.parse(JSON.stringify(meta.params || {})))}>Discard changes</button>}
-            {!dirty && !savedAt && <span className="text-[12px] text-muted">No unsaved changes.</span>}
-            {savedAt && <span className="text-[12px] text-muted">Saved {savedAt.toLocaleTimeString()}.</span>}
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
+            <ModelBEditor draft={draft} setDraft={setDraft} errors={problems} />
+            <div className="sticky bottom-0 z-10 -mx-1 mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3">
+              <button className={BTN_PRIMARY} disabled={busy || !dirty || problemCount > 0} onClick={() => setAsking(true)}>{busy ? 'Saving…' : 'Save and go live'}</button>
+              {dirty && !busy && <button className={BTN} onClick={() => setDraft(JSON.parse(JSON.stringify(meta.params || {})))}>Discard changes</button>}
+              <span className={`text-[13px] ${problemCount ? 'text-blood' : 'text-muted'}`} role="status">
+                {problemCount ? `Fix ${problemCount} highlighted field${problemCount === 1 ? '' : 's'} before saving.`
+                  : dirty ? 'Unsaved changes.'
+                  : savedAt ? `Saved ${savedAt.toLocaleTimeString()}.` : 'No unsaved changes.'}
+              </span>
+            </div>
           </div>
-        </section>
+          <aside className="xl:sticky xl:top-20">
+            <SampleRound draft={draft} hasErrors={problemCount > 0} />
+          </aside>
+        </div>
       ) : !err && (
         <AdminFormSk rows={4} />
       )}
