@@ -1285,12 +1285,16 @@ module.exports = function mountAdminRoutes(app) {
 
 
   // ---- Admin manage: search lists (including zero-start records) ----
+  // Admin Horses/Riders/Events load the whole list so the page's filters and
+  // paging see every row; the cap only guards against a runaway table.
+  const ADMIN_LIST_MAX = 5000;
   app.get('/admin/horses', needRole('PHOTOGRAPHER'), asyncH(async (req, res) => {
     const q = `%${String(req.query.q || '').trim()}%`;
     const { rows } = await pool.query(
-      `SELECT h.*, (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.horse_id = h.id) AS starts
-       FROM horses h ${req.query.q ? 'WHERE h.name ILIKE $1' : ''}
-       ORDER BY h.name LIMIT ${req.query.q ? '50' : '200'}`,
+      `SELECT h.*, COALESCE(s.n, 0)::INT AS starts
+       FROM horses h LEFT JOIN (SELECT horse_id, COUNT(*) AS n FROM round_results GROUP BY horse_id) s ON s.horse_id = h.id
+       ${req.query.q ? 'WHERE h.name ILIKE $1' : ''}
+       ORDER BY h.name LIMIT ${ADMIN_LIST_MAX}`,
       req.query.q ? [q] : []);
     res.json({ data: rows });
   }));
@@ -1298,9 +1302,10 @@ module.exports = function mountAdminRoutes(app) {
   app.get('/admin/riders', needRole('PHOTOGRAPHER'), asyncH(async (req, res) => {
     const q = `%${String(req.query.q || '').trim()}%`;
     const { rows } = await pool.query(
-      `SELECT r.*, (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.rider_id = r.id) AS starts
-       FROM riders r ${req.query.q ? 'WHERE r.name ILIKE $1' : ''}
-       ORDER BY r.name LIMIT ${req.query.q ? '50' : '200'}`,
+      `SELECT r.*, COALESCE(s.n, 0)::INT AS starts
+       FROM riders r LEFT JOIN (SELECT rider_id, COUNT(*) AS n FROM round_results GROUP BY rider_id) s ON s.rider_id = r.id
+       ${req.query.q ? 'WHERE r.name ILIKE $1' : ''}
+       ORDER BY r.name LIMIT ${ADMIN_LIST_MAX}`,
       req.query.q ? [q] : []);
     res.json({ data: rows });
   }));
@@ -1312,7 +1317,7 @@ module.exports = function mountAdminRoutes(app) {
         (SELECT COUNT(*)::INT FROM classes c WHERE c.event_id = e.id) AS class_count,
         (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.event_id = e.id) AS round_count
        FROM events e LEFT JOIN organizers o ON o.id = e.organizer_id ${req.query.q ? 'WHERE e.name ILIKE $1' : ''}
-       ORDER BY e.date_start DESC LIMIT ${req.query.q ? '50' : '200'}`,
+       ORDER BY e.date_start DESC LIMIT ${ADMIN_LIST_MAX}`,
       req.query.q ? [q] : []);
     res.json({ data: rows });
   }));

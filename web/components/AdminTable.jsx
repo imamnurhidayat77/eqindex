@@ -48,11 +48,12 @@ export function TrashIcon({ className = 'h-3.5 w-3.5' }) {
 //     bool → ON/OFF pill, clickable to flip the field in place.
 //     toggle {field,on,off,onLabel,offLabel} → pill flipping any value pair
 //       (e.g. visibility public/anonymous) without opening the edit form.
-//   fields: [{k,label,hint?,wide?,type?('textarea'|'date'),bool?,options?}]
+//   fields: [{k,label,hint?,wide?,type?('textarea'|'date'),bool?,options?,suggestions?}]
+//     suggestions: strings offered while typing (free text still allowed)
 //   filters: [{k,label,options:[{value,label}],match:(row,value)=>bool}] dropdowns over loaded rows
 //   singular: noun for the dialog title (default: title minus trailing s)
 //   hideSearch: true when the list endpoint has no ?q= support.
-export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular, filters = [], capped = 200 }) {
+export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular, filters = [], capped = 5000 }) {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
   // Client-side filters over the loaded rows: { [filter.k]: value } ('' = all).
@@ -252,9 +253,13 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
           onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })} />
       );
     }
+    const listId = fld.suggestions?.length ? `suggest-${fld.k}` : undefined;
     return (
-      <input className={FIELD} value={form[fld.k] ?? ''} onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
-        placeholder={fld.placeholder || ''} maxLength={200} />
+      <>
+        <input className={FIELD} value={form[fld.k] ?? ''} onChange={(e) => setForm({ ...form, [fld.k]: e.target.value })}
+          placeholder={fld.placeholder || ''} maxLength={200} list={listId} autoComplete={listId ? 'off' : undefined} />
+        {listId && <datalist id={listId}>{fld.suggestions.map((v) => <option key={v} value={v} />)}</datalist>}
+      </>
     );
   };
 

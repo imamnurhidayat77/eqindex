@@ -1,0 +1,117 @@
+// Admin > Breeders: the master list behind horses.breeder (migration 130).
+// horses.breeder stays plain text, so a rename or delete here also rewrites
+// the horses that carry the name, in the same transaction.
+const pool = require('../db');
+const { asyncH } = require('../lib/async');
+const { audit } = require('../lib/audit');
+const { needRole } = require('../lib/auth');
+const { bustCache } = require('../middleware/cache');
+const { breederNorm, breederInput } = require('../lib/breeders');
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const COLS = 'b.id, b.name, b.country, b.region, b.website, b.notes, b.updated_at';
+const HORSES = '(SELECT COUNT(*)::INT FROM horses h WHERE breeder_norm(h.breeder) = b.normalized_name) AS horses';
+
+const bustBreeders = () => { bustCache('/breeders'); bustCache('/horses'); };
+
+async function inTx(fn) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const out = await fn(c);
+    await c.query(out && out.error ? 'ROLLBACK' : 'COMMIT');
+    return out;
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+async function nameTaken(db, name, exceptId) {
+  const { rows } = await db.query(
+    'SELECT name FROM breeders WHERE normalized_name = $1 AND id IS DISTINCT FROM $2', [breederNorm(name), exceptId || null]);
+  return rows[0]?.name || null;
+}
+
+module.exports = function mountBreederRoutes(app) {
+  app.get('/admin/breeders', needRole('ADMIN'), asyncH(async (req, res) => {
+    const { rows } = await pool.query(`SELECT ${COLS}, ${HORSES} FROM breeders b ORDER BY lower(b.name)`);
+    res.json({ data: rows });
+  }));
+
+  app.post('/admin/breeders', needRole('ADMIN'), asyncH(async (req, res) => {
+    const { error, values } = breederInput(req.body, { create: true });
+    if (error) return res.status(400).json({ error });
+    const taken = await nameTaken(pool, values.name);
+    if (taken) return res.status(409).json({ error: `“${taken}” is already in the list.` });
+    const { rows } = await pool.query(
+      `INSERT INTO breeders (name, normalized_name, country, region, website, notes)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [values.name, breederNorm(values.name), values.country ?? null, values.region ?? null, values.website ?? null, values.notes ?? null]);
+    audit(req, 'breeder.create', 'breeder', rows[0].id, { name: values.name });
+    res.status(201).json({ data: { id: rows[0].id } });
+  }));
+
+  app.patch('/admin/breeders/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'breeder not found' });
+    const { error, values } = breederInput(req.body);
+    if (error) return res.status(400).json({ error });
+    if (!Object.keys(values).length) return res.status(400).json({ error: 'nothing to update' });
+    const out = await inTx(async (db) => {
+      const cur = (await db.query('SELECT name, normalized_name FROM breeders WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      if (!cur) return { status: 404, error: 'breeder not found' };
+      if (values.name) {
+        const taken = await nameTaken(db, values.name, req.params.id);
+        if (taken) return { status: 409, error: `“${taken}” is already in the list. Delete this one and move its horses there instead.` };
+      }
+      const sets = [], vals = [];
+      for (const [k, v] of Object.entries(values)) { vals.push(v); sets.push(`${k} = $${vals.length}`); }
+      if (values.name) { vals.push(breederNorm(values.name)); sets.push(`normalized_name = $${vals.length}`); }
+      vals.push(req.params.id);
+      await db.query(`UPDATE breeders SET ${sets.join(', ')} WHERE id = $${vals.length}`, vals);
+      let horses = 0;
+      if (values.name && values.name !== cur.name) {
+        // The horses trigger snaps the new text to the renamed master row.
+        horses = (await db.query('UPDATE horses SET breeder = $1 WHERE breeder_norm(breeder) = $2',
+          [values.name, cur.normalized_name])).rowCount;
+      }
+      return { from: cur.name, horses };
+    });
+    if (out.error) return res.status(out.status).json({ error: out.error });
+    audit(req, 'breeder.edit', 'breeder', req.params.id, { ...values, from: values.name ? out.from : undefined, horses: out.horses || undefined });
+    if (out.horses) bustBreeders();
+    res.json({ data: { horses: out.horses } });
+  }));
+
+  // Delete. A breeder still on horses needs a choice: ?move_to=<breeder id>
+  // moves those horses to another breeder, ?clear=1 leaves them blank.
+  app.delete('/admin/breeders/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'breeder not found' });
+    const moveTo = req.query.move_to ? String(req.query.move_to) : null;
+    if (moveTo && (!UUID_RE.test(moveTo) || moveTo === req.params.id)) return res.status(400).json({ error: 'Pick another breeder to move the horses to.' });
+    const out = await inTx(async (db) => {
+      const cur = (await db.query('SELECT name, normalized_name FROM breeders WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      if (!cur) return { status: 404, error: 'breeder not found' };
+      let target = null;
+      if (moveTo) {
+        target = (await db.query('SELECT name FROM breeders WHERE id = $1', [moveTo])).rows[0];
+        if (!target) return { status: 400, error: 'The breeder to move the horses to no longer exists.' };
+      }
+      const used = (await db.query('SELECT COUNT(*)::INT AS n FROM horses WHERE breeder_norm(breeder) = $1', [cur.normalized_name])).rows[0].n;
+      if (used && !target && req.query.clear !== '1') {
+        return { status: 409, error: `${used} horse${used === 1 ? '' : 's'} still use this breeder. Move them to another breeder or clear them.`, horses: used };
+      }
+      if (used) {
+        await db.query('UPDATE horses SET breeder = $1 WHERE breeder_norm(breeder) = $2', [target ? target.name : null, cur.normalized_name]);
+      }
+      await db.query('DELETE FROM breeders WHERE id = $1', [req.params.id]);
+      return { name: cur.name, horses: used, moved_to: target?.name || null };
+    });
+    if (out.error) return res.status(out.status).json({ error: out.error, horses: out.horses });
+    audit(req, 'breeder.delete', 'breeder', req.params.id, out);
+    if (out.horses) bustBreeders();
+    res.json({ data: out });
+  }));
+};

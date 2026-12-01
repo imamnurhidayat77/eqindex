@@ -21,6 +21,7 @@ export const ADMIN_NAV = [
   { title: 'Records', items: [
     { href: '/admin/horses', label: 'Horses', icon: 'horse', hint: 'Profiles & visibility' },
     { href: '/admin/horses/merge', label: 'Merge horses', icon: 'merge', hint: 'Fold duplicates together' },
+    { href: '/admin/breeders', label: 'Breeders', icon: 'badge', hint: 'Master list horses pick from' },
     { href: '/admin/riders', label: 'Riders', icon: 'user', hint: 'Regions & visibility' },
     { href: '/admin/riders/merge', label: 'Merge riders', icon: 'merge', hint: 'Fold duplicates together' },
     { href: '/admin/events', label: 'Events', icon: 'calendar', hint: 'Details, on/off, edit results' },

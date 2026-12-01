@@ -1,7 +1,14 @@
 'use client';
+import { useEffect, useState } from 'react';
 import ManageTable from '../../../components/AdminTable';
+import { useAdminApi } from '../../../components/useAdminApi';
 
 export default function ManageHorses() {
+  const call = useAdminApi();
+  const [breeders, setBreeders] = useState([]);
+  // Breeder names from Admin → Breeders, offered while typing. Admin only;
+  // other roles just get a plain text field.
+  useEffect(() => { call('/admin/breeders').then((rows) => setBreeders((rows || []).map((b) => b.name))).catch(() => {}); }, []);
   return (
     <ManageTable
       title="Horses" sub="Edit profile fields and fix names. Photos off means the owner opted out of public galleries. Horses with rounds cannot be deleted."
@@ -21,7 +28,7 @@ export default function ManageHorses() {
         { k: 'name', label: 'Name' }, { k: 'breed', label: 'Breed' },
         { k: 'gender', label: 'Gender', options: ['Mare', 'Gelding', 'Stallion', 'Filly', 'Colt', 'Unknown'] },
         { k: 'sire', label: 'Sire' }, { k: 'dam', label: 'Dam' }, { k: 'damsire', label: 'Damsire' },
-        { k: 'breeder', label: 'Breeder' }, { k: 'year_of_birth', label: 'Year of birth' },
+        { k: 'breeder', label: 'Breeder', hint: 'Pick from Admin → Breeders. A new name is added there.', suggestions: breeders }, { k: 'year_of_birth', label: 'Year of birth' },
         { k: 'color', label: 'Colour' }, { k: 'height', label: 'Height', placeholder: 'e.g. 16.2hh' },
         { k: 'country', label: 'Country' }, { k: 'image_url', label: 'Image URL' },
         { k: 'visibility', label: 'Visibility', hint: 'Anonymous hides the name on the public site.', options: [{ value: 'public', label: 'Public' }, { value: 'anonymous', label: 'Anonymous' }] },
