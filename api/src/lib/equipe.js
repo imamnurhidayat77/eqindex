@@ -56,6 +56,46 @@ function secondPenalties(p2) {
   return (cleanNum(p2.fence_faults) ?? 0) + (cleanNum(p2.time_faults) ?? 0);
 }
 
+// What the second round of a class section is, from Equipe's own round
+// captions (rounds[].caption_key): 'jump_off' (first_round > jump_off),
+// 'two_phase' (phase_one > phase_two) or 'two_round' (round_one > round_two).
+// Falls back to the class name when Equipe gives no captions.
+function secondKind(rounds, name) {
+  const keys = (rounds || []).map((r) => String((r && r.caption_key) || '').toLowerCase());
+  if (keys.includes('jump_off')) return 'jump_off';
+  if (keys.includes('phase_two')) return 'two_phase';
+  if (keys.includes('round_two')) return 'two_round';
+  return /\bIJO\b|\bAM5\b|\b261\./i.test(name || '') ? 'jump_off' : 'two_phase';
+}
+
+// Equipe marks a round that was not finished with a status (retired,
+// eliminated, did_not_start, suspended, ...) and 999 sentinels.
+function roundFailed(r) {
+  const st = String((r && r.status) || '').trim().toLowerCase();
+  if (st && st !== 'finished' && st !== 'ok') return st;
+  const ff = Number(r && r.fence_faults);
+  return Number.isFinite(ff) && ff >= 999 ? 'not finished' : null;
+}
+
+// Fill the second round (Phase II, second round or jump-off) on a record.
+function applySecond(rec, p2, kind) {
+  if (p2.fence_faults === undefined && p2.time === undefined && !p2.status) return;
+  const jo = kind === 'jump_off';
+  if (jo) rec.format = 'Jump-off';
+  else if (kind === 'two_phase') rec.format = 'Two-phase';
+  const failed = roundFailed(p2);
+  const label = jo ? 'Jump-off' : kind === 'two_phase' ? 'Phase II' : 'Round 2';
+  if (failed) {
+    // No score: leave faults empty instead of a fake 0 (which reads as clear).
+    rec.notes = `${label}: ${failed.replace(/_/g, ' ')}`;
+    return;
+  }
+  const pen = secondPenalties(p2);
+  const t = cleanNum(p2.time);
+  if (jo) { rec.jumpoff_faults = pen; if (t !== null) rec.jumpoff_time = t; }
+  else { rec.round2_faults = pen; if (t !== null) rec.round2_time = t; }
+}
+
 function statusOf(start, p1) {
   const rs = String(p1.status || '').trim().toLowerCase();
   if (rs === 'eliminated') return 'E';
@@ -89,7 +129,6 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
       let height = parseHeight(cls.fence_height);
       const nameHigh = rangeUpper(name);
       if (nameHigh && (height === null || nameHigh > height)) height = nameHigh;
-      const jo = /\bIJO\b|\bAM5\b|\b261\./i.test(name);
       for (const sec of cls.class_sections || []) {
         if (!['results', 'finished', 'final'].includes(sec.state)) continue;
         let detail;
@@ -106,6 +145,8 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
           if (s.ridden === false) { skipped.push([cno, name, `DNS ${rider}/${horse}`]); continue; }
           const ph = {};
           for (const r of s.results || []) {
+            // Skip Equipe's combined 'ShowJumpingTotal' row (phase 3, no time).
+            if (r && r.type && r.type !== 'ShowJumping') continue;
             if (r && r.phase !== undefined && r.phase !== null) ph[Number(r.phase)] = r;
           }
           const p1 = ph[1] || {}, p2 = ph[2] || {};
@@ -132,20 +173,9 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
             height_cm: height ?? undefined, status, series_key: series || undefined,
             start_order: so ?? undefined, prize: s.prize ?? undefined,
           };
-          // Phase II / jump-off: the stored faults are its penalties (fences +
-          // time), as Equipe shows them. The class format follows from it.
-          if (p2.fence_faults !== undefined || p2.time !== undefined) {
-            const pen = secondPenalties(p2);
-            if (jo) {
-              rec.jumpoff_faults = pen;
-              if (cleanNum(p2.time) !== null) rec.jumpoff_time = cleanNum(p2.time);
-              rec.format = 'Jump-off';
-            } else {
-              rec.round2_faults = pen;
-              if (cleanNum(p2.time) !== null) rec.round2_time = cleanNum(p2.time);
-              rec.format = 'Two-phase';
-            }
-          }
+          // Second round: its penalties (fences + time), as Equipe shows them.
+          // The class format follows Equipe's round captions.
+          applySecond(rec, p2, secondKind(detail.rounds || sec.rounds, name));
           if (name.toLowerCase().includes('practice')) rec.notes = 'practice round';
           records.push(Object.fromEntries(Object.entries(rec).filter(([, v]) => v !== undefined)));
         }
@@ -156,4 +186,4 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
   return { meeting, records, skipped };
 }
 
-module.exports = { equipeRecords, classify, secondPenalties };
+module.exports = { equipeRecords, classify, secondPenalties, secondKind, roundFailed, applySecond };

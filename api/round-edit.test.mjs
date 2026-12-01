@@ -50,3 +50,49 @@ test('total faults: two-phase adds phase II, a jump-off does not', () => {
   assert.equal(totalFaults({ jump_faults: 0, time_faults: 0, round2_faults: 4, jumpoff_faults: 4 }), 0);
   assert.equal(totalFaults({ jump_faults: 8 }), 8);
 });
+
+test('Equipe round captions decide jump-off, two-phase or two rounds', () => {
+  const { secondKind } = require('./src/lib/equipe.js');
+  const r = (...k) => k.map((caption_key) => ({ caption_key }));
+  assert.equal(secondKind(r('first_round', 'jump_off'), 'Open Horse 1.30m - Article 238.2.2'), 'jump_off');
+  assert.equal(secondKind(r('phase_one', 'phase_two'), 'Open Horse 1.45m - Article 238.2.2'), 'two_phase');
+  assert.equal(secondKind(r('round_one', 'round_two'), 'FEI Jumping World Cup Qualifier'), 'two_round');
+  // No captions: fall back to the class name.
+  assert.equal(secondKind([], 'Pony GP - Article 261.5.1.2'), 'jump_off');
+  assert.equal(secondKind(undefined, 'Open Horse 1.20m two phase'), 'two_phase');
+});
+
+test('Equipe second round: time faults count, a failed round is not a clear', () => {
+  const { applySecond } = require('./src/lib/equipe.js');
+  const ok = {};
+  applySecond(ok, { phase: 2, time: 45.12, fence_faults: 0, time_faults: 1 }, 'two_phase');
+  assert.deepEqual(ok, { format: 'Two-phase', round2_faults: 1, round2_time: 45.12 });
+
+  const dq = {};
+  applySecond(dq, { phase: 2, time: 999, faults: 999, fence_faults: 999, status: 'suspended' }, 'two_phase');
+  assert.deepEqual(dq, { format: 'Two-phase', notes: 'Phase II: suspended' });
+
+  const ret = {};
+  applySecond(ret, { phase: 2, time: 999, faults: 999, fence_faults: 999, status: 'retired' }, 'jump_off');
+  assert.deepEqual(ret, { format: 'Jump-off', notes: 'Jump-off: retired' });
+
+  const dns = {};
+  applySecond(dns, { phase: 2, fence_faults: 999, status: 'did_not_start' }, 'jump_off');
+  assert.equal(dns.jumpoff_faults, undefined);
+  assert.equal(dns.notes, 'Jump-off: did not start');
+
+  const wc = {};
+  applySecond(wc, { phase: 2, time: 70.1, fence_faults: 0, time_faults: 4 }, 'two_round');
+  assert.deepEqual(wc, { round2_faults: 4, round2_time: 70.1 });
+
+  const none = {};
+  applySecond(none, {}, 'jump_off');
+  assert.deepEqual(none, {});
+});
+
+test('Equipe: a rider who did not reach round two gets no second round', () => {
+  const { applySecond } = require('./src/lib/equipe.js');
+  const rec = {};
+  applySecond(rec, { id: 1, type: 'ShowJumping', phase: 2, position: 30 }, 'two_round');
+  assert.deepEqual(rec, {});
+});
