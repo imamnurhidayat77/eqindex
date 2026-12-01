@@ -52,18 +52,18 @@ if (mode !== 'dry' && (!file || !fs.existsSync(file))) {
 }
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
-// Same class title? Sources and DB differ in class number prefix and in a
-// trailing sponsor clause, so accept one inside the other, but only when the
-// class numbers (if both have one) agree and the shorter title is not tiny.
+// Same class title? Sources and DB differ in the class number prefix and in
+// a trailing sponsor clause: compare without the number (numbers, when both
+// have one, must agree) and accept one title as the start of the other.
 const leadNo = (s) => (String(s || '').trim().match(/^(\d+)\s/) || [])[1] || null;
+const noNum = (s) => norm(String(s || '').trim().replace(/^\d+\s+/, ''));
 function sameTitle(a, b) {
   const na = leadNo(a), nb = leadNo(b);
   if (na && nb && na !== nb) return false;
-  const x = norm(a), y = norm(b);
+  const x = noNum(a), y = noNum(b);
   if (x === y) return true;
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
-  if (short.length < 10) return false;
-  return long.endsWith(short) || long.startsWith(short) || long.includes(short);
+  return short.length >= 10 && long.startsWith(short);
 }
 const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 const same = (a, b) => (a === null || a === undefined ? null : a) === (b === null || b === undefined ? null : b)
@@ -105,13 +105,25 @@ function indexSource(recs) {
     const list = byKey.get(`${norm(row.rider)}|${norm(row.horse)}`) || [];
     // The original title (raw_name) first, the cleaned name only as fallback:
     // cleaned names repeat across days ("Intro Horse 70cm" on Sat and Sun).
-    for (const title of [row.raw_name, row.class_name].filter(Boolean)) {
+    // A numbered raw_name is precise: never fall back to the cleaned name then.
+    const titles = row.raw_name && leadNo(row.raw_name) ? [row.raw_name] : [row.raw_name, row.class_name].filter(Boolean);
+    const hasSecond = row.round2_faults !== null || row.round2_time_seconds !== null
+      || row.jumpoff_faults !== null || row.jumpoff_time_seconds !== null;
+    const srcSecond = (r) => [r.round2_faults, r.round2_time, r.jumpoff_faults, r.jumpoff_time].some((v) => v !== undefined && v !== null)
+      || SECOND_NOTE.test(r.notes || '');
+    for (const title of titles) {
       const hits = list.filter((r) => sameTitle(title, r.class_name)
         && (!r.class_date || !row.class_date || r.class_date === row.class_date));
       if (hits.length === 1) return hits[0];
       if (hits.length > 1 && row.start_order) {
         const so = hits.filter((r) => Number(r.start_order) === Number(row.start_order));
         if (so.length === 1) return so[0];
+      }
+      if (hits.length > 1) {
+        // Same pair in two classes of one name: the one that matches whether
+        // this row has a second round.
+        const sec = hits.filter((r) => srcSecond(r) === hasSecond);
+        if (sec.length === 1) return sec[0];
       }
       if (hits.length > 1) return null; // ambiguous: keep the row as it is
     }
@@ -187,7 +199,8 @@ async function dryRun() {
       round2_faults: want.round2_faults, round2_time_seconds: want.round2_time_seconds,
       jumpoff_faults: want.jumpoff_faults, jumpoff_time_seconds: want.jumpoff_time_seconds,
       // Only second-round notes are ours to change; other notes stay.
-      notes: want.note || (SECOND_NOTE.test(row.notes || '') ? null : row.notes),
+      // A note an admin wrote by hand is kept as it is.
+      notes: row.notes && !SECOND_NOTE.test(row.notes) ? row.notes : want.note,
     };
     next.total_faults = totalFaults({ jump_faults: row.jump_faults, time_faults: row.time_faults, ...next });
     next.clear_round = (row.status || 'finished') === 'finished' && next.total_faults === 0;
