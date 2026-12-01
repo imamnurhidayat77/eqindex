@@ -8,6 +8,9 @@ import { H1, H2, SUB } from '../../lib/tokens';
 const isHorseSeries = (k) => /yo-series|young-horse/.test(k || '');
 // FEI World Cup league: its own section (own scoring, ranked per rider).
 const isWorldCup = (k) => /world-cup/.test(k || '');
+// Shown before the first qualifier is published (the API lists only series
+// with published classes), so the league is always visible.
+const WORLD_CUP_PLACEHOLDER = { series_key: 'world-cup-series', series_name: 'FEI Jumping World Cup Series', classes: 0 };
 
 function SeriesBox({ x }) {
   return (
@@ -18,7 +21,7 @@ function SeriesBox({ x }) {
       <div className="min-w-0">
         <div className="text-[15px] font-semibold text-white group-hover:text-gold leading-tight">{x.series_name}</div>
         <div className="mt-1 text-[12px] text-muted">
-          {x.entries} entries · {x.events} events · {x.classes} classes
+          {x.classes ? `${x.entries} entries · ${x.events} events · ${x.classes} classes` : 'No results yet'}
         </div>
       </div>
       <span className="text-gold transition group-hover:translate-x-0.5 shrink-0 ml-3">→</span>
@@ -41,7 +44,8 @@ export default function SeriesIndex() {
 
   const filtered = rows;
 
-  const worldCup = filtered.filter((x) => isWorldCup(x.series_key));
+  const worldCupRows = filtered.filter((x) => isWorldCup(x.series_key));
+  const worldCup = worldCupRows.length ? worldCupRows : [WORLD_CUP_PLACEHOLDER];
   const classSeries = filtered.filter((x) => !isHorseSeries(x.series_key) && !isWorldCup(x.series_key));
   // Youngest first: 5YO, 6YO, 7YO (key or name carries the age).
   const ageOf = (x) => {
