@@ -56,6 +56,20 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+// PDF text artefacts inside a result row (seen live, Nov 2026):
+//  - the prize-money icon prints as a lone "$" between horse and rider
+//    ("Centaire Max  $  Kathryn Loiselle"), read as the rider;
+//  - a macron vowel is split out of its word ("Golden P  ā  ua"), giving
+//    horse "Golden P" and rider "ā".
+const MACRON = 'āēīōūĀĒĪŌŪ';
+function cleanPdfLine(line) {
+  return String(line)
+    .replace(/(^|\s)\$(?=\s|$)/g, '$1')
+    .replace(new RegExp(`(\\p{L})[ \\t]{2,}([${MACRON}])[ \\t]{2,}(\\p{Ll})`, 'gu'), '$1$2$3')
+    .replace(new RegExp(`(\\p{L})[ \\t]{2,}([${MACRON}])(?=[ \\t]{2,}|$)`, 'gu'), '$1$2')
+    .replace(new RegExp(`(^|[ \\t]{2,})([${MACRON}])[ \\t]{2,}(\\p{Ll})`, 'gu'), '$1$2$3');
+}
+
 function splitFields(line) {
   return String(line).split(/\s{2,}|\t/).map((s) => s.trim()).filter((s) => s !== '');
 }
@@ -168,7 +182,7 @@ function joinTimedHide(lines) {
 
 function parseEvoEvents(text) {
   const src = String(text || '');
-  const rawLines = joinTimedHide(src.split(/\r?\n/));
+  const rawLines = joinTimedHide(src.split(/\r?\n/).map(cleanPdfLine));
   const hasTabs = /^\t/m.test(src);
   const records = [];
   let dropped = 0;

@@ -456,3 +456,22 @@ test('a lone "." cell reads as 0, never NaN or null faults', () => {
   assert.equal(Number(r.faults), 0);
   assert.ok(!Number.isNaN(Number(r.time_faults ?? 0)));
 });
+
+test('prize "$" icon and split macron letters never become a rider', () => {
+  const t = [
+    '6 Treadlite Young Rider Series 1.25m Art 238 2.2 Hide  View full',
+    'RESULTS',
+    'Back No  Horse  Rider  Place  Time',
+    '31  Centaire Max  $  Kathryn Loiselle  5  76.05  0  0  0',
+    '32  Golden P  ā  ua  Shayde Hanover  2  70.10  0  0  0',
+  ].join('\n');
+  const { records } = parseEvoEvents(t);
+  const kat = records.find((r) => r.horse_name === 'Centaire Max');
+  assert.ok(kat, 'Centaire Max parsed');
+  assert.equal(kat.rider_name, 'Kathryn Loiselle');
+  assert.equal(kat.placing, 5);
+  const gp = records.find((r) => /Golden/.test(r.horse_name));
+  assert.ok(gp, 'Golden Pāua parsed');
+  assert.equal(gp.horse_name, 'Golden Pāua');
+  assert.equal(gp.rider_name, 'Shayde Hanover');
+});
