@@ -364,6 +364,8 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       <td className={`${cell} ${NUM}`}>
                         <EditCell value={r.faults} label={`Faults, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
                           onSave={(v) => onEdit(index, 'faults', v)} />
+                        {/* Time faults are in the total but not in the faults cell. */}
+                        {n0(r.time_faults) > 0 && <span className="block pr-1.5 text-[11px] text-faint tabular-nums">+{n0(r.time_faults)} time</span>}
                       </td>
                       <td className={`${cell} ${NUM}`}>
                         <EditCell value={r.time} label={`Time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
