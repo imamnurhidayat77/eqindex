@@ -376,3 +376,27 @@ test('timetabled export: "9:20  1  Hide" titles, start times dropped, show hunte
   assert.deepEqual(cls('Junior Horse'), ['29 Mainland Coachwork Junior Rider Series 1.15m-1.25m Art 238 2.2']);
   assert.deepEqual(cls('Afallons Royal Salute'), []); // show hunter row is not a jumping result
 });
+
+test('class number alone after an E/E row or "No entries" still starts the next class', () => {
+  const H = 'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  JO Time  JO Time Pen  JO Jump Pen  Final Total';
+  const text = [
+    'Results  /  PGG WRIGHTSON NELSON SPRING SHOW JUMPING',
+    '224',
+    'Open Horse 1.0m 238.2.2 IJO  Hide  View full',
+    'No entries or results to show for this class yet.',
+    '225',
+    'Introductory Pony 60cm AM5 IJO  Hide  View full',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)', H,
+    '3  Pony Sixty  Rider Sixty  1  70.1  0  0  0  1  40.1  0  0  0',
+    '43  Revilo IOU  Brooke Backhouse-Smith  0  0  E  E',
+    '227',
+    'Introductory Pony 80cm AM5 IJO  Hide  View full',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)', H,
+    '11  Memphis KHH  Poppy Rieter  1  94.24  0  0  0  1  60.89  0  4  4',
+  ].join('\n');
+  const { records } = parseEvoEvents(text);
+  const cls = (h) => records.find((r) => r.horse_name === h).class_name;
+  assert.equal(cls('Pony Sixty'), '225 Introductory Pony 60cm AM5 IJO');
+  assert.equal(cls('Memphis KHH'), '227 Introductory Pony 80cm AM5 IJO');
+  assert.equal(records.find((r) => r.horse_name === 'Memphis KHH').jumpoff_faults, 4);
+});

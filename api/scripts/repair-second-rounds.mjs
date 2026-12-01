@@ -190,7 +190,9 @@ async function dryRun() {
       };
     }
     // Class format: vote from the rows that carry a second round.
-    if (want.format) {
+    const votes = [want.round2_faults, want.round2_time_seconds, want.jumpoff_faults, want.jumpoff_time_seconds]
+      .some((v) => v !== null && v !== undefined) || !!want.note;
+    if (want.format && votes) {
       const f = classFormats.get(row.class_id) || { name: row.class_name, event: row.event, old: row.class_format, votes: {} };
       f.votes[want.format] = (f.votes[want.format] || 0) + 1;
       classFormats.set(row.class_id, f);

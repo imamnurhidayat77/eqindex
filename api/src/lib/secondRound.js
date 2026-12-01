@@ -21,7 +21,12 @@ function placeSecondRound(rec, kind = secondKindFromName(`${rec.class_name || ''
   const hasR2 = has(rec.round2_faults) || has(rec.round2_time);
   const hasJo = has(rec.jumpoff_faults) || has(rec.jumpoff_time);
   const failedNote = typeof rec.notes === 'string' && /^(Round 2|Phase II|Jump-off): /.test(rec.notes);
-  if (!hasR2 && !hasJo && !failedNote) return rec;
+  if (!hasR2 && !hasJo && !failedNote) {
+    // No second round for this rider, but the class still has one: a
+    // two-phase article wins over the reader's "Jump-off" default.
+    if (kind === 'two_phase' && rec.format === 'Jump-off') rec.format = 'Two-phase';
+    return rec;
+  }
   const to = kind === 'two_phase' ? 'round2'
     : kind === 'jump_off' ? 'jumpoff'
       : (hasJo || rec.format === 'Jump-off') ? 'jumpoff' : 'round2';

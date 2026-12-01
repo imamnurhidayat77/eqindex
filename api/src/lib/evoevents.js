@@ -114,6 +114,9 @@ function isTitleBlock(lines, li) {
   // "2004  Hide" right after a title without rules or sponsor words.
   const bareHide = (l) => NUM_HIDE.test((l || '').trim());
   if ((bareHide(lines[li - 1]) || bareHide(lines[li + 1])) && trimmed.split(/\s+/).length >= 3) return true;
+  // "227" on its own line, then "Introductory Pony 80cm AM5 IJO  Hide  View full".
+  if (/^\d+$/.test((lines[li - 1] || '').trim()) && HIDE_END.test(trimmed)
+    && trimmed.replace(HIDE_END, '').trim().split(/\s+/).length >= 2) return true;
   if (!RULES_NUM.test(trimmed) && !/Sponsor/i.test(trimmed)
     && !/Series|Stakes|Championship|Futurity|Grand Prix|Mini-Prix/i.test(trimmed)) return false;
   // A bare "18  Sponsored by GJ Gardner" overflow line is not a title:
