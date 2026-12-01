@@ -310,3 +310,30 @@ test('older "JO Time" export: second round read, placed by article, TP + JP', ()
   assert.equal(pandora.placing, 13); assert.equal(pandora.notes, 'Phase II: eliminated');
   assert.equal(pandora.round2_faults, undefined);
 });
+
+test('split titles: "33  Hide  View full" before, "2004  Hide" after the title', () => {
+  const H = 'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  JO Time  JO Time Pen  JO Jump Pen  Final Total';
+  const text = [
+    'Results  /  Feilding Spring Show 2026',
+    '32  1.00m Open Pony Article 238.2.2 IJO  Hide  View full',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)', H,
+    '2  Pony One  Rider One  1  70.1  0  0  0  1  40.1  0  0  0',
+    '9  Double J Twist  LouLou McNelly  0  0  E  E',
+    '33  Hide  View full',
+    '1.00m Open Horse Article 238.2.2 IJO',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)', H,
+    '14  Southcote Cornelius  Henry Martin  4  71.57  0  0  0  1  43.96  2  4  6',
+    'Performance Hoofcare Rising Stars open to 7yo & 8 yo 1.30m',
+    '2004  Hide',
+    'Sponsored by Performance Hoofcare',
+    'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)', H,
+    '5  Glenara Kodiac  Brooke Edgecombe  1  91.73  0  0  0  3  43.08  0  0  0',
+  ].join('\n');
+  const { records, blocking } = parseEvoEvents(text);
+  assert.equal(blocking, null);
+  const cls = (h) => records.find((r) => r.horse_name === h).class_name;
+  assert.equal(cls('Double J Twist'), '32 1.00m Open Pony Article 238.2.2 IJO');
+  assert.equal(cls('Southcote Cornelius'), '33 1.00m Open Horse Article 238.2.2 IJO');
+  assert.equal(records.find((r) => r.horse_name === 'Southcote Cornelius').jumpoff_faults, 6);
+  assert.equal(cls('Glenara Kodiac'), '2004 Performance Hoofcare Rising Stars open to 7yo & 8 yo 1.30m');
+});

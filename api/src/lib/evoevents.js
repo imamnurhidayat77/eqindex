@@ -95,6 +95,10 @@ function cleanTitle(raw) {
 // A class title: not timetable, not a row, with rules/Art evidence or a
 // sponsor mention, plus a Hide/View-full neighbour (whose leading number
 // is the class number). The neighbour may sit on the same line.
+// "33  Hide  View full" / "2004  Hide": a class number with the Hide marker
+// on its own line, the title on the line before or after.
+const NUM_HIDE = /^\d+\s+Hide(\s+View full)?$/i;
+
 function isTitleBlock(lines, li) {
   const trimmed = lines[li].trim();
   if (!trimmed || trimmed.length < 12) return false;
@@ -104,6 +108,10 @@ function isTitleBlock(lines, li) {
   if (/^No entries or results/i.test(trimmed)) return false;
   const f = splitFields(trimmed);
   if (isNumberRow(f)) return false;
+  // Split titles: "33  Hide  View full" on the line before the title, or
+  // "2004  Hide" right after a title without rules or sponsor words.
+  const bareHide = (l) => NUM_HIDE.test((l || '').trim());
+  if ((bareHide(lines[li - 1]) || bareHide(lines[li + 1])) && trimmed.split(/\s+/).length >= 3) return true;
   if (!RULES_NUM.test(trimmed) && !/Sponsor/i.test(trimmed)
     && !/Series|Stakes|Championship|Futurity|Grand Prix|Mini-Prix/i.test(trimmed)) return false;
   // A bare "18  Sponsored by GJ Gardner" overflow line is not a title:
@@ -340,6 +348,9 @@ function parseEvoEvents(text) {
       // that ends in "Hide" ("276" / "JAN DAVIS … ✓ Approved  Hide").
       const prevLine = (rawLines[li - 1] || '').trim();
       if (!/^\d+\s/.test(name) && HIDE_END.test(trimmed) && /^\d+$/.test(prevLine)) name = `${prevLine} ${name}`;
+      // "33  Hide  View full" on the line before the title.
+      const prevNum = prevLine.match(NUM_HIDE) && prevLine.match(/^(\d+)/);
+      if (!/^\d+\s/.test(name) && prevNum) name = `${prevNum[1]} ${name}`;
       for (let k = 1; k <= 3; k++) {
         const nxt = (rawLines[li + k] || '').trim();
         const mNum = nxt.match(/^(\d+)\s*((?:SJ map\s+)?Hide.*)?$/i);
@@ -371,6 +382,7 @@ function parseEvoEvents(text) {
       continue;
     }
     if (/^\d+$/.test(trimmed)) continue; // stray class numbers
+    if (NUM_HIDE.test(trimmed)) continue; // "33  Hide  View full" next to a title
 
     const tabbed = /^\t/.test(line);
     const fields = splitFields(line);
