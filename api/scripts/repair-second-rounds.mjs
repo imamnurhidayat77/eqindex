@@ -14,7 +14,7 @@
 // / IJO / AM5 = jump-off, see lib/secondRound.js), unknown articles keep the
 // round where it is.
 //
-//   node scripts/repair-second-rounds.mjs [--equipe <eventId>=<meetingId>]... [--evo <eventId>=<file.pdf|.txt>]...
+//   node scripts/repair-second-rounds.mjs [--equipe <eventId>=<meetingId>]... [--evo <eventId>=<file.txt>]...
 //        dry run, writes second-rounds-preview.json and prints a summary per event
 //   node scripts/repair-second-rounds.mjs --apply <preview.json>
 //        writes exactly the changes in that file (rows changed since the dry run are skipped)
@@ -51,16 +51,6 @@ if (mode !== 'dry' && (!file || !fs.existsSync(file))) {
   process.exit(1);
 }
 
-const url = process.env.DATABASE_URL;
-const db = new pg.Client({ connectionString: url, ssl: url && url.includes('supabase') ? { rejectUnauthorized: false } : undefined });
-await db.connect();
-try {
-  if (mode === 'dry') await dryRun();
-  else await write(JSON.parse(fs.readFileSync(file, 'utf8')), mode === 'rollback');
-} finally {
-  await db.end();
-}
-
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 const same = (a, b) => (a === null || a === undefined ? null : a) === (b === null || b === undefined ? null : b)
@@ -77,8 +67,11 @@ async function sourceRecords(eventId) {
     const { parseEvoEvents } = require('../src/lib/evoevents.js');
     const out = [];
     for (const f of sources.evo.get(eventId)) {
-      const buf = fs.readFileSync(f);
-      const text = /\.pdf$/i.test(f) ? (await require('pdf-parse')(buf)).text : buf.toString('utf8');
+      // The EvoEvents reader needs the line layout the admin assistant makes
+      // from a PDF (pdfjs, one line per row). Plain PDF text loses it, so
+      // pass that text as a .txt file.
+      if (/\.pdf$/i.test(f)) throw new Error(`${f}: pass the extracted text (.txt), not the PDF`);
+      const text = fs.readFileSync(f, 'utf8');
       out.push(...parseEvoEvents(text).records);
     }
     return out;
@@ -242,4 +235,15 @@ async function write(plan, rollback) {
     await db.query('ROLLBACK');
     throw e;
   }
+}
+
+// Run last: the helpers above must be initialised first.
+const url = process.env.DATABASE_URL;
+const db = new pg.Client({ connectionString: url, ssl: url && url.includes('supabase') ? { rejectUnauthorized: false } : undefined });
+await db.connect();
+try {
+  if (mode === 'dry') await dryRun();
+  else await write(JSON.parse(fs.readFileSync(file, 'utf8')), mode === 'rollback');
+} finally {
+  await db.end();
 }

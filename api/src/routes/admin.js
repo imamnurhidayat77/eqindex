@@ -287,8 +287,11 @@ module.exports = function mountAdminRoutes(app) {
     if (file) {
       filename = file.originalname || 'upload';
       if (/\.pdf$/i.test(filename)) {
+        // pdf-parse 2.x exports a class, 1.x a function.
         const pdf = require('pdf-parse');
-        fileText = (await pdf(file.buffer)).text || '';
+        fileText = (typeof pdf === 'function'
+          ? (await pdf(file.buffer)).text
+          : (await new pdf.PDFParse({ data: file.buffer }).getText()).text) || '';
       } else {
         fileText = file.buffer.toString('utf8');
       }
