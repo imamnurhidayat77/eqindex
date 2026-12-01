@@ -77,3 +77,9 @@ test('breeders series map by age', () => {
   assert.equal(suggestSeriesKey('East Coast Performance Horses 5 Year Old Breeders Series'), 'five-yo-series');
   assert.equal(suggestSeriesKey('New Zealand Warmblood Association 6 Year Old Breeders Series'), 'six-yo-series');
 });
+
+test('FEI World Cup classes map to the World Cup league, even when called a Grand Prix', () => {
+  assert.equal(suggestSeriesKey('FEI Jumping World Cup™ Qualifier'), 'world-cup-series');
+  assert.equal(suggestSeriesKey('ClipMyHorse.tv FEI World Cup Grand Prix 1.50m'), 'world-cup-series');
+  assert.equal(suggestSeriesKey('Open Horse 1.45m Grand Prix'), 'grand-prix-series');
+});

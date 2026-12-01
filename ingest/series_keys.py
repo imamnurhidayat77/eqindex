@@ -7,6 +7,9 @@ Mirror: api/src/lib/seriesKeys.js — keep the two in sync.
 import re
 
 RULES = [
+    # FEI Jumping World Cup NZ League (own scoring, migration 128). First:
+    # WC classes are often also called a Grand Prix.
+    (re.compile(r'world\s*cup'), 'world-cup-series'),
     (re.compile(r'pony\s*grand\s*prix'), 'pony-grand-prix-series'),
     (re.compile(r'\bgrand\s*prix\b'), 'grand-prix-series'),
     (re.compile(r'young\s*rider'), 'young-rider-series'),

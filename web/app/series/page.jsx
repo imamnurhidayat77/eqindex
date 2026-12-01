@@ -6,6 +6,8 @@ import { H1, H2, SUB } from '../../lib/tokens';
 
 // Age-based horse series vs rider/class series (per Charles sketch).
 const isHorseSeries = (k) => /yo-series|young-horse/.test(k || '');
+// FEI World Cup league: its own section (own scoring, ranked per rider).
+const isWorldCup = (k) => /world-cup/.test(k || '');
 
 function SeriesBox({ x }) {
   return (
@@ -39,7 +41,8 @@ export default function SeriesIndex() {
 
   const filtered = rows;
 
-  const classSeries = filtered.filter((x) => !isHorseSeries(x.series_key));
+  const worldCup = filtered.filter((x) => isWorldCup(x.series_key));
+  const classSeries = filtered.filter((x) => !isHorseSeries(x.series_key) && !isWorldCup(x.series_key));
   // Youngest first: 5YO, 6YO, 7YO (key or name carries the age).
   const ageOf = (x) => {
     const m = `${x.series_key} ${x.series_name || ''}`.match(/(\d)\s*-?\s*yo|\b(five|six|seven|four|eight)-year/i);
@@ -70,6 +73,14 @@ export default function SeriesIndex() {
         </span>
       ) : (
         <>
+          {!!worldCup.length && (
+            <>
+              <h2 className={`mb-3 ${H2}`}>FEI World Cup</h2>
+              <div className="grid gap-4 md:grid-cols-3 mb-6">
+                {worldCup.map((x) => <SeriesBox key={x.series_key} x={x} />)}
+              </div>
+            </>
+          )}
           {!!classSeries.length && (
             <>
               <h2 className={`mb-3 ${H2}`}>Class series</h2>
@@ -86,7 +97,7 @@ export default function SeriesIndex() {
               </div>
             </>
           )}
-          {!classSeries.length && !horseSeries.length && (
+          {!classSeries.length && !horseSeries.length && !worldCup.length && (
             <p className="text-muted text-sm">No series match these filters — try a different season or search.</p>
           )}
         </>
