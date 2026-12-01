@@ -28,6 +28,16 @@ const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
 // Same statuses the import and Admin → Add result accept.
 export const STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn', 'disqualified'];
+// Imports keep the source's short codes (Equipe and EvoEvents give R, E,
+// W, DQ, RET, EL...). Shown as the word, so a retired row never reads as finished.
+const STATUS_CODES = { E: 'eliminated', EL: 'eliminated', ELIM: 'eliminated', R: 'retired', RET: 'retired',
+  W: 'withdrawn', WD: 'withdrawn', NS: 'withdrawn', DNS: 'withdrawn', DQ: 'disqualified', DSQ: 'disqualified' };
+export const statusWord = (s) => {
+  const t = String(s || '').trim();
+  if (!t) return 'finished';
+  const w = STATUS_CODES[t.toUpperCase()] || t.toLowerCase();
+  return STATUSES.includes(w) ? w : 'finished';
+};
 const NUM_INPUT_WIDTH = 'w-16';
 const SELECT = 'rounded border border-line bg-ink px-1.5 py-1 text-[13px] text-body focus:border-gold/60 focus:outline-none disabled:opacity-60';
 
@@ -360,7 +370,7 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                         </>
                       ) : <td colSpan={3} className={cell} />)}
                       <td className={cell}>
-                        <select aria-label={`Status, row ${n}`} value={STATUSES.includes(r.status) ? r.status : 'finished'} disabled={disabled}
+                        <select aria-label={`Status, row ${n}`} value={statusWord(r.status)} disabled={disabled}
                           onChange={(e) => onEdit(index, 'status', e.target.value === 'finished' ? '' : e.target.value)} className={SELECT}>
                           {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                         </select>

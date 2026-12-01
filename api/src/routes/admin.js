@@ -435,7 +435,7 @@ module.exports = function mountAdminRoutes(app) {
   // come from the real trigger, never a duplicated formula.
   const CLASS_TYPES = ['Grand Prix', 'Premier', 'Open', 'Standard', 'Young Horse', 'Amateur', 'Pony'];
   const FORMATS = ['Two-phase', 'Jump-off', 'Speed', 'Power & Speed'];
-  const STATUS_MAP = { E: 'eliminated', R: 'retired', W: 'withdrawn', DQ: 'disqualified', ELIM: 'eliminated', RET: 'retired', WD: 'withdrawn', NS: 'withdrawn', FINISHED: 'finished', ELIMINATED: 'eliminated', RETIRED: 'retired', WITHDRAWN: 'withdrawn', DISQUALIFIED: 'disqualified' };
+  const STATUS_MAP = { E: 'eliminated', R: 'retired', W: 'withdrawn', DQ: 'disqualified', ELIM: 'eliminated', RET: 'retired', WD: 'withdrawn', NS: 'withdrawn', EL: 'eliminated', DNS: 'withdrawn', DSQ: 'disqualified', FINISHED: 'finished', ELIMINATED: 'eliminated', RETIRED: 'retired', WITHDRAWN: 'withdrawn', DISQUALIFIED: 'disqualified' };
 
   // Canonical import record (JSON mode uses these exact keys; CSV headers map to them).
   const IMPORT_FIELDS = ['class_name', 'class_type', 'class_date', 'rider_name', 'horse_name',
@@ -737,7 +737,7 @@ module.exports = function mountAdminRoutes(app) {
         let status = 'finished';
         const stRaw = g(ci.status).toUpperCase();
         if (stRaw) {
-          if (['FINISHED', 'E', 'R', 'W', 'DQ', 'NS', 'ELIM', 'RET', 'WD', 'ELIMINATED', 'RETIRED', 'WITHDRAWN', 'DISQUALIFIED'].includes(stRaw)) {
+          if (['FINISHED', 'E', 'R', 'W', 'DQ', 'NS', 'ELIM', 'RET', 'WD', 'EL', 'DNS', 'DSQ', 'ELIMINATED', 'RETIRED', 'WITHDRAWN', 'DISQUALIFIED'].includes(stRaw)) {
             status = STATUS_MAP[stRaw] || 'finished';
           } else errs.push('status must be finished|E|R|W|DQ|NS');
         }
