@@ -263,3 +263,50 @@ test('files without approval markers carry no approval state', () => {
   assert.equal(records[0].results_approved, undefined);
   assert.deepEqual(provisional, []);
 });
+
+// Older EvoEvents export (Feilding Spring Show 2026): the second round is
+// headed "JO Time / JO Time Pen / JO Jump Pen / Final Total" for jump-off
+// AND two-phase classes, and "Final Total" is a running total.
+const OLD_JO_EXPORT = [
+  'Results  /  Feilding Spring Show 2026',
+  'Feilding Spring Show 2026 — Results  < Event details',
+  '18 Sep 2026 – 20 Sep 2026 · 48 classes',
+  '↻  Refresh',
+  'CLASSES',
+  '6  1.15m Open Horse Article 274.2.5.1  Hide  View full',
+  '',
+  'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)',
+  'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  JO Time  JO Time Pen  JO Jump Pen  Final Total',
+  '5  De Silver Lining  Elyza Mcdonald  1  42.39  0  0  0  1  35.88  0  0  0',
+  "6  Brooklyn Lyric  Nicholas O''Leary  7  45.39  0  4  4  8  44.42  1  0  5",
+  '8  My Razzle Dazzle  Phoebe Wilkie  9  60.15  11  0  11  10  39.03  0  4  15',
+  '1  Kiwi Melody  Olivia Woodward  10  45.65  0  8  8  9  48.33  5  4  17',
+  "11  D''vine Spellbound  Charlotte Sowry  0  0  E  E",
+  '11  Dunstan Horsefeeds Amateur Rider Article 238.2.2  Hide  View full',
+  'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)',
+  'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  JO Time  JO Time Pen  JO Jump Pen  Final Total',
+  '7  Donatello Braveheart  Vianne Downs  1  86.89  0  0  0  2  61.53  0  4  4',
+  '3  MJK Pinot  Charlotte Wright  2  79.37  0  0  0  1  72.19  4  8  12',
+  '1  Gothenburg  Charlotte Miles  3  82.07  0  4  4  3',
+  '17  90cm Open Pony Article 274.2.5.1  Hide  View full',
+  'FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)',
+  'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  JO Time  JO Time Pen  JO Jump Pen  Final Total',
+  '10  Byzance Little Jett  Hebe Truebridge  1  46.3  0  0  0  1  34.09  0  0  0',
+  '7  Pandoras Charm  Te Paea Hathaway  13  61.72  6  0  6  12  0  0  E  E',
+].join('\n');
+
+test('older "JO Time" export: second round read, placed by article, TP + JP', () => {
+  const { records } = parseEvoEvents(OLD_JO_EXPORT);
+  const pick = (h) => records.find((r) => r.horse_name === h);
+  const kiwi = pick('Kiwi Melody'); // two-phase: Phase II = 5 + 4
+  assert.equal(kiwi.format, 'Two-phase'); assert.equal(kiwi.round2_faults, 9); assert.equal(kiwi.round2_time, 48.33);
+  assert.equal(kiwi.faults + kiwi.time_faults + kiwi.round2_faults, 17); // = Final Total
+  assert.equal(pick('My Razzle Dazzle').round2_faults, 4);
+  const pinot = pick('MJK Pinot'); // jump-off: JO = 4 + 8
+  assert.equal(pinot.format, 'Jump-off'); assert.equal(pinot.jumpoff_faults, 12); assert.equal(pinot.round2_faults, undefined);
+  assert.equal(pick('Donatello Braveheart').jumpoff_faults, 4);
+  assert.equal(pick('Gothenburg').jumpoff_faults, undefined); // did not jump off
+  const pandora = pick('Pandoras Charm'); // eliminated in Phase II, round 1 stands
+  assert.equal(pandora.placing, 13); assert.equal(pandora.notes, 'Phase II: eliminated');
+  assert.equal(pandora.round2_faults, undefined);
+});

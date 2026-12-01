@@ -318,7 +318,9 @@ function parseEvoEvents(text) {
       inResults = true;
       titleTail = false;
       mode = /Rnd 1|JO Time/i.test(trimmed) ? 'double' : 'single';
-      round2Cols = /Rnd 2 Time/i.test(trimmed);
+      // Newer exports say "Rnd 2 Time …", older ones "JO Time …" (also for
+      // two-phase classes); both have the same columns.
+      round2Cols = /Rnd 2 Time|JO Time/i.test(trimmed);
       pendH = []; pendR = []; pendSingles = [];
       continue;
     }
