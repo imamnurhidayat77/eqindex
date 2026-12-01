@@ -21,7 +21,7 @@ export default function MomentsStrip({ eventId }) {
 
   const layout = momentsLayout(moments?.length);
   if (layout === 'hidden') return null;
-  const viewAll = <Link href={`/raws?event_id=${eventId}`} className="text-link">View all →</Link>;
+  const viewAll = <Link href={`/raws?event_id=${eventId}`} className="text-link">View all and share yours →</Link>;
   return (
     <section className={`event-media-section section-gutter ${s.section}`} aria-label="Raws from the crowd">
       {layout === 'full' ? (

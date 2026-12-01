@@ -1,0 +1,4 @@
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.share { gap: 24px; }
+.share:active { transform: scale(0.97); }
+@media (max-width: 700px) { .share { width: 100%; justify-content: space-between; } }

@@ -84,6 +84,7 @@ async function upcomingCodedEvents() {
 
 // ---- QR web upload helpers (pure where possible — see web-upload.test.mjs)
 const UUID_RE = require('../lib/resolve').UUID_RE;
+const RAWS_PICKER_LIMIT = 300;
 
 const webUpload = multer({
   storage: multer.memoryStorage(),
@@ -125,6 +126,29 @@ async function findCodedEvent(code) {
     [c]
   );
   return rows[0] || null;
+}
+
+// Public, approved events that have started can take Raws uploads straight
+// from the Raws page (no venue code). Future and hidden events cannot.
+const RAWS_EVENT_SQL = `e.is_active IS NOT FALSE AND e.review_status IS NULL
+  AND e.date_start <= CURRENT_DATE + 1`;
+
+async function findRawsEvent(eventId) {
+  const id = String(eventId || '');
+  if (!UUID_RE.test(id)) return null;
+  const { rows } = await pool.query(
+    `SELECT id, slug, name, venue, region, date_start, date_end, upload_code
+       FROM events e WHERE e.id = $1 AND ${RAWS_EVENT_SQL} LIMIT 1`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+// Venue QR uploads send event_code, the Raws page sends event_id.
+async function findUploadEvent(body) {
+  if (body?.event_id) return findRawsEvent(body.event_id);
+  const event = await findCodedEvent(body?.event_code);
+  return event && { ...event, upload_code: normalizeUploadCode(body.event_code) };
 }
 
 async function communityPhotographer() {
@@ -513,9 +537,27 @@ module.exports = function mountInboundRoutes(app) {
   // the inbox-ownership proof. Photos travel multipart here; videos go
   // direct-to-R2 via web-url + web-finalize (never buffered by the API).
   app.get('/api/upload/event', asyncH(async (req, res) => {
-    const event = await findCodedEvent(req.query.code);
-    if (!event) return res.status(404).json({ error: 'unknown event code — check the poster and try again' });
-    res.json({ data: event });
+    const event = await findUploadEvent({ event_id: req.query.event_id, event_code: req.query.code });
+    if (!event) return res.status(404).json({ error: 'this event is not taking uploads right now' });
+    const { upload_code, ...pub } = event;
+    res.json({ data: pub });
+  }));
+
+  // Raws event picker: public events that have started, newest first, with
+  // how many Raws each already has. Plain list, the page filters it.
+  app.get('/api/raws/events', asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT e.id, e.slug, e.name, e.venue, e.region, e.date_start, e.date_end,
+              COUNT(m.id)::INT AS raws
+         FROM events e
+         LEFT JOIN media m ON m.event_id = e.id AND m.status = 'published'
+          AND m.source IN ('email', 'admin', 'web')
+        WHERE ${RAWS_EVENT_SQL}
+        GROUP BY e.id
+        ORDER BY e.date_start DESC NULLS LAST
+        LIMIT ${RAWS_PICKER_LIMIT}`
+    );
+    res.json({ data: rows });
   }));
 
   app.post('/api/upload/web', webUpload.array('files', 10), asyncH(async (req, res) => {
@@ -526,8 +568,8 @@ module.exports = function mountInboundRoutes(app) {
     const contact = cleanWebContact(b);
     const bad = webContactError(contact);
     if (bad) return res.status(400).json({ error: bad });
-    const event = await findCodedEvent(b.event_code);
-    if (!event) return res.status(404).json({ error: 'this QR code is for an event that is not taking uploads right now' });
+    const event = await findUploadEvent(b);
+    if (!event) return res.status(404).json({ error: 'this event is not taking uploads right now' });
     const files = req.files || [];
     if (!files.length) return res.status(400).json({ error: 'add at least one photo (videos go through the video button)' });
     if (files.length > UPLOAD_MAX_FILES || files.reduce((s, f) => s + (f.size || 0), 0) > UPLOAD_MAX_BYTES) {
@@ -547,7 +589,7 @@ module.exports = function mountInboundRoutes(app) {
       `INSERT INTO upload_intakes (provider_msg_id, sender_email, event_code, event_id,
           claimed_rider_name, claimed_horse_name, consent_at, sender_phone)
         VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7) RETURNING id`,
-      [msgId, contact.email, String(b.event_code).trim().toUpperCase(),
+      [msgId, contact.email, event.upload_code || null,
         event.id, contact.rider, contact.horse, contact.phone]
     );
     const intakeId = rows[0].id;
@@ -585,8 +627,8 @@ module.exports = function mountInboundRoutes(app) {
     if (!Number.isFinite(size) || size <= 0 || size > WEB_MAX_VIDEO_BYTES) {
       return res.status(400).json({ error: 'video must be 1–200MB' });
     }
-    const event = await findCodedEvent(b.event_code);
-    if (!event) return res.status(404).json({ error: 'this QR code is for an event that is not taking uploads right now' });
+    const event = await findUploadEvent(b);
+    if (!event) return res.status(404).json({ error: 'this event is not taking uploads right now' });
     const photographer = await communityPhotographer();
     const ext = ((String(b.filename || 'video.mp4').split('.').pop() || 'mp4')
       .toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 8)) || 'mp4';
@@ -595,7 +637,7 @@ module.exports = function mountInboundRoutes(app) {
       `INSERT INTO upload_intakes (provider_msg_id, sender_email, event_code, event_id,
           claimed_rider_name, claimed_horse_name, consent_at, sender_phone, status)
         VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7, 'received') RETURNING id`,
-      [msgId, contact.email, String(b.event_code).trim().toUpperCase(),
+      [msgId, contact.email, event.upload_code || null,
         event.id, contact.rider, contact.horse, contact.phone]
     );
     const { rows } = await pool.query(
@@ -628,7 +670,7 @@ module.exports = function mountInboundRoutes(app) {
       [id]
     );
     const m = rows[0];
-    if (!m) return res.status(404).json({ error: 'upload not found — start again from the QR code' });
+    if (!m) return res.status(404).json({ error: 'upload not found — please start the upload again' });
     if (!m.storage_key) return res.status(409).json({ error: 'no uploaded video yet' });
     const head = await mediaStore.headKey(m.storage_key).catch(() => null);
     if (!head) return res.status(409).json({ error: 'video has not arrived yet — wait a moment and retry' });
@@ -636,7 +678,7 @@ module.exports = function mountInboundRoutes(app) {
     const { rows: intakeRows } = await pool.query(
       `SELECT id, sender_email, sender_phone, event_id FROM upload_intakes WHERE provider_msg_id = $1`, [m.source_ref]);
     const intake = intakeRows[0];
-    if (!intake) return res.status(404).json({ error: 'upload not found — start again from the QR code' });
+    if (!intake) return res.status(404).json({ error: 'upload not found — please start the upload again' });
     setImmediate(() => finalizeReel(m.id).catch((e) => console.error('[web-finalize] failed:', e.message)));
     const verified = await ensureWebSender(intake.sender_email, intake.sender_phone);
     if (!verified) {
@@ -658,3 +700,4 @@ module.exports.parseMessageId = parseMessageId;
 module.exports.cleanWebContact = cleanWebContact;
 module.exports.webContactError = webContactError;
 module.exports.normalizeUploadCode = normalizeUploadCode;
+module.exports.findUploadEvent = findUploadEvent;

@@ -57,6 +57,7 @@ export function Filter({ label, value, options, onChange }) {
 
 const NAV = [
   ['/events', 'Event galleries', 'events'],
+  ['/raws', 'Raws', 'raws'],
   ['/pre-book', 'Pre-book', 'pre-book'],
   ['/watchlist', 'Watchlist', 'watchlist'],
   ['/merch', 'Merchandise', 'merch'],
@@ -79,6 +80,7 @@ export function SiteHeader() {
   const organizer = !!me && me.role === 'ORGANIZER';
   const sponsor = !!me && me.role === 'SPONSOR';
   const active = pathname.startsWith('/events') ? 'events'
+    : pathname.startsWith('/raws') ? 'raws'
     : pathname === '/pre-book' ? 'pre-book'
     : pathname === '/watchlist' ? 'watchlist'
     : pathname === '/merch' ? 'merch' : null;

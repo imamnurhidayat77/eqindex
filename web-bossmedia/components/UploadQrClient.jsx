@@ -55,8 +55,10 @@ const fmtDay = (iso) => {
     : '';
 };
 
-export default function UploadQrClient({ code }) {
+// Two doors, same form: venue QR (code) or the Raws page (eventId).
+export default function UploadQrClient({ code, eventId }) {
   const cleanCode = String(code || '').trim().toUpperCase();
+  const eventQuery = eventId ? `event_id=${encodeURIComponent(eventId)}` : `code=${encodeURIComponent(cleanCode)}`;
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ email: '', phone: '', rider: '', horse: '', consent: false });
@@ -70,7 +72,7 @@ export default function UploadQrClient({ code }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
-    fetch(`${API}/api/upload/event?code=${encodeURIComponent(cleanCode)}`)
+    fetch(`${API}/api/upload/event?${eventQuery}`)
       .then((r) => r.json().then((j) => ({ ok: r.ok, j })).catch(() => ({ ok: false, j: {} })))
       .then(({ ok, j }) => {
         if (!ok) setEvent(false);
@@ -78,7 +80,7 @@ export default function UploadQrClient({ code }) {
         setLoading(false);
       })
       .catch(() => { setEvent(false); setLoading(false); });
-  }, [cleanCode]);
+  }, [eventQuery]);
 
   function pickPhotos(e) {
     const fresh = [...(e.target.files || [])].filter((f) => f.type.startsWith('image/'));
@@ -103,7 +105,7 @@ export default function UploadQrClient({ code }) {
     setErr('');
     try {
       const contact = {
-        event_code: cleanCode,
+        ...(eventId ? { event_id: eventId } : { event_code: cleanCode }),
         email: form.email.trim(),
         phone: form.phone.trim(),
         rider_name: form.rider.trim(),
@@ -163,6 +165,12 @@ export default function UploadQrClient({ code }) {
         <p className={styles.eyebrow}>Boss Media · Raws upload</p>
         {loading ? (
           <p className={styles.lede}>Finding your event…</p>
+        ) : !event && eventId ? (
+          <>
+            <h1>This event isn’t taking uploads.</h1>
+            <p className={styles.lede}>Uploads open once an event has started. Pick another event to share from.</p>
+            <p><Link href="/raws" className={styles.primaryLink}>Back to Raws</Link></p>
+          </>
         ) : !event ? (
           <>
             <h1>That code didn’t work.</h1>
@@ -185,7 +193,7 @@ export default function UploadQrClient({ code }) {
                 {done.rejected.map((r, i) => <li key={i}>{r.file}: {r.reason}</li>)}
               </ul>
             )}
-            <p className={styles.fine}><Link href="/events">Browse galleries</Link></p>
+            <p className={styles.fine}><Link href={eventId ? `/raws?event_id=${encodeURIComponent(eventId)}` : '/raws'}>Back to Raws</Link></p>
           </>
         ) : (
           <>

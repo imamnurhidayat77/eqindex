@@ -36,3 +36,10 @@ test('code base is built from the event name + year', () => {
   // pg hands back Date objects for DATE columns — same result.
   assert.equal(buildUploadCodeBase('Takapoto Classic', new Date('2026-02-14T00:00:00Z')), 'TAKAP26');
 });
+
+test('Raws uploads by event id reject anything that is not a UUID before touching the DB', async () => {
+  const { findUploadEvent } = require('./src/routes/inbound.js');
+  assert.equal(await findUploadEvent({ event_id: "1' OR '1'='1" }), null);
+  assert.equal(await findUploadEvent({ event_id: 'not-a-uuid' }), null);
+  assert.equal(await findUploadEvent({ event_code: 'nope' }), null); // bad code, no DB hit either
+});
