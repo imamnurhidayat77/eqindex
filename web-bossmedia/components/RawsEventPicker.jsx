@@ -1,14 +1,18 @@
 'use client';
-// Raws step 1: pick an event. Client-side search over the public list.
+// Raws step 1: pick an event. Client-side search over the public list,
+// grouped by month; events that have not started yet stay hidden.
 import Link from 'next/link';
 import { useState } from 'react';
-import { fmtRange } from '../lib/format';
-import { filterRawsEvents, rawsCountLabel } from '../lib/raws-events.mjs';
+import { Icon } from './figma';
+import {
+  filterRawsEvents, groupRawsEventsByMonth, isRawsEventLive, rawsCountLabel, rawsDateBlock, startedRawsEvents,
+} from '../lib/raws-events.mjs';
 import s from './RawsEventPicker.module.css';
 
 export default function RawsEventPicker({ events }) {
   const [query, setQuery] = useState('');
-  const shown = filterRawsEvents(events, query);
+  const started = startedRawsEvents(events);
+  const groups = groupRawsEventsByMonth(filterRawsEvents(started, query));
   return (
     <section aria-labelledby="raws-pick">
       <div className={s.bar}>
@@ -19,23 +23,42 @@ export default function RawsEventPicker({ events }) {
             placeholder="Search by event, venue or region" autoComplete="off" />
         </label>
       </div>
-      {shown.length ? (
-        <ol className={s.list}>
-          {shown.map((e) => (
-            <li key={e.id} className={s.item}>
-              <Link href={`/raws?event_id=${e.id}`} className={s.row}>
-                <span className={s.main}>
-                  <strong>{e.name}</strong>
-                  <small>{[fmtRange(e.date_start, e.date_end), e.venue, e.region].filter((v) => v && v !== '—').join(' · ')}</small>
-                </span>
-                <span className={e.raws > 0 ? s.count : `${s.count} ${s.none}`}>{rawsCountLabel(e.raws)}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className={s.empty}>{events.length ? `No event matches “${query.trim()}”.` : 'No events yet.'}</p>
+      {groups.length ? groups.map((g) => (
+        <section key={g.key} className={s.month} aria-labelledby={`raws-${g.key}`}>
+          <h3 id={`raws-${g.key}`} className={s.monthLabel}>{g.label}</h3>
+          <ol className={s.list}>
+            {g.events.map((e) => <EventRow key={e.id} event={e} />)}
+          </ol>
+        </section>
+      )) : (
+        <p className={s.empty}>{started.length ? `No event matches “${query.trim()}”.` : 'No events yet.'}</p>
       )}
     </section>
+  );
+}
+
+function EventRow({ event }) {
+  const { days, month } = rawsDateBlock(event);
+  const place = [event.venue, event.region].filter((v) => v && v !== '—').join(' · ');
+  const live = isRawsEventLive(event);
+  return (
+    <li className={s.item}>
+      <Link href={`/raws?event_id=${event.id}`} className={s.row}>
+        <span className={s.date} aria-hidden="true">
+          <strong>{days}</strong>
+          <small>{month}</small>
+        </span>
+        <span className={s.main}>
+          <strong>{event.name}</strong>
+          <small>
+            <span className="sr-only">{`${days} ${month}. `}</span>
+            {live && <span className={s.live}>Today</span>}
+            {place}
+          </small>
+        </span>
+        <span className={event.raws > 0 ? s.count : `${s.count} ${s.none}`}>{rawsCountLabel(event.raws)}</span>
+        <span className={s.arrow} aria-hidden="true"><Icon name="arrow" size={16} /></span>
+      </Link>
+    </li>
   );
 }
