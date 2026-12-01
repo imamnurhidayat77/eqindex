@@ -60,6 +60,12 @@ function splitFields(line) {
   return String(line).split(/\s{2,}|\t/).map((s) => s.trim()).filter((s) => s !== '');
 }
 
+// A lone "." is an empty cell in some prints ("0  .  0", seen live at
+// Waitemata): the cell between 0 penalties and a 0 total is 0, never NaN.
+function cellNum(t) {
+  return /^\.+$/.test(String(t)) ? 0 : Number(t);
+}
+
 function isNumericTok(t) {
   return /^[\d.]+$/.test(t) || STATUS_WORD[String(t).toUpperCase()] !== undefined;
 }
@@ -287,7 +293,7 @@ function parseEvoEvents(text) {
       end--;
     }
     while (end > 1 && /^[\d.]+$/.test(toks[end - 1])) end--;
-    const nums = toks.slice(end, end + (toks.length - end - trailStatus.length)).map(Number);
+    const nums = toks.slice(end, end + (toks.length - end - trailStatus.length)).map(cellNum);
     const middle = toks.slice(1, end);
     if (middle.some((t) => isNumericTok(t))) return null;
     if (!trailStatus.length && nums.length < 2) return null;
@@ -473,7 +479,7 @@ function parseEvoEvents(text) {
     if (isNumberRow(fields)) {
       const rest = fields.slice(1);
       const texts = rest.filter((f) => !isNumericTok(f));
-      const nums = rest.filter((f) => /^[\d.]+$/.test(f)).map(Number);
+      const nums = rest.filter((f) => /^[\d.]+$/.test(f)).map(cellNum);
       // A status code (R/E/W/DQ) sitting in its own column isNumericTok but
       // not numeric — without this it would be silently dropped and the row
       // misread as finished.

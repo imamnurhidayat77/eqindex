@@ -119,3 +119,13 @@ test('second round by class article (PDF/CSV sources)', () => {
   // No second round: untouched.
   assert.deepEqual(placeSecondRound({ class_name: 'Open 238.2.2', faults: 4 }), { class_name: 'Open 238.2.2', faults: 4 });
 });
+
+test('source match ignores a team suffix on the horse name', () => {
+  const { indexSource, horseKey } = require('./src/lib/sourceMatch.js');
+  assert.equal(horseKey('Prima Versarchi (CHB Gold)'), horseKey('Prima Versarchi'));
+  const src = { rider_name: 'Ann Lee', horse_name: 'Prima Versarchi', class_name: '12 Open 1.20m', placing: 1 };
+  const lookup = indexSource([src]);
+  const row = { rider: 'Ann Lee', horse: 'Prima Versarchi (CHB Gold)', raw_name: '12 Open 1.20m', class_name: 'Open 1.20m' };
+  assert.equal(lookup(row), src);
+  assert.deepEqual(lookup.allFor(row), [src]);
+});

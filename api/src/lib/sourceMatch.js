@@ -4,6 +4,8 @@ const fs = require('node:fs');
 
 const SECOND_NOTE = /^(Round 2|Phase II|Jump-off): /;
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+// Horse names: team suffixes ("Prima Versarchi (CHB Gold)") are not part of the name.
+const horseKey = (s) => norm(String(s || '').replace(/\s*\([^)]*\)\s*$/, ''));
 // Same class title? Sources and DB differ in the class number prefix and in
 // a trailing sponsor clause: compare without the number (numbers, when both
 // have one, must agree) and accept one title as the start of the other.
@@ -67,12 +69,12 @@ function parseSourceArgs(args) {
 function indexSource(recs) {
   const byKey = new Map();
   for (const r of recs) {
-    const k = `${norm(r.rider_name)}|${norm(r.horse_name)}`;
+    const k = `${norm(r.rider_name)}|${horseKey(r.horse_name)}`;
     if (!byKey.has(k)) byKey.set(k, []);
     byKey.get(k).push(r);
   }
   const lookup = (row) => {
-    const list = byKey.get(`${norm(row.rider)}|${norm(row.horse)}`) || [];
+    const list = byKey.get(`${norm(row.rider)}|${horseKey(row.horse)}`) || [];
     // The original title (raw_name) first, the cleaned name only as fallback:
     // cleaned names repeat across days. A numbered raw_name is precise.
     const titles = row.raw_name && leadNo(row.raw_name) ? [row.raw_name] : [row.raw_name, row.class_name].filter(Boolean);
@@ -98,8 +100,8 @@ function indexSource(recs) {
   };
   // Every source record of this pair, whatever its class (to find rows filed
   // under the wrong class).
-  lookup.allFor = (row) => byKey.get(`${norm(row.rider)}|${norm(row.horse)}`) || [];
+  lookup.allFor = (row) => byKey.get(`${norm(row.rider)}|${horseKey(row.horse)}`) || [];
   return lookup;
 }
 
-module.exports = { SECOND_NOTE, norm, leadNo, sameTitle, dbStatus, sourceRecords, parseSourceArgs, indexSource };
+module.exports = { SECOND_NOTE, norm, horseKey, leadNo, sameTitle, dbStatus, sourceRecords, parseSourceArgs, indexSource };

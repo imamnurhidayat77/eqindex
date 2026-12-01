@@ -442,3 +442,17 @@ test('"Article 38.2.1" (typo) still reads as a class title', () => {
   const { records } = parseEvoEvents(text);
   assert.equal(records.find((r) => r.horse_name === 'Horse B').class_name, '30 90cm Horse Intro Article 38.2.1');
 });
+
+test('a lone "." cell reads as 0, never NaN or null faults', () => {
+  const t = [
+    '6 Treadlite Young Rider Series 1.25m Art 238 2.2 Hide  View full',
+    'RESULTS',
+    'Back No  Horse  Rider  Place  Time',
+    '21  Royal Renegade  Sam Rider  3  71.20  0  .  0',
+  ].join('\n');
+  const r = parseEvoEvents(t).records.find((x) => x.rider_name === 'Sam Rider');
+  assert.ok(r, 'row parsed');
+  assert.equal(r.placing, 3);
+  assert.equal(Number(r.faults), 0);
+  assert.ok(!Number.isNaN(Number(r.time_faults ?? 0)));
+});

@@ -24,6 +24,7 @@ import pg from 'pg';
 const require = createRequire(import.meta.url);
 const { totalFaults } = require('../src/lib/roundEdit.js');
 const { SECOND_NOTE, sameTitle, dbStatus, sourceRecords, parseSourceArgs, indexSource } = require('../src/lib/sourceMatch.js');
+const { cleanClassName } = require('../src/lib/className.js');
 
 const PREVIEW_FILE = 'sync-preview.json';
 const MISSING_FILE = 'sync-missing.csv';
@@ -65,7 +66,10 @@ async function dryRun() {
     `SELECT id, event_id, name, raw_name, class_date::TEXT AS class_date FROM classes
      WHERE event_id = ANY($1::uuid[]) AND is_active IS NOT FALSE`, [evIds])).rows;
 
-  const changes = [], unmatched = [], missing = [], per = new Map();
+  const changes = [], unmatched = [], missing = [], notPlaced = [], per = new Map();
+  // Classes the source has but the DB lacks, planned for rows filed in the
+  // wrong class (created on --apply). Key: event|source title|date.
+  const newClasses = new Map();
   const bump = (ev, k) => { const p = per.get(ev) || {}; p[k] = (p[k] || 0) + 1; per.set(ev, p); };
   for (const ev of evIds) {
     const recs = await sourceRecords(sources, ev);
@@ -78,6 +82,12 @@ async function dryRun() {
         && (!src.class_date || !c.class_date || src.class_date === c.class_date));
       return hits.length === 1 ? hits[0] : null;
     };
+    // Does this DB class have source records of its own (so it is a real,
+    // different class and not just a renamed copy of the missing one)?
+    const hasSource = (row) => recs.some((r) => sameTitle(row.raw_name || row.class_name, r.class_name)
+      && (!r.class_date || !row.class_date || r.class_date === row.class_date));
+    const plannedFor = (src) => [...newClasses.values()].find((c) => c.event_id === ev
+      && sameTitle(c.raw_name, src.class_name) && (!src.class_date || src.class_date === c.class_date));
     const used = new Set();
     for (const row of evRows) {
       let src = lookup(row);
@@ -91,6 +101,17 @@ async function dryRun() {
           const target = classFor(all[0]);
           const taken = target && evRows.some((o) => o.class_id === target.id && o.rider === row.rider && o.horse === row.horse);
           if (target && target.id !== row.class_id && !taken) { src = all[0]; move = target; }
+          if (!target && !evClasses.some((c) => sameTitle(c.raw_name || c.name, all[0].class_name)) && hasSource(row)) {
+            // The right class is not in the DB at all: plan it.
+            const date = all[0].class_date || row.class_date;
+            const key = `${ev}|${all[0].class_name}|${date}`;
+            if (!newClasses.has(key)) {
+              newClasses.set(key, { id: `new:${key}`, event_id: ev, event: row.event, raw_name: all[0].class_name,
+                name: cleanClassName(all[0].class_name).name, class_date: date, from_class: row.class_id });
+            }
+            src = all[0];
+            move = { id: `new:${key}`, raw_name: all[0].class_name };
+          }
         }
       }
       if (!src) { unmatched.push(`${row.event} | ${row.class_name} | ${row.rider} / ${row.horse}`); continue; }
@@ -109,7 +130,8 @@ async function dryRun() {
         notes: row.notes && !SECOND_NOTE.test(row.notes) ? row.notes : (SECOND_NOTE.test(src.notes || '') ? src.notes : null),
       };
       next.total_faults = totalFaults(next);
-      next.clear_round = finished && next.total_faults === 0;
+      // A failed Phase II is not a clear round even with 0 faults counted.
+      next.clear_round = finished && next.total_faults === 0 && !/^Phase II: /.test(next.notes || '');
       const diff = FIELDS.filter((f) => !same(f, row[f] ?? (f === 'class_id' ? row.class_id : null), next[f]));
       if (!diff.length) continue;
       changes.push({
@@ -125,8 +147,21 @@ async function dryRun() {
     // Source records with no stored row, in classes the DB has.
     for (const src of recs) {
       if (used.has(src)) continue;
+      const planned = plannedFor(src);
+      if (planned) {
+        missing.push({ event: evRows[0]?.event || ev, ...src, class_name: planned.raw_name, class_date: planned.class_date });
+        bump(evRows[0]?.event || ev, 'missing row');
+        continue;
+      }
       const cls = classFor(src);
-      if (!cls) continue; // class not in the app (not imported, show hunter, practice…)
+      if (!cls) {
+        // Class not in the app (not imported, show hunter, practice…) or its
+        // title matches more than one class: listed, never written.
+        const hits = evClasses.filter((c) => sameTitle(c.raw_name || c.name, src.class_name)).length;
+        notPlaced.push({ event: evRows[0]?.event || ev, class_name: src.class_name, class_date: src.class_date || null,
+          reason: hits ? `${hits} classes match` : 'no class', rider: src.rider_name, horse: src.horse_name });
+        continue;
+      }
       const stored = evRows.some((o) => o.class_id === cls.id
         && lookup.allFor(o).includes(src));
       if (stored) continue;
@@ -135,23 +170,65 @@ async function dryRun() {
     }
   }
 
-  fs.writeFileSync(PREVIEW_FILE, JSON.stringify({ created_at: new Date().toISOString(), rounds: changes, unmatched }, null, 1));
+  fs.writeFileSync(PREVIEW_FILE, JSON.stringify({ created_at: new Date().toISOString(), classes: [...newClasses.values()], rounds: changes, unmatched, not_placed: notPlaced }, null, 1));
   const cols = ['event_name', 'class_name', 'class_date', 'rider_name', 'horse_name', 'placing', 'faults', 'time', 'time_faults',
     'status', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'format', 'notes'];
   fs.writeFileSync(MISSING_FILE, [cols.join(','), ...missing.map((m) => cols.map((c) => csvCell(c === 'event_name' ? m.event : m[c])).join(','))].join('\n') + '\n');
   for (const [ev, p] of per) console.log(`${ev}: ${Object.entries(p).map(([k, v]) => `${v} ${k}`).join(', ')}`);
   console.log(`\n${changes.length} rows to change, ${missing.length} missing rows (${MISSING_FILE}), ${unmatched.length} rows without a source match. Preview: ${PREVIEW_FILE}`);
   if (unmatched.length) console.log(unmatched.slice(0, 40).join('\n'));
+  for (const c of newClasses.values()) console.log(`new class: ${c.event} | ${c.raw_name} | ${c.class_date}`);
+  // Source classes with no DB class, with row counts: a missing class whose
+  // rows are not in the app shows up here (check it is meant to be left out).
+  const groups = new Map();
+  for (const n of notPlaced) {
+    const k = `${n.event} | ${n.class_name} | ${n.class_date || '?'} | ${n.reason}`;
+    groups.set(k, (groups.get(k) || 0) + 1);
+  }
+  if (groups.size) console.log(`\nSource records in no DB class (${notPlaced.length}):\n${[...groups].map(([k, v]) => `${v}  ${k}`).join('\n')}`);
 }
+
+const heightCm = (name) => {
+  const s = String(name || '');
+  let m = s.match(/(\d+(?:\.\d+)?)\s*[-/]\s*(\d+(?:\.\d+)?)\s*(cm|m)\b/i);
+  const ok = (v) => (v >= 50 && v <= 200 ? Math.round(v) : null);
+  if (m) return ok(Number(m[2]) * (m[3].toLowerCase() === 'm' ? 100 : 1));
+  m = s.match(/(\d+(?:\.\d+)?)\s*(cm|m)\b/i);
+  if (m) return ok(Number(m[1]) * (m[2].toLowerCase() === 'm' ? 100 : 1));
+  m = s.match(/(?<![\d.])(\d)\.(\d{2})(?!\.\d)/);
+  return m ? ok(Number(`${m[1]}.${m[2]}`) * 100) : null;
+};
 
 async function write(plan, rollback) {
   const side = rollback ? 'old' : 'new';
   const other = rollback ? 'new' : 'old';
   await db.query('BEGIN');
   try {
-    let done = 0, skipped = 0;
+    let done = 0, skipped = 0, made = 0;
     const touched = new Set();
-    for (const c of plan.rounds) {
+    // Planned classes: created on apply (or found, if a rerun made them),
+    // looked up on rollback (rows whose class was never made are skipped).
+    const ids = new Map();
+    for (const k of plan.classes || []) {
+      let row = (await db.query(
+        'SELECT id FROM classes WHERE event_id = $1 AND raw_name = $2 AND class_date IS NOT DISTINCT FROM $3::date', [k.event_id, k.raw_name, k.class_date])).rows[0];
+      if (!row && !rollback) {
+        const c = cleanClassName(k.raw_name);
+        row = (await db.query(
+          `INSERT INTO classes (event_id, name, raw_name, class_date, height_cm, class_type, arena_name, arena_type, surface, sponsor, class_number, rules, source)
+           SELECT event_id, $2, $3, $4::date, $5, class_type, arena_name, arena_type, surface, $6, $7, $8, 'MANUAL' FROM classes WHERE id = $1
+           RETURNING id`, [k.from_class, c.name, k.raw_name, k.class_date, heightCm(k.raw_name), c.sponsor || null, c.class_number, c.rules || null])).rows[0];
+        made++;
+      }
+      if (row) ids.set(k.id, row.id);
+    }
+    const resolve = (v) => (typeof v === 'string' && v.startsWith('new:') ? ids.get(v) : v);
+    for (const c0 of plan.rounds) {
+      const c = { ...c0, old: { ...c0.old }, new: { ...c0.new } };
+      if ('class_id' in c.new) {
+        c.new.class_id = resolve(c.new.class_id);
+        if (!c.new.class_id) { skipped++; continue; }
+      }
       const fields = Object.keys(c[side]);
       const cur = (await db.query(`SELECT class_id, ${fields.filter((f) => f !== 'class_id').concat('id').join(', ')} FROM round_results WHERE id = $1 FOR UPDATE`, [c.id])).rows[0];
       if (!cur || fields.some((f) => !same(f, cur[f], c[other][f]))) { skipped++; continue; }
@@ -165,7 +242,8 @@ async function write(plan, rollback) {
     // Placings changed: points follow them.
     for (const cid of touched) await db.query('SELECT esnz_recalc_class($1)', [cid]);
     await db.query('COMMIT');
-    console.log(`${rollback ? 'rolled back' : 'applied'} ${done} rows (${skipped} skipped, changed since the dry run), ${touched.size} classes recalculated`);
+    console.log(`${rollback ? 'rolled back' : 'applied'} ${done} rows (${skipped} skipped, changed since the dry run), ${made} classes created, ${touched.size} classes recalculated`);
+    if (rollback && ids.size) console.log(`classes made by --apply are kept (now empty): ${[...ids.values()].join(', ')}`);
   } catch (e) {
     await db.query('ROLLBACK');
     throw e;
