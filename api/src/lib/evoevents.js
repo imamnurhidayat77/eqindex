@@ -19,7 +19,9 @@ const TIMETABLE_MARK = /\b(Sat|Sun)\b|out of|Finished|\(Planned\)|Scheduled|\bRI
 // Rules-number, with or without the Art prefix (Article/Art:/Art238 and
 // the spaced "Art 238 2.1" all seen). Bare 3-digit numbers also match —
 // the Hide/Sponsored evidence + non-row guards below keep it precise.
-const RULES_NUM = /(?:Art\w*\s*:?\s*)?\d{3}(?:\.\d)?(?:\.\d)?/i;
+// "Article 38.2.1" (a typo for 238.2.1) seen live at Feilding: two digits
+// count only right after "Art…".
+const RULES_NUM = /(?:Art\w*\s*:?\s*)?\d{3}(?:\.\d)?(?:\.\d)?|\bArt\w*\s*:?\s*\d{2}\.\d/i;
 // A bare "12  Hide  View full" line after a title carries the class number.
 // Newer exports print just "277  Hide" (no "View full").
 // A course-map link may sit between them: "45  SJ map  Hide".

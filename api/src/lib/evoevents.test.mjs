@@ -426,3 +426,19 @@ test('second-round warnings: missing second round, unplaced round, 0 without tim
   assert.match(w[1], /set the format/);
   assert.match(w[2], /0 faults but no time/);
 });
+
+test('"Article 38.2.1" (typo) still reads as a class title', () => {
+  const text = [
+    'Results  /  Feilding Spring Show 2026',
+    '29  80cm Horse Intro Article 238.2.2 IJO  Hide  View full',
+    '\tRESULTS (PRELIMINARY IF LIVE)',
+    'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total',
+    '1  Horse A  Rider A  1  60.1  0  0  0',
+    '30  90cm Horse Intro Article 38.2.1  Hide  View full',
+    '\tRESULTS (PRELIMINARY IF LIVE)',
+    'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total',
+    '2  Horse B  Rider B  1  61.1  0  0  0',
+  ].join('\n');
+  const { records } = parseEvoEvents(text);
+  assert.equal(records.find((r) => r.horse_name === 'Horse B').class_name, '30 90cm Horse Intro Article 38.2.1');
+});
