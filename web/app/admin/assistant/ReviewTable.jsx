@@ -327,11 +327,11 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                 {open && (
                   <tr className="bg-card2/40">
                     <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>Place</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Rider</th><th scope="col" className={`${TH} !pt-2 !pb-2`}>Horse</th>
-                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${secondLabels(g).first} faults` : 'Faults'}</th>
+                    <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${secondLabels(g).first} penalties` : 'Penalties'}</th>
                     <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondPhase(g) ? `${secondLabels(g).first} time` : 'Time'}</th>
                     {anySecond && (secondPhase(g) ? (
                       <>
-                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondLabels(g).label} faults</th>
+                        <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondLabels(g).label} penalties</th>
                         <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`}>{secondLabels(g).label} time</th>
                         <th scope="col" className={`${TH} ${NUM} !pt-2 !pb-2`} title={secondLabels(g).totalHint}>Total</th>
                       </>
@@ -362,10 +362,14 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                           className={r.ungrounded?.includes('horse') ? 'text-blood' : ''} />
                       </td>
                       <td className={`${cell} ${NUM}`}>
-                        <EditCell value={r.faults} label={`Faults, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
-                          onSave={(v) => onEdit(index, 'faults', v)} />
-                        {/* Time faults are in the total but not in the faults cell. */}
-                        {n0(r.time_faults) > 0 && <span className="block pr-1.5 text-[11px] text-faint tabular-nums">+{n0(r.time_faults)} time</span>}
+                        {/* Like Equipe: penalties (faults + time faults), the two parts below. */}
+                        <span className="block px-1.5 pt-1 text-[13px] font-medium text-white tabular-nums">{n0(r.faults) + n0(r.time_faults)}</span>
+                        <span className="flex items-center justify-end gap-0.5 text-[11px] text-faint tabular-nums">
+                          (<EditCell value={r.faults} label={`Faults, row ${n}`} className="w-9 !px-1 !py-0 text-right text-[11px]"
+                            onSave={(v) => onEdit(index, 'faults', v)} />
+                          +<EditCell value={r.time_faults} label={`Time faults, row ${n}`} className="w-9 !px-1 !py-0 text-right text-[11px]"
+                            onSave={(v) => onEdit(index, 'time_faults', v)} />)
+                        </span>
                       </td>
                       <td className={`${cell} ${NUM}`}>
                         <EditCell value={r.time} label={`Time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
