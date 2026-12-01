@@ -1528,7 +1528,7 @@ module.exports = function mountAdminRoutes(app) {
     // AI duplicate scan: suggestions only, nothing is merged or saved.
     app.post(`/admin/${path}/duplicates/ai-scan`, needRole('ADMIN'), asyncH(async (req, res) => {
       if (!aiScanConfigured()) {
-        return res.status(503).json({ error: 'AI scan is not set up yet. Add ANTHROPIC_API_KEY to the API service.' });
+        return res.status(503).json({ error: 'AI scan is not set up yet: the API service has no AI key.' });
       }
       try {
         const out = await scanDuplicates(pool, kind, { marked: await markedPairs(kind) });

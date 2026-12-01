@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { scanDuplicates, parseSuggestions, buildPrompt, pairFacts, aiScanConfigured, claudeEnv } = require('./src/lib/duplicateScan.js');
+const { scanDuplicates, parseSuggestions, buildPrompt, pairFacts, aiScanConfigured, scanEnv } = require('./src/lib/duplicateScan.js');
 
 const horse = (id, name, extra = {}) => ({
   id, name, slug: name.toLowerCase(), yob: null, sire: null, dam: null, gender: null, color: null, rounds: 1,
@@ -46,11 +46,13 @@ test('buildPrompt fences the records and lists the facts', () => {
   assert.match(prompt, /"Deja Vu", born 2015, sire Casall/);
 });
 
-test('the scan only talks to Claude', () => {
+test('the scan prefers Claude and falls back to the app provider', () => {
   assert.equal(aiScanConfigured({}), false);
-  assert.equal(aiScanConfigured({ AI_PROVIDER: 'opencode', AI_API_KEY: 'k' }), false);
+  assert.equal(aiScanConfigured({ OPENCODE_GO_API_KEY: 'k' }), true);
   assert.equal(aiScanConfigured({ ANTHROPIC_API_KEY: 'k' }), true);
-  assert.deepEqual(claudeEnv({ ANTHROPIC_API_KEY: 'k' }), { AI_PROVIDER: 'anthropic', AI_API_KEY: 'k', AI_MODEL: 'claude-opus-5-5' });
+  assert.deepEqual(scanEnv({ ANTHROPIC_API_KEY: 'k', OPENCODE_GO_API_KEY: 'o' }), { AI_PROVIDER: 'anthropic', AI_API_KEY: 'k', AI_MODEL: 'claude-opus-5-5' });
+  const opencode = { OPENCODE_GO_API_KEY: 'o' };
+  assert.equal(scanEnv(opencode), opencode);
 });
 
 test('scanDuplicates skips marked pairs and suggests keeping the record with more results', async () => {

@@ -5,8 +5,9 @@
 // 3. Claude reads the pairs and returns the ones it thinks are the same
 //    horse/rider, with a short reason built from those facts.
 // Suggestions only: nothing here writes. An admin previews and merges.
-// Uses the Claude API (ANTHROPIC_API_KEY); no other AI provider gets this data.
-const { complete } = require('./aiProvider');
+// Prefers the Claude API (ANTHROPIC_API_KEY). Until that key is set it falls
+// back to the Import Assistant's provider (AI_PROVIDER, OpenCode Go today).
+const { complete, aiConfigured } = require('./aiProvider');
 
 const DEFAULT_MODEL = 'claude-opus-5-5';
 const NAME_SIMILARITY = 0.45;     // pg_trgm threshold for a candidate pair
@@ -30,15 +31,17 @@ const KINDS = {
   },
 };
 
-const aiScanConfigured = (env = process.env) =>
+const usesClaude = (env) =>
   Boolean(env.ANTHROPIC_API_KEY || (String(env.AI_PROVIDER || '').toLowerCase() === 'anthropic' && env.AI_API_KEY));
+const aiScanConfigured = (env = process.env) => usesClaude(env) || aiConfigured(env);
 
-// The adapter reads its provider from env: pin this call to Claude.
-const claudeEnv = (env = process.env) => ({
+// The adapter reads its provider from env: Claude when a key is there,
+// otherwise the app-wide provider unchanged.
+const scanEnv = (env = process.env) => (usesClaude(env) ? {
   AI_PROVIDER: 'anthropic',
   AI_API_KEY: env.ANTHROPIC_API_KEY || env.AI_API_KEY,
   AI_MODEL: env.AI_DUPLICATE_MODEL || DEFAULT_MODEL,
-});
+} : env);
 
 const pairKey = (x, y) => (x < y ? `${x}|${y}` : `${y}|${x}`);
 
@@ -159,7 +162,7 @@ async function scanDuplicates(pool, kind, { marked = new Set(), env = process.en
   for (let i = 0; i < pairs.length; i += PAIRS_PER_REQUEST) batches.push(pairs.slice(i, i + PAIRS_PER_REQUEST));
   const replies = await Promise.all(batches.map(async (batch) => {
     const { system, prompt } = buildPrompt(kind, batch);
-    const { text } = await ask({ system, prompt, maxTokens: 8000, effort: EFFORT }, claudeEnv(env));
+    const { text } = await ask({ system, prompt, maxTokens: 8000, effort: EFFORT }, scanEnv(env));
     return parseSuggestions(text, new Set(batch.map((p) => p.ref)));
   }));
   const byRef = new Map(pairs.map((p) => [p.ref, p]));
@@ -173,4 +176,4 @@ async function scanDuplicates(pool, kind, { marked = new Set(), env = process.en
   return { candidates: pairs.length, suggestions };
 }
 
-module.exports = { scanDuplicates, aiScanConfigured, buildPrompt, parseSuggestions, pairFacts, claudeEnv };
+module.exports = { scanDuplicates, aiScanConfigured, buildPrompt, parseSuggestions, pairFacts, scanEnv };

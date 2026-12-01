@@ -28,7 +28,7 @@ const KINDS = {
     one: 'horse', One: 'Horse', many: 'horses', title: 'Merge horses', publicPath: '/horses',
     intro: 'Combine two records of the same horse. Results, photos and follows move to the horse you keep. Every merge is previewed first and can be undone.',
     ruleNote: 'Same name ignoring case, spaces and punctuation, or only a stud suffix apart (NZ, GNZ, MVNZ). Check birth year and parents before merging: similar names can be different horses.',
-    aiNote: 'Claude compares similar names with birth year, sire and dam, riders and events, and suggests pairs that look like the same horse, also with typos or a different spelling. It never merges: you preview and confirm each one.',
+    aiNote: 'The AI compares similar names with birth year, sire and dam, riders and events, and suggests pairs that look like the same horse, also with typos or a different spelling. It never merges: you preview and confirm each one.',
     partners: 'Riders',
     columns: [
       { label: 'Born', cell: (h) => h.yob || '—' },
@@ -39,7 +39,7 @@ const KINDS = {
     one: 'rider', One: 'Rider', many: 'riders', title: 'Merge riders', publicPath: '/riders',
     intro: 'Combine two records of the same rider. Results, photos, follows and claims move to the rider you keep. Every merge is previewed first and can be undone.',
     ruleNote: 'Same name ignoring case, spaces and punctuation. Check region and horses before merging: two riders can share a name.',
-    aiNote: 'Claude compares similar names with region, horses and events, and suggests pairs that look like the same rider, also with typos, initials or a different spelling. It never merges: you preview and confirm each one.',
+    aiNote: 'The AI compares similar names with region, horses and events, and suggests pairs that look like the same rider, also with typos, initials or a different spelling. It never merges: you preview and confirm each one.',
     partners: 'Horses',
     columns: [{ label: 'Region', cell: (r) => r.region || '—' }],
   },
