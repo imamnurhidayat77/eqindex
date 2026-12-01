@@ -5,23 +5,31 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Icon } from './figma';
 import {
-  filterRawsEvents, groupRawsEventsByMonth, isRawsEventLive, rawsCountLabel, rawsDateBlock, startedRawsEvents,
+  eventsWithRaws, filterRawsEvents, groupRawsEventsByMonth, isRawsEventLive, rawsCountLabel, rawsDateBlock, startedRawsEvents,
 } from '../lib/raws-events.mjs';
 import s from './RawsEventPicker.module.css';
 
 export default function RawsEventPicker({ events }) {
   const [query, setQuery] = useState('');
+  const [withRawsOnly, setWithRawsOnly] = useState(false);
   const started = startedRawsEvents(events);
-  const groups = groupRawsEventsByMonth(filterRawsEvents(started, query));
+  const pool = withRawsOnly ? eventsWithRaws(started) : started;
+  const groups = groupRawsEventsByMonth(filterRawsEvents(pool, query));
   return (
     <section aria-labelledby="raws-pick">
       <div className={s.bar}>
         <h2 id="raws-pick" className={s.title}>Pick an event</h2>
-        <label className={s.search}>
-          <span className="sr-only">Search events</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by event, venue or region" autoComplete="off" />
-        </label>
+        <div className={s.controls}>
+          <button type="button" className={s.toggle} aria-pressed={withRawsOnly}
+            onClick={() => setWithRawsOnly((on) => !on)}>
+            With Raws only
+          </button>
+          <label className={s.search}>
+            <span className="sr-only">Search events</span>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by event, venue or region" autoComplete="off" />
+          </label>
+        </div>
       </div>
       {groups.length ? groups.map((g) => (
         <section key={g.key} className={s.month} aria-labelledby={`raws-${g.key}`}>
@@ -31,10 +39,16 @@ export default function RawsEventPicker({ events }) {
           </ol>
         </section>
       )) : (
-        <p className={s.empty}>{started.length ? `No event matches “${query.trim()}”.` : 'No events yet.'}</p>
+        <p className={s.empty}>{emptyMessage({ started: started.length, pool: pool.length, query, withRawsOnly })}</p>
       )}
     </section>
   );
+}
+
+function emptyMessage({ started, pool, query, withRawsOnly }) {
+  if (!started) return 'No events yet.';
+  if (!pool) return 'No event has Raws yet. Turn off “With Raws only” to see every event.';
+  return `No event matches “${query.trim()}”${withRawsOnly ? ' with Raws' : ''}.`;
 }
 
 function EventRow({ event }) {

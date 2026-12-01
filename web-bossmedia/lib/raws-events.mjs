@@ -11,6 +11,9 @@ export function filterRawsEvents(events, query) {
   });
 }
 
+// "With Raws only" filter: events that have at least one published Raw.
+export const eventsWithRaws = (events) => events.filter((e) => e.raws > 0);
+
 export const rawsCountLabel = (n) => (n > 0 ? `${n} Raw${n === 1 ? '' : 's'}` : 'No Raws yet');
 
 export const rawsUploadHref = (eventId) => `/raws/upload?event=${encodeURIComponent(eventId)}`;
