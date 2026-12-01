@@ -1,0 +1,245 @@
+// Repair the second round (Phase II / Round 2 / jump-off) of published
+// results in place, so events do not need a re-import.
+//
+// Fixes:
+//  - jump-off stored in round2_* (or two-phase stored in jumpoff_*): moved to
+//    the right columns, class format set (Two-phase / Jump-off)
+//  - total_faults / clear_round recomputed with totalFaults() (Phase II
+//    penalties count for two-phase, a jump-off does not)
+//  - with a source (Equipe meeting or EvoEvents PDF/text): second-round
+//    faults, time and failed-round notes are taken from the source, which also
+//    fixes dropped time faults and failed rounds stored as 0
+//
+// Without a source the class article decides (274 = two-phase, 238.2.2 / 261
+// / IJO / AM5 = jump-off, see lib/secondRound.js), unknown articles keep the
+// round where it is.
+//
+//   node scripts/repair-second-rounds.mjs [--equipe <eventId>=<meetingId>]... [--evo <eventId>=<file.pdf|.txt>]...
+//        dry run, writes second-rounds-preview.json and prints a summary per event
+//   node scripts/repair-second-rounds.mjs --apply <preview.json>
+//        writes exactly the changes in that file (rows changed since the dry run are skipped)
+//   node scripts/repair-second-rounds.mjs --rollback <preview.json>
+//        puts the old values back
+import 'dotenv/config';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import pg from 'pg';
+
+const require = createRequire(import.meta.url);
+const { secondKindFromName, placeSecondRound } = require('../src/lib/secondRound.js');
+const { totalFaults } = require('../src/lib/roundEdit.js');
+
+const PREVIEW_FILE = 'second-rounds-preview.json';
+const ROUND_FIELDS = ['round2_faults', 'round2_time_seconds', 'jumpoff_faults', 'jumpoff_time_seconds', 'notes', 'total_faults', 'clear_round'];
+const SECOND_NOTE = /^(Round 2|Phase II|Jump-off): /;
+
+const args = process.argv.slice(2);
+const mode = args[0] === '--apply' ? 'apply' : args[0] === '--rollback' ? 'rollback' : 'dry';
+const sources = { equipe: new Map(), evo: new Map() };
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--equipe' || args[i] === '--evo') {
+    const [ev, val] = String(args[i + 1] || '').split('=');
+    if (!ev || !val) { console.error(`${args[i]} needs <eventId>=<value>`); process.exit(1); }
+    const m = sources[args[i].slice(2)];
+    m.set(ev, [...(m.get(ev) || []), val]); // several PDFs (days, rings) per event
+    i++;
+  }
+}
+const file = mode === 'dry' ? PREVIEW_FILE : args[1];
+if (mode !== 'dry' && (!file || !fs.existsSync(file))) {
+  console.error('usage: node scripts/repair-second-rounds.mjs [--apply|--rollback] <second-rounds-preview.json>');
+  process.exit(1);
+}
+
+const url = process.env.DATABASE_URL;
+const db = new pg.Client({ connectionString: url, ssl: url && url.includes('supabase') ? { rejectUnauthorized: false } : undefined });
+await db.connect();
+try {
+  if (mode === 'dry') await dryRun();
+  else await write(JSON.parse(fs.readFileSync(file, 'utf8')), mode === 'rollback');
+} finally {
+  await db.end();
+}
+
+const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+const numOrNull = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+const same = (a, b) => (a === null || a === undefined ? null : a) === (b === null || b === undefined ? null : b)
+  || (a !== null && b !== null && a !== undefined && b !== undefined && Number(a) === Number(b) && typeof a !== 'boolean');
+
+async function sourceRecords(eventId) {
+  if (sources.equipe.has(eventId)) {
+    const { equipeRecords } = require('../src/lib/equipe.js');
+    const out = [];
+    for (const id of sources.equipe.get(eventId)) out.push(...(await equipeRecords(id)).records);
+    return out;
+  }
+  if (sources.evo.has(eventId)) {
+    const { parseEvoEvents } = require('../src/lib/evoevents.js');
+    const out = [];
+    for (const f of sources.evo.get(eventId)) {
+      const buf = fs.readFileSync(f);
+      const text = /\.pdf$/i.test(f) ? (await require('pdf-parse')(buf)).text : buf.toString('utf8');
+      out.push(...parseEvoEvents(text).records);
+    }
+    return out;
+  }
+  return null;
+}
+
+// Source record lookup: class title (+ date when the source has one), rider, horse.
+function indexSource(recs) {
+  const byKey = new Map();
+  for (const r of recs) {
+    const k = `${norm(r.rider_name)}|${norm(r.horse_name)}`;
+    const list = byKey.get(k) || [];
+    list.push(r);
+    byKey.set(k, list);
+  }
+  return (row) => {
+    const list = byKey.get(`${norm(row.rider)}|${norm(row.horse)}`) || [];
+    const titles = [row.raw_name, row.class_name].filter(Boolean).map(norm);
+    const hits = list.filter((r) => {
+      const t = norm(r.class_name);
+      const titleOk = titles.some((x) => x === t || t.endsWith(x) || x.endsWith(t));
+      const dateOk = !r.class_date || !row.class_date || r.class_date === row.class_date;
+      return titleOk && dateOk;
+    });
+    if (hits.length > 1 && row.start_order) {
+      const so = hits.filter((r) => Number(r.start_order) === Number(row.start_order));
+      if (so.length === 1) return so[0];
+    }
+    return hits.length === 1 ? hits[0] : null;
+  };
+}
+
+async function dryRun() {
+  const evIds = [...sources.equipe.keys(), ...sources.evo.keys()];
+  const { rows } = await db.query(
+    `SELECT rr.id, rr.event_id, e.name AS event, rr.class_id, c.name AS class_name, c.raw_name, c.rules,
+            c.format AS class_format, c.class_date::TEXT AS class_date, rr.start_order,
+            ri.name AS rider, h.name AS horse, rr.status, rr.jump_faults, rr.time_faults,
+            ${ROUND_FIELDS.map((f) => `rr.${f}`).join(', ')}
+     FROM round_results rr
+     JOIN classes c ON c.id = rr.class_id JOIN events e ON e.id = rr.event_id
+     JOIN riders ri ON ri.id = rr.rider_id JOIN horses h ON h.id = rr.horse_id
+     WHERE rr.class_id IN (
+       SELECT class_id FROM round_results
+       WHERE round2_faults IS NOT NULL OR round2_time_seconds IS NOT NULL
+          OR jumpoff_faults IS NOT NULL OR jumpoff_time_seconds IS NOT NULL
+          OR notes ~ '^(Round 2|Phase II|Jump-off): ')
+       OR rr.event_id = ANY($1::uuid[])
+     ORDER BY e.date_start, c.class_date, c.name`, [evIds]);
+
+  const lookups = new Map();
+  for (const ev of evIds) {
+    const recs = await sourceRecords(ev);
+    lookups.set(ev, indexSource(recs));
+    console.log(`source for ${ev}: ${recs.length} records`);
+  }
+
+  const changes = [], unmatched = [], classFormats = new Map();
+  for (const row of rows) {
+    const title = `${row.raw_name || row.class_name} ${row.rules || ''}`;
+    let want;
+    const lookup = lookups.get(row.event_id);
+    if (lookup) {
+      const src = lookup(row);
+      if (!src) {
+        // A source event: rows without a match keep their data, only moved by article.
+        if (row.round2_faults !== null || row.jumpoff_faults !== null) unmatched.push(`${row.event} | ${row.class_name} | ${row.rider} / ${row.horse}`);
+      } else {
+        want = {
+          round2_faults: numOrNull(src.round2_faults), round2_time_seconds: numOrNull(src.round2_time),
+          jumpoff_faults: numOrNull(src.jumpoff_faults), jumpoff_time_seconds: numOrNull(src.jumpoff_time),
+          format: src.format || null,
+          note: SECOND_NOTE.test(src.notes || '') ? src.notes : null,
+        };
+      }
+    }
+    if (!want) {
+      const rec = placeSecondRound({
+        class_name: title, format: row.class_format,
+        round2_faults: numOrNull(row.round2_faults), round2_time: numOrNull(row.round2_time_seconds),
+        jumpoff_faults: numOrNull(row.jumpoff_faults), jumpoff_time: numOrNull(row.jumpoff_time_seconds),
+        notes: row.notes,
+      });
+      want = {
+        round2_faults: rec.round2_faults ?? null, round2_time_seconds: rec.round2_time ?? null,
+        jumpoff_faults: rec.jumpoff_faults ?? null, jumpoff_time_seconds: rec.jumpoff_time ?? null,
+        format: rec.format || (secondKindFromName(title) === 'two_phase' ? 'Two-phase' : null),
+        note: SECOND_NOTE.test(rec.notes || '') ? rec.notes : null,
+      };
+    }
+    // Class format: vote from the rows that carry a second round.
+    if (want.format) {
+      const f = classFormats.get(row.class_id) || { name: row.class_name, event: row.event, old: row.class_format, votes: {} };
+      f.votes[want.format] = (f.votes[want.format] || 0) + 1;
+      classFormats.set(row.class_id, f);
+    }
+    const next = {
+      round2_faults: want.round2_faults, round2_time_seconds: want.round2_time_seconds,
+      jumpoff_faults: want.jumpoff_faults, jumpoff_time_seconds: want.jumpoff_time_seconds,
+      // Only second-round notes are ours to change; other notes stay.
+      notes: want.note || (SECOND_NOTE.test(row.notes || '') ? null : row.notes),
+    };
+    next.total_faults = totalFaults({ jump_faults: row.jump_faults, time_faults: row.time_faults, ...next });
+    next.clear_round = (row.status || 'finished') === 'finished' && next.total_faults === 0;
+    const old = Object.fromEntries(ROUND_FIELDS.map((f) => [f, row[f] === null ? null : (typeof row[f] === 'boolean' ? row[f] : (f === 'notes' ? row[f] : Number(row[f])))]));
+    const diff = ROUND_FIELDS.filter((f) => !same(old[f], next[f]));
+    if (diff.length) {
+      changes.push({
+        id: row.id, event: row.event, event_id: row.event_id, class: row.class_name, rider: row.rider, horse: row.horse,
+        old: Object.fromEntries(diff.map((f) => [f, old[f]])), new: Object.fromEntries(diff.map((f) => [f, next[f]])),
+      });
+    }
+  }
+
+  const classChanges = [];
+  for (const [id, f] of classFormats) {
+    const winner = Object.entries(f.votes).sort((a, b) => b[1] - a[1])[0][0];
+    if (winner !== f.old) classChanges.push({ id, event: f.event, class: f.name, old: { format: f.old }, new: { format: winner } });
+  }
+
+  fs.writeFileSync(PREVIEW_FILE, JSON.stringify({ created_at: new Date().toISOString(), rounds: changes, classes: classChanges, unmatched }, null, 1));
+
+  // Summary per event.
+  const per = new Map();
+  const bump = (ev, k) => { const p = per.get(ev) || {}; p[k] = (p[k] || 0) + 1; per.set(ev, p); };
+  for (const c of changes) {
+    if ('round2_faults' in c.new || 'jumpoff_faults' in c.new || 'round2_time_seconds' in c.new || 'jumpoff_time_seconds' in c.new) bump(c.event, 'second round');
+    if ('total_faults' in c.new) bump(c.event, 'total');
+    if ('clear_round' in c.new) bump(c.event, c.new.clear_round ? 'now clear' : 'no longer clear');
+    if ('notes' in c.new) bump(c.event, 'note');
+  }
+  for (const c of classChanges) bump(c.event, `class format -> ${c.new.format}`);
+  for (const [ev, p] of per) console.log(`${ev}: ${Object.entries(p).map(([k, v]) => `${v} ${k}`).join(', ')}`);
+  console.log(`\n${changes.length} rows and ${classChanges.length} classes to change, ${unmatched.length} source rows unmatched. Preview: ${PREVIEW_FILE}`);
+  if (unmatched.length) console.log(unmatched.slice(0, 30).join('\n'));
+}
+
+async function write(plan, rollback) {
+  const side = rollback ? 'old' : 'new';
+  const other = rollback ? 'new' : 'old';
+  await db.query('BEGIN');
+  try {
+    let done = 0, skipped = 0;
+    for (const c of plan.rounds) {
+      const fields = Object.keys(c[side]);
+      // Only write when the row still holds the values we planned from.
+      const cur = (await db.query(`SELECT ${fields.join(', ')} FROM round_results WHERE id = $1 FOR UPDATE`, [c.id])).rows[0];
+      if (!cur || fields.some((f) => !same(cur[f] === null ? null : (typeof cur[f] === 'boolean' || f === 'notes' ? cur[f] : Number(cur[f])), c[other][f]))) { skipped++; continue; }
+      await db.query(
+        `UPDATE round_results SET ${fields.map((f, i) => `${f} = $${i + 2}`).join(', ')} WHERE id = $1`,
+        [c.id, ...fields.map((f) => c[side][f])]);
+      done++;
+    }
+    for (const c of plan.classes) {
+      await db.query('UPDATE classes SET format = $2 WHERE id = $1 AND format IS NOT DISTINCT FROM $3', [c.id, c[side].format, c[other].format]);
+    }
+    await db.query('COMMIT');
+    console.log(`${rollback ? 'rolled back' : 'applied'} ${done} rows (${skipped} skipped, changed since the dry run), ${plan.classes.length} classes`);
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  }
+}

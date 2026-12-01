@@ -194,6 +194,7 @@ async function evoeventsRecords(eventId, { seriesMap = {}, dateStart = null, dat
         rec.jumpoff_faults = num(get(cJotpen));
       }
       Object.keys(rec).forEach((k) => { if (rec[k] === null || rec[k] === undefined) delete rec[k]; });
+      placeSecondRound(rec);
       classRecs.push(rec);
       nRows += 1;
     }
@@ -205,5 +206,7 @@ async function evoeventsRecords(eventId, { seriesMap = {}, dateStart = null, dat
     records: recs, skipped: skipped.map(([a, b, c]) => [a, b, c].filter(Boolean).join(' ').slice(0, 160)),
   };
 }
+
+const { placeSecondRound } = require('./secondRound');
 
 module.exports = { evoeventsRecords, SIGN_IN_MESSAGE };

@@ -152,14 +152,28 @@ test('web-page export: round 2 columns map to round2_*, round-2 eliminations kee
   const { records } = parseEvoEvents(WEB_EXPORT);
   const fox = records.find((r) => r.horse_name === 'Wicked Mr Fox');
   assert.equal(fox.placing, 1); assert.equal(fox.time, 73.08);
-  assert.equal(fox.round2_time, 35.86); assert.equal(fox.round2_faults, 0);
+  // Class 277 is Art 238.2.2 IJO: its second round is a jump-off.
+  assert.equal(fox.jumpoff_time, 35.86); assert.equal(fox.jumpoff_faults, 0);
+  assert.equal(fox.format, 'Jump-off'); assert.equal(fox.round2_time, undefined);
   const invictus = records.find((r) => r.horse_name === 'Invictus KH');
   assert.equal(invictus.placing, 11);
   assert.equal(invictus.status, undefined);
-  assert.equal(invictus.notes, 'Round 2: eliminated');
+  assert.equal(invictus.notes, 'Phase II: eliminated'); // 274.2.5.1 two-phase class
   assert.equal(invictus.rider_name, "Grace O'Leary"); // export's O''Leary unescaped
   const cahlua = records.find((r) => r.horse_name === 'Cahlua Xtreme' && r.class_name.startsWith('276'));
   assert.equal(cahlua.status, 'eliminated'); // round-1 elimination stays a status
+});
+
+test('web-page export: a two-phase Phase II keeps only its own penalties', () => {
+  const { records } = parseEvoEvents(WEB_EXPORT);
+  const pick = (h) => records.find((r) => r.horse_name === h);
+  // 274.2.5.1 special 2 phase: "Rnd 2 Total" is the running total.
+  const mahoe = pick('Mahoe Moon Jay');
+  assert.equal(mahoe.format, 'Two-phase');
+  assert.equal(mahoe.faults, 4); assert.equal(mahoe.round2_faults, 0);
+  const gladiator = pick('The Last Gladiator');
+  assert.equal(gladiator.faults, 8); assert.equal(gladiator.round2_faults, 0);
+  assert.equal(pick('Patches n Cream').round2_faults, 5);
 });
 
 test('safety gate: a class title the parser misses blocks the file (structural, no approval needed)', () => {

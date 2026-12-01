@@ -397,7 +397,9 @@ function parseEvoEvents(text) {
         if (mode === 'double' && nums.length > 5) rec.format = 'Jump-off';
         if (round2Cols && !round2Status && nums.length === ROUND2_ROW_NUMS) {
           rec.round2_time = nums[6];
-          rec.round2_faults = nums[9];
+          // "Rnd 2 Total" can carry the round-1 penalties too (two-phase
+          // classes print the running total), so take TP + JP of round 2.
+          rec.round2_faults = nums[7] + nums[8];
         }
       }
       // Eliminated/retired in round 2 only: the round-1 result and official
@@ -537,6 +539,7 @@ function parseEvoEvents(text) {
   // Web-page exports mark approved classes; elsewhere approval is unknown.
   const provisional = new Map();
   for (const r of records) {
+    placeSecondRound(r); // "Rnd 2" is a jump-off or a Phase II by article
     if (resultsSections) {
       r.results_approved = r.approvedTitle;
       if (!r.approvedTitle) provisional.set(r.class_name, (provisional.get(r.class_name) || 0) + 1);
@@ -549,5 +552,7 @@ function parseEvoEvents(text) {
     provisional: [...provisional].map(([name, rows]) => ({ name, rows })),
   };
 }
+
+const { placeSecondRound } = require('./secondRound');
 
 module.exports = { parseEvoEvents, looksEvoEvents, isTitleBlock };

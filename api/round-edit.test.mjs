@@ -96,3 +96,26 @@ test('Equipe: a rider who did not reach round two gets no second round', () => {
   applySecond(rec, { id: 1, type: 'ShowJumping', phase: 2, position: 30 }, 'two_round');
   assert.deepEqual(rec, {});
 });
+
+test('second round by class article (PDF/CSV sources)', () => {
+  const { secondKindFromName, placeSecondRound } = require('./src/lib/secondRound.js');
+  assert.equal(secondKindFromName('Open Horse 1.20m Article 274.1.5.3 two phase'), 'two_phase');
+  assert.equal(secondKindFromName('Intro Pony 70cm 274.2.5.1 special 2 phase'), 'two_phase');
+  assert.equal(secondKindFromName('Open Horse 1.10m Art 238.2.2 Art 245.3 IJO'), 'jump_off');
+  assert.equal(secondKindFromName('Amateur 1.10m Art 238 2.2'), 'jump_off');
+  assert.equal(secondKindFromName('Pony GP Art 261.5.1.2'), 'jump_off');
+  assert.equal(secondKindFromName('Open Horse 1.20m Art 238.2.1'), null);
+  // Jump-off held in round2 moves; a failed note follows it.
+  assert.deepEqual(
+    placeSecondRound({ class_name: '277 Open 1.10m Art 238.2.2', format: 'Jump-off', round2_faults: 4, round2_time: 40.1 }),
+    { class_name: '277 Open 1.10m Art 238.2.2', format: 'Jump-off', jumpoff_faults: 4, jumpoff_time: 40.1 });
+  assert.equal(placeSecondRound({ class_name: 'Open Art 238.2.2', notes: 'Round 2: retired' }).notes, 'Jump-off: retired');
+  // Two-phase held in jumpoff moves to round2.
+  const tp = placeSecondRound({ class_name: 'Open 1.20m 274.1.5.3', jumpoff_faults: 4, jumpoff_time: 30 });
+  assert.equal(tp.round2_faults, 4); assert.equal(tp.jumpoff_faults, undefined); assert.equal(tp.format, 'Two-phase');
+  // Unknown article: stays where the source put it.
+  assert.equal(placeSecondRound({ class_name: 'YH 5yo 238.1.1', round2_faults: 0 }).round2_faults, 0);
+  assert.equal(placeSecondRound({ class_name: 'Open 1.30', jumpoff_faults: 0 }).jumpoff_faults, 0);
+  // No second round: untouched.
+  assert.deepEqual(placeSecondRound({ class_name: 'Open 238.2.2', faults: 4 }), { class_name: 'Open 238.2.2', faults: 4 });
+});
