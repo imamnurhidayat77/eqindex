@@ -763,6 +763,8 @@ module.exports = function mountAdminRoutes(app) {
           else if (['false', '0', 'no', 'n'].includes(wcRaw)) worldCup = false;
           else errs.push('is_world_cup must be true|false');
         }
+        // No WC column (Equipe, EvoEvents, Assistant): the class title says it.
+        if (worldCup === null && /\bworld\s*cup\b/i.test(`${clsTitle} ${cls}`)) worldCup = true;
         const givenSeries = g(ci.series);
         const givenSuggested = g(ci.suggested) === 'true';
         if (givenSeries && !givenSuggested && !knownSeries(givenSeries)) errs.push(`unknown series_key ${givenSeries.slice(0, 60)}`);
