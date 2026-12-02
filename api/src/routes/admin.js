@@ -10,7 +10,7 @@ const { bustCache, bustPublic } = require('../middleware/cache');
 const { bustVisibility, excludedClassTypes } = require('../lib/filters');
 const { canonCategoryKey, masterCategoryKeys, bustCategoryKeys } = require('../lib/categories');
 const {
-  summarizeAssist, loadSeriesMap, applySeriesMap, parseCsv, csvRuleRecords, splitNonJumping,
+  summarizeAssist, loadSeriesMap, applySeriesMap, parseCsv, csvRuleRecords, prepareCsvRecords,
   normName, groundRecords, ungroundedWarning, loadSeriesKeys,
 } = require('../lib/assist');
 const { suggestSeriesKey, seriesLike } = require('../lib/seriesKeys');
@@ -164,7 +164,7 @@ module.exports = function mountAdminRoutes(app) {
     // Deterministic CSV path: known headers incl. the 3 required columns.
     const csvRecords = csvRuleRecords(text);
     if (csvRecords) {
-      const { keep, skipped } = splitNonJumping(csvRecords);
+      const { keep, skipped } = prepareCsvRecords(csvRecords);
       return res.json({ data: summarizeAssist('csv-rule', { filename: filename || null }, keep, skipped) });
     }
     // Deterministic EvoEvents path (no AI needed for these PDFs).
@@ -334,7 +334,7 @@ module.exports = function mountAdminRoutes(app) {
     if (blob.trim().length > 40) {
       const csvRows = csvRuleRecords(blob);
       if (csvRows) {
-        const { keep: records, skipped } = splitNonJumping(csvRows);
+        const { keep: records, skipped } = prepareCsvRecords(csvRows);
         const left = skipped.length ? ` Left out ${skipped.length} show hunter / equitation class(es).` : '';
         return {
           reply: `That looks like a CSV with known headers — mapped ${records.length} rows directly (no AI needed).${left} Check the summary, then validate & commit when ready.`,

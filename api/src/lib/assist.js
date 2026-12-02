@@ -1,7 +1,7 @@
 // Shared Import Assistant builders (used by the chat route and the
 // background job runner — one definition, no drift between the two).
 const pool = require('../db');
-const { autoTagRecords } = require('./seriesKeys');
+const { autoTagRecords, seriesLike } = require('./seriesKeys');
 const { cleanRecordClassNames } = require('./className');
 
 // Name key used for import matching: accents stripped, uppercase,
@@ -117,12 +117,21 @@ function summarizeAssist(type, meta, records, skipped) {
   }
   if (auto.verify.length > 5) warnings.push(`${auto.verify.length - 5} more class(es) need a series verdict`);
   warnings.push(...placingWarnings(records));
+  const suspect = suspectNonJumpingKeys(records);
+  if (suspect.length) {
+    warnings.push(`${suspect.length} class(es) look like show hunter (no jumping article, no series, not one fault or time): ${suspect.slice(0, 8).map((k) => k.split('|')[0].slice(0, 50)).join('; ')}. Review marks them Don't publish, undo there if they are jumping`);
+  }
+  const heightFixed = new Set(records.filter((r) => /set to \d+ from the class name/.test(r.notes || '')).map((r) => r.class_name));
+  if (heightFixed.size) warnings.push(`Height taken from the class name for ${heightFixed.size} class(es) where the results site gave another height: ${[...heightFixed].slice(0, 6).join('; ')}`);
+  if (type === 'csv-rule' && records.length && records.every((r) => blank(r.class_date))) {
+    warnings.push('No class dates in this file. Every class goes on the first day of the event. For a show over several days, set each class date in review');
+  }
   // PDF/CSV sources only say "Round 2": place it by article. Equipe names its
   // rounds itself and is left alone.
   if (type !== 'equipe') for (const r of records) placeSecondRound(r);
   warnings.push(...secondRoundWarnings(records));
   const notJumping = (skipped || []).filter(([, , why]) => /^not a show jumping class/.test(why));
-  if (notJumping.length) warnings.push(`Left out ${notJumping.length} non-jumping class(es) (show hunter, equitation or showing): ${notJumping.map(([, n]) => String(n).slice(0, 50)).join('; ')}`);
+  if (notJumping.length) warnings.push(`Left out ${notJumping.length} non-jumping class(es) (show hunter, equitation, style prize or showing): ${notJumping.map(([, n]) => String(n).slice(0, 50)).join('; ')}`);
   for (const [, name, why] of (skipped || []).filter((x) => !notJumping.includes(x)).slice(0, 8)) warnings.push(`skipped: ${String(name).slice(0, 50)} — ${why}`);
   return {
     detected: { type, ...meta },
@@ -141,7 +150,8 @@ function summarizeAssist(type, meta, records, skipped) {
 // Show hunter, equitation and other non-jumping classes that organiser
 // exports list beside the jumping (Main Events Central HB 2026: Welcome
 // Hunter, HOYQ, Cat A/B/C, Equitation Series). Matched on the class name.
-const NON_JUMPING_CLASS = /\b(?:show ?hunters?|hunters?|equitation|HOYQ|dressage|Cat\.? [ABC])\b|\bSH\b/i;
+// Style prizes (SCNO 2026: "7 Year Old Style Prize") are judged on style, placings only.
+const NON_JUMPING_CLASS = /\b(?:show ?hunters?|hunters?|equitation|HOYQ|dressage|Cat\.? [ABC]|style\s*prizes?)\b|\bSH\b/i;
 const JUMPING_ARTICLE = /\bArt(?:icle)?\.?\s*\d{3}|\b2(?:38|61|62|63|69|70|71|73|74|76)\.\d/i;
 function splitNonJumping(records) {
   const keep = [], skipped = [], seen = new Set();
@@ -149,9 +159,95 @@ function splitNonJumping(records) {
     const name = String(r.class_name || '');
     // A jumping article wins ("HUNTER FAMILY Rising Stars Pony … Art 238.2.2" is a sponsor).
     if (!NON_JUMPING_CLASS.test(name) || JUMPING_ARTICLE.test(name)) { keep.push(r); continue; }
-    if (!seen.has(name)) { seen.add(name); skipped.push([null, name, 'not a show jumping class (show hunter, equitation or showing)']); }
+    if (!seen.has(name)) { seen.add(name); skipped.push([null, name, 'not a show jumping class (show hunter, equitation, style prize or showing)']); }
   }
   return { keep, skipped };
+}
+
+// Main Events lists the show hunter ring beside the jumping under plain
+// names with no "hunter" in them (SCNO Spring 2026 classes 202-210
+// "Introductory Horse 60cm", Central HB 2026 ring 5 "INTRO Horse 70cm").
+// Such a class has no jumping article, no series word and not one fault or
+// time on any row. Draft creation marks these Don't publish (undo in review).
+const SCORE_FIELDS = ['faults', 'time', 'time_faults', 'round2_faults', 'round2_time'];
+const blank = (v) => v === undefined || v === null || String(v).trim() === '';
+const fromMainEvents = (r) => /^https:\/\/(?:www\.)?main-events\.com\//i.test(String(r.source_url || ''));
+function suspectNonJumpingKeys(records) {
+  const groups = new Map();
+  for (const r of records || []) {
+    const k = `${r.class_raw || r.class_name || ''}|${r.class_date || ''}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const out = [];
+  for (const [k, rows] of groups) {
+    const title = `${rows[0].class_raw || rows[0].class_name || ''} ${rows[0].class_rules || ''}`;
+    if (!rows.every(fromMainEvents) || JUMPING_ARTICLE.test(title) || seriesLike(title)) continue;
+    if (rows.every((r) => SCORE_FIELDS.every((f) => blank(r[f])))) out.push(k);
+  }
+  return out;
+}
+
+// Two classes with the same name on the same day (two rings, or a class run
+// twice) would merge into one review group. Keep them apart by class page:
+// the second and later get " (2)", " (3)" on the name.
+function splitSameNameClasses(records) {
+  const urls = new Map();
+  let renamed = 0;
+  for (const r of records || []) {
+    if (!r.source_url) continue;
+    const k = `${r.class_name || ''}|${r.class_date || ''}`;
+    if (!urls.has(k)) urls.set(k, []);
+    const list = urls.get(k);
+    if (!list.includes(r.source_url)) list.push(r.source_url);
+    const n = list.indexOf(r.source_url) + 1;
+    if (n > 1) {
+      r.class_name = `${r.class_name} (${n})`;
+      if (r.class_raw) r.class_raw = `${r.class_raw} (${n})`;
+      renamed++;
+    }
+  }
+  return renamed;
+}
+
+// Main Events' Height column is sometimes wrong for the class ("Pony Mini
+// Prix 1.10 to 1.15m" with Height 1.00, "INTRO Pony 75cm" with 0.70). When
+// the class name gives a height, the name wins: a range takes its top.
+function nameHeight(name) {
+  const s = String(name || '').toLowerCase();
+  let m = s.match(/\b(\d(?:\.\d{1,2})?)\s*(?:-|to)\s*(\d(?:\.\d{1,2})?)\s*m\b/);
+  if (m) return { lo: Math.round(m[1] * 100), hi: Math.round(m[2] * 100) };
+  m = s.match(/\b(\d{2,3})\s*(?:-|to)\s*(\d{2,3})\s*cm\b/);
+  if (m) return { lo: Number(m[1]), hi: Number(m[2]) };
+  m = s.match(/(?:^|[^\d.])(\d(?:\.\d{1,2})?)\s*m\b/) || null;
+  if (m) { const v = Math.round(m[1] * 100); return { lo: v, hi: v }; }
+  m = s.match(/\b(\d{2,3})\s*cm\b/);
+  if (m) { const v = Number(m[1]); return { lo: v, hi: v }; }
+  return null;
+}
+function fixHeightsFromName(records) {
+  let fixed = 0;
+  for (const r of records || []) {
+    const h = nameHeight(r.class_name);
+    if (!h || h.hi < 50 || h.hi > 200) continue;
+    const cur = Number(r.height_cm);
+    if (Number.isFinite(cur) && cur >= h.lo && cur <= h.hi) continue;
+    if (!blank(r.height_cm)) {
+      fixed++;
+      r.notes = [r.notes, `Height column said ${r.height_cm}, set to ${h.hi} from the class name`].filter(Boolean).join('. ');
+    }
+    r.height_cm = h.hi;
+  }
+  return fixed;
+}
+
+// The CSV-rule path in one place: non-jumping classes out, same-name
+// classes apart, heights checked against the name.
+function prepareCsvRecords(rows) {
+  const { keep, skipped } = splitNonJumping(rows);
+  const renamed = splitSameNameClasses(keep);
+  const heights = fixHeightsFromName(keep);
+  return { keep, skipped, renamed, heights };
 }
 
 // Quote-aware CSV parser ("Smith, John" stays one cell). Shared by the
@@ -261,6 +357,7 @@ function mapResultToReply({ records, dropped, prose, truncated, filename, tagged
 }
 
 module.exports = {
-  summarizeAssist, notFinishedCodes, splitNonJumping, NON_JUMPING_CLASS, loadSeriesMap, applySeriesMap, mapResultToReply, parseCsv, csvRuleRecords,
+  summarizeAssist, notFinishedCodes, splitNonJumping, NON_JUMPING_CLASS, suspectNonJumpingKeys, splitSameNameClasses,
+  nameHeight, fixHeightsFromName, prepareCsvRecords, loadSeriesMap, applySeriesMap, mapResultToReply, parseCsv, csvRuleRecords,
   normName, groundRecords, ungroundedWarning, placingWarnings, isUsableSeriesPattern, MIN_SERIES_PATTERN, loadSeriesKeys,
 };

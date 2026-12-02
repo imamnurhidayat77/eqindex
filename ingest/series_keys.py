@@ -10,8 +10,8 @@ RULES = [
     # FEI Jumping World Cup NZ League (own scoring, migration 128). First:
     # WC classes are often also called a Grand Prix.
     (re.compile(r'world\s*cup'), 'world-cup-series'),
-    (re.compile(r'pony\s*grand\s*prix'), 'pony-grand-prix-series'),
-    (re.compile(r'\bgrand\s*prix\b'), 'grand-prix-series'),
+    (re.compile(r'pony\s*grand\s*pr[io]x'), 'pony-grand-prix-series'),
+    (re.compile(r'\bgrand\s*pr[io]x\b'), 'grand-prix-series'),
     (re.compile(r'young\s*rider'), 'young-rider-series'),
     (re.compile(r'junior\s*rider'), 'junior-rider-series'),
     # "Pro Am", "Pro-Am", "Pro Amateur", "Pro-Amateur" (2026-27 class names)
@@ -26,11 +26,11 @@ RULES = [
 
 YOUNG_HORSE = re.compile(r'young\s*horse|breed(?:ing|ers?)')
 JUNIOR_AMATEUR = re.compile(r'junior\s*[-/]?\s*amateur')
-YOUNG_AGE = re.compile(r'\b([567])\s*(?:y\.?o\.?|year[-\s]*old)\b')
+YOUNG_AGE = re.compile(r'\b([567])\s*(?:y\.?o\.?|y(?:ea)?rs?\.?[-\s]*old)\b')
 YOUNG_SERIES = {'5': 'five-yo-series', '6': 'six-yo-series', '7': 'seven-yo-series'}
 
 LIKE = re.compile(
-    r'series|grand\s*prix|mini\s*prix|pro[-\s]?am|young\s*rider|junior\s*rider'
+    r'series|grand\s*pr[io]x|mini\s*prix|pro[-\s]?am|young\s*rider|junior\s*rider'
     r'|amateur|tertiary|premier\s*league|young\s*horse|breed(?:ing|ers?)|futurity'
     r'|equitation|hoyq|top of the south|main-event', re.I)
 

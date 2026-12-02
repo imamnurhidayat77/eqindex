@@ -9,8 +9,9 @@ const RULES = [
   // FEI Jumping World Cup NZ League qualifiers/final (own scoring, migration 128).
   // First: WC classes are often also called a Grand Prix.
   [/world\s*cup/, 'world-cup-series'],
-  [/pony\s*grand\s*prix/, 'pony-grand-prix-series'],
-  [/\bgrand\s*prix\b/, 'grand-prix-series'],
+  // "Grand Prox" is a typo seen live (SCNO Championship 2026).
+  [/pony\s*grand\s*pr[io]x/, 'pony-grand-prix-series'],
+  [/\bgrand\s*pr[io]x\b/, 'grand-prix-series'],
   [/young\s*rider/, 'young-rider-series'],
   [/junior\s*rider/, 'junior-rider-series'],
   // "Pro Am", "Pro-Am", "Pro Amateur", "Pro-Amateur" (2026-27 class names)
@@ -24,13 +25,14 @@ const RULES = [
 
 // "Young Horse Series", "Breeding", and the breeders' series ("NZPH 7 Year Old Breeders Series")
 // Also Equipe's plain "6 year old horses 1.20m" (no "young horse" in the title).
-const YOUNG_HORSE = /young\s*horse|breed(?:ing|ers?)|\b[567][-\s]*(?:y\.?o\.?|year[-\s]*old)[-\s]*horses?\b/;
-const YOUNG_AGE = /\b([567])[-\s]*(?:y\.?o\.?|year[-\s]*old)\b/;
+// "6 Yr Old" (NZ Warmblood Assn class, SCNO 2026) counts as an age too.
+const YOUNG_HORSE = /young\s*horse|breed(?:ing|ers?)|\b[567][-\s]*(?:y\.?o\.?|y(?:ea)?rs?\.?[-\s]*old)[-\s]*horses?\b/;
+const YOUNG_AGE = /\b([567])[-\s]*(?:y\.?o\.?|y(?:ea)?rs?\.?[-\s]*old)\b/;
 const YOUNG_SERIES = { 5: 'five-yo-series', 6: 'six-yo-series', 7: 'seven-yo-series' };
 
 // Mentions a series-like concept but with no confident mapping — needs a
 // human verdict (set a key or confirm non-series), never silent.
-const LIKE = /series|grand\s*prix|mini\s*prix|pro[-\s]?am|young\s*rider|junior\s*rider|amateur|tertiary|premier\s*league|young\s*horse|breed(?:ing|ers?)|futurity|equitation|hoyq|top of the south|main-event/i;
+const LIKE = /series|grand\s*pr[io]x|mini\s*prix|pro[-\s]?am|young\s*rider|junior\s*rider|amateur|tertiary|premier\s*league|young\s*horse|breed(?:ing|ers?)|futurity|equitation|hoyq|top of the south|main-event/i;
 
 function suggestSeriesKey(className) {
   const n = String(className || '').toLowerCase();

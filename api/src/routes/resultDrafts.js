@@ -6,6 +6,7 @@ const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
+const { suspectNonJumpingKeys } = require('../lib/assist');
 const {
   DraftError, UUID_RE, csvToRecords, cleanRecords, cleanTarget, cleanSource,
   nextApprovals, cleanApproved, draftStatus, markPublished, skippedClasses, unskip,
@@ -51,13 +52,16 @@ module.exports = function mountResultDraftRoutes(app) {
       if (!ev.rows.length) return res.status(400).json({ error: 'That event no longer exists' });
     }
     const filename = b.filename ? String(b.filename).slice(0, 200) : null;
+    // Main Events classes that look like the show hunter ring start as
+    // Don't publish; the reviewer can undo that per class.
+    const skipped = suspectNonJumpingKeys(records);
     const { rows } = await pool.query(
-      `INSERT INTO result_drafts (event_id, event, source, filename, records, created_by, created_by_name, updated_by_name)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7) RETURNING id`,
+      `INSERT INTO result_drafts (event_id, event, source, filename, records, skipped, created_by, created_by_name, updated_by_name)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id`,
       [target.event_id, target.event ? JSON.stringify(target.event) : null, cleanSource(b.source), filename,
-        JSON.stringify(records), req.authUser?.id || null, req.authUser?.name || null]);
-    audit(req, 'result_draft.create', 'result_draft', rows[0].id, { rows: records.length, source: cleanSource(b.source) });
-    res.status(201).json({ data: { id: rows[0].id, rows: records.length } });
+        JSON.stringify(records), JSON.stringify(skipped), req.authUser?.id || null, req.authUser?.name || null]);
+    audit(req, 'result_draft.create', 'result_draft', rows[0].id, { rows: records.length, source: cleanSource(b.source), skipped: skipped.length });
+    res.status(201).json({ data: { id: rows[0].id, rows: records.length, skipped: skipped.length } });
   }));
 
   // Classes marked Don't publish in drafts of one event (open or done drafts),

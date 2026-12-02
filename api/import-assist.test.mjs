@@ -114,3 +114,57 @@ test('show hunter and equitation classes are left out of a CSV import (Central H
   assert.deepEqual(keep.map((r) => r.class_name), [rows[4].class_name, rows[5].class_name, 'Open Horse 1.10m', 'Open Horse 1.10m']);
   assert.equal(skipped.length, 4);
 });
+
+test('style prize classes are left out as non-jumping', () => {
+  const { splitNonJumping } = require('./src/lib/assist.js');
+  const rows = ['11.1 - Stable Solutions 7 Year Old Style Prize (must enter class 11)', 'Open Horse 120cm Art 238.2.2']
+    .map((class_name) => ({ class_name, horse_name: 'H', rider_name: 'R' }));
+  const { keep, skipped } = splitNonJumping(rows);
+  assert.deepEqual(keep.map((r) => r.class_name), ['Open Horse 120cm Art 238.2.2']);
+  assert.equal(skipped.length, 1);
+});
+
+// Real Main Events classes, SCNO Spring and Central HB 2026: the show hunter
+// ring has plain names, no article and no faults or times.
+test('Main Events classes with no article, series or scores are suspected show hunter', () => {
+  const { suspectNonJumpingKeys } = require('./src/lib/assist.js');
+  const me = 'https://main-events.com/event/12566/x/classlist/1/a';
+  const row = (class_raw, extra = {}) => ({ class_raw, class_name: class_raw, class_date: '2026-10-04', rider_name: 'R', horse_name: 'H', placing: '1', source_url: me, ...extra });
+  const keys = suspectNonJumpingKeys([
+    row('SENLAC STATION INTRO Horse 60cm'),
+    row('DONALD & JANEANE STRAWBRIDGE Class 1m'),
+    row('CHB COVERS INTRO Horse 90cm', { class_rules: 'Art 238.1.1 A1' }),
+    row('MAINLAND COACHWORK Junior Rider Series. As per series conditions.'),
+    row('Open Horse 110cm', { faults: '4' }),
+    row('Intro Horse 70cm', { source_url: 'https://online.equipe.com/shows/1' }),
+  ]);
+  assert.deepEqual(keys, ['SENLAC STATION INTRO Horse 60cm|2026-10-04', 'DONALD & JANEANE STRAWBRIDGE Class 1m|2026-10-04']);
+});
+
+test('same class name on the same day from two class pages stays two classes', () => {
+  const { splitSameNameClasses } = require('./src/lib/assist.js');
+  const rows = ['a', 'b', 'a'].map((p) => ({ class_name: 'Introductory Horse 60cm', class_date: '2026-10-04', source_url: `https://main-events.com/c/${p}` }));
+  assert.equal(splitSameNameClasses(rows), 1);
+  assert.deepEqual(rows.map((r) => r.class_name), ['Introductory Horse 60cm', 'Introductory Horse 60cm (2)', 'Introductory Horse 60cm']);
+});
+
+test('class name height beats a wrong Height column', () => {
+  const { fixHeightsFromName, nameHeight } = require('./src/lib/assist.js');
+  const rows = [
+    { class_name: 'PEDERSEN SPREADERS Pony Mini Prix 1.10 to 1.15m AM5 Art 238.2.2 Call Back', height_cm: '100' },
+    { class_name: 'LUKE’S ELECTRICAL INTRO Pony 75cm A1 Art 238.1.1', height_cm: '70' },
+    { class_name: 'Dunstan Horsefeeds Amateur Rider 110-120cm Art 238.2.2', height_cm: '115' },
+    { class_name: 'LIDDY MEMORIAL Pony 1m Art 261.5.1.2 DRAW ORDER.' },
+  ];
+  assert.equal(fixHeightsFromName(rows), 2);
+  assert.deepEqual(rows.map((r) => Number(r.height_cm)), [115, 75, 115, 100]);
+  assert.match(rows[0].notes, /said 100, set to 115/);
+  assert.equal(nameHeight('Open Horse Art 238.2.2'), null);
+});
+
+test('series typos seen live still get their key', () => {
+  const { suggestSeriesKey } = require('./src/lib/seriesKeys.js');
+  assert.equal(suggestSeriesKey('The Rider Shop Pony Grand Prox Series in conj with Tony Hutton'), 'pony-grand-prix-series');
+  assert.equal(suggestSeriesKey('New Zealand Warmblood Assn 6 Yr Old Young Horse Series in conjun with The Point Butcher'), 'six-yo-series');
+  assert.equal(suggestSeriesKey('5-year-old Futurity – 1.05m'), null);
+});
