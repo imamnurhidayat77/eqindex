@@ -122,3 +122,29 @@ test('a time alone in the faults cell becomes the time', () => {
   const [galeno] = out.records;
   assert.deepEqual([galeno.placing, galeno.jumpoff_faults, galeno.jumpoff_time, galeno.prize], [6, undefined, 50.88, 10]);
 });
+
+test('SCNO layout: "% Score" holds the faults, no times', () => {
+  const headers = [
+    ['Bk No', ''], ['Name', 'Sort by Horse/Pony Name'], ['Sire', ''], ['Name', 'Sort by Rider Name'],
+    ['Region', ''], ['PL', ''], ['% Score', ''], ['Pts', ''], ['Notes', ''], ['$PM', ''],
+  ].map(([text, title]) => ({ text, title }));
+  const out = parseClass({
+    title: '15 - Seahorse Supplements Pro-Am Rider Series in conj with RD1 Petroleum 120-130cm Art 238.2.2',
+    info: { 'Start Date': '28 Nov 2026', Height: '1.25', Section: 'Showjumping' },
+    headers,
+    rows: [
+      ['', 'Bounty GNZ', 'Candyman GNZ', 'Harriet Gardner', 'Waimate', '5', '4', '0', '', '0'],
+      ['', 'Centi Jewel', 'Centavos', 'Molly Buist-Brown', '-', '1', '0', '10', '', '100'],
+      ['', 'Endeavour T', 'ES Centavos', 'Harriet Gardner', 'Waimate', '6', '', '2', '', '0'],
+    ],
+  });
+  assert.equal(out.records.length, 3);
+  const [bounty, centi, endeavour] = out.records;
+  assert.equal(bounty.placing, 5);
+  assert.equal(bounty.faults, 4);
+  assert.equal(centi.placing, 1);
+  assert.equal(centi.faults, 0);
+  assert.equal(centi.prize, 100);
+  assert.equal(centi.height_cm, 125);
+  assert.equal(endeavour.faults ?? null, null);
+});

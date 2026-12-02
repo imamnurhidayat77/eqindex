@@ -19,7 +19,7 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v7'; // shown in the status box, so a stale bookmark is easy to spot
+  var VERSION = 'v8'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 1500; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -41,6 +41,8 @@
     // Some shows label the jump-off / phase 2 faults "TOT F" next to "JO T".
     if (h === 'totf' || h === 'totalf' || h === 'totfaults' || h === 'totalfaults') return 'total_faults';
     if (h === 'notes' || h === 'note' || h === 'comments') return 'notes';
+    // Some showjumping classes only publish one "% Score" column, which holds the faults.
+    if (h === 'score' || h === 'score%') return 'faults';
     if (h === '$pm' || h === 'pm' || h === 'prize' || h === 'prizemoney') return 'prize';
     var m = h.match(/^(r1|rd1|round1|ph1|phase1|r2|rd2|round2|ph2|phase2|jo|jumpoff)?(f|flt|flts|faults|pen|penalties|t|time)$/);
     if (!m) return null;
