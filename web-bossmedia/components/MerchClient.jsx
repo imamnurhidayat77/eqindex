@@ -233,7 +233,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
   // Buyer production notes (Details tab): persisted with the draft so a
   // design survives reloads; shown in the review summary.
   const [notes, setNotes] = useState('');
-  // Horse name under the logo on rugs and saddle blankets (one per item),
+  // Horse name on rugs and saddle blankets (one per item, its own spots),
   // kept with the draft like the notes.
   const [horseNameRaw, setHorseNameRaw] = useState('');
   // Buyer club logos: session-only object URLs, placed but never discounted.
@@ -607,15 +607,13 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
     f: !!slotShift[activePos]?.f,
   };
   // Travel left inside the slot for the active logo (same maths as 3D).
-  // A slot that prints the horse name gives the logo only the area above it.
-  const activeNamed = !!horseName && nameSlots.includes(activePos);
   const lim = slotShiftLimits(product.id, activePos, {
-    aspect: Number(aspects[String(activeLogoId)]) || 2, zoom: activeZoom / 100, spin: activeShift.r, named: activeNamed,
+    aspect: Number(aspects[String(activeLogoId)]) || 2, zoom: activeZoom / 100, spin: activeShift.r,
   });
   const fit = (v, m) => Math.min(m, Math.max(-m, v));
   // Print area of the active slot for the 2D editor (percent of garment
   // width, the unit slotShift is stored in) and its real size in mm.
-  const activeSlot = slotSizeUnits(product.id, activePos, 100, { named: activeNamed });
+  const activeSlot = slotSizeUnits(product.id, activePos, 100);
   const activeSpec = merchPositions(product.id).find((p) => p.id === activePos);
   const activeMm = activeSpec?.widthMm ? { w: activeSpec.widthMm, h: activeSpec.heightMm } : null;
   const nudge = (dx, dy) => patchShift(activePos, {
@@ -753,7 +751,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
               <p id="merch-horse-name-hint" className={nameCheck.error ? s.nameError : s.est}>
                 {nameCheck.error
                   ? `The ${nameCheck.error}.`
-                  : `Printed under the logo on ${nameSlots.length > 1 ? 'both sides' : `the ${posLabel(nameSlots[0]).toLowerCase()}`}, +${nzd(currentMerchSettings().horseNameCents)} per item.`}
+                  : `Printed in its own spot on ${nameSlots.length > 1 ? 'both sides' : 'one side'}, apart from the logos, +${nzd(currentMerchSettings().horseNameCents)} per item.`}
               </p>
             </div>
           )}

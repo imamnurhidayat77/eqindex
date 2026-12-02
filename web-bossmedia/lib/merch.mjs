@@ -114,7 +114,7 @@ function slotSpec(productId, slotId) {
 // The slots a product offers right now, in catalog order.
 export function merchPositions(productId) {
   const p = catalog.get(String(productId));
-  return (p?.slotList || []).filter((s) => s.active).map((s) => ({
+  return (p?.slotList || []).filter((s) => s.active && s.kind !== 'name').map((s) => ({
     id: s.id,
     label: s.label,
     short: MERCH_POSITION_SHORTS[s.id] || s.label,
@@ -205,23 +205,44 @@ function parseSlotPlace(v) {
 // `colors` (hex list) is what the designer and the order checks read.
 const withColors = (p) => ({ ...p, colors: p.colorList.map((c) => c.hex) });
 
-// Horse name under the logo (see horseNameSlots): the models that can
-// print it and the spots that do by default. Admins switch it per spot in
-// Studio > Admin > Merch catalog (slot.horseName).
+// Horse name spots (see horseNameSlots): their own elements on the model,
+// apart from the logo spots. Each starts NAME_GAP_MM under its partner
+// logo spot until an admin moves it (Studio > Admin > Merch catalog).
 const HORSE_NAME_MODELS = new Set(['saddle-blanket', 'rug-light', 'rug-warm']);
-const HORSE_NAME_SLOT_IDS = ['side-left', 'side-right'];
+export const NAME_SPOT_PARTNER = { 'name-left': 'side-left', 'name-right': 'side-right' };
+const NAME_SPOT_LABELS = { 'name-left': 'Horse name, left', 'name-right': 'Horse name, right' };
+export const NAME_GAP_MM = 15;
+const NAME_HEIGHT_SHARE = 0.3;
+const NAME_MIN_MM = 20;
+const NAME_MAX_DEFAULT_MM = 80;
+const NAME_MAX_HEIGHT_MM = { 'saddle-blanket': 50 };
+const NAME_MAX_WIDTH_MM = { 'saddle-blanket': 170, 'rug-light': 380, 'rug-warm': 380 };
+export const isNameSpotId = (id) => Object.hasOwn(NAME_SPOT_PARTNER, String(id));
+
+// Default name spots of a model: as wide as the partner logo area (at most
+// NAME_MAX_WIDTH_MM, the pad has little room beside the logo), 30% of its height (20 to 80 mm, big enough to read
+// from the arena rail).
+function defaultNameSpots(model, logoSlots) {
+  if (!HORSE_NAME_MODELS.has(model)) return [];
+  return Object.entries(NAME_SPOT_PARTNER).flatMap(([id, partner]) => {
+    const logo = logoSlots.find((x) => x.id === partner);
+    if (!logo) return [];
+    const h = Math.min(NAME_MAX_HEIGHT_MM[model] || NAME_MAX_DEFAULT_MM, Math.max(NAME_MIN_MM, Math.round(logo.heightMm * NAME_HEIGHT_SHARE)));
+    return [{ id, label: NAME_SPOT_LABELS[id], kind: 'name', widthMm: Math.min(NAME_MAX_WIDTH_MM[model], logo.widthMm), heightMm: h, premiumCents: 0, active: true }];
+  });
+}
 
 function defaultProduct(p, sort) {
+  const logos = (MERCH_POSITIONS_BY_PRODUCT[p.id] || []).map((id) => ({
+    id, label: MERCH_POSITION_LABELS[id] || id, ...defaultSlotSpec(p.id, id),
+    premiumCents: Number(MERCH_PRICING_RULES.slotPremiumCents[id]) || 0, active: true,
+  }));
   return withColors({
     id: p.id, model: p.id, modelFile: null, group: p.group, label: p.label, category: p.category, badge: p.badge || null,
     blurb: p.blurb, baseCents: p.baseCents, status: 'active', sort,
     colorList: p.colors.map((hex) => ({ hex, name: COLOR_NAMES[hex] || hex })),
     sizes: [...p.sizes],
-    slotList: (MERCH_POSITIONS_BY_PRODUCT[p.id] || []).map((id) => ({
-      id, label: MERCH_POSITION_LABELS[id] || id, ...defaultSlotSpec(p.id, id),
-      premiumCents: Number(MERCH_PRICING_RULES.slotPremiumCents[id]) || 0, active: true,
-      horseName: HORSE_NAME_MODELS.has(p.id) && HORSE_NAME_SLOT_IDS.includes(id),
-    })),
+    slotList: [...logos, ...defaultNameSpots(p.id, logos)],
   });
 }
 
@@ -301,22 +322,29 @@ export function parseMerchProduct(input, { draft = false } = {}) {
     if (!known.has(id) && !place?.product) { errors.push(`${id}: click the 3D model to place this logo spot`); continue; }
     // Worn horse gear is a second mesh: a new spot must exist there too.
     if (!draft && !known.has(id) && HORSE_VIEW_MODELS.has(model) && !place.horse) { errors.push(`${id}: place it with Show horse on as well`); continue; }
+    const isName = isNameSpotId(id);
+    if (isName && !known.has(id)) { errors.push(`${id}: this model prints no horse name`); continue; }
     slotList.push({
       id,
       label: text(x.label, `${id} label`, 1, 30),
+      ...(isName ? { kind: 'name' } : {}),
       widthMm: whole(x.widthMm, `${id} width (mm)`, CATALOG_LIMITS.mmMin, CATALOG_LIMITS.mmMax),
       heightMm: whole(x.heightMm, `${id} height (mm)`, CATALOG_LIMITS.mmMin, CATALOG_LIMITS.mmMax),
-      premiumCents: whole(x.premiumCents ?? 0, `${id} extra price (cents)`, 0, CATALOG_LIMITS.premiumCents),
+      premiumCents: isName ? 0 : whole(x.premiumCents ?? 0, `${id} extra price (cents)`, 0, CATALOG_LIMITS.premiumCents),
       active: x.active !== false,
-      // Rows saved before this switch existed keep the model's default.
-      horseName: HORSE_NAME_MODELS.has(model)
-        && (x.horseName === undefined ? !!base.slotList.find((y) => y.id === id)?.horseName : x.horseName === true),
       ...(place ? { place } : {}),
     });
   }
   // A slot the row does not mention (added to the code later) starts off.
-  for (const d of base.slotList) if (!slotList.some((y) => y.id === d.id)) slotList.push({ ...d, active: false });
-  if (!slotList.some((x) => x.active)) errors.push('at least one logo spot must be on');
+  // Name spots are the exception: rows saved before they existed get them
+  // on, unless the old per-logo switch (horseName: false) turned it off.
+  for (const d of base.slotList) {
+    if (slotList.some((y) => y.id === d.id)) continue;
+    const partner = d.kind === 'name' ? rawSlots.find((y) => y?.id === NAME_SPOT_PARTNER[d.id]) : null;
+    const on = d.kind === 'name' && partner?.horseName !== false && partner?.active !== false;
+    slotList.push({ ...d, active: on });
+  }
+  if (!slotList.some((x) => x.active && x.kind !== 'name')) errors.push('at least one logo spot must be on');
   if (errors.length) return { product: null, errors };
   return {
     product: withColors({ id, model, modelFile, group: base.group, label, category, badge, blurb, baseCents, status, sort, colorList, sizes, slotList }),
@@ -450,28 +478,38 @@ export function slotFrame(rx = 0, ry = 0, rz = 0) {
 }
 
 // Print area of a slot in model units (refW = garment width in units).
-// `named`: the slot also prints the horse name, so the logo only gets the
-// area above the name band (see splitNameArea).
-export function slotSizeUnits(productId, slotId, refW = 1, { named = false } = {}) {
+export function slotSizeUnits(productId, slotId, refW = 1) {
   const spec = slotSpec(productId, slotId);
   const garmentMm = GARMENT_WIDTH_MM[merchModel(productId)];
   if (!spec || !garmentMm) return null;
-  const size = { w: (spec.widthMm / garmentMm) * refW, h: (spec.heightMm / garmentMm) * refW };
-  return named ? splitNameArea(size).logo : size;
+  return { w: (spec.widthMm / garmentMm) * refW, h: (spec.heightMm / garmentMm) * refW };
 }
 
-// Horse name under the logo (Charles, 2026-12-03): rugs and saddle
-// blankets print the horse's name in a band along the bottom of each side
-// panel, the logo keeps the area above it. One name per item.
+// Horse name (Charles, 2026-12-03): rugs and saddle blankets print the
+// horse's name in its own spots, apart from the logos. One name per item.
 export const HORSE_NAME_MAX = 24;
-export const HORSE_NAME_SHARE = 0.25; // bottom share of the print area
 // Letters (any language), digits, spaces and the marks horse names use.
 const HORSE_NAME_RE = /^[\p{L}\p{N} '’.&-]+$/u;
 
-// The slots of a product that print the horse name (none: no name field).
+// The name spots of a product that are on (none: no name field).
 export function horseNameSlots(productId) {
   if (!horseNameAllowed(productId)) return [];
-  return (catalog.get(String(productId))?.slotList || []).filter((s) => s.active && s.horseName).map((s) => s.id);
+  return (catalog.get(String(productId))?.slotList || []).filter((s) => s.active && s.kind === 'name').map((s) => s.id);
+}
+
+// Default pose of a name spot: centred NAME_GAP_MM under its partner logo
+// spot's print area, on the same surface frame. Used until an admin moves
+// it; null when the partner has no pose either.
+export function defaultNamePose(productId, nameId, partnerPose, refW = 1) {
+  const partner = NAME_SPOT_PARTNER[String(nameId)];
+  if (!partner || !partnerPose || Array.isArray(partnerPose)) return null;
+  const logo = slotSizeUnits(productId, partner, refW);
+  const name = slotSizeUnits(productId, nameId, refW);
+  const garmentMm = GARMENT_WIDTH_MM[merchModel(productId)];
+  if (!logo || !name || !garmentMm) return null;
+  const dy = -(logo.h / 2 + (NAME_GAP_MM / garmentMm) * refW + name.h / 2);
+  const f = slotFrame(partnerPose.rx || 0, partnerPose.ry || 0, partnerPose.rz || 0);
+  return { ...partnerPose, x: partnerPose.x + f.up[0] * dy, y: partnerPose.y + f.up[1] * dy, z: partnerPose.z + f.up[2] * dy };
 }
 
 // Whether a product's model can print a horse name at all (admin switch).
@@ -496,16 +534,6 @@ export function horseNameInk(clothHex) {
   const n = parseInt(m[1], 16);
   const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
   return lum > 0.55 ? '#101418' : '#ffffff';
-}
-
-// A print area split into the logo area (top) and the name band (bottom).
-// dy: each part's centre offset from the area centre, along its up axis.
-export function splitNameArea({ w, h }) {
-  const band = h * HORSE_NAME_SHARE;
-  return {
-    logo: { w, h: h - band, dy: band / 2 },
-    name: { w, h: band, dy: -(h - band) / 2 },
-  };
 }
 
 // Logo size inside a slot: default fills 80% of the area, zoom scales it,
@@ -538,8 +566,8 @@ export function clampLogoOffset({ slotW, slotH, w, h, spinDeg = 0, x = 0, y = 0,
 // How far a logo may move inside its slot, in percent of garment width
 // (the unit slotShift is stored in). Same maths as the 3D clamp, so the
 // sliders and arrow keys stop exactly where the logo stops.
-export function slotShiftLimits(productId, slotId, { aspect = 2, zoom = 1, spin = 0, named = false } = {}) {
-  const box = logoBoxInSlot(productId, slotId, { aspect, zoom, named });
+export function slotShiftLimits(productId, slotId, { aspect = 2, zoom = 1, spin = 0 } = {}) {
+  const box = logoBoxInSlot(productId, slotId, { aspect, zoom });
   if (!box) return { mx: SHIFT_MAX, my: SHIFT_MAX, maxZoom: 1.25 };
   const far = clampLogoOffset({ slotW: box.slotW, slotH: box.slotH, w: box.w, h: box.h, spinDeg: spin, x: 1e6, y: 1e6 });
   return { mx: Math.min(SHIFT_MAX, far.x), my: Math.min(SHIFT_MAX, far.y), maxZoom: box.maxZoom };
@@ -547,8 +575,8 @@ export function slotShiftLimits(productId, slotId, { aspect = 2, zoom = 1, spin 
 
 // Print area and logo box of one slot in shift units (percent of garment
 // width), so the 2D placement pad and the 3D decal share one geometry.
-export function logoBoxInSlot(productId, slotId, { aspect = 2, zoom = 1, named = false } = {}) {
-  const size = slotSizeUnits(productId, slotId, 100, { named });
+export function logoBoxInSlot(productId, slotId, { aspect = 2, zoom = 1 } = {}) {
+  const size = slotSizeUnits(productId, slotId, 100);
   if (!size) return null;
   const { w, h, maxZoom } = fitLogoInSlot({ slotW: size.w, slotH: size.h, aspect, zoom });
   return { slotW: size.w, slotH: size.h, w, h, maxZoom };
@@ -578,9 +606,8 @@ export function snapSpin(deg) {
 // [x, y, z, rx, ry, wFrac, depth?]. `slotSize(pos)` returns the print area
 // in units; without it the area is derived from the tuple's wFrac.
 // The returned centre already includes the buyer offset, clamped to the slot.
-// With a horse name on a slot (`horseName` + `nameSlots`), sx/sy/sz and
-// slotW/slotH are the logo area above the name band; `frame` is always the
-// whole print area and `name` the band the name prints in.
+// `nameSlots`: the name spots among defs. They hold no logo, `name` is the
+// box the horse name (`horseName`, may be empty) prints in.
 export function buildHoverTargets(defs, { slots, ok, zoom, aspects, shift, refW, slotSize, horseName = '', nameSlots = [] }) {
   const out = [];
   const rw = Number(refW) || 1;
@@ -590,14 +617,12 @@ export function buildHoverTargets(defs, { slots, ok, zoom, aspects, shift, refW,
     const d = Array.isArray(raw)
       ? { x: raw[0], y: raw[1], z: raw[2], rx: raw[3], ry: raw[4], rz: 0, wFrac: raw[5], depth: raw[6] }
       : raw;
-    const rawId = (slots || {})[pos];
+    const isName = nameSlots.includes(pos);
+    const rawId = isName ? null : (slots || {})[pos];
     const id = rawId && ok.has(String(rawId)) ? String(rawId) : null;
-    const full = (slotSize && slotSize(pos)) || { w: ((d.wFrac || 0.15) * rw) / 0.8, h: ((d.wFrac || 0.15) * rw) / 0.8 };
+    const size = (slotSize && slotSize(pos)) || { w: ((d.wFrac || 0.15) * rw) / 0.8, h: ((d.wFrac || 0.15) * rw) / 0.8 };
     const f = slotFrame(d.rx || 0, d.ry || 0, d.rz || 0);
-    const along = (dy) => [d.x + f.up[0] * dy, d.y + f.up[1] * dy, d.z + f.up[2] * dy];
-    const parts = horseName && nameSlots.includes(pos) ? splitNameArea(full) : null;
-    const size = parts ? parts.logo : full;
-    const [cx, cy, cz] = along(parts ? parts.logo.dy : 0);
+    const [cx, cy, cz] = [d.x, d.y, d.z];
     const aspect = (id && Number(aspects?.[id])) || 2;
     const { w, h } = fitLogoInSlot({ slotW: size.w, slotH: size.h, aspect, zoom: Number(zoom?.[pos]) || 1 });
     const nudge = shift?.[pos] || {};
@@ -607,20 +632,16 @@ export function buildHoverTargets(defs, { slots, ok, zoom, aspects, shift, refW,
       x: ((Number(nudge.x) || 0) / 100) * rw,
       y: ((Number(nudge.y) || 0) / 100) * rw,
     });
-    let name = null;
-    if (parts) {
-      const [nx, ny, nz] = along(parts.name.dy);
-      name = { text: horseName, x: nx, y: ny, z: nz, w: parts.name.w, h: parts.name.h };
-    }
+    const name = isName ? { text: horseName, x: cx, y: cy, z: cz, w: size.w, h: size.h } : null;
     out.push({
       pos,
       id,
-      // Logo area centre (no offset) and logo centre (with offset).
+      // Slot centre (no offset) and logo centre (with offset).
       sx: cx, sy: cy, sz: cz,
       x: cx + f.right[0] * off.x + f.up[0] * off.y,
       y: cy + f.right[1] * off.x + f.up[1] * off.y,
       z: cz + f.right[2] * off.x + f.up[2] * off.y,
-      frame: { x: d.x, y: d.y, z: d.z, w: full.w, h: full.h },
+      frame: { x: d.x, y: d.y, z: d.z, w: size.w, h: size.h },
       name,
       rx: d.rx || 0, ry: d.ry || 0, rz: d.rz || 0,
       right: f.right, up: f.up,
@@ -802,7 +823,7 @@ export function quoteMerch(productId, slots, ctx = {}) {
       lines.push({ kind: 'premium', slot: pos, label: `${where}: large placement`, cents: slotExtra });
     }
   }
-  // ctx.horseName: printed under the logo on the side panels, one price
+  // ctx.horseName: printed in the name spots (both sides), one price
   // per item. Products without a name band ignore it.
   const horseName = horseNameSlots(productId).length ? cleanHorseName(ctx.horseName).name : '';
   if (horseName) {

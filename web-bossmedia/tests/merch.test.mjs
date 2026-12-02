@@ -426,21 +426,21 @@ test('admin price rules drive every quote and fall back when stored values are b
   setMerchSettings({});
 });
 
-test('horse name: only rugs and saddle blankets, side panels, one price per item', async () => {
-  const { horseNameSlots, cleanHorseName, horseNameInk, splitNameArea, HORSE_NAME_SHARE, merchOrderSettings } = await import('../lib/merch.mjs');
-  assert.deepEqual(horseNameSlots('rug-light'), ['side-left', 'side-right']);
-  assert.deepEqual(horseNameSlots('saddle-blanket'), ['side-left', 'side-right']);
+test('horse name: only rugs and saddle blankets, own spots, one price per item', async () => {
+  const { horseNameSlots, cleanHorseName, horseNameInk, merchOrderSettings } = await import('../lib/merch.mjs');
+  setMerchCatalog([]);
+  assert.deepEqual(horseNameSlots('rug-light'), ['name-left', 'name-right']);
+  assert.deepEqual(horseNameSlots('saddle-blanket'), ['name-left', 'name-right']);
   assert.deepEqual(horseNameSlots('jacket'), []);
   assert.deepEqual(horseNameSlots('ear-bonnet'), []);
+  // Name spots are not logo spots: buyers never put a logo there.
+  assert.deepEqual(merchPositions('rug-light').map((p) => p.id), ['side-left', 'side-right', 'back']);
   assert.deepEqual(cleanHorseName('  Bossman  II '), { name: 'Bossman II', error: null });
   assert.equal(cleanHorseName("O'Reilly's Dream-Time").name, "O'Reilly's Dream-Time");
   assert.equal(cleanHorseName('Łódź Ēnergy').name, 'Łódź Ēnergy');
   assert.ok(cleanHorseName('<b>x</b>').error);
   assert.equal(horseNameInk('#ffffff'), '#101418');
   assert.equal(horseNameInk('#0e2a4a'), '#ffffff');
-  const parts = splitNameArea({ w: 2, h: 1 });
-  assert.equal(parts.logo.h + parts.name.h, 1);
-  assert.equal(parts.name.h, HORSE_NAME_SHARE);
   // Two named sides still charge the name once.
   const s = merchOrderSettings({ horseNameCents: 1500 });
   const q = quoteMerch('rug-warm', { 'side-left': 'a', 'side-right': 'b' }, { horseName: 'Star', settings: s });
@@ -448,40 +448,58 @@ test('horse name: only rugs and saddle blankets, side panels, one price per item
   assert.equal(q.premiumCents, 1500);
   assert.equal(quoteMerch('jacket', {}, { horseName: 'Star', settings: s }).premiumCents, 0);
   assert.equal(merchOrderSettings({ horseNameCents: -5 }).horseNameCents, 1000);
+  // A logo sent for a name spot is ignored.
+  assert.equal(quoteMerch('rug-warm', { 'name-left': 'a' }, { settings: s }).lines.filter((l) => l.slot === 'name-left').length, 0);
 });
 
-test('horse name band: the logo gets the area above it, the frame stays whole', () => {
-  const defs = { 'side-left': { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, back: { x: 0, y: 1, z: 0, rx: 0, ry: 0, rz: 0 } };
-  const base = { slots: { 'side-left': 'a' }, ok: new Set(['a']), zoom: {}, aspects: { a: 1 }, shift: {}, refW: 1, slotSize: () => ({ w: 1, h: 0.8 }) };
-  const plain = buildHoverTargets(defs, base).find((a) => a.pos === 'side-left');
-  assert.equal(plain.name, null);
-  assert.equal(plain.slotH, 0.8);
-  const named = buildHoverTargets(defs, { ...base, horseName: 'Star', nameSlots: ['side-left'] });
-  const side = named.find((a) => a.pos === 'side-left');
-  assert.ok(Math.abs(side.slotH - 0.6) < 1e-9);
-  assert.ok(Math.abs(side.sy - 0.1) < 1e-9, 'logo area sits above the band');
-  assert.ok(Math.abs(side.name.y + 0.3) < 1e-9, 'name band at the bottom');
-  assert.deepEqual([side.frame.w, side.frame.h, side.frame.y], [1, 0.8, 0]);
-  assert.ok(side.y + side.h / 2 <= side.sy + side.slotH / 2 + 1e-9, 'logo stays above the name');
-  assert.equal(named.find((a) => a.pos === 'back').name, null);
-  assert.ok(slotShiftLimits('rug-light', 'side-left', { named: true }).my <= slotShiftLimits('rug-light', 'side-left').my);
+test('horse name spot: its own element, the logo spot keeps its whole area', async () => {
+  const { defaultNamePose, NAME_GAP_MM } = await import('../lib/merch.mjs');
+  setMerchCatalog([]);
+  const defs = { 'side-left': { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, 'name-left': { x: 0.5, y: -1, z: 0, rx: 0, ry: 0, rz: 0 } };
+  const base = { slots: { 'side-left': 'a', 'name-left': 'a' }, ok: new Set(['a']), zoom: {}, aspects: { a: 1 }, shift: {}, refW: 1,
+    slotSize: (pos) => (pos === 'name-left' ? { w: 0.9, h: 0.2 } : { w: 1, h: 0.8 }) };
+  const out = buildHoverTargets(defs, { ...base, horseName: 'Star', nameSlots: ['name-left'] });
+  const logo = out.find((a) => a.pos === 'side-left');
+  const name = out.find((a) => a.pos === 'name-left');
+  assert.deepEqual([logo.slotW, logo.slotH, logo.sy, logo.name], [1, 0.8, 0, null], 'logo area untouched');
+  assert.equal(name.id, null, 'no logo in a name spot');
+  assert.deepEqual([name.name.text, name.name.x, name.name.y, name.name.w, name.name.h], ['Star', 0.5, -1, 0.9, 0.2]);
+  // Default pose: NAME_GAP_MM under the partner logo area, same frame.
+  const u = (mm) => (mm / 1600) * 1.6; // rug: 1600 mm wide, refW 1.6
+  const p = defaultNamePose('rug-light', 'name-left', { x: 1, y: 2, z: 3, rx: 0, ry: 0, rz: 0 }, 1.6);
+  assert.ok(Math.abs(p.y - (2 - u(450 / 2 + NAME_GAP_MM + 80 / 2))) < 1e-9);
+  assert.deepEqual([p.x, p.z], [1, 3]);
+  assert.equal(defaultNamePose('rug-light', 'side-left', { x: 0, y: 0, z: 0 }), null);
+  assert.equal(merchProduct('saddle-blanket').slotList.find((x) => x.id === 'name-left').heightMm, 50);
+  assert.deepEqual(['rug-warm', 'saddle-blanket'].map((m) => merchProduct(m).slotList.find((x) => x.id === 'name-right').widthMm), [380, 170]);
 });
 
-test('horse name spots are an admin switch per product, saved rows keep the default', async () => {
-  const { horseNameSlots, horseNameAllowed, merchProductData, merchProduct } = await import('../lib/merch.mjs');
+test('horse name spots: admin switches and moves them, saved rows get them', async () => {
+  const { horseNameSlots, horseNameAllowed } = await import('../lib/merch.mjs');
   setMerchCatalog([]);
   const rug = merchProductData(merchProduct('rug-light'));
-  // Row saved before the switch existed: defaults (both sides).
-  const legacy = { ...rug, slotList: rug.slotList.map((x) => { const y = { ...x }; delete y.horseName; return y; }) };
-  assert.deepEqual(setMerchCatalog([{ id: 'rug-light', data: legacy }]), []);
-  assert.deepEqual(horseNameSlots('rug-light'), ['side-left', 'side-right']);
-  // Admin: back on, left side off.
-  const edited = { ...rug, slotList: rug.slotList.map((x) => ({ ...x, horseName: x.id !== 'side-left' })) };
-  setMerchCatalog([{ id: 'rug-light', data: edited }]);
-  assert.deepEqual(horseNameSlots('rug-light'), ['side-right', 'back']);
+  // Row saved before name spots existed: both on.
+  const old = { ...rug, slotList: rug.slotList.filter((x) => x.kind !== 'name') };
+  assert.deepEqual(setMerchCatalog([{ id: 'rug-light', data: old }]), []);
+  assert.deepEqual(horseNameSlots('rug-light'), ['name-left', 'name-right']);
+  // ...unless the old per-logo switch was off on that side.
+  const oldOff = { ...old, slotList: old.slotList.map((x) => (x.id === 'side-left' ? { ...x, horseName: false } : x)) };
+  setMerchCatalog([{ id: 'rug-light', data: oldOff }]);
+  assert.deepEqual(horseNameSlots('rug-light'), ['name-right']);
+  // Admin: left name off, right moved and resized; no extra price on a name.
+  const pose = { x: 0.1, y: 1.1, z: 0.4, rx: 0, ry: 1.2, rz: 0 };
+  const edited = { ...rug, slotList: rug.slotList.map((x) => (x.id === 'name-left' ? { ...x, active: false }
+    : x.id === 'name-right' ? { ...x, widthMm: 400, heightMm: 60, premiumCents: 999, place: { product: pose } } : x)) };
+  assert.deepEqual(setMerchCatalog([{ id: 'rug-light', data: edited }]), []);
+  assert.deepEqual(horseNameSlots('rug-light'), ['name-right']);
+  const right = merchProduct('rug-light').slotList.find((x) => x.id === 'name-right');
+  assert.deepEqual([right.kind, right.widthMm, right.heightMm, right.premiumCents, right.place.product.y], ['name', 400, 60, 0, 1.1]);
+  // Only name spots off still needs a logo spot on.
+  const noLogos = { ...rug, slotList: rug.slotList.map((x) => ({ ...x, active: x.kind === 'name' })) };
+  assert.ok(parseMerchProduct({ ...noLogos, id: 'rug-light' }).errors.includes('at least one logo spot must be on'));
   // A jacket can never print one, whatever the row says.
   const jacket = merchProductData(merchProduct('jacket'));
-  setMerchCatalog([{ id: 'jacket', data: { ...jacket, slotList: jacket.slotList.map((x) => ({ ...x, horseName: true })) } }]);
+  assert.ok(parseMerchProduct({ ...jacket, id: 'jacket', slotList: [...jacket.slotList, { id: 'name-left', label: 'x', widthMm: 100, heightMm: 30 }] }).errors.length);
   assert.equal(horseNameAllowed('jacket'), false);
   assert.deepEqual(horseNameSlots('jacket'), []);
   setMerchCatalog([]);

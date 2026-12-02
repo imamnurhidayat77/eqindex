@@ -13,7 +13,7 @@ import { useNotify } from './Toaster';
 import { studio } from '../lib/studio';
 import {
   MERCH_CATEGORIES, MERCH_PRODUCTS, MERCH_STATUSES, RIDER_MODELS, SLOT_SIZES_PROVISIONAL,
-  horseNameAllowed, isHorseProduct, merchProduct, newMerchProductDraft, parseMerchProduct, previewMerchProduct, setMerchCatalog,
+  NAME_GAP_MM, isHorseProduct, merchProduct, newMerchProductDraft, parseMerchProduct, previewMerchProduct, setMerchCatalog,
 } from '../lib/merch.mjs';
 import MerchAreaSizer from './MerchAreaSizer';
 import formRow from './FormRow.module.css';
@@ -65,8 +65,8 @@ function toBody(f) {
     sort: Number(f.sort), baseCents: toCents(f.base),
     colorList: f.colorList.map(({ hex, name }) => ({ hex, name })),
     sizes: f.sizesText.split(',').map((z) => z.trim()).filter(Boolean),
-    slotList: f.slotList.map(({ id, label, widthMm, heightMm, premium, active, place, horseName }) => ({
-      id, label, active, widthMm: Number(widthMm), heightMm: Number(heightMm), premiumCents: toCents(premium), horseName: !!horseName,
+    slotList: f.slotList.map(({ id, label, widthMm, heightMm, premium, active, place, kind }) => ({
+      id, label, active, widthMm: Number(widthMm), heightMm: Number(heightMm), premiumCents: kind === 'name' ? 0 : toCents(premium),
       ...(place ? { place } : {}),
     })),
   };
@@ -119,11 +119,16 @@ export default function MerchProductEditor({ id, isNew = false, newModel = '', n
         if (!draft || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) return setError('Unknown 3D model or product id.');
         setLoaded({ data: newName.trim().length >= 2 ? { ...draft, label: newName.trim().slice(0, 60) } : draft });
       } else if (row) {
-        // Rows saved before the horse name switch take the parsed default.
+        // Rows saved before the horse name spots existed get them as the
+        // store reads them (parseMerchProduct), the old switch dropped.
         const parsed = merchProduct(id);
-        const slotList = (row.data.slotList || []).map((x) => ({
-          ...x, horseName: x.horseName ?? !!parsed?.slotList.find((y) => y.id === x.id)?.horseName,
-        }));
+        const kinds = new Map((parsed?.slotList || []).map((y) => [y.id, y.kind]));
+        const slotList = (row.data.slotList || []).map((x) => {
+          const y = { ...x };
+          delete y.horseName;
+          return kinds.get(x.id) === 'name' ? { ...y, kind: 'name' } : y;
+        });
+        for (const y of parsed?.slotList || []) if (y.kind === 'name' && !slotList.some((x) => x.id === y.id)) slotList.push(y);
         setLoaded({ data: { ...row.data, slotList } });
       }
       else setError('Product not found.');
@@ -269,7 +274,7 @@ function Editor({ id, isNew, saved, notify, router, onSaved }) {
     setSelected(f.slotList.find((x) => x.id !== slotId && x.active)?.id || null);
   }
 
-  const sampleSlots = sample ? Object.fromEntries(f.slotList.filter((x) => x.active && isPlaced(x)).map((x) => [x.id, SAMPLE_LOGO])) : {};
+  const sampleSlots = sample ? Object.fromEntries(f.slotList.filter((x) => x.active && x.kind !== 'name' && isPlaced(x)).map((x) => [x.id, SAMPLE_LOGO])) : {};
   const unplaced = f.slotList.filter((x) => x.active && !isPlaced(x));
   const missingHorse = spaces.includes('horse') ? f.slotList.filter((x) => x.active && !defaults.has(x.id) && x.place?.product && !x.place?.horse) : [];
   const colorOk = f.colorList.some((c) => c.hex === previewColor);
@@ -365,7 +370,7 @@ function Editor({ id, isNew, saved, notify, router, onSaved }) {
                       <span className={s.spotText}>
                         <span className={s.spotName}>{x.label || x.id}</span>
                         <span className={s.spotMeta}>
-                          {x.widthMm} × {x.heightMm} mm{Number(x.premium) > 0 ? ` · +NZ$${x.premium}` : ''}{x.horseName && horseNameAllowed(id) ? ' · horse name' : ''}
+                          {x.widthMm} × {x.heightMm} mm{x.kind === 'name' ? ' · horse name' : Number(x.premium) > 0 ? ` · +NZ$${x.premium}` : ''}
                         </span>
                       </span>
                       <span className={s.badge} data-state={st}>{PLACE_LABEL[st]}</span>
@@ -407,7 +412,7 @@ function Editor({ id, isNew, saved, notify, router, onSaved }) {
                     <input type="number" inputMode="numeric" min={10} max={2000} value={sel.heightMm}
                       onChange={(e) => setSlot(sel.id, { heightMm: e.target.value }, `h:${sel.id}`)} /><em>mm</em></label>
                 </div>
-                <div className={s.presets} role="group" aria-label="Common print sizes">
+                {sel.kind !== 'name' && <div className={s.presets} role="group" aria-label="Common print sizes">
                   {PRESETS.map((p) => (
                     <button key={p.label} type="button" className={s.preset}
                       aria-pressed={Number(sel.widthMm) === p.w && Number(sel.heightMm) === p.h}
@@ -416,7 +421,7 @@ function Editor({ id, isNew, saved, notify, router, onSaved }) {
                       <span className={s.presetDims}>{p.w}×{p.h}</span>
                     </button>
                   ))}
-                </div>
+                </div>}
               </div>
 
               <div className={s.block}>
@@ -444,20 +449,14 @@ function Editor({ id, isNew, saved, notify, router, onSaved }) {
                 </button>
               </div>
 
-              <label className={s.field}><span className={s.label}>Extra price</span>
-                <span className={s.money}><em aria-hidden="true">NZ$</em>
-                  <input type="text" inputMode="decimal" value={sel.premium} aria-label="Extra price in NZ$"
-                    onChange={(e) => setSlot(sel.id, { premium: e.target.value }, `premium:${sel.id}`)} /></span>
-              </label>
-              {horseNameAllowed(id) && (
-                <div className={s.block}>
-                  <label className={s.switchLabel}>
-                    <input type="checkbox" role="switch" className={s.switch} checked={!!sel.horseName}
-                      onChange={(e) => setSlot(sel.id, { horseName: e.target.checked })} />
-                    Print the horse name under the logo
-                  </label>
-                  <p className={s.note}>The buyer types one name per item. It takes the bottom quarter of this print area. The price is set in Merch pricing &amp; delivery.</p>
-                </div>
+              {sel.kind === 'name' ? (
+                <p className={s.note}>The buyer types one horse name per item and it prints here, apart from the logos. It starts {NAME_GAP_MM} mm under the logo spot on the same side until you move it. Switch it off to print no name on this side. The price is set in Merch pricing &amp; delivery.</p>
+              ) : (
+                <label className={s.field}><span className={s.label}>Extra price</span>
+                  <span className={s.money}><em aria-hidden="true">NZ$</em>
+                    <input type="text" inputMode="decimal" value={sel.premium} aria-label="Extra price in NZ$"
+                      onChange={(e) => setSlot(sel.id, { premium: e.target.value }, `premium:${sel.id}`)} /></span>
+                </label>
               )}
               {!sel.isNew && !defaults.has(sel.id) && (
                 <p className={s.note}>Saved spots stay on old orders: switch it off instead of deleting.</p>

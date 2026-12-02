@@ -169,8 +169,10 @@ function plotZones(geometry, box, zones, eps = 0.015) {
     // yFrac: cast height as a fraction of the box (default mid height).
     // at: [y, z] in model units, for gear worn on the horse where the box
     // also spans the neck cover and straps.
+    // zFrac: along the body (side faces), as a fraction of the box.
     const y = z.at ? z.at[0] : z.yFrac == null ? cy : box.min.y + z.yFrac * (box.max.y - box.min.y);
-    const zc = z.at && z.at[1] != null && dir[2] === 0 ? z.at[1] : cz;
+    const zc = z.at && z.at[1] != null && dir[2] === 0 ? z.at[1]
+      : z.zFrac != null && dir[2] === 0 ? box.min.z + z.zFrac * (box.max.z - box.min.z) : cz;
     ray.set(
       new THREE.Vector3(cx + dir[0] * 3, y + dir[1] * 3, zc + dir[2] * 3),
       new THREE.Vector3(-dir[0], -dir[1], -dir[2]),
@@ -255,6 +257,11 @@ function clothMaterial(map) {
   );
 }
 
+// Horse name spots (code defaults; admins move them in the catalog).
+const NAME_Y = { padStudio: 0.42, rugStudio: 0.6 };
+const NAME_Z = { padStudio: 0.82, rugStudio: 0.78 };
+const NAME_AT = { pad: [1.24, 0.06], rug: [1.1, 0.3], rugWorn: [1.22, 0.3] };
+
 // Client's Tripo saddle pad fitted on the horse's back
 // (scripts/fit-horse-gear.mjs).
 const SADDLE_PAD_ON_HORSE = '/models/horse/saddle-pad-on-horse.glb';
@@ -263,8 +270,12 @@ const SADDLE_PAD_ON_HORSE = '/models/horse/saddle-pad-on-horse.glb';
 // only). Zones are box fractions because nothing is in horse space there.
 const SADDLE_PAD_STUDIO = '/models/horse/saddle-pad-studio.glb';
 const PAD_ZONES_STUDIO = [
-  { face: '+x', slots: ['side-left'], wFrac: 0.5, yFrac: 0.45 },
-  { face: '-x', slots: ['side-right'], wFrac: 0.5, yFrac: 0.45 },
+  // Logos toward the rear like on the horse, the name spots in front.
+  { face: '+x', slots: ['side-left'], wFrac: 0.5, yFrac: 0.47, zFrac: 0.42 },
+  { face: '-x', slots: ['side-right'], wFrac: 0.5, yFrac: 0.47, zFrac: 0.42 },
+  // Horse name spots: their own place, apart from the logos (admins move them).
+  { face: '+x', slots: ['name-left'], wFrac: 0.3, yFrac: NAME_Y.padStudio, zFrac: NAME_Z.padStudio },
+  { face: '-x', slots: ['name-right'], wFrac: 0.3, yFrac: NAME_Y.padStudio, zFrac: NAME_Z.padStudio },
   { face: '-z', slots: ['back'], wFrac: 0.4, yFrac: 0.85 },
 ];
 
@@ -275,6 +286,8 @@ const PAD_ZONES_ON_HORSE = [
   // On the horse of the client's Tripo "horse wearing the pad" file.
   { face: '+x', slots: ['side-left'], wFrac: 0.5, at: [1.3, -0.2] },
   { face: '-x', slots: ['side-right'], wFrac: 0.5, at: [1.3, -0.2] },
+  { face: '+x', slots: ['name-left'], wFrac: 0.3, at: NAME_AT.pad },
+  { face: '-x', slots: ['name-right'], wFrac: 0.3, at: NAME_AT.pad },
   { face: '-z', slots: ['back'], wFrac: 0.4, at: [1.4] },
 ];
 
@@ -298,6 +311,8 @@ const RUG_WARM_STUDIO = '/models/horse/warm-rug-studio.glb';
 const RUG_LIGHT_STUDIO = '/models/horse/lightweight-rug-studio.glb';
 const RUG_ZONES_STUDIO = [
   { face: '+x', slots: ['side-left'], wFrac: 0.3, yFrac: 0.5 },
+  { face: '+x', slots: ['name-left'], wFrac: 0.3, yFrac: NAME_Y.rugStudio, zFrac: NAME_Z.rugStudio },
+  { face: '-x', slots: ['name-right'], wFrac: 0.3, yFrac: NAME_Y.rugStudio, zFrac: NAME_Z.rugStudio },
   { face: '-x', slots: ['side-right'], wFrac: 0.3, yFrac: 0.5 },
   { face: '-z', slots: ['back'], wFrac: 0.3, yFrac: 0.6 },
 ];
@@ -365,12 +380,16 @@ function useRugAuthored(file, color, fitted = false) {
 const RUG_ZONES_ON_HORSE = [
   { face: '+x', slots: ['side-left'], wFrac: 0.3, at: [1.0, -0.3] },
   { face: '-x', slots: ['side-right'], wFrac: 0.3, at: [1.0, -0.3] },
+  { face: '+x', slots: ['name-left'], wFrac: 0.3, at: NAME_AT.rug },
+  { face: '-x', slots: ['name-right'], wFrac: 0.3, at: NAME_AT.rug },
   { face: '-z', slots: ['back'], wFrac: 0.3, at: [1.05] },
 ];
 // Rugs worn by the taller horses of their own Tripo files.
 const RUG_WORN_ZONES_ON_HORSE = [
   { face: '+x', slots: ['side-left'], wFrac: 0.3, at: [1.12, -0.3] },
   { face: '-x', slots: ['side-right'], wFrac: 0.3, at: [1.12, -0.3] },
+  { face: '+x', slots: ['name-left'], wFrac: 0.3, at: NAME_AT.rugWorn },
+  { face: '-x', slots: ['name-right'], wFrac: 0.3, at: NAME_AT.rugWorn },
   { face: '-z', slots: ['back'], wFrac: 0.3, at: [1.17] },
 ];
 

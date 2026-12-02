@@ -278,8 +278,8 @@ function useFacingDecal(ref, position, rotation, scale) {
   }, [...position, ...rotation, ...(Array.isArray(scale) ? scale : [scale])]);
 }
 
-// The horse name, printed in the band under the logo: one line of text
-// drawn to a canvas the shape of the band, as large as fits, then
+// The horse name, printed in its own name spot: one line of text drawn
+// to a canvas the shape of the spot, as large as fits, then
 // projected like a logo so it follows the cloth.
 const NAME_TEX_W = 1024;
 const NAME_FONT = '700 {px}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';

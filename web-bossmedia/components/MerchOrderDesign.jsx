@@ -67,7 +67,7 @@ export default function MerchOrderDesign({ order, token = '', title = 'Your desi
         </ul>
       )}
       {horseName && (
-        <p className={s.horseName}>Horse name <strong>{horseName}</strong> <span>printed under the logo on the side panels</span></p>
+        <p className={s.horseName}>Horse name <strong>{horseName}</strong> <span>printed in its own spot on the side panels</span></p>
       )}
       {extra}
     </section>

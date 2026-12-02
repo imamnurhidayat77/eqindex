@@ -7,7 +7,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { NameSticker, SlotFrameDecal, Sticker, slotRegion, useLogoAspects, useValidLogos } from './MerchDecals';
 import { HorseScene } from './HorseStage';
 import { FittedGear } from './HorseGear';
-import { buildHoverTargets, canonicalFit, clampLogoOffset, clampShift, horseNameSlots, isHorseProduct, merchCatalogVersion, merchModel, merchPositions, poseFromHit, riderModelFile, slotFrame, slotPose, slotSizeUnits } from '../lib/merch.mjs';
+import { buildHoverTargets, canonicalFit, clampLogoOffset, clampShift, defaultNamePose, horseNameSlots, NAME_SPOT_PARTNER, isHorseProduct, merchCatalogVersion, merchModel, merchProduct, merchPositions, poseFromHit, riderModelFile, slotFrame, slotPose, slotSizeUnits } from '../lib/merch.mjs';
 import { GearShiftContext, GearSlotContext } from './HorseGear';
 import { GARMENT_WIDTH_MM } from '../lib/merch-config.mjs';
 import s from './MerchClient.module.css';
@@ -519,22 +519,30 @@ const DECALS = {
 // the defs live in (SLOT_SPACES): an admin-placed pose there wins over the
 // code default and is the only pose of an admin-added slot. Procedural
 // fallbacks pass none, their units differ.
-function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName = '' }) {
+// Name spots (horse name) show when a name is typed, or always while an
+// admin edits the spots (`nameEdit`), so they can be moved.
+function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName = '', nameEdit = false }) {
   const validKey = valid.join('|');
   const version = merchCatalogVersion();
   return useMemo(() => {
     const own = {};
+    const poseOf = (id) => (space && slotPose(productId, id, space)) || defs?.[id];
     for (const { id } of merchPositions(productId)) {
-      const d = (space && slotPose(productId, id, space)) || defs?.[id];
+      const d = poseOf(id);
+      if (d) own[id] = d;
+    }
+    const nameSlots = horseName || nameEdit ? horseNameSlots(productId) : [];
+    for (const id of nameSlots) {
+      const d = poseOf(id) || defaultNamePose(productId, id, poseOf(NAME_SPOT_PARTNER[id]), refW);
       if (d) own[id] = d;
     }
     return buildHoverTargets(own, {
       slots, ok: new Set(valid), zoom, aspects, shift, refW,
       slotSize: (pos) => slotSizeUnits(productId, pos, refW),
-      horseName, nameSlots: horseNameSlots(productId),
+      horseName, nameSlots,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defs, productId, slots, validKey, zoom, aspects, shift, refW, space, version, horseName]);
+  }, [defs, productId, slots, validKey, zoom, aspects, shift, refW, space, version, horseName, nameEdit]);
 }
 
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -543,10 +551,11 @@ const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // in the slot's own right/up frame, so side and shoulder slots hit-test as
 // well as the chest. Slots facing away from the camera never win, and the
 // smallest slot wins an overlap (a chest slot over the large back area).
-function pickSlot(anchors, p, cam) {
+function pickSlot(anchors, p, cam, { names = false } = {}) {
   let best = null;
   let bestArea = Infinity;
   for (const a of anchors || []) {
+    if (a.name && !names) continue; // buyers type the name, not drag it
     if (a.fx * cam[0] + a.fy * cam[1] + a.fz * cam[2] <= 0.05) continue;
     const fr = a.frame;
     const d = [p.x - fr.x, p.y - fr.y, p.z - fr.z];
@@ -626,7 +635,7 @@ function useGarmentDrag(anchors, { refW, selectedPos, onSelectPos, onShift, onDr
     const onMove = (ev) => {
       if (ev.buttons !== 0) return;
       const p = hitAt(ev.clientX, ev.clientY);
-      showTip(ev.clientX, ev.clientY, live.current.place ? p : p && pickSlot(live.current.anchors, p, camDir()));
+      showTip(ev.clientX, ev.clientY, live.current.place ? p : p && pickSlot(live.current.anchors, p, camDir(), { names: !!live.current.moveSlot }));
     };
     const onLeave = () => {
       const tip = live.current.tipRef?.current;
@@ -753,7 +762,7 @@ function useGarmentDrag(anchors, { refW, selectedPos, onSelectPos, onShift, onDr
           }
           const m = e.object;
           const p0 = m.worldToLocal(e.point.clone());
-          const hit = pickSlot(live.current.anchors, p0, camDir());
+          const hit = pickSlot(live.current.anchors, p0, camDir(), { names: !!live.current.moveSlot });
           if (!hit) return; // empty space: orbit as usual
           const { selectedPos, onSelectPos, onDragging, refW: rw } = live.current;
           if (hit.pos !== selectedPos) onSelectPos?.(hit.pos);
@@ -812,12 +821,12 @@ function SlotStickers({ anchors, depth, selectedPos, draggingPos, clean, hotspot
             rotation={[a.rx, a.ry, a.rz + (a.spin * Math.PI) / 180]}
             scale={[a.w, a.h, d]} mirror={a.mirror} region={region} />
         )}
-        {a.name && (
+        {a.name?.text && (
           <NameSticker text={a.name.text} color={color} position={[a.name.x, a.name.y, a.name.z]}
             rotation={frameRot} scale={[a.name.w, a.name.h, d]} region={region} />
         )}
         {active && <SlotFrameDecal position={[fr.x, fr.y, fr.z]} rotation={frameRot} size={[fr.w, fr.h]} depth={d} kind="range" region={region} />}
-        {!active && !a.id && !a.name && hotspots && (
+        {!active && !a.id && !a.name?.text && (hotspots || a.name) && (
           <SlotFrameDecal position={[fr.x, fr.y, fr.z]} rotation={frameRot} size={[fr.w, fr.h]} depth={d} kind="slot" region={region} />
         )}
       </Fragment>
@@ -831,7 +840,7 @@ function SlotStickers({ anchors, depth, selectedPos, draggingPos, clean, hotspot
 // the print areas come out at their real size on the rug.
 function GearSlotLayer({ geometry, material, defs, productId, color, slots, valid, zoom, aspects, shift, onShift, selectedPos, onSelectPos, draggingPos, onDragging, onDragVis, tipRef, posLabels, clean, hotspots, onPlace, onMoveSlot, space, horseName }) {
   const refW = (GARMENT_WIDTH_MM[merchModel(productId)] || 1000) / 1000;
-  const anchors = useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName });
+  const anchors = useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName, nameEdit: !!onMoveSlot });
   const gdrag = useGarmentDrag(anchors, { refW, selectedPos, onSelectPos, onShift, onDragging, onDragVis, tipRef, posLabels, onPlace, onMoveSlot, space });
   return (
     <mesh geometry={geometry} material={material} {...gdrag.props}>
@@ -1129,8 +1138,11 @@ export default function Merch3D({ productId, color, slots, zoom, shift, onShift,
   // Hover labels for the supported placement under the pointer.
   const tipRef = useRef(null);
   const posLabels = useMemo(
-    () => Object.fromEntries(merchPositions(productId).map((p) => [p.id, p.label])),
-    [productId],
+    () => Object.fromEntries([
+      ...merchPositions(productId).map((p) => [p.id, p.label]),
+      ...horseNameSlots(productId).map((id) => [id, merchProduct(productId)?.slotList.find((x) => x.id === id)?.label || 'Horse name']),
+    ]),
+    [productId, merchCatalogVersion()], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Product-only framing for horse gear; the horse keeps its wide frame.
   const framing = !isHorse ? FRAMING.studio

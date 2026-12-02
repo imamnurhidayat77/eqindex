@@ -17,13 +17,13 @@ const MONEY = {
   fallbackSponsorDiscountCents: ['Estimated discount per sponsor logo', 'Shown in the designer while a sponsor has no funded amount. Orders only use funded amounts.'],
   sponsorCapCents: ['Most discount per order', 'The total sponsor discount one order can get.'],
   uploadLogoCents: ['Extra for the buyer\u2019s own logo', 'Added per logo the buyer uploads. Set 0 to make it free.'],
-  horseNameCents: ['Horse name', 'Added once per rug or saddle blanket that has the horse\u2019s name printed under the logo. Set 0 to make it free.'],
+  horseNameCents: ['Horse name', 'Added once per rug or saddle blanket that has the horse\u2019s name printed. Set 0 to make it free.'],
 };
 const SECTIONS = [
   { id: 'delivery', title: 'Delivery', text: 'Courier is the only delivery option, New Zealand only.', fields: ['courierCents', 'freeOverCents'] },
   { id: 'sponsors', title: 'Sponsor discounts', text: 'Sponsor logos lower the price of an item. These limits keep the discount in check.', fields: ['fallbackSponsorDiscountCents', 'maxDiscountPct', 'sponsorCapCents'] },
   { id: 'own-logo', title: 'Buyer’s own logo', text: 'Logos the buyer uploads themselves are never discounted.', fields: ['uploadLogoCents'] },
-  { id: 'horse-name', title: 'Horse name', text: 'Rugs and saddle blankets can print the horse\u2019s name under the logo on both sides.', fields: ['horseNameCents'] },
+  { id: 'horse-name', title: 'Horse name', text: 'Rugs and saddle blankets can print the horse\u2019s name in its own spot on both sides, apart from the logos.', fields: ['horseNameCents'] },
 ];
 
 const dollars = (cents) => String(Number(cents) / 100);
