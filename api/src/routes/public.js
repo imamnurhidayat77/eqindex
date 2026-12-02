@@ -399,6 +399,15 @@ module.exports = function mountPublicRoutes(app) {
   // Charles offspring-rankings spec: total + average (internal v0.3 per-round
   // scoring — ESNZ series points would leave most sires at zero), clear rate
   // overall + by height, % offspring reaching 1.30m+, best result.
+  // Points for one round (rr): clear 10, clear second phase/jump-off +5,
+  // 1st-5th +5..+1, max 20. NULL when the horse has no round (LEFT JOIN).
+  const STALLION_ROUND_PTS = `CASE WHEN rr.id IS NULL THEN NULL ELSE LEAST(
+             (CASE WHEN rr.status = 'finished' AND rr.clear_round THEN 10 ELSE 0 END) +
+             (CASE WHEN rr.status = 'finished' AND rr.clear_round
+               AND (COALESCE(rr.jumpoff_faults, -1) = 0 OR COALESCE(rr.round2_faults, -1) = 0) THEN 5 ELSE 0 END) +
+             (CASE WHEN rr.status = 'finished' AND rr.finish_place BETWEEN 1 AND 5
+               THEN (ARRAY[5,4,3,2,1])[rr.finish_place] ELSE 0 END), 20) END`;
+
   app.get('/stallions', asyncH(async (req, res) => {
     const { limit } = paging(req, 100, 500);
     const minOff = Math.max(1, parseInt(req.query.min_offspring, 10) || 2);
@@ -413,12 +422,7 @@ module.exports = function mountPublicRoutes(app) {
     const { rows } = await pool.query(
       `WITH per_round AS (
          SELECT h.sire, h.id AS horse_id, h.name AS horse,
-           LEAST(
-             (CASE WHEN rr.status = 'finished' AND rr.clear_round THEN 10 ELSE 0 END) +
-             (CASE WHEN rr.status = 'finished' AND rr.clear_round
-               AND (COALESCE(rr.jumpoff_faults, -1) = 0 OR COALESCE(rr.round2_faults, -1) = 0) THEN 5 ELSE 0 END) +
-             (CASE WHEN rr.status = 'finished' AND rr.finish_place BETWEEN 1 AND 5
-               THEN (ARRAY[5,4,3,2,1])[rr.finish_place] ELSE 0 END), 20) AS pts,
+           ${STALLION_ROUND_PTS} AS pts,
            (rr.clear_round)::INT AS is_clear,
            rr.finish_place AS place,
            COALESCE(rr.height_cm, c.height_cm)::INT AS h
@@ -466,46 +470,62 @@ module.exports = function mountPublicRoutes(app) {
     res.json({ data: rows, sort, min_offspring: minOff });
   }));
 
+  // Stallion profile. Points use the same per-round scoring as the
+  // directory above, so the two pages always agree.
   app.get('/stallions/:name', asyncH(async (req, res) => {
     const name = decodeURIComponent(req.params.name);
-    const agg = await pool.query(
-      `SELECT h.sire AS stallion,
-          COUNT(DISTINCT h.id)::INT AS offspring,
-          COUNT(rr.id)::INT AS starts,
+    const { rows: horses } = await pool.query(
+      `WITH per_round AS (
+         SELECT h.id AS horse_id, h.name AS horse, h.slug AS horse_slug, h.dam, h.breeder, h.year_of_birth,
+           ${STALLION_ROUND_PTS} AS pts, rr.id AS round_id, rr.clear_round, rr.finish_place, rr.total_faults,
+           COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm
+         FROM horses h
+         LEFT JOIN round_results rr ON rr.horse_id = h.id AND class_id_visible(rr.class_id)
+         LEFT JOIN classes c ON c.id = rr.class_id
+         WHERE h.sire = $1
+       )
+       SELECT horse_id, horse, horse_slug, dam, breeder, year_of_birth,
+          COUNT(round_id)::INT AS starts,
+          COUNT(*) FILTER (WHERE clear_round)::INT AS clears,
+          ROUND(100.0 * COUNT(*) FILTER (WHERE clear_round) / NULLIF(COUNT(round_id), 0), 1) AS clear_pct,
+          COUNT(*) FILTER (WHERE finish_place = 1)::INT AS wins,
+          MAX(height_cm)::INT AS max_height_cm,
+          COALESCE(SUM(pts), 0)::INT AS total_points
+        FROM per_round
+        GROUP BY horse_id, horse, horse_slug, dam, breeder, year_of_birth
+        ORDER BY total_points DESC, starts DESC, lower(horse)`,
+      [name]
+    );
+    if (!horses.length) return res.status(404).json({ error: 'stallion not found' });
+    const { rows: [agg] } = await pool.query(
+      `SELECT COUNT(rr.id)::INT AS starts,
           COALESCE(SUM(rr.clear_round::INT), 0)::INT AS clears,
           ROUND(100.0 * AVG(rr.clear_round::INT), 1) AS clear_pct,
           ROUND(AVG(rr.total_faults), 2) AS avg_faults,
-          COUNT(*) FILTER (WHERE rr.finish_place = 1)::INT AS wins,
-          COALESCE(SUM(rr.points), 0)::INT AS total_points
+          COUNT(*) FILTER (WHERE rr.finish_place = 1)::INT AS wins
         FROM horses h
-        LEFT JOIN round_results rr
-          ON rr.horse_id = h.id AND class_id_visible(rr.class_id)
-        WHERE h.sire = $1
-        GROUP BY h.sire`,
+        JOIN round_results rr ON rr.horse_id = h.id AND class_id_visible(rr.class_id)
+        WHERE h.sire = $1`,
       [name]
     );
-    if (!agg.rows.length) return res.status(404).json({ error: 'stallion not found' });
-    const horses = await pool.query(
-      `SELECT h.id AS horse_id, h.name AS horse, h.slug AS horse_slug,
-          h.dam, h.breeder, h.year_of_birth,
-          COUNT(rr.id)::INT AS starts,
-          COUNT(*) FILTER (WHERE rr.finish_place = 1)::INT AS wins,
-          COALESCE(SUM(rr.points), 0)::INT AS total_points
-        FROM horses h
-        LEFT JOIN round_results rr
-          ON rr.horse_id = h.id AND class_id_visible(rr.class_id)
-        WHERE h.sire = $1
-        GROUP BY h.id, h.name, h.slug, h.dam, h.breeder, h.year_of_birth
-        ORDER BY total_points DESC, starts DESC`,
-      [name]
-    );
+    const competing = horses.filter((h) => h.starts > 0);
+    const totalPoints = horses.reduce((t, h) => t + h.total_points, 0);
+    const data = {
+      stallion: name,
+      offspring: horses.length,
+      competing: competing.length,
+      ...agg,
+      total_points: totalPoints,
+      avg_per_offspring: competing.length ? Math.round((10 * totalPoints) / competing.length) / 10 : null,
+      pct_reaching_130: competing.length
+        ? Math.round((1000 * competing.filter((h) => h.max_height_cm >= 130).length) / competing.length) / 10 : null,
+    };
     const heights = await pool.query(
       `SELECT COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm,
           COUNT(*)::INT AS starts,
           SUM(rr.clear_round::INT)::INT AS clears,
           ROUND(100.0 * AVG(rr.clear_round::INT), 1) AS clear_pct,
-          COUNT(*) FILTER (WHERE rr.finish_place = 1)::INT AS wins,
-          COALESCE(SUM(rr.points), 0)::INT AS total_points
+          COUNT(*) FILTER (WHERE rr.finish_place = 1)::INT AS wins
         FROM round_results rr
         JOIN horses h ON h.id = rr.horse_id
         JOIN classes c ON c.id = rr.class_id
@@ -515,7 +535,7 @@ module.exports = function mountPublicRoutes(app) {
         ORDER BY 1`,
       [name]
     );
-    res.json({ data: agg.rows[0], horses: horses.rows, heights: heights.rows });
+    res.json({ data, horses, heights: heights.rows });
   }));
 
   // ---- Events (PRD §7.3, §7.7) ----

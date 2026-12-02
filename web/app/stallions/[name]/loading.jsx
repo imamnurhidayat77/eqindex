@@ -7,7 +7,7 @@ export default function Loading() {
     <>
       <div className="mb-1"><Sk className="h-8 w-64 max-w-full !rounded-md" /></div>
       <p className={SUB}><Sk className="h-3.5 w-72 max-w-full" /></p>
-      <StatGrid n={4} />
+      <StatGrid n={6} />
       <TableSk cols={5} rows={8} />
       <TableSk cols={5} rows={6} />
     </>
