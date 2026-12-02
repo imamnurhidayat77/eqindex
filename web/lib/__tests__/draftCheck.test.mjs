@@ -38,3 +38,19 @@ test('expired, other draft, cleared, broken storage', () => {
   assert.equal(loadCheck(bad, 'd1', fp), null);
   assert.equal(loadCheck(null, 'd1', fp), null);
 });
+
+test('rows of a one-event draft drop their own event columns', async () => {
+  const { rowsForTarget } = await import('../resultDrafts.js');
+  const rows = [{ class_name: 'A', event_name: 'HB A&P', rider_name: 'X' }, { class_name: 'B' }];
+  assert.deepEqual(rowsForTarget(rows, { event_id: 'e1' }), [{ class_name: 'A', rider_name: 'X' }, { class_name: 'B' }]);
+  assert.equal(rowsForTarget(rows, { event: { name: 'x' } }), rows);
+});
+
+test('failed approved rows are counted, stale or unapproved ones are not', async () => {
+  const { failedApproved } = await import('../resultDrafts.js');
+  const rows = [{ k: 'a' }, { k: 'b' }, { k: 'a' }];
+  const preview = { rows: [{ line: 1, ok: false }, { line: 2, ok: false }, { line: 3, ok: true }] };
+  assert.equal(failedApproved(preview, rows, ['a'], (r) => r.k), 1);
+  assert.equal(failedApproved({ ...preview, stale: true }, rows, ['a'], (r) => r.k), 0);
+  assert.equal(failedApproved(null, rows, ['a'], (r) => r.k), 0);
+});

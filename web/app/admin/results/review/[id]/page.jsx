@@ -11,7 +11,7 @@ import { useAdminApi } from '../../../../../components/useAdminApi';
 import { fmtDay, fmtRange, nzDay } from '../../../../../lib/dates';
 import { classKey, commitLockReason, renameClass, setClassSeries } from '../../../../../lib/importReview';
 import { runImportChunks } from '../../../../../lib/importRun';
-import { approvedRows, checkFingerprint, clearCheck, loadCheck, saveCheck, sourceLabel, unpublishedRows } from '../../../../../lib/resultDrafts';
+import { approvedRows, checkFingerprint, clearCheck, failedApproved, loadCheck, rowsForTarget, saveCheck, sourceLabel, unpublishedRows } from '../../../../../lib/resultDrafts';
 import ReviewTable from '../../../assistant/ReviewTable';
 import LiveResults from '../../../../../components/LiveResults';
 import { useConfirm } from '../../../../../components/useConfirm';
@@ -26,6 +26,7 @@ const LOCK_WORDING = {
   'Validate first': 'Press Check for problems first (step 3)',
   'Rows changed — validate again': 'Results changed since the last check. Press Check again',
   'Resume the stopped commit below': 'Resume the stopped publish above',
+  'Every approved result failed the check': 'Every approved result failed the check. Fix the rows marked failed, then Check again',
 };
 // What a reviewer does here, in order; shown as numbered steps.
 const STEPS = [
@@ -128,7 +129,7 @@ export default function ResultDraftReview() {
   const toPublish = useMemo(() => approvedRows(records, approved), [records, approved]);
   // Fingerprint of exactly what "Check for problems" sends; a saved check is
   // only shown again while this is unchanged (see lib/resultDrafts.js).
-  const checkFp = useMemo(() => (draft ? checkFingerprint(visible, targetOf(draft)) : null), [draft, visible]);
+  const checkFp = useMemo(() => (draft ? checkFingerprint(rowsForTarget(visible, targetOf(draft)), targetOf(draft)) : null), [draft, visible]);
   useEffect(() => {
     if (!checkFp || preview || !open) return;
     const saved = loadCheck(store(), id, checkFp);
@@ -210,7 +211,7 @@ export default function ResultDraftReview() {
     setBusy('validate');
     try {
       const fp = checkFp;
-      const p = await runImportChunks(call, visible, { dry: true, target: targetOf(draft), onProgress: setProgress });
+      const p = await runImportChunks(call, rowsForTarget(visible, targetOf(draft)), { dry: true, target: targetOf(draft), onProgress: setProgress });
       const at = Date.now();
       setPreview({ ...p, checkedAt: at });
       saveCheck(store(), id, fp, p, at);
@@ -225,7 +226,7 @@ export default function ResultDraftReview() {
     const batchId = resume?.batchId || crypto.randomUUID();
     const keys = [...approved];
     try {
-      const d = await runImportChunks(call, toPublish, {
+      const d = await runImportChunks(call, rowsForTarget(toPublish, targetOf(draft)), {
         dry: false, from, batchId, target: targetOf(draft), onProgress: setProgress,
         acks: { series_ack: seriesAck, names_ack: namesAck, provisional_ack: provisionalAck },
       });
@@ -269,10 +270,12 @@ export default function ResultDraftReview() {
   const ungroundedCount = toPublish.filter((r) => r.ungrounded?.length).length;
   const provisionalCount = toPublish.filter((r) => r.results_approved === false).length;
   const seriesBlocking = (preview?.summary?.series_blocking || []);
-  const lockReason = !approvedToPublish ? 'Approve at least one class' : commitLockReason({
+  const failedN = failedApproved(preview, visible, approved, classKey);
+  const goLive = toPublish.length - failedN;
+  const lockReason = !approvedToPublish ? 'Approve at least one class' : (commitLockReason({
     preview, resume, seriesBlockingCount: seriesBlocking.length, seriesAck,
     ungroundedCount, namesAck, provisionalCount, provisionalAck,
-  });
+  }) || (goLive <= 0 ? 'Every approved result failed the check' : null));
   const eventName = draft.event_name || draft.event?.name || 'Events named in the rows';
   const eventDate = draft.event_date || draft.event?.date_start;
 
@@ -412,11 +415,14 @@ export default function ResultDraftReview() {
             ) : lockReason ? (
               <p className="text-muted"><span className="font-semibold text-body">Next:</span> {LOCK_WORDING[lockReason] || lockReason}</p>
             ) : (
-              <p className="text-body"><b className="text-moss">Ready.</b> {plural(approvedToPublish, 'class', 'classes')}, {plural(toPublish.length, 'result', 'results')} will go live.</p>
+              <p className="text-body">
+                <b className="text-moss">Ready.</b> {plural(approvedToPublish, 'class', 'classes')}, {plural(goLive, 'result', 'results')} will go live.
+                {failedN > 0 && <span className="text-gold"> {plural(failedN, 'failed result is', 'failed results are')} left out.</span>}
+              </p>
             )}
           </div>
           <button className={`${BTN_PRIMARY} shrink-0`} disabled={!!busy || !!lockReason} onClick={async () => {
-            if (await confirm({ title: `Publish ${plural(approvedToPublish, 'class', 'classes')}?`, body: `${plural(toPublish.length, 'result', 'results')} go live on the public site and count in rankings. You can undo the whole import later under CSV import.`, confirmLabel: 'Publish', danger: false })) publish(0);
+            if (await confirm({ title: `Publish ${plural(approvedToPublish, 'class', 'classes')}?`, body: `${plural(goLive, 'result', 'results')} go live on the public site and count in rankings. You can undo the whole import later under CSV import.`, confirmLabel: 'Publish', danger: false })) publish(0);
           }}>
             {busy === 'publish' ? 'Publishing…' : approvedToPublish ? `Publish ${plural(approvedToPublish, 'approved class', 'approved classes')}` : 'Publish'}
           </button>

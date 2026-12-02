@@ -80,3 +80,26 @@ export function loadCheck(storage, draftId, fingerprint, now = Date.now()) {
 export function clearCheck(storage, draftId) {
   try { storage?.removeItem(checkKey(draftId)); } catch { /* ignore */ }
 }
+
+// A draft tied to one event publishes every row to that event. Rows that
+// still carry their own event columns (a CSV with an event_name but no
+// date_start, say) would make the import look the event up again by name and
+// fail with "row event needs date_start", so those columns are left out.
+const ROW_EVENT_FIELDS = ['event_name', 'event', 'date_start', 'event_date', 'date_end'];
+export function rowsForTarget(rows, target) {
+  if (!target?.event_id) return rows;
+  return rows.map((r) => {
+    if (!ROW_EVENT_FIELDS.some((k) => k in r)) return r;
+    const out = { ...r };
+    for (const k of ROW_EVENT_FIELDS) delete out[k];
+    return out;
+  });
+}
+
+// Approved rows that failed the last check: the import skips them, so they
+// must not be counted as going live.
+export function failedApproved(preview, rows, approvedKeys, keyOf) {
+  if (!preview || preview.stale) return 0;
+  const approved = new Set(approvedKeys);
+  return (preview.rows || []).filter((r) => !r.ok && rows[r.line - 1] && approved.has(keyOf(rows[r.line - 1]))).length;
+}
