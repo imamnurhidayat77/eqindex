@@ -1,6 +1,7 @@
 // Edit results of an event that is already live (Admin → Events → Edit
 // results): fix a round (place, faults, time, status, rider, horse) or
-// delete it. Hiding a whole class uses PATCH /admin/classes/:id
+// delete it. Results removed by a bulk clean-up (migration 133 archive) can be
+// put back per class. Hiding a whole class uses PATCH /admin/classes/:id
 // { is_active: false } (routes/admin.js). Points recalc: the round_results
 // triggers rescore on UPDATE; a delete recalculates its class here.
 const pool = require('../db');
@@ -11,6 +12,7 @@ const { bustPublic } = require('../middleware/cache');
 const { normName } = require('../lib/assist');
 const { UUID_RE } = require('../lib/resultDrafts');
 const { cleanRoundPatch, totalFaults } = require('../lib/roundEdit');
+const { restoreClass } = require('../lib/archivedResults');
 
 const MAX_NAME = 200;
 
@@ -99,6 +101,45 @@ module.exports = function mountEventResultRoutes(app) {
       audit(req, 'result.delete', 'result', rows[0].id, { row: rows[0] });
       bustPublic();
       res.json({ data: { id: rows[0].id } });
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  }));
+
+  // Classes of this event with results a bulk clean-up deleted (archive, migration 133).
+  app.get('/admin/events/:id/archived', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Event not found' });
+    const { rows } = await pool.query(
+      `SELECT a.class_id, c.name AS class_name, c.class_date::TEXT AS class_date, c.is_active,
+              COUNT(*)::INT AS results,
+              COUNT(DISTINCT a.horse_id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM horses h WHERE h.id = a.horse_id))::INT AS horses,
+              COUNT(DISTINCT a.rider_id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM riders r WHERE r.id = a.rider_id))::INT AS riders
+         FROM archived_results a JOIN classes c ON c.id = a.class_id
+        WHERE a.event_id = $1 AND a.restored_at IS NULL
+        GROUP BY a.class_id, c.name, c.class_date, c.is_active
+        ORDER BY c.class_date NULLS LAST, c.name`, [req.params.id]);
+    res.json({ data: rows });
+  }));
+
+  // Put a class's archived results back (horses and riders first) and show the
+  // class again. dry_run (default) runs it and rolls back, so the numbers are real.
+  app.post('/admin/classes/:id/restore-archived', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Class not found' });
+    const dryRun = req.body?.dry_run !== false;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const cls = await client.query('SELECT id FROM classes WHERE id = $1', [req.params.id]);
+      if (!cls.rows.length) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Class not found' }); }
+      const out = await restoreClass(client, req.params.id, req.authUser?.id);
+      if (dryRun) { await client.query('ROLLBACK'); return res.json({ data: { dry_run: true, ...out } }); }
+      await client.query('COMMIT');
+      audit(req, 'result.restore', 'class', req.params.id, out);
+      bustPublic();
+      res.json({ data: { dry_run: false, ...out } });
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       throw e;

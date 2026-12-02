@@ -14,6 +14,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export default function EditEventResults() {
   const { id } = useParams();
   const [info, setInfo] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const event = info?.event;
   const classes = info?.classes || [];
   const hiddenN = classes.filter((c) => c.is_active === false).length;
@@ -27,7 +28,8 @@ export default function EditEventResults() {
         </p>
       )}
       <LiveNote />
-      <LiveResults eventId={id} onLoaded={setInfo} />
+      <LiveResults key={reloadKey} eventId={id} onLoaded={setInfo} />
+      <DeletedResults eventId={id} onRestored={() => setReloadKey((k) => k + 1)} />
       <NotPublished eventId={id} />
       <p className="mt-4 text-[12px] text-faint">Deleted results are kept in the Audit log. To take back a whole import, use Undo under <Link href="/admin/import" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">CSV import</Link>.</p>
     </>
@@ -87,6 +89,87 @@ function NotPublished({ eventId }) {
             </button>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+// Classes whose results a bulk clean-up deleted (kept in the archive, see
+// api/src/lib/archivedResults.js). Restore puts back one class: its results,
+// and the horses and riders that were deleted with them, then shows the class.
+// The first click runs a dry run so the admin sees the real numbers first.
+function DeletedResults({ eventId, onRestored }) {
+  const call = useAdminApi();
+  const [list, setList] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const load = () => call(`/admin/events/${eventId}/archived`).then((d) => setList(d || [])).catch(() => setList([]));
+  useEffect(() => { load(); }, [eventId]);
+  if (!list?.length) return msg ? <p role="status" className="mt-6 text-[13px] text-muted">{msg}</p> : null;
+
+  async function restore(c, dryRun) {
+    setErr(''); setMsg(''); setBusy(c.class_id);
+    try {
+      const out = await call(`/admin/classes/${c.class_id}/restore-archived`, { method: 'POST', body: JSON.stringify({ dry_run: dryRun }) });
+      if (dryRun) { setPreview({ classId: c.class_id, ...out }); }
+      else {
+        setPreview(null);
+        setMsg(`${c.class_name}: ${plural(out.results, 'result', 'results')} restored and the class is shown again.`);
+        await load(); onRestored();
+      }
+    } catch (e) { setErr(e.message); }
+    setBusy('');
+  }
+
+  return (
+    <section className={`${CARD} mt-6`}>
+      <h2 className={H2}>Deleted results</h2>
+      <p className="mb-3 text-[13px] text-muted">
+        Removed in a bulk clean-up and kept in the archive. Restore one class at a time: its results come back with the horses and riders they need, and the class is shown on the site again.
+      </p>
+      {err && <p role="alert" className="mb-2 text-[13px] text-blood">{err}</p>}
+      {msg && <p role="status" className="mb-2 text-[13px] text-body">{msg}</p>}
+      <ul className="divide-y divide-line">
+        {list.map((c) => {
+          const p = preview?.classId === c.class_id ? preview : null;
+          return (
+            <li key={c.class_id} className="py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold text-body [overflow-wrap:anywhere]">{c.class_name}</p>
+                  <p className="text-[12px] text-faint">
+                    {c.class_date ? `${fmtDay(c.class_date)} · ` : ''}{plural(c.results, 'result', 'results')}
+                    {c.horses ? ` · ${plural(c.horses, 'deleted horse', 'deleted horses')}` : ''}
+                    {c.riders ? ` · ${plural(c.riders, 'deleted rider', 'deleted riders')}` : ''}
+                    {c.is_active === false ? ' · class hidden' : ''}
+                  </p>
+                </div>
+                {!p && (
+                  <button className={`${BTN} disabled:opacity-50`} disabled={!!busy} onClick={() => restore(c, true)}>
+                    {busy === c.class_id ? 'Checking…' : 'Restore…'}
+                  </button>
+                )}
+              </div>
+              {p && (
+                <div className="mt-2 rounded-lg border border-line px-3 py-2.5 text-[13px] text-muted">
+                  <p>
+                    This brings back <b className="text-body">{plural(p.results, 'result', 'results')}</b>,{' '}
+                    {plural(p.horses, 'horse', 'horses')} and {plural(p.riders, 'rider', 'riders')}, and shows the class again.
+                    {p.skipped ? ` ${plural(p.skipped, 'result is', 'results are')} skipped because the horse or rider is gone for good.` : ''}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button className={`${BTN} disabled:opacity-50`} disabled={!!busy} onClick={() => restore(c, false)}>
+                      {busy === c.class_id ? 'Restoring…' : 'Restore and show class'}
+                    </button>
+                    <button className="text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-body" disabled={!!busy} onClick={() => setPreview(null)}>Cancel</button>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
