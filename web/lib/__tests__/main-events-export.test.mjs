@@ -1,0 +1,80 @@
+// Main Events bookmarklet mapper (public/main-events-export.js).
+// Rows copied from a real class page (Northland Area Grand Prix Show,
+// Labour Weekend 2026, class 1), including its data-entry quirks.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const src = readFileSync(new URL('../../public/main-events-export.js', import.meta.url), 'utf8');
+const ctx = { __mainEventsNoRun: true };
+vm.runInNewContext(src, ctx);
+const { parseClass, toCsv, isoDate, heightCm, headerKey } = ctx.mainEventsExport;
+
+const HEADERS = [
+  ['Bk No', 'Sort by Back Number'], ['Status', 'Sort by Status (Pending, active, scratched)'],
+  ['St Num', 'Sort by Start Number'], ['Name', 'Sort by Horse/Pony Name'], ['Sire', 'Sort by Sire'],
+  ['Name', 'Sort by Rider Name'], ['Region', 'Sort by City/Town'], ['PL', ''], ['R1 F', ''], ['R1 T', ''],
+  ['JO F', ''], ['JO Time', ''], ['Pts', ''], ['Notes', ''], ['$PM', ''],
+].map(([text, title]) => ({ text, title }));
+const row = (...c) => c;
+const CLASS = {
+  title: '1 - Tristram Northland-Welcome Stakes Horse 1.10 Art 238.2.1 - Part of main events series',
+  info: { 'Start Date': '24 Oct 2026', Height: '1.10', Section: 'Showjumping' },
+  headers: HEADERS,
+  rows: [
+    row('', '', '12', 'AS Carluccio', '-', 'Georgia Lawrie', 'Kumeu', '', '', '', '', '', '', '', ''),
+    row('', '', '4', 'Golden Girl MVNZ', '-', 'Harley Ferguson', '-', '1', '0', '60.28', '60.28', '60.28', '6', '', '60'),
+    row('', '', '6', 'My BFG', '-', 'Shanti aplin', '-', '4', '67.18', '67.18', '67.18', '67.18', '2', '', '20'),
+    row('', '', '10', 'Pia DP', 'Eagle Rock', 'Isabelle Jameson', 'Whangarei', '3', '0', '65.55', '65.55', '65.55', '3', '', '30'),
+    row('', 'Scratched', '9', 'Ragnar Xtreme', 'Cassiano', 'Cooper Lonergan', '-', '', '', '', '', '', '', '', ''),
+    row('', '', '7', 'Cartendo', '-', 'Fiona Honeyman', '-', 'E', '', '', '', '', '', '', ''),
+  ],
+};
+
+test('maps the Northland sample, dropping copied jump-off cells', () => {
+  const out = parseClass(CLASS);
+  assert.equal(out.records.length, 4);
+  assert.equal(out.skipped, 2);
+  const [gold, bfg, pia, elim] = out.records;
+  assert.equal(gold.class_name, 'Tristram Northland-Welcome Stakes Horse 1.10 Art 238.2.1 - Part of main events series');
+  assert.equal(gold.class_date, '2026-10-24');
+  assert.equal(gold.height_cm, 110);
+  assert.deepEqual([gold.horse_name, gold.rider_name, gold.placing, gold.faults, gold.time, gold.prize], ['Golden Girl MVNZ', 'Harley Ferguson', 1, 0, 60.28, 60]);
+  assert.equal(gold.jumpoff_faults, undefined);
+  assert.equal(gold.jumpoff_time, undefined);
+  assert.equal(pia.sire, 'Eagle Rock');
+  assert.equal(gold.sire, undefined);
+});
+
+test('a time typed into the faults cell is not stored as faults', () => {
+  const bfg = parseClass(CLASS).records[1];
+  assert.equal(bfg.faults, undefined);
+  assert.equal(bfg.time, 67.18);
+  assert.equal(bfg.placing, 4);
+  assert.match(bfg.notes, /67\.18/);
+  assert.equal(parseClass(CLASS).odd, 1);
+});
+
+test('status codes in the placing column', () => {
+  const elim = parseClass(CLASS).records[3];
+  assert.equal(elim.status, 'E');
+  assert.equal(elim.placing, undefined);
+});
+
+test('a real jump-off is kept', () => {
+  const out = parseClass({ ...CLASS, rows: [row('', '', '1', 'A', '-', 'B', '-', '1', '0', '70.1', '4', '38.2', '', '', '')] });
+  assert.equal(out.records[0].jumpoff_faults, 4);
+  assert.equal(out.records[0].jumpoff_time, 38.2);
+});
+
+test('helpers', () => {
+  assert.equal(isoDate('3 Dec 2026'), '2026-12-03');
+  assert.equal(heightCm('90cm'), 90);
+  assert.equal(heightCm('1.05-1.10'), '');
+  assert.equal(headerKey('R2 T', ''), 'round2_time');
+  assert.equal(headerKey('Ph2 F', ''), 'round2_faults');
+  assert.equal(headerKey('Pts', ''), null);
+  const csv = toCsv([{ class_name: 'A, B', horse_name: 'H "x"', rider_name: 'R' }]);
+  assert.equal(csv.split('\n')[1].startsWith('"A, B",,,"H ""x""",R'), true);
+});

@@ -17,6 +17,7 @@ test('source guess and labels', () => {
   assert.equal(guessSource('equipe'), 'EQUIPE');
   assert.equal(guessSource('evoevents-rule'), 'EVOEVENTS');
   assert.equal(guessSource('ai'), '');
+  assert.equal(guessSource('csv-rule', 'main-events-12572-northland.csv'), 'MAIN_EVENTS');
   assert.equal(sourceLabel('MAIN_EVENTS'), 'Main Events');
   assert.equal(sourceLabel('junk'), 'Other');
 });

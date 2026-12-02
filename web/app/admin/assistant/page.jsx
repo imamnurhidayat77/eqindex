@@ -15,6 +15,7 @@ import { withRecords, renameClass, setClassSeries } from '../../../lib/importRev
 import { runImportChunks } from '../../../lib/importRun';
 import { SOURCE_OPTIONS, guessSource } from '../../../lib/resultDrafts';
 import ReviewTable from './ReviewTable';
+import MainEventsBookmark from './MainEventsBookmark';
 import AdminIcon from '../../../components/AdminIcon';
 
 const LS_KEY = 'eq-assistant-chats';
@@ -328,7 +329,7 @@ export default function AdminAssistant() {
   // Admin → Results review for approval, class by class.
   async function sendToReview() {
     setErr('');
-    const src = source || guessSource(active?.analysis?.detected?.type);
+    const src = source || guessSource(active?.analysis?.detected?.type, active?.analysis?.detected?.filename);
     const problem = checkReady() || (src ? '' : 'Pick where these results came from.');
     if (problem) { setErr(problem); return; }
     setBusy('send');
@@ -443,6 +444,7 @@ export default function AdminAssistant() {
                     </button>
                   ))}
                 </div>
+                <MainEventsBookmark />
               </div>
             ) : (
               <div className="flex flex-col gap-5 overflow-y-auto grow pr-1 py-2" style={{ maxHeight: 560 }}>
@@ -524,7 +526,7 @@ export default function AdminAssistant() {
                               ...events.map((e) => ({ value: e.id, label: `${e.name} · ${nzDay(e.date_start)}` }))]}
                             onSelect={(o) => setEventId(o.value)} /></label>
                         <label className="flex flex-col gap-2 min-w-[150px]"><span className={LABEL}>Results source</span>
-                          <Dropdown variant="input" ariaLabel="Results source" value={source || guessSource(analysis.detected?.type)} placeholder="Select…"
+                          <Dropdown variant="input" ariaLabel="Results source" value={source || guessSource(analysis.detected?.type, analysis.detected?.filename)} placeholder="Select…"
                             options={[{ value: '', label: 'Select…' }, ...SOURCE_OPTIONS]}
                             onSelect={(o) => setSource(o.value)} /></label>
                         <button className={`${BTN} disabled:opacity-50`} disabled={!!busy || !!fileBlocked} onClick={validate}>{busy === 'validate' ? `Validating… ${progress ? `${progress.done}/${progress.total}` : ''}` : 'Validate & preview'}</button>

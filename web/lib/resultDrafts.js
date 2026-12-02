@@ -13,8 +13,10 @@ export const SOURCE_OPTIONS = [
 export const sourceLabel = (v) => SOURCE_OPTIONS.find((o) => o.value === v)?.label || 'Other';
 
 // Pre-pick the source from what the assistant read ('' = let the admin pick).
-export function guessSource(detectedType) {
+// The Main Events bookmarklet names its CSV main-events-<event>.csv.
+export function guessSource(detectedType, filename) {
   const t = String(detectedType || '');
+  if (/^main-events-/i.test(String(filename || ''))) return 'MAIN_EVENTS';
   if (t === 'equipe') return 'EQUIPE';
   if (t.startsWith('evoevents')) return 'EVOEVENTS';
   return '';
