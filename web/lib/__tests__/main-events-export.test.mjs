@@ -113,3 +113,12 @@ test('swapped faults/time cells are put back', () => {
   assert.deepEqual([cupid.placing, cupid.faults, cupid.time, cupid.notes], [2, 0, 51.86, undefined]);
   assert.deepEqual([schnapps.placing, schnapps.jumpoff_faults, schnapps.prize], [3, 8, 50]);
 });
+
+// Northland class 14 (Art 274.1.5.3): phase 2 time typed under "JO F", "JO Time" empty.
+test('a time alone in the faults cell becomes the time', () => {
+  const out = parseClass({ ...CLASS, title: '14 - Open Horse 95cm -Art 274.1.5.3-Two phase', rows: [
+    row('', '', '10', 'Astek Galeno', 'Kinnordy Gym Bello', 'Charlotte van der Zwan', 'WHANGAREI', '6', '', '', '50.88', '', '0', '', '10'),
+  ] });
+  const [galeno] = out.records;
+  assert.deepEqual([galeno.placing, galeno.jumpoff_faults, galeno.jumpoff_time, galeno.prize], [6, undefined, 50.88, 10]);
+});

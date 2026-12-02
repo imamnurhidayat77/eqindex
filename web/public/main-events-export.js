@@ -19,7 +19,7 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v6'; // shown in the status box, so a stale bookmark is easy to spot
+  var VERSION = 'v7'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 1500; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -84,11 +84,14 @@
   }
 
   // Faults and time typed into each other's cells (time under "F", faults
-  // under "T") — seen live at Northland, class 7. Returns [faults, time].
+  // under "T") — seen live at Northland, class 7 — or a time typed under "F"
+  // with the time cell left empty (Northland class 14). Returns [faults, time].
   function unswap(faults, time) {
     var timeInFaults = faults !== null && faults % 1 !== 0 && faults > MAX_FRACTIONAL_FAULTS;
     var faultsInTime = time !== null && time % 1 === 0 && time < MAX_FRACTIONAL_FAULTS;
-    return timeInFaults && faultsInTime ? [time, faults] : [faults, time];
+    if (timeInFaults && faultsInTime) return [time, faults];
+    if (timeInFaults && time === null) return [null, faults];
+    return [faults, time];
   }
 
   // One class: { title, info: {label: value}, headers: [{text, title}], rows: [[cell]] }
