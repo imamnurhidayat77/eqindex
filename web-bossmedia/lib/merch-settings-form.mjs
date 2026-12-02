@@ -12,6 +12,7 @@ export const MERCH_MONEY_LIMITS = {
   fallbackSponsorDiscountCents: MAX_LOGO_CENTS,
   sponsorCapCents: MAX_CENTS,
   uploadLogoCents: MAX_LOGO_CENTS,
+  horseNameCents: MAX_LOGO_CENTS,
 };
 
 export const nzdShort = (cents) => `NZ$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;

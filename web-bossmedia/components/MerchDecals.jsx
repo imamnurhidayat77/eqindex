@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Decal, useTexture } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
-import { LOGO_URL } from '../lib/merch.mjs';
+import { LOGO_URL, horseNameInk } from '../lib/merch.mjs';
 
 // Re-tint a generator-baked albedo toward the buyer colour WITHOUT repainting
 // it: dark neutral pixels (quilt fabric, webbing) take the buyer colour and
@@ -276,6 +276,46 @@ function useFacingDecal(ref, position, rotation, scale) {
     invalidate();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...position, ...rotation, ...(Array.isArray(scale) ? scale : [scale])]);
+}
+
+// The horse name, printed in the band under the logo: one line of text
+// drawn to a canvas the shape of the band, as large as fits, then
+// projected like a logo so it follows the cloth.
+const NAME_TEX_W = 1024;
+const NAME_FONT = '700 {px}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+function nameTexture(text, ink, aspect) {
+  const c = document.createElement('canvas');
+  c.width = NAME_TEX_W;
+  c.height = Math.max(32, Math.round(NAME_TEX_W / Math.max(1, aspect)));
+  const g = c.getContext('2d');
+  let px = Math.round(c.height * 0.72);
+  g.font = NAME_FONT.replace('{px}', px);
+  const room = c.width * 0.92;
+  const wide = g.measureText(text).width;
+  if (wide > room) {
+    px = Math.floor((px * room) / wide);
+    g.font = NAME_FONT.replace('{px}', px);
+  }
+  g.fillStyle = ink;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, c.width / 2, c.height / 2);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export function NameSticker({ text, color, position, rotation, scale, region }) {
+  const aspect = scale[0] / scale[1];
+  const map = useMemo(() => nameTexture(text, horseNameInk(color), aspect), [text, color, aspect]);
+  useEffect(() => () => { map.dispose(); }, [map]);
+  const ref = useRef(null);
+  useFacingDecal(ref, position, rotation, scale);
+  return (
+    <Decal ref={ref} mesh={region} position={position} rotation={rotation} scale={scale}
+      map={map} polygonOffset polygonOffsetFactor={-4} />
+  );
 }
 
 // Print-area outline projected onto the garment like a logo, so it hugs

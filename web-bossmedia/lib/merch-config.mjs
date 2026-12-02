@@ -55,6 +55,9 @@ export const MERCH_PRICING_RULES = {
   slotPremiumCents: {},
   // Extra cost per logo kind: 'upload' = the member's own artwork.
   logoPremiumCents: { upload: 0 },
+  // Horse name printed under the logo on rugs and saddle blankets, per
+  // item (Charles, 2026-12-03). PLACEHOLDER price, editable in Studio.
+  horseNameCents: 1000,
 };
 
 // ---- Garment scale ---------------------------------------------------------

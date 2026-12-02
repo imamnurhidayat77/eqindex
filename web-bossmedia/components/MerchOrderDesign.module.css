@@ -19,3 +19,5 @@
 @media (max-width: 560px) { .placements { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .placement { transition: none; } .placement:active { transform: none; } }
 .bare { display: grid; gap: 14px; min-width: 0; }
+.horseName { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: #999; font-size: 12px; }
+.horseName strong { color: #fff; font-size: 14px; overflow-wrap: anywhere; }

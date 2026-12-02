@@ -425,3 +425,44 @@ test('admin price rules drive every quote and fall back when stored values are b
   assert.deepEqual([bad.maxDiscountPct, bad.uploadLogoCents, bad.sponsorDiscountOncePerItem], [40, 0, true]);
   setMerchSettings({});
 });
+
+test('horse name: only rugs and saddle blankets, side panels, one price per item', async () => {
+  const { horseNameSlots, cleanHorseName, horseNameInk, splitNameArea, HORSE_NAME_SHARE, merchOrderSettings } = await import('../lib/merch.mjs');
+  assert.deepEqual(horseNameSlots('rug-light'), ['side-left', 'side-right']);
+  assert.deepEqual(horseNameSlots('saddle-blanket'), ['side-left', 'side-right']);
+  assert.deepEqual(horseNameSlots('jacket'), []);
+  assert.deepEqual(horseNameSlots('ear-bonnet'), []);
+  assert.deepEqual(cleanHorseName('  Bossman  II '), { name: 'Bossman II', error: null });
+  assert.equal(cleanHorseName("O'Reilly's Dream-Time").name, "O'Reilly's Dream-Time");
+  assert.equal(cleanHorseName('Łódź Ēnergy').name, 'Łódź Ēnergy');
+  assert.ok(cleanHorseName('<b>x</b>').error);
+  assert.equal(horseNameInk('#ffffff'), '#101418');
+  assert.equal(horseNameInk('#0e2a4a'), '#ffffff');
+  const parts = splitNameArea({ w: 2, h: 1 });
+  assert.equal(parts.logo.h + parts.name.h, 1);
+  assert.equal(parts.name.h, HORSE_NAME_SHARE);
+  // Two named sides still charge the name once.
+  const s = merchOrderSettings({ horseNameCents: 1500 });
+  const q = quoteMerch('rug-warm', { 'side-left': 'a', 'side-right': 'b' }, { horseName: 'Star', settings: s });
+  assert.equal(q.lines.filter((l) => l.kind === 'horse-name').length, 1);
+  assert.equal(q.premiumCents, 1500);
+  assert.equal(quoteMerch('jacket', {}, { horseName: 'Star', settings: s }).premiumCents, 0);
+  assert.equal(merchOrderSettings({ horseNameCents: -5 }).horseNameCents, 1000);
+});
+
+test('horse name band: the logo gets the area above it, the frame stays whole', () => {
+  const defs = { 'side-left': { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, back: { x: 0, y: 1, z: 0, rx: 0, ry: 0, rz: 0 } };
+  const base = { slots: { 'side-left': 'a' }, ok: new Set(['a']), zoom: {}, aspects: { a: 1 }, shift: {}, refW: 1, slotSize: () => ({ w: 1, h: 0.8 }) };
+  const plain = buildHoverTargets(defs, base).find((a) => a.pos === 'side-left');
+  assert.equal(plain.name, null);
+  assert.equal(plain.slotH, 0.8);
+  const named = buildHoverTargets(defs, { ...base, horseName: 'Star', nameSlots: ['side-left'] });
+  const side = named.find((a) => a.pos === 'side-left');
+  assert.ok(Math.abs(side.slotH - 0.6) < 1e-9);
+  assert.ok(Math.abs(side.sy - 0.1) < 1e-9, 'logo area sits above the band');
+  assert.ok(Math.abs(side.name.y + 0.3) < 1e-9, 'name band at the bottom');
+  assert.deepEqual([side.frame.w, side.frame.h, side.frame.y], [1, 0.8, 0]);
+  assert.ok(side.y + side.h / 2 <= side.sy + side.slotH / 2 + 1e-9, 'logo stays above the name');
+  assert.equal(named.find((a) => a.pos === 'back').name, null);
+  assert.ok(slotShiftLimits('rug-light', 'side-left', { named: true }).my <= slotShiftLimits('rug-light', 'side-left').my);
+});

@@ -4,7 +4,7 @@ import { readMerchSettingsForm } from '../merch-settings-form.mjs';
 
 const good = {
   courierCents: '12', freeOverCents: '250', fallbackSponsorDiscountCents: '5',
-  sponsorCapCents: '300', uploadLogoCents: '2.50', maxDiscountPct: '40', sponsorDiscountOncePerItem: true,
+  sponsorCapCents: '300', uploadLogoCents: '2.50', horseNameCents: '10', maxDiscountPct: '40', sponsorDiscountOncePerItem: true,
 };
 
 test('dollars become whole cents for the API', () => {
@@ -12,7 +12,7 @@ test('dollars become whole cents for the API', () => {
   assert.deepEqual(errors, {});
   assert.deepEqual(body, {
     sponsorDiscountOncePerItem: true, courierCents: 1200, freeOverCents: 25000,
-    fallbackSponsorDiscountCents: 500, sponsorCapCents: 30000, uploadLogoCents: 250, maxDiscountPct: 40,
+    fallbackSponsorDiscountCents: 500, sponsorCapCents: 30000, uploadLogoCents: 250, horseNameCents: 1000, maxDiscountPct: 40,
   });
   assert.equal('pickupEnabled' in body, false);
 });

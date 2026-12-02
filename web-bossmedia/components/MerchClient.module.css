@@ -44,6 +44,11 @@
 .sizeGuide summary::marker { color: #FFC400; }
 .sizeGuide p { margin: 0 0 10px; }
 .stepCols { grid-template-columns: 1fr; }
+/* Horse name field: same field look as the notes box, one line. */
+.nameInput { width: 100%; min-height: 44px; background: #0b0b0b; border: 1px solid #333; border-radius: 0; color: #fff; padding: 0 12px; font-size: 16px; font-family: inherit; }
+.nameInput:focus-visible { outline: 2px solid #FFC400; outline-offset: 1px; border-color: #FFC400; }
+.nameInput[aria-invalid='true'] { border-color: #ff8a80; }
+.nameError { margin: 0; color: #ff8a80; font-size: 11px; line-height: 1.6; }
 .notes { width: 100%; min-height: 76px; background: #0b0b0b; border: 1px solid #333; color: #fff; padding: 10px 12px; font-size: 13px; font-family: inherit; resize: vertical; }
 /* Sticky bottom order bar: thumb, configuration, totals, review CTA. */
 .orderBar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 18px; background: #0d0d0d; border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; border-top: 1px solid rgba(255,196,0,0.45); padding: 12px 18px; margin-top: 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.55); }

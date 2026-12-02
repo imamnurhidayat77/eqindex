@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { API } from '../lib/api';
-import { isHorseProduct, merchPositions } from '../lib/merch.mjs';
+import { cleanHorseName, horseNameSlots, isHorseProduct, merchPositions } from '../lib/merch.mjs';
 import stage from './MerchClient.module.css';
 import s from './MerchOrderDesign.module.css';
 
@@ -19,6 +19,7 @@ export default function MerchOrderDesign({ order, token = '', title = 'Your desi
   const stageRef = useRef(null);
   const design = order.design || {};
   const placed = merchPositions(order.productId).filter((p) => design.slots?.[p.id]);
+  const horseName = horseNameSlots(order.productId).length ? cleanHorseName(design.horseName).name : '';
   // Start on the first placement: Merch3D only turns to a slot when the
   // selection changes from one slot to another.
   const [selected, setSelected] = useState(() => placed[0]?.id || null);
@@ -48,7 +49,7 @@ export default function MerchOrderDesign({ order, token = '', title = 'Your desi
       )}
       <div className={`${stage.stage}${isHorseProduct(order.productId) ? ` ${stage.stageDark}` : ''} ${s.stage}`} ref={stageRef}>
         <Merch3D productId={order.productId} color={order.color} slots={slots} zoom={zoom} shift={design.slotShift || {}}
-          selectedPos={selected} switching={false} stageRef={stageRef} clean={false} />
+          selectedPos={selected} switching={false} stageRef={stageRef} clean={false} horseName={horseName} />
       </div>
       {placed.length > 0 && (
         <ul className={s.placements} aria-label="Logo placements">
@@ -64,6 +65,9 @@ export default function MerchOrderDesign({ order, token = '', title = 'Your desi
             </li>
           ))}
         </ul>
+      )}
+      {horseName && (
+        <p className={s.horseName}>Horse name <strong>{horseName}</strong> <span>printed under the logo on the side panels</span></p>
       )}
       {extra}
     </section>

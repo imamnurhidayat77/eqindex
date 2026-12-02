@@ -230,3 +230,17 @@ test('shipped email names the courier and links the tracking page', () => {
   const pick = t.merchOrderShipped({ name: 'Sam', ref: 'BM-ABC234', productLabel: 'Jacket', pickup: true, club: 'Demo', tracking: 'Office, Sat 9-12', link: 'http://x/o' });
   assert.ok(pick.text.includes('Pickup details: Office, Sat 9-12') && !pick.html.includes('Track my parcel'));
 });
+
+test('horse name: kept on rugs and saddle blankets, priced in the server quote', () => {
+  const rug = { ...good(), productId: 'rug-light', color: '#0e2a4a', lines: [{ size: "5'0", qty: 1 }], slots: { 'side-left': LOGO }, slotShift: {}, slotZoom: {} };
+  const ok = parseOrderInput({ ...rug, horseName: '  Midnight   Express ' }, m);
+  assert.deepEqual(ok.errors, []);
+  assert.equal(ok.values.horseName, 'Midnight Express');
+  const q = m.quoteMerchOrder('rug-light', ok.values.slots, ok.values.lines, { strict: true, horseName: ok.values.horseName }, 'courier', m.merchOrderSettings());
+  assert.ok(q.item.lines.some((l) => l.kind === 'horse-name' && l.label === 'Horse name: Midnight Express'));
+  assert.equal(q.item.premiumCents, m.MERCH_PRICING_RULES.horseNameCents);
+  assert.equal(parseOrderInput({ ...rug, horseName: '' }, m).values.horseName, '');
+  assert.ok(parseOrderInput({ ...rug, horseName: 'Star 🐴' }, m).errors.some((e) => e.startsWith('horse name can use')));
+  assert.ok(parseOrderInput({ ...rug, horseName: 'A'.repeat(25) }, m).errors.some((e) => e.includes('at most 24')));
+  assert.ok(parseOrderInput({ ...good(), horseName: 'Star' }, m).errors.includes('this product has no horse name'));
+});

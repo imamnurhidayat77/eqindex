@@ -120,6 +120,16 @@ function parseOrderInput(body, m) {
     }
   }
 
+  // Horse name under the logo: only on products with a name band.
+  let horseName = '';
+  if (b.horseName != null && String(b.horseName).trim()) {
+    if (!m.horseNameSlots(product.id).length) errors.push('this product has no horse name');
+    else {
+      const hn = m.cleanHorseName(String(b.horseName).slice(0, 200));
+      if (hn.error) errors.push(hn.error); else horseName = hn.name;
+    }
+  }
+
   const c = b.contact || {};
   const name = str(c.name, 100);
   const email = str(c.email, 254).toLowerCase();
@@ -146,7 +156,7 @@ function parseOrderInput(body, m) {
 
   return {
     values: {
-      product, color, lines, slots, slotZoom, slotShift, sponsorLogoIds: [...sponsorLogoIds], uploadIds: [...uploadIds],
+      product, color, lines, slots, slotZoom, slotShift, horseName, sponsorLogoIds: [...sponsorLogoIds], uploadIds: [...uploadIds],
       personalLogoIds: [...personalLogoIds],
       claims, contact: { name, email, phone: phone || null, club: club || null }, delivery, address,
       notes: str(b.notes, 500) || null,
@@ -649,7 +659,9 @@ module.exports = function mountMerchRoutes(app) {
       return v;
     };
     const next = { courierCents: cents('courierCents'), freeOverCents: cents('freeOverCents'), sponsorCapCents: cents('sponsorCapCents') };
-    for (const k of ['fallbackSponsorDiscountCents', 'uploadLogoCents']) {
+    // horseNameCents is newer: a form without it keeps the default.
+    for (const k of ['fallbackSponsorDiscountCents', 'uploadLogoCents', 'horseNameCents']) {
+      if (k === 'horseNameCents' && b[k] === undefined) continue;
       next[k] = Number(b[k]);
       if (!Number.isInteger(next[k]) || next[k] < 0 || next[k] > 100000) errors.push(`${k} must be whole cents, 0 to 100000`);
     }
@@ -805,6 +817,7 @@ module.exports = function mountMerchRoutes(app) {
       const sponsorOf = (id) => funded[id]?.sponsor_id || null;
       quote = m.quoteMerchOrder(v.product.id, v.slots, v.lines, {
         strict: true,
+        horseName: v.horseName,
         discountFor: (id) => Math.min(funded[id]?.discount_cents || 0, caps[funded[id]?.sponsor_id] ?? 0),
         sponsorOf: (id) => sponsorOf(id) || id,
         labelFor: (id) => funded[id]?.sponsor_name || (String(id).startsWith('club:') ? 'Club logo' : 'Your logo'),
@@ -820,7 +833,7 @@ module.exports = function mountMerchRoutes(app) {
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
            ON CONFLICT (ref) DO NOTHING RETURNING *`,
           [newRef(), sha256(secret), req.authUser?.id || null, v.contact.email, v.contact.name, v.contact.phone, v.contact.club,
-            v.product.id, v.color, JSON.stringify({ slots: v.slots, slotZoom: v.slotZoom, slotShift: v.slotShift }),
+            v.product.id, v.color, JSON.stringify({ slots: v.slots, slotZoom: v.slotZoom, slotShift: v.slotShift, ...(v.horseName ? { horseName: v.horseName } : {}) }),
             v.delivery, v.address ? JSON.stringify(v.address) : null, v.notes, JSON.stringify(stored), quote.totalCents]);
         order = r.rows[0];
       }

@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, RoundedBox, useGLTF } from '@react-three/drei';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { SlotFrameDecal, Sticker, slotRegion, useLogoAspects, useValidLogos } from './MerchDecals';
+import { NameSticker, SlotFrameDecal, Sticker, slotRegion, useLogoAspects, useValidLogos } from './MerchDecals';
 import { HorseScene } from './HorseStage';
 import { FittedGear } from './HorseGear';
-import { buildHoverTargets, canonicalFit, clampLogoOffset, clampShift, isHorseProduct, merchCatalogVersion, merchModel, merchPositions, poseFromHit, riderModelFile, slotFrame, slotPose, slotSizeUnits } from '../lib/merch.mjs';
+import { buildHoverTargets, canonicalFit, clampLogoOffset, clampShift, horseNameSlots, isHorseProduct, merchCatalogVersion, merchModel, merchPositions, poseFromHit, riderModelFile, slotFrame, slotPose, slotSizeUnits } from '../lib/merch.mjs';
 import { GearShiftContext, GearSlotContext } from './HorseGear';
 import { GARMENT_WIDTH_MM } from '../lib/merch-config.mjs';
 import s from './MerchClient.module.css';
@@ -519,7 +519,7 @@ const DECALS = {
 // the defs live in (SLOT_SPACES): an admin-placed pose there wins over the
 // code default and is the only pose of an admin-added slot. Procedural
 // fallbacks pass none, their units differ.
-function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space }) {
+function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName = '' }) {
   const validKey = valid.join('|');
   const version = merchCatalogVersion();
   return useMemo(() => {
@@ -531,9 +531,10 @@ function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, r
     return buildHoverTargets(own, {
       slots, ok: new Set(valid), zoom, aspects, shift, refW,
       slotSize: (pos) => slotSizeUnits(productId, pos, refW),
+      horseName, nameSlots: horseNameSlots(productId),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defs, productId, slots, validKey, zoom, aspects, shift, refW, space, version]);
+  }, [defs, productId, slots, validKey, zoom, aspects, shift, refW, space, version, horseName]);
 }
 
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -547,13 +548,14 @@ function pickSlot(anchors, p, cam) {
   let bestArea = Infinity;
   for (const a of anchors || []) {
     if (a.fx * cam[0] + a.fy * cam[1] + a.fz * cam[2] <= 0.05) continue;
-    const d = [p.x - a.sx, p.y - a.sy, p.z - a.sz];
+    const fr = a.frame;
+    const d = [p.x - fr.x, p.y - fr.y, p.z - fr.z];
     const u = dot3(d, a.right);
     const v = dot3(d, a.up);
     const n = dot3(d, [a.fx, a.fy, a.fz]);
-    if (Math.abs(u) > a.slotW * 0.6 || Math.abs(v) > a.slotH * 0.6) continue;
-    if (Math.abs(n) > Math.max(a.slotW, a.slotH)) continue;
-    const area = a.slotW * a.slotH;
+    if (Math.abs(u) > fr.w * 0.6 || Math.abs(v) > fr.h * 0.6) continue;
+    if (Math.abs(n) > Math.max(fr.w, fr.h)) continue;
+    const area = fr.w * fr.h;
     if (area < bestArea) { best = a; bestArea = area; }
   }
   return best;
@@ -793,13 +795,14 @@ function useGarmentDrag(anchors, { refW, selectedPos, onSelectPos, onShift, onDr
 // slot shows a faint marker you can tap.
 // `geometry` (optional): the garment mesh geometry, so each slot projects
 // against its own small patch instead of the whole mesh (see slotRegion).
-function SlotStickers({ anchors, depth, selectedPos, draggingPos, clean, hotspots, geometry }) {
+function SlotStickers({ anchors, depth, selectedPos, draggingPos, clean, hotspots, geometry, color }) {
   if (clean) return null;
   return anchors.map((a) => {
     const frameRot = [a.rx, a.ry, a.rz];
     const d = a.depth || depth;
     const active = a.pos === selectedPos || a.pos === draggingPos;
-    const region = slotRegion(geometry, [a.sx, a.sy, a.sz], [a.slotW, a.slotH], frameRot);
+    const fr = a.frame;
+    const region = slotRegion(geometry, [fr.x, fr.y, fr.z], [fr.w, fr.h], frameRot);
     // Stable key per placement: the logo survives nudges, zooms and drags
     // without remounting (a remount flashes the decal mid-gesture).
     return (
@@ -809,9 +812,13 @@ function SlotStickers({ anchors, depth, selectedPos, draggingPos, clean, hotspot
             rotation={[a.rx, a.ry, a.rz + (a.spin * Math.PI) / 180]}
             scale={[a.w, a.h, d]} mirror={a.mirror} region={region} />
         )}
-        {active && <SlotFrameDecal position={[a.sx, a.sy, a.sz]} rotation={frameRot} size={[a.slotW, a.slotH]} depth={d} kind="range" region={region} />}
-        {!active && !a.id && hotspots && (
-          <SlotFrameDecal position={[a.sx, a.sy, a.sz]} rotation={frameRot} size={[a.slotW, a.slotH]} depth={d} kind="slot" region={region} />
+        {a.name && (
+          <NameSticker text={a.name.text} color={color} position={[a.name.x, a.name.y, a.name.z]}
+            rotation={frameRot} scale={[a.name.w, a.name.h, d]} region={region} />
+        )}
+        {active && <SlotFrameDecal position={[fr.x, fr.y, fr.z]} rotation={frameRot} size={[fr.w, fr.h]} depth={d} kind="range" region={region} />}
+        {!active && !a.id && !a.name && hotspots && (
+          <SlotFrameDecal position={[fr.x, fr.y, fr.z]} rotation={frameRot} size={[fr.w, fr.h]} depth={d} kind="slot" region={region} />
         )}
       </Fragment>
     );
@@ -822,13 +829,13 @@ function SlotStickers({ anchors, depth, selectedPos, draggingPos, clean, hotspot
 // wrap the cloth, press-and-drag on the 3D model, print-area outline.
 // The gear GLBs are in metres, so the garment width in mm sets refW and
 // the print areas come out at their real size on the rug.
-function GearSlotLayer({ geometry, material, defs, productId, slots, valid, zoom, aspects, shift, onShift, selectedPos, onSelectPos, draggingPos, onDragging, onDragVis, tipRef, posLabels, clean, hotspots, onPlace, onMoveSlot, space }) {
+function GearSlotLayer({ geometry, material, defs, productId, color, slots, valid, zoom, aspects, shift, onShift, selectedPos, onSelectPos, draggingPos, onDragging, onDragVis, tipRef, posLabels, clean, hotspots, onPlace, onMoveSlot, space, horseName }) {
   const refW = (GARMENT_WIDTH_MM[merchModel(productId)] || 1000) / 1000;
-  const anchors = useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space });
+  const anchors = useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName });
   const gdrag = useGarmentDrag(anchors, { refW, selectedPos, onSelectPos, onShift, onDragging, onDragVis, tipRef, posLabels, onPlace, onMoveSlot, space });
   return (
     <mesh geometry={geometry} material={material} {...gdrag.props}>
-      <SlotStickers anchors={anchors} depth={Math.max(0.15 * refW, 0.08)} selectedPos={selectedPos} draggingPos={draggingPos} clean={clean} hotspots={hotspots} geometry={geometry} />
+      <SlotStickers anchors={anchors} depth={Math.max(0.15 * refW, 0.08)} selectedPos={selectedPos} draggingPos={draggingPos} clean={clean} hotspots={hotspots} geometry={geometry} color={color} />
     </mesh>
   );
 }
@@ -914,16 +921,16 @@ function CapGarment({ productId, hotspots, color, slots, valid, zoom, shift, onS
   );
 }
 
-function FlatGarment({ productId, hotspots, color, slots, valid, zoom, shift, onShift, selectedPos, onSelectPos, draggingPos, onDragging, onDragVis, tipRef, posLabels, wide, stripe, aspects, clean }) {
+function FlatGarment({ productId, hotspots, color, slots, valid, zoom, shift, onShift, selectedPos, onSelectPos, draggingPos, onDragging, onDragVis, tipRef, posLabels, wide, stripe, aspects, clean, horseName }) {
   const refW = wide ? 2.5 : 2.3; // authored RoundedBox width
   const quilt = useQuilt(color, stripe);
-  const anchors = useSlotAnchors(DECALS.flat, { productId, slots, valid, zoom, aspects, shift, refW });
+  const anchors = useSlotAnchors(DECALS.flat, { productId, slots, valid, zoom, aspects, shift, refW, horseName });
   const gdrag = useGarmentDrag(anchors, { refW, selectedPos, onSelectPos, onShift, onDragging, onDragVis, tipRef, posLabels });
   return (
     <group position={[0, -0.35, 0]}>
       <RoundedBox args={wide ? [2.5, 0.2, 1.9] : [2.3, 0.16, 1.7]} radius={0.06} smoothness={4} {...gdrag.props}>
         <meshStandardMaterial map={quilt} roughness={0.95} />
-        <SlotStickers anchors={anchors} depth={0.35} selectedPos={selectedPos} draggingPos={draggingPos} clean={clean} hotspots={hotspots} />
+        <SlotStickers anchors={anchors} depth={0.35} selectedPos={selectedPos} draggingPos={draggingPos} clean={clean} hotspots={hotspots} color={color} />
       </RoundedBox>
     </group>
   );
@@ -1062,7 +1069,7 @@ function HorseLights() {
   );
 }
 
-export default function Merch3D({ productId, color, slots, zoom, shift, onShift, selectedPos, onSelectPos, switching, stageRef, clean, hotspots, onAspects, onReady, onUndo, onRedo, canUndo, canRedo, onPlace, onMoveSlot }) {
+export default function Merch3D({ productId, color, slots, zoom, shift, onShift, selectedPos, onSelectPos, switching, stageRef, clean, hotspots, onAspects, onReady, onUndo, onRedo, canUndo, canRedo, onPlace, onMoveSlot, horseName = '' }) {
   const [spin, setSpin] = useState(false);
   const [draggingPos, setDraggingPos] = useState(null);
   // Transient pointer offset while a logo is being dragged: visuals follow
@@ -1134,7 +1141,7 @@ export default function Merch3D({ productId, color, slots, zoom, shift, onShift,
   const gp = {
     productId, color, slots, valid, zoom, shift: effShift, onShift,
     onDragging: setDraggingPos, onDragVis, draggingPos, tipRef, posLabels,
-    selectedPos, onSelectPos, aspects, clean, hotspots, onPlace, onMoveSlot,
+    selectedPos, onSelectPos, aspects, clean, hotspots, onPlace, onMoveSlot, horseName,
   };
   // Studio = the item alone, horse = worn: two meshes, two slot poses.
   const gearLayer = { Layer: GearSlotLayer, props: { ...gp, space: horseOn ? 'horse' : 'product' } };

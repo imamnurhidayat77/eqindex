@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { API } from '../lib/api';
-import { LOGO_URL, currentMerchSettings, LOGO_ZOOM_MIN, clampShift, clampSpin, isClubSlot, isHorseProduct, isMerchColor, isMerchSize, isUploadSlot, merchColorName, merchModel, merchPhotoSrc, merchPositions, merchProduct, merchProducts, migrateSlotId, quoteMerch, slotShiftLimits, slotSizeUnits, snapSpin } from '../lib/merch.mjs';
+import { HORSE_NAME_MAX, LOGO_URL, cleanHorseName, currentMerchSettings, horseNameSlots, LOGO_ZOOM_MIN, clampShift, clampSpin, isClubSlot, isHorseProduct, isMerchColor, isMerchSize, isUploadSlot, merchColorName, merchModel, merchPhotoSrc, merchPositions, merchProduct, merchProducts, migrateSlotId, quoteMerch, slotShiftLimits, slotSizeUnits, snapSpin } from '../lib/merch.mjs';
 import { MERCH_PRICING_RULES, merchClub } from '../lib/merch-config.mjs';
 import SmartImage from './SmartImage';
 import SlotEditor from './SlotEditor';
@@ -233,6 +233,9 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
   // Buyer production notes (Details tab): persisted with the draft so a
   // design survives reloads; shown in the review summary.
   const [notes, setNotes] = useState('');
+  // Horse name under the logo on rugs and saddle blankets (one per item),
+  // kept with the draft like the notes.
+  const [horseNameRaw, setHorseNameRaw] = useState('');
   // Buyer club logos: session-only object URLs, placed but never discounted.
   const [uploads, setUploads] = useState([]);
   const uploadsRef = useRef([]);
@@ -430,6 +433,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
           setSlotShift(kept);
         }
         if (typeof d?.notes === 'string') setNotes(d.notes.slice(0, 500));
+        if (typeof d?.horseName === 'string') setHorseNameRaw(d.horseName.slice(0, HORSE_NAME_MAX));
         if (typeof d?.color === 'string' && isMerchColor(initialProductId, d.color)) setColor(d.color);
         if (typeof d?.size === 'string' && isMerchSize(initialProductId, d.size)) setSize(d.size);
       }
@@ -518,10 +522,10 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
     if (!draftLoaded) return;
     // Debounced: a burst of edits (keys, sliders) writes the draft once.
     const t = setTimeout(() => {
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ productId, color, size, notes, slots, slotZoom, slotShift })); } catch { /* ignore */ }
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ productId, color, size, notes, horseName: horseNameRaw, slots, slotZoom, slotShift })); } catch { /* ignore */ }
     }, 300);
     return () => clearTimeout(t);
-  }, [draftLoaded, productId, color, size, notes, slots, slotZoom, slotShift]);
+  }, [draftLoaded, productId, color, size, notes, horseNameRaw, slots, slotZoom, slotShift]);
 
   // Slots as shown and priced: the club logo is merged in here instead of
   // being written into state, so undo, drafts and product switches can
@@ -575,12 +579,17 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
   // What a sponsor logo takes off: its funded amount, or the rules'
   // fallback when the API has no amount (the quote uses the same rule).
   const sponsorAmount = (l) => discountOf(l) || currentMerchSettings().fallbackSponsorDiscountCents;
+  const nameSlots = horseNameSlots(product.id);
+  const nameCheck = cleanHorseName(horseNameRaw);
+  // Only a valid name on a product with a name band is printed and priced.
+  const horseName = nameSlots.length ? nameCheck.name : '';
   const quoteCtx = useMemo(() => ({
+    horseName,
     discountFor: (id) => (logoById[String(id)] ? discountOf(logoById[String(id)]) : NaN),
     sponsorOf: (id) => logoById[String(id)]?.sponsor_name || id,
     labelFor: (v) => logoLabel(v),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [logoById, discounts, uploads, club, myLogos]);
+  }), [logoById, discounts, uploads, club, myLogos, horseName]);
   const quote = useMemo(() => quoteMerch(product.id, effSlots, quoteCtx), [product.id, effSlots, quoteCtx]);
   // Price effect of each slot, read from the same quote lines as the total.
   const slotCents = (pos) => (quote?.lines || []).filter((l) => l.slot === pos).reduce((n, l) => n + l.cents, 0);
@@ -598,13 +607,15 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
     f: !!slotShift[activePos]?.f,
   };
   // Travel left inside the slot for the active logo (same maths as 3D).
+  // A slot that prints the horse name gives the logo only the area above it.
+  const activeNamed = !!horseName && nameSlots.includes(activePos);
   const lim = slotShiftLimits(product.id, activePos, {
-    aspect: Number(aspects[String(activeLogoId)]) || 2, zoom: activeZoom / 100, spin: activeShift.r,
+    aspect: Number(aspects[String(activeLogoId)]) || 2, zoom: activeZoom / 100, spin: activeShift.r, named: activeNamed,
   });
   const fit = (v, m) => Math.min(m, Math.max(-m, v));
   // Print area of the active slot for the 2D editor (percent of garment
   // width, the unit slotShift is stored in) and its real size in mm.
-  const activeSlot = slotSizeUnits(product.id, activePos, 100);
+  const activeSlot = slotSizeUnits(product.id, activePos, 100, { named: activeNamed });
   const activeSpec = merchPositions(product.id).find((p) => p.id === activePos);
   const activeMm = activeSpec?.widthMm ? { w: activeSpec.widthMm, h: activeSpec.heightMm } : null;
   const nudge = (dx, dy) => patchShift(activePos, {
@@ -667,7 +678,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
         <section className={s.previewCard} aria-label="Live 3D preview">
           <div className={`${s.stage}${isHorseProduct(product.id) ? ` ${s.stageDark}` : ''}`} ref={stageRef}
             tabIndex={0} onKeyDown={onStageKey} aria-label="3D preview. Arrow keys move the selected logo.">
-            <Merch3D productId={product.id} color={color} slots={clean ? {} : effSlots} zoom={zoomFractions} shift={viewShift} onShift={patchShift} selectedPos={clean ? null : activePos} onSelectPos={selectPos} switching={false} stageRef={stageRef} clean={clean} hotspots={tab === 'branding'} onAspects={setAspects} onReady={() => setModelReady(true)} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} />
+            <Merch3D productId={product.id} color={color} slots={clean ? {} : effSlots} zoom={zoomFractions} shift={viewShift} onShift={patchShift} selectedPos={clean ? null : activePos} onSelectPos={selectPos} switching={false} stageRef={stageRef} clean={clean} hotspots={tab === 'branding'} onAspects={setAspects} onReady={() => setModelReady(true)} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} horseName={clean ? '' : horseName} />
             {!clean && activeLogoId && tab === 'branding' && (
               <div className={s.quickBar} role="toolbar" aria-label={`Quick edit: ${posLabel(activePos)}`}>
                 <span className={s.quickLabel}>{posLabel(activePos)}</span>
@@ -732,6 +743,20 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
               })}
             </ul>
           </div>
+          {nameSlots.length > 0 && (
+            <div className={s.step}>
+              <h2 className={s.stepTitle}><label htmlFor="merch-horse-name">Horse name</label> <em>optional</em></h2>
+              <input id="merch-horse-name" className={s.nameInput} type="text" value={horseNameRaw}
+                maxLength={HORSE_NAME_MAX} autoComplete="off" spellCheck={false} placeholder="e.g. Midnight Express"
+                onChange={(e) => setHorseNameRaw(e.target.value.slice(0, HORSE_NAME_MAX))}
+                aria-invalid={nameCheck.error ? 'true' : undefined} aria-describedby="merch-horse-name-hint" />
+              <p id="merch-horse-name-hint" className={nameCheck.error ? s.nameError : s.est}>
+                {nameCheck.error
+                  ? `The ${nameCheck.error}.`
+                  : `Printed under the logo on ${nameSlots.length > 1 ? 'both sides' : `the ${posLabel(nameSlots[0]).toLowerCase()}`}, +${nzd(currentMerchSettings().horseNameCents)} per item.`}
+              </p>
+            </div>
+          )}
           <div className={s.step} aria-live="polite">
             <h2 className={s.stepTitle}>{posLabel(activePos)} <em>{activeLogoId ? logoLabel(activeLogoId) : 'empty'}</em></h2>
             {isLocked(activePos) ? (
@@ -935,6 +960,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
                 <div className={s.row} key={p.id}><span>{p.label}</span><span>{logoLabel(effSlots[p.id])}</span></div>
               ))}
               {!logoCount && <div className={s.row}><span>Branding</span><span>No logos yet</span></div>}
+              {horseName && <div className={s.row}><span>Horse name</span><span>{horseName}</span></div>}
             </div>
             <label className={s.zoomRow}><span>Additional production notes</span>
               <textarea className={s.notes} value={notes} rows={3} maxLength={500}
@@ -951,7 +977,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
           <div className={s.step} id="merch-proof">
             <h2 className={s.stepTitle}>Order request <em>pay after you approve the proof</em></h2>
             <p className={s.est}>We check your artwork, then email a proof with exact size and placement. Payment opens once you approve it. Your design is saved on this device: {recap}.</p>
-            <MerchOrderForm product={product} color={color} size={size} slots={effSlots} slotZoom={slotZoom}
+            <MerchOrderForm product={product} color={color} size={size} slots={effSlots} slotZoom={slotZoom} horseName={horseName}
               slotShift={slotShift} notes={notes} uploads={uploads} quoteCtx={quoteCtx} clubName={club?.name || ''}
               onState={setOrder} />
           </div>

@@ -34,7 +34,7 @@ async function readError(r, fallback) {
 // team checks the artwork, sends a proof, and payment opens after the
 // buyer approves it. The server re-quotes every price.
 export default function MerchOrderForm({
-  product, color, size, slots, slotZoom, slotShift, notes, uploads, quoteCtx, clubName, onState,
+  product, color, size, slots, slotZoom, slotShift, horseName = '', notes, uploads, quoteCtx, clubName, onState,
 }) {
   const [settings, setSettings] = useState(() => currentMerchSettings());
   const [lines, setLines] = useState([{ key: 'l0', size, qty: 1 }]);
@@ -116,7 +116,7 @@ export default function MerchOrderForm({
       }
       setBusy('Sending your order…');
       const body = {
-        productId: product.id, color, slots: sent, slotZoom, slotShift, notes,
+        productId: product.id, color, slots: sent, slotZoom, slotShift, horseName, notes,
         lines: lines.map(({ size: z, qty }) => ({ size: z, qty: Number(qty) })),
         contact, delivery: DELIVERY, address, uploads: used,
       };
