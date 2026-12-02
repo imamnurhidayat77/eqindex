@@ -227,7 +227,13 @@ export default function AdminAssistant() {
   }
 
   async function send(text, attachment) {
-    if (!active || busy) return;
+    if (!active || busy || extracting) return;
+    // A PDF whose text is not extracted yet (or failed) would reach the
+    // server as a bare filename and read as "no result rows".
+    if (attachment && /\.pdf$/i.test(attachment.name || '') && !fileText.trim()) {
+      setErr(`Still reading ${attachment.name}. Send it again in a moment.`);
+      return;
+    }
     // Text files are read locally; PDFs were pre-extracted at pick time —
     // only KBs of text travel, never the raw multi-MB binary.
     let attachedText = '';
@@ -620,7 +626,7 @@ export default function AdminAssistant() {
                     onInput={() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; } }}
                     placeholder="Message…"
                     className="grow bg-transparent px-1 py-2 text-[14px] text-body placeholder:text-faint focus:outline-none resize-none" />
-                  <button disabled={!!busy || (!input.trim() && !file)} onClick={() => send(input.trim() || 'Please read this file.', file)}
+                  <button disabled={!!busy || extracting || (!input.trim() && !file)} onClick={() => send(input.trim() || 'Please read this file.', file)}
                     aria-label="Send"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold text-black cursor-pointer disabled:opacity-40"><AdminIcon name="arrow" className="w-4 h-4 -rotate-90" /></button>
                 </div>
