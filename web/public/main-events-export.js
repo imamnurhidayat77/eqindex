@@ -30,11 +30,15 @@
       if (/horse|pony/.test(t)) return 'horse_name';
       return nameSeen ? 'rider_name' : 'horse_name';
     }
-    if (h === 'horse' || h === 'pony') return 'horse_name';
+    if (h === 'horse' || h === 'pony' || h === 'horsepony') return 'horse_name';
     if (h === 'rider') return 'rider_name';
     if (h === 'sire') return 'sire';
     if (h === 'status') return 'entry_status';
     if (h === 'pl' || h === 'place' || h === 'placing' || h === 'pos') return 'placing';
+    // Full classification (every finisher); "Pl" then only lists prize places.
+    if (h === 'rank') return 'rank';
+    // Some shows label the jump-off / phase 2 faults "TOT F" next to "JO T".
+    if (h === 'totf' || h === 'totalf' || h === 'totfaults' || h === 'totalfaults') return 'total_faults';
     if (h === 'notes' || h === 'note' || h === 'comments') return 'notes';
     if (h === '$pm' || h === 'pm' || h === 'prize' || h === 'prizemoney') return 'prize';
     var m = h.match(/^(r1|rd1|round1|ph1|phase1|r2|rd2|round2|ph2|phase2|jo|jumpoff)?(f|flt|flts|faults|pen|penalties|t|time)$/);
@@ -99,8 +103,9 @@
       var rec = Object.assign({}, base, { horse_name: raw.horse_name, rider_name: raw.rider_name });
       if (raw.sire && raw.sire !== '-' && !/^unknown$/i.test(raw.sire)) rec.sire = raw.sire;
       var notes = [];
-      var status = statusCode(raw.placing) || statusCode(raw.faults) || statusCode(raw.notes) || statusCode(raw.entry_status);
-      var placing = toNumber(String(raw.placing || '').replace(/^=|(st|nd|rd|th)$/gi, ''));
+      var status = statusCode(raw.rank) || statusCode(raw.placing) || statusCode(raw.faults) || statusCode(raw.notes) || statusCode(raw.entry_status);
+      var placeText = raw.rank || raw.placing || '';
+      var placing = toNumber(String(placeText).replace(/^=|(st|nd|rd|th)$/gi, ''));
       if (placing !== null && placing >= 1) rec.placing = placing;
       if (status) rec.status = status;
       var faults = toNumber(raw.faults), time = toNumber(raw.time);
@@ -111,6 +116,10 @@
       }
       var r2f = toNumber(raw.round2_faults), r2t = toNumber(raw.round2_time);
       var jof = toNumber(raw.jumpoff_faults), jot = toNumber(raw.jumpoff_time);
+      var total = toNumber(raw.total_faults);
+      if (jof === null && total !== null && jot !== null && r2f === null && r2t === null) {
+        jof = faults !== null && total >= faults ? total - faults : total;
+      }
       // Jump-off cells filled with the round 1 time (no jump-off was ridden).
       var joCopied = (jof !== null && (looksLikeTime(jof, jot) || jof === time)) || (jot !== null && jot === time && (jof === null || jof === faults || jof === time));
       if (joCopied) { jof = null; jot = null; }
@@ -154,14 +163,20 @@
       if (dd && dd.tagName === 'DD') info[dt.textContent.trim()] = dd.textContent.trim();
     });
     var table = null;
-    doc.querySelectorAll('table').forEach(function (t) { if (!table && /Name/.test(t.querySelector('thead') ? t.querySelector('thead').textContent : '')) table = t; });
+    doc.querySelectorAll('table').forEach(function (t) {
+      if (table) return;
+      var cells = Array.prototype.map.call(t.querySelectorAll('thead th, tr:first-child th'), function (th) { return headerKey(th.textContent, '', false); });
+      if (cells.indexOf('horse_name') >= 0 || cells.indexOf('rider_name') >= 0) table = t;
+    });
     if (!table) return null;
-    var headers = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) {
+    var headers = Array.prototype.map.call(table.querySelectorAll(table.querySelector('thead') ? 'thead th' : 'tr:first-child th'), function (th) {
       var a = th.querySelector('[title]');
       return { text: th.textContent.trim(), title: a ? a.getAttribute('title') : '' };
     });
-    var rows = Array.prototype.map.call(table.querySelectorAll('tbody tr'), function (tr) {
-      return Array.prototype.map.call(tr.querySelectorAll('td'), function (td) { return td.textContent; });
+    var rows = [];
+    table.querySelectorAll('tr').forEach(function (tr) {
+      var cells = tr.querySelectorAll('td');
+      if (cells.length) rows.push(Array.prototype.map.call(cells, function (td) { return td.textContent; }));
     });
     return { title: h1 ? h1.textContent : '', info: info, headers: headers, rows: rows };
   }

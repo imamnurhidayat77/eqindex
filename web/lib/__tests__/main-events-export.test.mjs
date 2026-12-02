@@ -78,3 +78,27 @@ test('helpers', () => {
   const csv = toCsv([{ class_name: 'A, B', horse_name: 'H "x"', rider_name: 'R' }]);
   assert.equal(csv.split('\n')[1].startsWith('"A, B",,,"H ""x""",R'), true);
 });
+
+// Second layout, seen at Southern Canterbury A&P Spring Show 2026 (class 450,
+// Art 274.1.5.3): Horse/Pony + Rider headers, Rank for every finisher, Pl only
+// for prize places, and the phase 2 faults labelled "TOT F" beside "JO T".
+test('Southern Canterbury layout: rank, TOT F + JO T', () => {
+  const headers = ['St No', 'Horse/Pony', 'Sire', 'Rider', 'Rank', 'R1 F', 'R1 T', 'Qual?', 'R2 F', 'R2 T', 'TOT F', 'JO T', 'Pl', 'Pts', 'Notes', '$PM']
+    .map((text) => ({ text: `${text} ⇅`, title: '' }));
+  const out = parseClass({
+    title: '450 - South Canterbury Open Horse Series 110cm Art 274.1.5.3',
+    info: { 'Start Date': '10 Oct 2026', Height: '1.1', Section: 'ShowJumping' },
+    headers,
+    rows: [
+      ['5', 'Allie Saab', '-', 'Candace Kingsbury', '10', '4', '51.8', '', '', '', '', '', '', '', '', ''],
+      ['14', 'Chronos QSH', 'Eros K', 'Kate Perry', '3', '0', '55.42', '', '', '', '0', '31.41', '3', '0', '', '25'],
+      ['8', 'Jackie O NZPH', '-', 'Tamara Silcock', '7', '0', '51.4', '', '', '', '4', '33.88', '', '', '', ''],
+    ],
+  });
+  assert.equal(out.records.length, 3);
+  const [allie, chronos, jackie] = out.records;
+  assert.deepEqual([allie.placing, allie.faults, allie.time, allie.jumpoff_faults], [10, 4, 51.8, undefined]);
+  assert.deepEqual([chronos.placing, chronos.jumpoff_faults, chronos.jumpoff_time, chronos.prize, chronos.sire], [3, 0, 31.41, 25, 'Eros K']);
+  assert.deepEqual([jackie.placing, jackie.jumpoff_faults, jackie.jumpoff_time], [7, 4, 33.88]);
+  assert.equal(chronos.height_cm, 110);
+});
