@@ -6,9 +6,8 @@ const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
 const { bustCache } = require('../middleware/cache');
-const { breederNorm, breederInput } = require('../lib/breeders');
+const { breederNorm, breederInput, cleanBreederName, planBreederImport, UUID_RE } = require('../lib/breeders');
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLS = 'b.id, b.name, b.country, b.region, b.website, b.notes, b.updated_at';
 const HORSES = '(SELECT COUNT(*)::INT FROM horses h WHERE breeder_norm(h.breeder) = b.normalized_name) AS horses';
 
@@ -17,6 +16,7 @@ const HORSES = '(SELECT COUNT(*)::INT FROM horses h WHERE breeder_norm(h.breeder
 const NEW_HORSE_DAYS = 30;
 const MISSING_MAX = 5000;
 const NO_BREEDER = 'breeder_norm(h.breeder) IS NULL';
+const IMPORT_MAX = 10000; // rows per sheet import (the full horses export is ~1,900)
 const IS_NEW = `h.created_at > NOW() - INTERVAL '${NEW_HORSE_DAYS} days'`;
 
 const bustBreeders = () => { bustCache('/breeders'); bustCache('/horses'); };
@@ -66,6 +66,47 @@ module.exports = function mountBreederRoutes(app) {
         WHERE ${NO_BREEDER}${onlyNew ? ` AND ${IS_NEW}` : ''}
         ORDER BY h.created_at DESC, lower(h.name) LIMIT ${MISSING_MAX}`);
     res.json({ data: rows, meta: { new_days: NEW_HORSE_DAYS } });
+  }));
+
+  // Breeder sheet import (Admin > Missing breeders > Import sheet). The browser
+  // reads Charles' filled-in export; preview says what would change, apply
+  // writes the reviewed changes. Apply only touches a horse whose breeder is
+  // still the previewed old value, so edits made meanwhile are never lost.
+  // Undo is the same call with old and new swapped.
+  app.post('/admin/breeders/import/preview', needRole('ADMIN'), asyncH(async (req, res) => {
+    const rows = req.body?.rows;
+    if (!Array.isArray(rows) || !rows.length) return res.status(400).json({ error: 'The sheet has no rows.' });
+    if (rows.length > IMPORT_MAX) return res.status(400).json({ error: `The sheet has more than ${IMPORT_MAX} rows.` });
+    const horses = (await pool.query('SELECT id, name, breeder FROM horses')).rows;
+    const masterNorms = new Set((await pool.query('SELECT normalized_name FROM breeders')).rows.map((r) => r.normalized_name));
+    const { out, problems } = planBreederImport(rows, new Map(horses.map((h) => [h.id.toLowerCase(), h])), masterNorms);
+    res.json({ data: { changes: out, problems, sheet_rows: rows.length, with_breeder: rows.filter((r) => cleanBreederName(r?.breeder)).length } });
+  }));
+
+  app.post('/admin/breeders/import', needRole('ADMIN'), asyncH(async (req, res) => {
+    const changes = req.body?.changes;
+    if (!Array.isArray(changes) || !changes.length) return res.status(400).json({ error: 'Nothing to import.' });
+    if (changes.length > IMPORT_MAX) return res.status(400).json({ error: `More than ${IMPORT_MAX} changes.` });
+    for (const c of changes) {
+      if (!c || !UUID_RE.test(String(c.id))) return res.status(400).json({ error: 'A change has a bad horse id.' });
+      if (cleanBreederName(c.new_breeder).length > 200) return res.status(400).json({ error: 'A breeder name is too long.' });
+    }
+    const out = await inTx(async (db) => {
+      const applied = [];
+      for (const c of changes) {
+        // Compare normalised so the trigger's master spelling still counts as "unchanged".
+        const r = await db.query(
+          'UPDATE horses SET breeder = $2 WHERE id = $1 AND breeder_norm(breeder) IS NOT DISTINCT FROM $3 RETURNING id, breeder',
+          [c.id, cleanBreederName(c.new_breeder) || null, breederNorm(c.old_breeder)]);
+        if (r.rowCount) applied.push({ id: c.id, old_breeder: cleanBreederName(c.old_breeder), new_breeder: r.rows[0].breeder || '' });
+      }
+      return { applied };
+    });
+    const undo = req.body?.undo === true;
+    audit(req, undo ? 'breeder.import.undo' : 'breeder.import', 'breeder', null,
+      { requested: changes.length, updated: out.applied.length, horses: out.applied.slice(0, 50).map((a) => a.id) });
+    if (out.applied.length) bustBreeders();
+    res.json({ data: { updated: out.applied.length, skipped: changes.length - out.applied.length, applied: out.applied } });
   }));
 
   app.post('/admin/breeders', needRole('ADMIN'), asyncH(async (req, res) => {

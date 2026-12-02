@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN_PRIMARY, LINK } from '../../../../lib/admin-tokens';
+import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_PRIMARY, LINK } from '../../../../lib/admin-tokens';
 import { FIELD } from '../../../../components/AdminForm';
 import { useAdminApi } from '../../../../components/useAdminApi';
 import { TableRowsSk } from '../../../../components/Skeletons';
@@ -9,6 +9,7 @@ import Dropdown from '../../../../components/Dropdown';
 import { Pagination } from '../../../../components/list-controls';
 import { usePaged } from '../../../../components/usePaged';
 import { fmtDay } from '../../../../lib/dates';
+import ImportSheet from './ImportSheet';
 
 // Same window as NEW_HORSE_DAYS in api/src/routes/breeders.js.
 const NEW_DAYS = 30;
@@ -51,10 +52,12 @@ export default function MissingBreeders() {
   const [err, setErr] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     call('/admin/breeders').then((b) => setBreeders((b || []).map((x) => x.name))).catch(() => {});
-  }, []);
+  }, [reload]);
   useEffect(() => {
     (async () => {
       setLoading(true); setErr('');
@@ -62,7 +65,7 @@ export default function MissingBreeders() {
       catch (e) { setErr(e.message); }
       setLoading(false);
     })();
-  }, [scope]);
+  }, [scope, reload]);
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -79,7 +82,8 @@ export default function MissingBreeders() {
   return (
     <>
       <h1 className={H1}>Missing breeders</h1>
-      <p className={SUB}>Horses with no breeder, newest first. Type a breeder and press Enter or Save; the horse leaves the list.
+      <p className={SUB}>Horses with no breeder, newest first. Type a breeder and press Enter or Save, and the horse leaves the list.
+        To fill many at once, use Import sheet with a filled-in horses export.
         A name that is not in <Link className={LINK} href="/admin/breeders">Breeders</Link> yet is added there.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm" role="status">{notice}</p></section>}
@@ -87,7 +91,9 @@ export default function MissingBreeders() {
         <input className={FIELD} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search horse…"
           aria-label="Search horses" style={{ maxWidth: 320, width: '100%' }} />
         <Dropdown variant="input" ariaLabel="When the horse was added" value={scope} options={SCOPES} onSelect={(o) => setScope(o.value)} />
+        <button type="button" className={`${BTN} sm:ml-auto`} onClick={() => { setNotice(''); setImporting(true); }}>Import sheet</button>
       </div>
+      {importing && <ImportSheet onClose={() => setImporting(false)} onImported={() => setReload((x) => x + 1)} />}
       <datalist id="breeder-names">{breeders.map((b) => <option key={b} value={b} />)}</datalist>
       <section className={CARD}>
         <div className={TABLEWRAP}>

@@ -26,4 +26,31 @@ function breederInput(body, { create = false } = {}) {
   return { values };
 }
 
-module.exports = { cleanBreederName, breederNorm, breederInput, NAME_MAX };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Pure: sheet rows [{ id, breeder }] + current horses (Map lower-case id →
+// { id, name, breeder }) + master normalized names → the changes a breeder
+// sheet import would make. A blank breeder is skipped (unknown, never clears);
+// the same breeder in another spelling is no change. Used by Admin > Missing
+// breeders > Import sheet and by scripts/import-breeders.mjs.
+function planBreederImport(rows, horsesById, masterNorms) {
+  const out = [], problems = [];
+  const seenNew = new Set();
+  for (const r of rows) {
+    const id = String(r.id ?? '').trim();
+    const breeder = cleanBreederName(r.breeder);
+    if (!breeder) continue;
+    if (!UUID_RE.test(id)) { problems.push(`bad Horse ID "${id}" (breeder "${breeder}")`); continue; }
+    const horse = horsesById.get(id.toLowerCase());
+    if (!horse) { problems.push(`horse ${id} no longer exists (merged or deleted), breeder "${breeder}"`); continue; }
+    if (breeder.length > NAME_MAX) { problems.push(`${horse.name}: breeder longer than ${NAME_MAX} characters`); continue; }
+    const n = breederNorm(breeder);
+    if (n === breederNorm(horse.breeder)) continue;
+    const isNew = !masterNorms.has(n) && !seenNew.has(n);
+    if (isNew) seenNew.add(n);
+    out.push({ id: horse.id, horse: horse.name, old_breeder: horse.breeder || '', new_breeder: breeder, new_to_master: isNew ? 'yes' : '' });
+  }
+  return { out, problems };
+}
+
+module.exports = { cleanBreederName, breederNorm, breederInput, planBreederImport, NAME_MAX, UUID_RE };

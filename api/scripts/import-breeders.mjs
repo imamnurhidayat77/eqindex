@@ -16,13 +16,12 @@ import pg from 'pg';
 
 const require = createRequire(import.meta.url);
 const { parseCsv } = require('../src/lib/assist.js');
-const { cleanBreederName, breederNorm, NAME_MAX } = require('../src/lib/breeders.js');
+const { cleanBreederName, breederNorm, planBreederImport, UUID_RE } = require('../src/lib/breeders.js');
 
 const SHEET_ID = 'Horse ID (do not edit)';
 const SHEET_BREEDER = 'Breeder';
 const PREVIEW_FILE = 'breeders-import-preview.csv';
 const PREVIEW_COLS = ['id', 'horse', 'old_breeder', 'new_breeder', 'new_to_master'];
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const csvCell = (v) => {
   const s = v === null || v === undefined ? '' : String(v);
@@ -36,26 +35,9 @@ function readTable(path, required) {
   return lines.map((l) => Object.fromEntries(required.map((k) => [k, l[col[k]] ?? ''])));
 }
 
-// Pure: sheet rows + current horses → preview rows. Exported for the test.
-export function planImport(sheetRows, horsesById, masterNorms) {
-  const out = [], problems = [];
-  const seenNew = new Set();
-  for (const r of sheetRows) {
-    const id = String(r[SHEET_ID] || '').trim();
-    const breeder = cleanBreederName(r[SHEET_BREEDER]);
-    if (!breeder) continue;
-    if (!UUID_RE.test(id)) { problems.push(`bad Horse ID "${id}" (breeder "${breeder}")`); continue; }
-    const horse = horsesById.get(id.toLowerCase());
-    if (!horse) { problems.push(`horse ${id} no longer exists (merged or deleted), breeder "${breeder}"`); continue; }
-    if (breeder.length > NAME_MAX) { problems.push(`${horse.name}: breeder longer than ${NAME_MAX} characters`); continue; }
-    if (breederNorm(breeder) === breederNorm(horse.breeder)) continue;
-    const n = breederNorm(breeder);
-    const isNew = !masterNorms.has(n) && !seenNew.has(n);
-    if (isNew) seenNew.add(n);
-    out.push({ id: horse.id, horse: horse.name, old_breeder: horse.breeder || '', new_breeder: breeder, new_to_master: isNew ? 'yes' : '' });
-  }
-  return { out, problems };
-}
+// Sheet rows (keyed by the export's headers) → preview rows. Exported for the test.
+export const planImport = (sheetRows, horsesById, masterNorms) => planBreederImport(
+  sheetRows.map((r) => ({ id: r[SHEET_ID], breeder: r[SHEET_BREEDER] })), horsesById, masterNorms);
 
 async function main() {
   const args = process.argv.slice(2);
