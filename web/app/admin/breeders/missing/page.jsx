@@ -77,6 +77,8 @@ export default function MissingBreeders() {
   const [importing, setImporting] = useState(false);
   const [reload, setReload] = useState(0);
   const [asking, setAsking] = useState(false);
+  // Horses AI already looked at; asking again would only repeat the same answer.
+  const [askedIds, setAskedIds] = useState(() => new Set());
 
   useEffect(() => {
     call('/admin/breeders').then((b) => setBreeders((b || []).map((x) => x.name))).catch(() => {});
@@ -96,14 +98,15 @@ export default function MissingBreeders() {
   }, [rows, q, show]);
   const { view, pager } = usePaged(shown);
 
-  // Ask AI about the horses on this page that the name pattern did not match.
-  const unmatched = view.filter((h) => !h.suggestion).slice(0, AI_BATCH);
+  // Ask AI about the horses on this page that have no suggestion and were not asked yet.
+  const unmatched = view.filter((h) => !h.suggestion && !askedIds.has(h.id)).slice(0, AI_BATCH);
   async function askAi() {
     setAsking(true); setErr(''); setNotice('');
     try {
       const found = await call('/admin/breeders/missing/ai', { method: 'POST', body: JSON.stringify({ ids: unmatched.map((h) => h.id) }) }) || [];
       const byId = new Map(found.map((s) => [s.id, s]));
       setRows((cur) => cur.map((r) => (byId.has(r.id) ? { ...r, suggestion: byId.get(r.id) } : r)));
+      setAskedIds((cur) => new Set([...cur, ...unmatched.map((h) => h.id)]));
       setNotice(`AI found ${found.length} of ${unmatched.length}. Check before saving.`);
     } catch (e) { setErr(e.message); }
     setAsking(false);
@@ -127,7 +130,7 @@ export default function MissingBreeders() {
         <Dropdown variant="input" ariaLabel="When the horse was added" value={scope} options={SCOPES} onSelect={(o) => setScope(o.value)} />
         <Dropdown variant="input" ariaLabel="Which horses to show" value={show} options={SHOW} onSelect={(o) => setShow(o.value)} />
         <button type="button" className={`${BTN} sm:ml-auto disabled:opacity-60`} onClick={askAi} disabled={asking || loading || !unmatched.length}
-          title="Ask AI about the horses on this page that have no suggestion yet">
+          title="Ask AI about the horses on this page that have no suggestion and were not asked yet">
           {asking ? 'Asking AI…' : `Suggest with AI (${unmatched.length})`}
         </button>
         <button type="button" className={BTN} onClick={() => { setNotice(''); setImporting(true); }}>Import sheet</button>
