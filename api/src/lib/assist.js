@@ -121,7 +121,9 @@ function summarizeAssist(type, meta, records, skipped) {
   // rounds itself and is left alone.
   if (type !== 'equipe') for (const r of records) placeSecondRound(r);
   warnings.push(...secondRoundWarnings(records));
-  for (const [, name, why] of (skipped || []).slice(0, 8)) warnings.push(`skipped: ${String(name).slice(0, 50)} — ${why}`);
+  const notJumping = (skipped || []).filter(([, , why]) => /^not a show jumping class/.test(why));
+  if (notJumping.length) warnings.push(`Left out ${notJumping.length} non-jumping class(es) (show hunter, equitation or showing): ${notJumping.map(([, n]) => String(n).slice(0, 50)).join('; ')}`);
+  for (const [, name, why] of (skipped || []).filter((x) => !notJumping.includes(x)).slice(0, 8)) warnings.push(`skipped: ${String(name).slice(0, 50)} — ${why}`);
   return {
     detected: { type, ...meta },
     records,
@@ -134,6 +136,22 @@ function summarizeAssist(type, meta, records, skipped) {
       new_check: 'run Validate & preview to see new horses/riders and points',
     },
   };
+}
+
+// Show hunter, equitation and other non-jumping classes that organiser
+// exports list beside the jumping (Main Events Central HB 2026: Welcome
+// Hunter, HOYQ, Cat A/B/C, Equitation Series). Matched on the class name.
+const NON_JUMPING_CLASS = /\b(?:show ?hunters?|hunters?|equitation|HOYQ|dressage|Cat\.? [ABC])\b|\bSH\b/i;
+const JUMPING_ARTICLE = /\bArt(?:icle)?\.?\s*\d{3}|\b2(?:38|61|62|63|69|70|71|73|74|76)\.\d/i;
+function splitNonJumping(records) {
+  const keep = [], skipped = [], seen = new Set();
+  for (const r of records) {
+    const name = String(r.class_name || '');
+    // A jumping article wins ("HUNTER FAMILY Rising Stars Pony … Art 238.2.2" is a sponsor).
+    if (!NON_JUMPING_CLASS.test(name) || JUMPING_ARTICLE.test(name)) { keep.push(r); continue; }
+    if (!seen.has(name)) { seen.add(name); skipped.push([null, name, 'not a show jumping class (show hunter, equitation or showing)']); }
+  }
+  return { keep, skipped };
 }
 
 // Quote-aware CSV parser ("Smith, John" stays one cell). Shared by the
@@ -243,6 +261,6 @@ function mapResultToReply({ records, dropped, prose, truncated, filename, tagged
 }
 
 module.exports = {
-  summarizeAssist, notFinishedCodes, loadSeriesMap, applySeriesMap, mapResultToReply, parseCsv, csvRuleRecords,
+  summarizeAssist, notFinishedCodes, splitNonJumping, NON_JUMPING_CLASS, loadSeriesMap, applySeriesMap, mapResultToReply, parseCsv, csvRuleRecords,
   normName, groundRecords, ungroundedWarning, placingWarnings, isUsableSeriesPattern, MIN_SERIES_PATTERN, loadSeriesKeys,
 };

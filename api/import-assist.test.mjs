@@ -97,3 +97,20 @@ test('did-not-finish codes in the faults cell become a status (Main Events SCNO 
   assert.deepEqual(recs.map((r) => [r.status, r.faults]), [['E', undefined], ['R', undefined], ['W', undefined], [undefined, '52'], ['R', undefined]]);
   assert.match(recs[2].notes, /^x\. Faults cell read 666/);
 });
+
+test('show hunter and equitation classes are left out of a CSV import (Central HB 2026)', () => {
+  const { splitNonJumping } = require('./src/lib/assist.js');
+  const rows = [
+    'JOHNSON LIVESTOCK INTRO Cat B Welcome Hunter 70cm',
+    'ESNZ Open Equitation Series 1m Sponsored by CHRIS & GEORDIE HASWELL',
+    'NRM Open Horse National Series HOYQ 1.10m',
+    'BOP & WAIKATO SH EQUITATION SERIES 12 Yrs & under 70cm',
+    'HUNTER FAMILY Rising Stars Pony 1.10-1.15m AM5 Art 238.2.2 Call Back',
+    'CHB COVERS INTRO Horse 90cm A1 Art 238.1.1',
+    'Open Horse 1.10m',
+    'Open Horse 1.10m',
+  ].map((class_name) => ({ class_name, horse_name: 'H', rider_name: 'R' }));
+  const { keep, skipped } = splitNonJumping(rows);
+  assert.deepEqual(keep.map((r) => r.class_name), [rows[4].class_name, rows[5].class_name, 'Open Horse 1.10m', 'Open Horse 1.10m']);
+  assert.equal(skipped.length, 4);
+});
