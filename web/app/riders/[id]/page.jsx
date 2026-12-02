@@ -16,7 +16,7 @@ import { EmptyState, TableEmpty } from '../../../components/EmptyState';
 import { StatCard, StatGrid } from '../../../components/StatCard';
 import TalentFern from '../../../components/TalentFern';
 import { talentFor } from '../../../lib/talent';
-import { roundDivisionKey, summaryDivisions } from '../../../lib/divisions.mjs';
+import { roundDivisionKey, roundTally, summaryDivisions } from '../../../lib/divisions.mjs';
 
 export const revalidate = 30;
 
@@ -202,9 +202,13 @@ export default async function RiderProfile(props) {
   const divSummary = divisions
     .map((d) => {
       const rs = history.filter((x) => divOf(x) === d.key);
-      const clears = rs.filter((x) => x.clear_round).length;
+      // Jump-off / round 2 counts as its own round, so a double clear is 2 clears.
+      const { rounds, clears } = rs.reduce((t, x) => {
+        const one = roundTally(x);
+        return { rounds: t.rounds + one.rounds, clears: t.clears + one.clears };
+      }, { rounds: 0, clears: 0 });
       const faults = rs.reduce((t, x) => t + num(x.total_faults), 0);
-      return { ...d, rounds: rs.length, clears, faults, pct: rs.length ? (100 * clears) / rs.length : 0 };
+      return { ...d, rounds, clears, faults, pct: rounds ? (100 * clears) / rounds : 0 };
     })
     .filter((d) => d.rounds > 0);
   const earnedBadges = divSummary
@@ -300,7 +304,7 @@ export default async function RiderProfile(props) {
       {!!divSummary.length && (
         <>
           <h2 className="text-[15px] font-semibold">Division summary</h2>
-          <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division across the full record.</p>
+          <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division across the full record. A jump-off or second round counts as its own round.</p>
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
             <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13px]">

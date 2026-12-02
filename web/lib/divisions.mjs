@@ -34,3 +34,19 @@ export function roundDivisionKey(round, divs) {
   if (round?.is_world_cup) return GOLD_KEY;
   return divisionFor(round?.height_cm, divs)?.key || '';
 }
+
+const isZero = (v) => v !== null && v !== undefined && v !== '' && Number(v) === 0;
+const hasValue = (v) => v !== null && v !== undefined && v !== '';
+
+// Rounds and clears one class result adds to the division summary. A class
+// with a second phase (jump-off or round 2) is two rounds, so a double clear
+// counts as two clear rounds (Charles 2026-12-03).
+export function roundTally(r) {
+  const second = hasValue(r?.jumpoff_faults) || hasValue(r?.round2_faults);
+  const secondClear = isZero(r?.jumpoff_faults) || isZero(r?.round2_faults);
+  const firstClear = !!r?.clear_round;
+  return {
+    rounds: second ? 2 : 1,
+    clears: (firstClear ? 1 : 0) + (firstClear && secondClear ? 1 : 0),
+  };
+}
