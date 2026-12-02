@@ -15,6 +15,7 @@ const mountScoringRoutes = require('./routes/scoring');
 const mountCategoryRoutes = require('./routes/categories');
 const mountBreederRoutes = require('./routes/breeders');
 const mountTalentSquadRoutes = require('./routes/talentSquads');
+const mountSireRoutes = require('./routes/sires');
 const mountMediaRoutes = require('./routes/media');
 const mountSocialRoutes = require('./routes/social');
 const mountInboundRoutes = require('./routes/inbound');
@@ -50,6 +51,7 @@ function createApp() {
   mountCategoryRoutes(app);
   mountBreederRoutes(app);
   mountTalentSquadRoutes(app);
+  mountSireRoutes(app);
   mountMediaRoutes(app);
   mountSocialRoutes(app);
   mountInboundRoutes(app);

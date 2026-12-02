@@ -18,6 +18,7 @@ export const ADMIN_NAV = [
     { href: '/admin/claims', label: 'Rider claims', icon: 'badge', hint: 'Approve ownership', badge: 'claims' },
     { href: '/admin/corrections', label: 'Corrections', icon: 'inbox', hint: 'Triage public reports', badge: 'corrections' },
     { href: '/admin/breeders/missing', label: 'Missing breeders', icon: 'horse', hint: 'New horses with no breeder', badge: 'breeders' },
+    { href: '/admin/stallions/missing', label: 'Missing stallions', icon: 'horse', hint: 'New horses with no sire', badge: 'stallions' },
     { href: '/admin/series-review', label: 'Series review', icon: 'tag', hint: 'Classes without a series tag' },
   ]},
   { title: 'Records', items: [

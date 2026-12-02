@@ -56,7 +56,7 @@ export default function AdminNav({ user, brandClassName }) {
         const res = await fetch(`${API}/admin/overview`, { credentials: 'include' });
         if (!res.ok) return;
         const c = (await res.json()).data.counts;
-        setCounts({ drafts: c.pendingDrafts, review: c.pendingReview, claims: c.pendingClaims, corrections: c.openCorrections, breeders: c.newNoBreeder });
+        setCounts({ drafts: c.pendingDrafts, review: c.pendingReview, claims: c.pendingClaims, corrections: c.openCorrections, breeders: c.newNoBreeder, stallions: c.newNoSire });
       } catch { /* counts are optional */ }
     })();
   }, [sections.length]);
