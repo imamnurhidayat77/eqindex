@@ -10,6 +10,8 @@ import MediaDoorway from '../../../components/MediaDoorway';
 import { bossPhotosUrl } from '../../../lib/bossmedia';
 import SeasonTimeline from '../../../components/SeasonTimeline';
 import { StatCard, StatGrid } from '../../../components/StatCard';
+import TalentFern from '../../../components/TalentFern';
+import { talentFor } from '../../../lib/talent';
 
 export const revalidate = 30;
 
@@ -84,11 +86,12 @@ export default async function HorseProfile(props) {
   const params = await props.params;
   const searchParams = await props.searchParams;
   const hBand = (searchParams && searchParams.h) || '';
-  const [p, mbBoard, fg, scoring] = await Promise.all([
+  const [p, mbBoard, fg, scoring, talent] = await Promise.all([
     getEntityJSON(`/horses/${params.id}`),
     getJSON('/rankings/modelb/horses?limit=500').catch(() => ({ data: [] })),
     getJSON(`/formguide/horse/${params.id}`).catch(() => null),
     getJSON('/scoring/active').catch(() => null),
+    getJSON('/talent-squads').catch(() => null),
   ]);
   const divisions = scoring?.data?.params?.divisions?.length ? scoring.data.params.divisions : DEFAULT_DIVS;
   if (!p?.data) notFound();
@@ -168,7 +171,7 @@ export default async function HorseProfile(props) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Horse</div>
-              <div className="mt-1 text-[24px] font-semibold tracking-tight leading-none break-words">{h.name}</div>
+              <div className="mt-1 flex items-center gap-2 text-[24px] font-semibold tracking-tight leading-none break-words"><span className="min-w-0">{h.name}</span><TalentFern level={talentFor(talent, 'horse', h.id)} season={talent?.season} size={22} tooltip /></div>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
                   {earnedBadges.map((d) => (

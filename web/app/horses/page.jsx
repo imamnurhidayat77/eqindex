@@ -6,6 +6,8 @@ import { CARD, H1, NUM, SUB, TABLE, TD, TH } from '../../lib/tokens';
 import { FilterBar, Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
 import FormCell from '../../components/FormCell';
+import TalentFern from '../../components/TalentFern';
+import { talentFor } from '../../lib/talent';
 import { heightParams } from '../../lib/heights';
 import { useSeason } from '../../components/global';
 
@@ -27,6 +29,11 @@ export default function Horses() {
   const [tab, setTab] = useState('rating');
   const [f, setF] = useState(DEF);
   const { season: gSeason } = useSeason();
+  const [talent, setTalent] = useState(null);
+  useEffect(() => {
+    fetch(`${API}/talent-squads`).then((r) => r.json()).then(setTalent).catch(() => {});
+  }, []);
+
   useEffect(() => { setF((prev) => ({ ...prev, season: gSeason })); }, [gSeason]);
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
@@ -135,7 +142,7 @@ export default function Horses() {
               return (
                 <tr key={x.horse_id}>
                   <td className={rank === 1 && safePage === 1 ? 'rank1' : ''}>{tab === 'rating' && !x.eligible ? '–' : `#${rank}`}</td>
-                  <td className={TD}><Link href={`/horses/${x.horse_slug || x.horse_id || ''}`} className="text-white font-semibold">{x.horse}</Link></td>
+                  <td className={TD}><Link href={`/horses/${x.horse_slug || x.horse_id || ''}`} className="text-white font-semibold">{x.horse}</Link><span className="ml-1.5 inline-flex"><TalentFern level={talentFor(talent, 'horse', x.horse_id)} season={talent?.season} size={17} /></span></td>
                   <td className={`${TD} ${NUM} text-muted`}>{age === null ? '–' : age}</td>
                   {tab === 'rating' && (<>
                     <td className={`${TD} ${NUM}`}><b className={rank === 1 && safePage === 1 && x.eligible ? 'text-gold' : ''}>{x.eligible ? Number(x.best12).toFixed(1) : '–'}</b></td>

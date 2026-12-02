@@ -14,6 +14,8 @@ import MediaDoorway from '../../../components/MediaDoorway';
 import { bossPhotosUrl } from '../../../lib/bossmedia';
 import { EmptyState, TableEmpty } from '../../../components/EmptyState';
 import { StatCard, StatGrid } from '../../../components/StatCard';
+import TalentFern from '../../../components/TalentFern';
+import { talentFor } from '../../../lib/talent';
 
 export const revalidate = 30;
 
@@ -112,7 +114,7 @@ export async function generateMetadata(props) {
 export default async function RiderProfile(props) {
   const params = await props.params;
   const searchParams = await props.searchParams;
-  const [p, allRiders, allHorses, heightStats, splits, mbBoard, fg, scoring] = await Promise.all([
+  const [p, allRiders, allHorses, heightStats, splits, mbBoard, fg, scoring, talent] = await Promise.all([
     getEntityJSON(`/riders/${params.id}`),
     getJSON('/rankings/riders?limit=100').catch(() => ({ data: [] })),
     getJSON('/rankings/horses?limit=100').catch(() => ({ data: [] })),
@@ -121,6 +123,7 @@ export default async function RiderProfile(props) {
     getJSON('/rankings/modelb/riders?limit=500').catch(() => ({ data: [] })),
     getJSON(`/formguide/rider/${params.id}`).catch(() => null),
     getJSON('/scoring/active').catch(() => null),
+    getJSON('/talent-squads').catch(() => null),
   ]);
   const divisions = scoring?.data?.params?.divisions?.length ? scoring.data.params.divisions : DEFAULT_DIVS;
   if (!p?.data) notFound();
@@ -273,7 +276,7 @@ export default async function RiderProfile(props) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Rider</div>
-              <div className="mt-1 text-[24px] font-semibold tracking-tight leading-none break-words">{r.name}</div>
+              <div className="mt-1 flex items-center gap-2 text-[24px] font-semibold tracking-tight leading-none break-words"><span className="min-w-0">{r.name}</span><TalentFern level={talentFor(talent, 'rider', r.id)} season={talent?.season} size={22} tooltip /></div>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
                   {earnedBadges.map((d) => (
