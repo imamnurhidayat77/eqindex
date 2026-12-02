@@ -76,6 +76,24 @@ async function loadSeriesKeys(db = pool) {
 
 const { placeSecondRound, secondRoundWarnings } = require('./secondRound');
 
+// Scoring programs put a code in the faults cell for a round that did not
+// finish (Main Events SCNO 2026: 666, 888, 999). Stored as faults they rank
+// as real rounds, so they become a status and the faults cell is cleared.
+const NOT_FINISHED_CODE = { 999: 'E', 888: 'R', 777: 'E', 666: 'W' };
+function notFinishedCodes(records) {
+  let n = 0;
+  for (const r of records) {
+    const f = Number(r.faults);
+    const st = NOT_FINISHED_CODE[f];
+    if (r.faults === undefined || r.faults === null || r.faults === '' || !st) continue;
+    delete r.faults;
+    if (!r.status || String(r.status).toLowerCase() === 'finished') r.status = st;
+    r.notes = [r.notes, `Faults cell read ${f} (did not finish code), status set to ${r.status}, check it`].filter(Boolean).join('. ');
+    n++;
+  }
+  return n;
+}
+
 function summarizeAssist(type, meta, records, skipped) {
   // Built-in series auto-tag runs here so EVERY import flow (csv-rule,
   // evoevents-rule, ai, equipe, evoevents-fetch) gets it — remembered
@@ -83,10 +101,12 @@ function summarizeAssist(type, meta, records, skipped) {
   // Class names are cleaned first (original kept in class_raw) so the review
   // table shows and edits the cleaned name.
   cleanRecordClassNames(records);
+  const codes = notFinishedCodes(records);
   const auto = autoTagRecords(records);
   const withSeries = records.filter((r) => r.series_key).length;
   const finished = records.filter((r) => (r.status || 'finished') === 'finished').length;
   const warnings = [];
+  if (codes) warnings.push(`${codes} row(s) had a did-not-finish code (666, 888 or 999) as faults, now a status (999 E, 888 R, 666 W). Check them in review`);
   if (auto.tagged) {
     const byKey = {};
     for (const r of records) if (r.series_suggested) byKey[r.series_key] = (byKey[r.series_key] || 0) + 1;
@@ -223,6 +243,6 @@ function mapResultToReply({ records, dropped, prose, truncated, filename, tagged
 }
 
 module.exports = {
-  summarizeAssist, loadSeriesMap, applySeriesMap, mapResultToReply, parseCsv, csvRuleRecords,
+  summarizeAssist, notFinishedCodes, loadSeriesMap, applySeriesMap, mapResultToReply, parseCsv, csvRuleRecords,
   normName, groundRecords, ungroundedWarning, placingWarnings, isUsableSeriesPattern, MIN_SERIES_PATTERN, loadSeriesKeys,
 };

@@ -5,7 +5,8 @@
 // Equipe imports do not need this: Equipe names its rounds (see equipe.js).
 
 function secondKindFromName(text) {
-  const t = String(text || '').replace(/\s+/g, ' ');
+  // "Introductory Pony (no jump off) 60cm" names the jump-off only to say there is none.
+  const t = String(text || '').replace(/\s+/g, ' ').replace(/\bno[ -]jump[ -]?off\b/gi, ' ');
   if (/\b274\s*\.|\btwo[ -]?phase\b|\b2[ -]?phase\b/i.test(t)) return 'two_phase';
   if (/\b238\s*[. ]\s*2\s*[. ]\s*[23]\b|\b261\s*\.|\bIJO\b|\bAM5\b|\bjump[ -]?off\b/i.test(t)) return 'jump_off';
   return null;

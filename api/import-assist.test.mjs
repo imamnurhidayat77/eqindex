@@ -83,3 +83,17 @@ test('EvoEvents sign-in wall (403) becomes plain PDF advice, flagged for callers
     globalThis.fetch = realFetch;
   }
 });
+
+test('did-not-finish codes in the faults cell become a status (Main Events SCNO 2026)', () => {
+  const { notFinishedCodes } = require('./src/lib/assist.js');
+  const recs = [
+    { class_name: 'A', horse_name: 'H1', rider_name: 'R1', faults: '999' },
+    { class_name: 'A', horse_name: 'H2', rider_name: 'R2', faults: '888' },
+    { class_name: 'A', horse_name: 'H3', rider_name: 'R3', faults: '666', notes: 'x' },
+    { class_name: 'A', horse_name: 'H4', rider_name: 'R4', faults: '52' },
+    { class_name: 'A', horse_name: 'H5', rider_name: 'R5', faults: '999', status: 'R' },
+  ];
+  assert.equal(notFinishedCodes(recs), 4);
+  assert.deepEqual(recs.map((r) => [r.status, r.faults]), [['E', undefined], ['R', undefined], ['W', undefined], [undefined, '52'], ['R', undefined]]);
+  assert.match(recs[2].notes, /^x\. Faults cell read 666/);
+});

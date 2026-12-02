@@ -105,6 +105,8 @@ test('second round by class article (PDF/CSV sources)', () => {
   assert.equal(secondKindFromName('Amateur 1.10m Art 238 2.2'), 'jump_off');
   assert.equal(secondKindFromName('Pony GP Art 261.5.1.2'), 'jump_off');
   assert.equal(secondKindFromName('Open Horse 1.20m Art 238.2.1'), null);
+  assert.equal(secondKindFromName('Introductory Pony (no jump off) 60cm Art 238.1.1'), null);
+  assert.equal(secondKindFromName('Introductory Horse (no jump-off) 60cm Art 238.1.1'), null);
   // Jump-off held in round2 moves; a failed note follows it.
   assert.deepEqual(
     placeSecondRound({ class_name: '277 Open 1.10m Art 238.2.2', format: 'Jump-off', round2_faults: 4, round2_time: 40.1 }),
