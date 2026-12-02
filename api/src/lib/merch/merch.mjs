@@ -205,6 +205,12 @@ function parseSlotPlace(v) {
 // `colors` (hex list) is what the designer and the order checks read.
 const withColors = (p) => ({ ...p, colors: p.colorList.map((c) => c.hex) });
 
+// Horse name under the logo (see horseNameSlots): the models that can
+// print it and the spots that do by default. Admins switch it per spot in
+// Studio > Admin > Merch catalog (slot.horseName).
+const HORSE_NAME_MODELS = new Set(['saddle-blanket', 'rug-light', 'rug-warm']);
+const HORSE_NAME_SLOT_IDS = ['side-left', 'side-right'];
+
 function defaultProduct(p, sort) {
   return withColors({
     id: p.id, model: p.id, modelFile: null, group: p.group, label: p.label, category: p.category, badge: p.badge || null,
@@ -214,6 +220,7 @@ function defaultProduct(p, sort) {
     slotList: (MERCH_POSITIONS_BY_PRODUCT[p.id] || []).map((id) => ({
       id, label: MERCH_POSITION_LABELS[id] || id, ...defaultSlotSpec(p.id, id),
       premiumCents: Number(MERCH_PRICING_RULES.slotPremiumCents[id]) || 0, active: true,
+      horseName: HORSE_NAME_MODELS.has(p.id) && HORSE_NAME_SLOT_IDS.includes(id),
     })),
   });
 }
@@ -301,6 +308,9 @@ export function parseMerchProduct(input, { draft = false } = {}) {
       heightMm: whole(x.heightMm, `${id} height (mm)`, CATALOG_LIMITS.mmMin, CATALOG_LIMITS.mmMax),
       premiumCents: whole(x.premiumCents ?? 0, `${id} extra price (cents)`, 0, CATALOG_LIMITS.premiumCents),
       active: x.active !== false,
+      // Rows saved before this switch existed keep the model's default.
+      horseName: HORSE_NAME_MODELS.has(model)
+        && (x.horseName === undefined ? !!base.slotList.find((y) => y.id === id)?.horseName : x.horseName === true),
       ...(place ? { place } : {}),
     });
   }
@@ -455,16 +465,18 @@ export function slotSizeUnits(productId, slotId, refW = 1, { named = false } = {
 // panel, the logo keeps the area above it. One name per item.
 export const HORSE_NAME_MAX = 24;
 export const HORSE_NAME_SHARE = 0.25; // bottom share of the print area
-const HORSE_NAME_MODELS = new Set(['saddle-blanket', 'rug-light', 'rug-warm']);
-const HORSE_NAME_SLOT_IDS = ['side-left', 'side-right'];
 // Letters (any language), digits, spaces and the marks horse names use.
 const HORSE_NAME_RE = /^[\p{L}\p{N} '’.&-]+$/u;
 
 // The slots of a product that print the horse name (none: no name field).
 export function horseNameSlots(productId) {
-  if (!HORSE_NAME_MODELS.has(merchModel(productId))) return [];
-  const active = new Set(merchPositions(productId).map((p) => p.id));
-  return HORSE_NAME_SLOT_IDS.filter((id) => active.has(id));
+  if (!horseNameAllowed(productId)) return [];
+  return (catalog.get(String(productId))?.slotList || []).filter((s) => s.active && s.horseName).map((s) => s.id);
+}
+
+// Whether a product's model can print a horse name at all (admin switch).
+export function horseNameAllowed(productId) {
+  return HORSE_NAME_MODELS.has(merchModel(productId));
 }
 
 // Tidy a typed horse name: trimmed, single spaces, at most HORSE_NAME_MAX.

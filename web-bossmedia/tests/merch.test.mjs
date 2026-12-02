@@ -466,3 +466,23 @@ test('horse name band: the logo gets the area above it, the frame stays whole', 
   assert.equal(named.find((a) => a.pos === 'back').name, null);
   assert.ok(slotShiftLimits('rug-light', 'side-left', { named: true }).my <= slotShiftLimits('rug-light', 'side-left').my);
 });
+
+test('horse name spots are an admin switch per product, saved rows keep the default', async () => {
+  const { horseNameSlots, horseNameAllowed, merchProductData, merchProduct } = await import('../lib/merch.mjs');
+  setMerchCatalog([]);
+  const rug = merchProductData(merchProduct('rug-light'));
+  // Row saved before the switch existed: defaults (both sides).
+  const legacy = { ...rug, slotList: rug.slotList.map((x) => { const y = { ...x }; delete y.horseName; return y; }) };
+  assert.deepEqual(setMerchCatalog([{ id: 'rug-light', data: legacy }]), []);
+  assert.deepEqual(horseNameSlots('rug-light'), ['side-left', 'side-right']);
+  // Admin: back on, left side off.
+  const edited = { ...rug, slotList: rug.slotList.map((x) => ({ ...x, horseName: x.id !== 'side-left' })) };
+  setMerchCatalog([{ id: 'rug-light', data: edited }]);
+  assert.deepEqual(horseNameSlots('rug-light'), ['side-right', 'back']);
+  // A jacket can never print one, whatever the row says.
+  const jacket = merchProductData(merchProduct('jacket'));
+  setMerchCatalog([{ id: 'jacket', data: { ...jacket, slotList: jacket.slotList.map((x) => ({ ...x, horseName: true })) } }]);
+  assert.equal(horseNameAllowed('jacket'), false);
+  assert.deepEqual(horseNameSlots('jacket'), []);
+  setMerchCatalog([]);
+});
