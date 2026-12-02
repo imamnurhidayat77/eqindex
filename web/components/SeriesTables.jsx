@@ -229,12 +229,13 @@ function GroupedStandingsTable({ rows: all, by, seriesKey }) {
   const isHorse = by === 'horse';
   const subs = (r) => (isHorse ? r.riders : r.horses) || [];
   const nameOf = (r) => (isHorse ? r.horse : r.rider);
+  // Horse-ranked series filter on the horse name only (Imam).
   const rows = (all || [])
-    .filter((r) => !s || `${nameOf(r)} ${subs(r).map((x) => (isHorse ? x.rider : x.horse)).join(' ')}`.toLowerCase().includes(s));
+    .filter((r) => !s || (isHorse ? r.horse : `${r.rider} ${subs(r).map((x) => x.horse).join(' ')}`).toLowerCase().includes(s));
   return (
     <>
       <div className="mb-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={isHorse ? 'Filter by horse or rider…' : 'Filter by rider or horse…'}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={isHorse ? 'Filter by horse…' : 'Filter by rider or horse…'}
           className={`${INP} w-[240px]`} />
       </div>
       <table className="w-full border-collapse text-[13px]">
