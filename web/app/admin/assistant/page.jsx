@@ -10,10 +10,10 @@ import { CARD, H1, SUB, BTN_PRIMARY, BTN, BTN_DANGER } from '../../../lib/admin-
 import { LABEL } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import Dropdown from '../../../components/Dropdown';
-import { nzDay } from '../../../lib/dates';
+import { fmtRange, nzDay } from '../../../lib/dates';
 import { withRecords, renameClass, setClassSeries } from '../../../lib/importReview';
 import { runImportChunks } from '../../../lib/importRun';
-import { SOURCE_OPTIONS, guessSource } from '../../../lib/resultDrafts';
+import { SOURCE_OPTIONS, eventChoices, guessSource, newEventProblem } from '../../../lib/resultDrafts';
 import ReviewTable from './ReviewTable';
 import MainEventsBookmark from './MainEventsBookmark';
 import AdminIcon from '../../../components/AdminIcon';
@@ -21,6 +21,13 @@ import AdminIcon from '../../../components/AdminIcon';
 const LS_KEY = 'eq-assistant-chats';
 // Matches the server's ungrounded-names warning (api/src/lib/assist.js).
 const NAMES_NOT_FOUND = 'names not found in the source text';
+// New event form: field, label, input type.
+const NEW_EVENT_FIELDS = [
+  ['name', 'Event name', 'text'],
+  ['date_start', 'Start date', 'date'],
+  ['date_end', 'End date', 'date'],
+  ['venue', 'Venue (optional)', 'text'],
+];
 const uid = () => Math.random().toString(36).slice(2);
 const QUICK = ['How do I import EvoEvents results?', 'What formats can you read?', 'Why would a row score 0?'];
 const HELLO = 'Hi — send me an Equipe show link, paste results text, or upload a file (PDF, CSV, TXT, JSON). For EvoEvents, open the results while signed in, Print → Save as PDF and upload it. I’ll map it and show a summary before anything is saved.';
@@ -96,7 +103,7 @@ export default function AdminAssistant() {
   const [events, setEvents] = useState([]);
   const [seriesKeys, setSeriesKeys] = useState([]);
   const [eventId, setEventId] = useState('');
-  const [evNew, setEvNew] = useState({ name: '', date_start: '', venue: '' });
+  const [evNew, setEvNew] = useState({ name: '', date_start: '', date_end: '', venue: '' });
   const [preview, setPreview] = useState(null);
   // Where the results came from, shown on Results review ('' = not picked yet).
   const [source, setSource] = useState('');
@@ -117,7 +124,7 @@ export default function AdminAssistant() {
       setActiveId(first.id);
     }
     setReady(true);
-    fetch(`${API}/events?limit=100&include_empty=1`).then((r) => r.json()).then((j) => setEvents(j.data || [])).catch(() => {});
+    fetch(`${API}/events?limit=500&include_empty=1`).then((r) => r.json()).then((j) => setEvents(j.data || [])).catch(() => {});
     // Series picker for the review table; without it the select only offers "none".
     call('/admin/series').then((d) => setSeriesKeys((d || []).map((x) => x.series_key).filter(Boolean))).catch(() => {});
   }, []);
@@ -302,14 +309,14 @@ export default function AdminAssistant() {
 
   const [progress, setProgress] = useState(null);
   const target = () => (eventId === '__new__'
-    ? { event: { name: evNew.name.trim(), date_start: evNew.date_start, date_end: evNew.date_start, venue: evNew.venue.trim() } }
+    ? { event: { name: evNew.name.trim(), date_start: evNew.date_start, date_end: evNew.date_end || evNew.date_start, venue: evNew.venue.trim() } }
     : { event_id: eventId });
   function checkReady() {
     const analysis = active?.analysis;
     if (!analysis?.records?.length) return 'Nothing to import yet — ask me to read a link or file first.';
     if (analysis.blocking) return 'This file could not be read reliably — see the red message above.';
     if (eventId !== '__new__' && !eventId) return 'Pick a target event (rows without their own event need one).';
-    if (eventId === '__new__' && (!evNew.name.trim() || !evNew.date_start)) return 'New event needs a name and start date.';
+    if (eventId === '__new__' && newEventProblem(evNew)) return newEventProblem(evNew);
     return '';
   }
 
@@ -520,10 +527,10 @@ export default function AdminAssistant() {
                         </div>
                       )}
                       <div className="flex flex-wrap gap-2 items-end">
-                        <label className="flex flex-col gap-2 grow min-w-[200px]"><span className={LABEL}>Target event</span>
-                          <Dropdown variant="input" ariaLabel="Target event" value={eventId} searchable placeholder="Select…"
+                        <label className="flex flex-col gap-2 min-w-[200px] flex-1 basis-[200px]"><span className={LABEL}>Target event</span>
+                          <Dropdown variant="input" block ariaLabel="Target event" value={eventId} searchable placeholder="Select…"
                             options={[{ value: '', label: 'Select…' }, { value: '__new__', label: '＋ New event…' },
-                              ...events.map((e) => ({ value: e.id, label: `${e.name} · ${nzDay(e.date_start)}` }))]}
+                              ...eventChoices(events, nzDay(new Date()))]}
                             onSelect={(o) => setEventId(o.value)} /></label>
                         <label className="flex flex-col gap-2 min-w-[150px]"><span className={LABEL}>Results source</span>
                           <Dropdown variant="input" ariaLabel="Results source" value={source || guessSource(analysis.detected?.type, analysis.detected?.filename)} placeholder="Select…"
@@ -536,14 +543,28 @@ export default function AdminAssistant() {
                       {!!progress && progress.total > 0 && (
                         <div className="mt-2 h-1.5 rounded bg-[#2A2A2A]"><div className="h-1.5 rounded bg-gold transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${Math.round((100 * progress.done) / progress.total)}%` }} /></div>
                       )}
-                      {eventId === '__new__' && (
-                        <div className="grid sm:grid-cols-3 gap-2 mt-2">
-                          {[['name', 'Event name*'], ['date_start', 'Start date* (YYYY-MM-DD)'], ['venue', 'Venue']].map(([k, lbl]) => (
-                            <input key={k} value={evNew[k]} onChange={(e) => setEvNew({ ...evNew, [k]: e.target.value })} placeholder={lbl}
-                              className="rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body placeholder:text-faint focus:border-gold/60 focus:outline-none" />
+                      {eventId === '__new__' && (<>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)]">
+                          {NEW_EVENT_FIELDS.map(([k, lbl, type]) => (
+                            <label key={k} className="flex min-w-0 flex-col gap-1.5"><span className={LABEL}>{lbl}</span>
+                              <input type={type} value={evNew[k]} required={k === 'name' || k === 'date_start'}
+                                min={k === 'date_end' ? evNew.date_start || undefined : undefined}
+                                onChange={(e) => setEvNew((cur) => {
+                                  const next = { ...cur, [k]: e.target.value };
+                                  // A one-day show by default: the end follows the start until it is set.
+                                  if (k === 'date_start' && (!cur.date_end || cur.date_end < e.target.value)) next.date_end = e.target.value;
+                                  return next;
+                                })}
+                                className="min-w-0 rounded-md border border-line bg-ink px-2.5 py-2 text-[13px] text-body [color-scheme:dark] placeholder:text-faint focus:border-gold/60 focus:outline-none" />
+                            </label>
                           ))}
                         </div>
-                      )}
+                        {evNew.date_start && (
+                          <p className={`mt-1 text-[12px] ${newEventProblem(evNew) && evNew.name.trim() ? 'text-blood' : 'text-faint'}`} role="status">
+                            {newEventProblem(evNew) && evNew.name.trim() ? newEventProblem(evNew) : `Show dates: ${fmtRange(evNew.date_start, evNew.date_end || evNew.date_start)}`}
+                          </p>
+                        )}
+                      </>)}
                     </>
                   )}
                   {preview && (

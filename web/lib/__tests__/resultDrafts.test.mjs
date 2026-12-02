@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guessSource, sourceLabel, unpublishedRows, approvedRows } from '../resultDrafts.js';
+import { guessSource, sourceLabel, unpublishedRows, approvedRows, eventChoices, newEventProblem } from '../resultDrafts.js';
 import { classKey } from '../importReview.js';
 
 const recs = [
@@ -31,4 +31,25 @@ test('published classes leave the table and indexes map back', () => {
 
 test('approved rows keep file order', () => {
   assert.deepEqual(approvedRows(recs, ['Open 1.10m|2026-11-14']).map((r) => r.rider_name), ['Ann', 'Lee']);
+});
+
+test('eventChoices: started events newest first, then upcoming soonest first, with date ranges', () => {
+  const events = [
+    { id: 'a', name: 'Old', date_start: '2026-10-10T00:00:00.000Z', date_end: '2026-10-11T00:00:00.000Z' },
+    { id: 'b', name: 'Next week', date_start: '2026-12-11T00:00:00.000Z', date_end: '2026-12-13T00:00:00.000Z' },
+    { id: 'c', name: 'Taupo WC', date_start: '2026-11-27T00:00:00.000Z', date_end: '2026-11-29T00:00:00.000Z' },
+    { id: 'd', name: 'Far', date_start: '2027-03-18T00:00:00.000Z', date_end: null },
+  ];
+  const out = eventChoices(events, '2026-12-02');
+  assert.deepEqual(out.map((o) => o.value), ['c', 'a', 'b', 'd']);
+  assert.equal(out[0].label, 'Taupo WC · 27–29 Nov 2026');
+  assert.equal(out[3].label, 'Far · 18 Mar 2027');
+});
+
+test('newEventProblem checks name, start date and end after start', () => {
+  assert.equal(newEventProblem({ name: '', date_start: '2026-11-27' }), 'New event needs a name.');
+  assert.equal(newEventProblem({ name: 'X', date_start: '' }), 'New event needs a start date.');
+  assert.equal(newEventProblem({ name: 'X', date_start: '2026-11-27', date_end: '2026-11-26' }), 'The end date is before the start date.');
+  assert.equal(newEventProblem({ name: 'X', date_start: '2026-11-27', date_end: '' }), '');
+  assert.equal(newEventProblem({ name: 'X', date_start: '2026-11-27', date_end: '2026-11-29' }), '');
 });

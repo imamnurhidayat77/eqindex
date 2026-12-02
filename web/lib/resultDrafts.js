@@ -1,6 +1,7 @@
 // Results review (Admin → Results review): where results came from and
 // which rows the review table may still touch. Pure, unit-tested.
 import { classKey } from './importReview.js';
+import { fmtRange } from './dates.js';
 
 // Mirrors SOURCES in api/src/lib/resultDrafts.js.
 export const SOURCE_OPTIONS = [
@@ -102,4 +103,22 @@ export function failedApproved(preview, rows, approvedKeys, keyOf) {
   if (!preview || preview.stale) return 0;
   const approved = new Set(approvedKeys);
   return (preview.rows || []).filter((r) => !r.ok && rows[r.line - 1] && approved.has(keyOf(rows[r.line - 1]))).length;
+}
+
+// Target-event choices for an import: events that already started, newest
+// first (the show being imported is almost always one of the last few),
+// then upcoming ones, soonest first. Labels carry the full date range.
+export function eventChoices(events, today) {
+  const day = (e) => String(e.date_start || '').slice(0, 10);
+  const past = events.filter((e) => day(e) && day(e) <= today).sort((a, b) => day(b).localeCompare(day(a)));
+  const later = events.filter((e) => !day(e) || day(e) > today).sort((a, b) => day(a).localeCompare(day(b)));
+  return [...past, ...later].map((e) => ({ value: e.id, label: `${e.name} · ${fmtRange(e.date_start, e.date_end)}` }));
+}
+
+// What is missing or wrong in the "New event" form, or '' when it can be sent.
+export function newEventProblem({ name, date_start: start, date_end: end }) {
+  if (!String(name || '').trim()) return 'New event needs a name.';
+  if (!start) return 'New event needs a start date.';
+  if (end && end < start) return 'The end date is before the start date.';
+  return '';
 }
