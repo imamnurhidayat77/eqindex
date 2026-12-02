@@ -159,7 +159,7 @@ export default async function HorseProfile(props) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Horse</div>
-              <div className="mt-1 flex items-center gap-2 text-[24px] font-semibold tracking-tight leading-none break-words"><span className="min-w-0">{h.name}</span><TalentFern level={talentFor(talent, 'horse', h.id)} season={talent?.season} size={22} tooltip /></div>
+              <div className="mt-1 flex items-center gap-2 text-[24px] font-semibold tracking-tight leading-none break-words"><span className="min-w-0">{h.name}</span><TalentFern level={talentFor(talent, 'horse', h.id)} season={talent?.season} size={22} /></div>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
                   {earnedBadges.map((d) => (

@@ -13,7 +13,7 @@ const loadTalent = () => {
 
 // ESNZ squad fern for a rider or horse id, for any name on the site.
 // Renders nothing until the squads load, or when they are not in a squad.
-export default function Fern({ kind, id, size = 15, tooltip = false }) {
+export default function Fern({ kind, id, size = 15 }) {
   const [talent, setTalent] = useState(null);
   useEffect(() => {
     let live = true;
@@ -22,5 +22,5 @@ export default function Fern({ kind, id, size = 15, tooltip = false }) {
   }, [id]);
   const level = talentFor(talent, kind, id);
   if (!level) return null;
-  return <span className="ml-1.5 inline-flex align-middle"><TalentFern level={level} season={talent.season} size={size} tooltip={tooltip} /></span>;
+  return <span className="ml-1.5 inline-flex align-middle"><TalentFern level={level} season={talent.season} size={size} /></span>;
 }

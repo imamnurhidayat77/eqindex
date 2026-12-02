@@ -1,8 +1,8 @@
 // ESNZ talent squads -> fern colours (Charles 2026-12-03). Highest level
-// first; halo outlines the black fern so it shows on the dark site. Keys match the API's talent_squad_members.level allowlist.
+// first; the black fern sits on a light tile so it shows on the dark site. Keys match the API's talent_squad_members.level allowlist.
 export const TALENT_LEVELS = [
   { key: 'squad', squad: 'High Performance Squad', fern: 'Silver Fern', color: '#D4D9E0' },
-  { key: 'futures', squad: 'High Performance Futures Squad', fern: 'Black Fern', color: '#0A0A0A', halo: '#D4D9E0' },
+  { key: 'futures', squad: 'High Performance Futures Squad', fern: 'Black Fern', color: '#0A0A0A', tile: '#D4D9E0' },
   { key: 'potential', squad: 'High Performance Potential', fern: 'Blue Fern', color: '#3B82F6' },
   { key: 'development', squad: 'Talent Development Squad', fern: 'Green Fern', color: '#22A559' },
   { key: 'identification', squad: 'Talent Identification Squad', fern: 'Yellow Fern', color: '#FACC15' },
