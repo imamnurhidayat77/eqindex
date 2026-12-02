@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { getJSON } from '../../../lib/api';
 import { H1 } from '../../../lib/tokens';
-import { SeriesRiderTable } from '../../../components/SeriesTables';
+import { SeriesHorseTable, SeriesRiderTable } from '../../../components/SeriesTables';
+import { groupByHorse, groupByRider, HORSE_RANKED_SERIES } from '../../../lib/series-standings.mjs';
 import { EmptyState } from '../../../components/EmptyState';
 
 export const revalidate = 30;
-
-const num = (v, d = 0) => (v === null || v === undefined || v === '' ? d : Number(v));
 
 export async function generateMetadata(props) {
   const params = await props.params;
@@ -36,29 +35,10 @@ export default async function SeriesPage(props) {
   const { info, standings, events } = d.data;
   const name = info?.display_name || standings[0]?.series_name || key;
 
-  // Series ranks riders, not combinations: merge every horse's points
-  // into the rider's total. The per-round score maps ride along so the
-  // table can drill down to where each point was scored (event + class).
-  const byRider = {};
-  for (const r of standings || []) {
-    const k = r.rider || 'Unknown rider';
-    const g = (byRider[k] ||= {
-      rider: k,
-      rd: r.rider_id ? { id: r.rider_id, rider_slug: r.rider_slug } : null,
-      total: 0, horses: [],
-    });
-    g.total += Number(r.total) || 0;
-    g.horses.push({
-      horse: r.horse,
-      total: Number(r.total) || 0,
-      dropped: Number(r.dropped) || 0,
-      scores: r.events || {},
-      h: r.horse_id ? { id: r.horse_id, horse_slug: r.horse_slug } : null,
-    });
-  }
-  const table = Object.values(byRider)
-    .map((g) => ({ ...g, horses: g.horses.sort((a, b) => b.total - a.total) }))
-    .sort((a, b) => b.total - a.total);
+  // Series rank riders (all horses merged), young horse series rank the
+  // horse (all riders merged). Rounds ride along for the drill-down.
+  const byHorse = HORSE_RANKED_SERIES.has(key);
+  const table = byHorse ? groupByHorse(standings) : groupByRider(standings);
 
   return (
     <div className="text-[14px] text-body">
@@ -74,7 +54,9 @@ export default async function SeriesPage(props) {
 
       <h2 className="mb-3 text-[15px] font-semibold">Standings</h2>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
-        <SeriesRiderTable riders={table} seriesKey={key} />
+        {byHorse
+          ? <SeriesHorseTable horses={table} seriesKey={key} />
+          : <SeriesRiderTable riders={table} seriesKey={key} />}
         {!table.length && (
           <EmptyState
             title="No standings for this series yet"
