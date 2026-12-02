@@ -290,7 +290,7 @@ export default async function HorseProfile(props) {
         <HistoryTable rows={bandHistory} mode="horse" />
       </section>
 
-      <PhotoStrip query={{ horse_id: h.id }} title="Photos" moreHref={bossPhotosUrl({ q: h.name })} />
+      <PhotoStrip query={{ horse_id: h.id, kind: 'photo' }} title="Photos" moreHref={bossPhotosUrl({ q: h.name, kind: 'photo' })} />
 
       <PhotoStrip query={{ horse_id: h.id, kind: 'reel' }} title="Reels" moreHref={bossPhotosUrl({ q: h.name, kind: 'reel' })} />
 

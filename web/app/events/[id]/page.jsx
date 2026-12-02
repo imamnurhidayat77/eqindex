@@ -234,7 +234,7 @@ export default async function EventDetail(props) {
         </div>
       </section>
 
-      <PhotoStrip query={{ event_id: params.id }} title="Event photos" moreHref={bossEventUrl(e.slug || e.id)} />
+      <PhotoStrip query={{ event_id: params.id, kind: 'photo' }} title="Event photos" moreHref={bossEventUrl(e.slug || e.id)} />
 
       <PhotoStrip query={{ event_id: params.id, kind: 'reel' }} title="Event reels" moreHref={bossPhotosUrl({ q: e.name, kind: 'reel' })} />
 
