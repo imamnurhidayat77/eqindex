@@ -6,12 +6,28 @@ import { fmtDay } from '../../../lib/dates';
 // Shown statuses come from the API (dates + results). Only Cancelled is stored by hand.
 const EVENT_STATUSES = ['Upcoming', 'Live', 'Awaiting results', 'Completed', 'Cancelled'];
 
+// Seasons present in the loaded events, newest first ('2026-2027' sorts as text).
+const seasonOptions = (rows) => [...new Set(rows.map((r) => r.season).filter(Boolean))]
+  .sort().reverse().map((x) => ({ value: x, label: x }));
+
+// Completed shows with results first (newest on top), then live, awaiting
+// results (newest on top), upcoming (soonest on top), cancelled.
+const STATUS_ORDER = ['Completed', 'Live', 'Awaiting results', 'Upcoming', 'Cancelled'];
+const day = (r) => String(r.date_start || '').slice(0, 10);
+function byStatusThenDate(a, b) {
+  const rank = (r) => { const i = STATUS_ORDER.indexOf(r.status); return i < 0 ? STATUS_ORDER.length : i; };
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
+  return a.status === 'Upcoming' ? day(a).localeCompare(day(b)) : day(b).localeCompare(day(a));
+}
+
 export default function ManageEvents() {
   return (
     <ManageTable
       title="Events" singular="event" sub="Edit details or delete with full cascade (classes + rounds). Deletion is audited."
       base="events" profile={(r) => { const id = r.slug || r.id; return id ? `/events/${id}` : null; }}
+      sort={byStatusThenDate}
       filters={[
+        { k: 'season', label: 'Season', options: seasonOptions, match: (r, v) => r.season === v },
         { k: 'status', label: 'Status', options: EVENT_STATUSES.map((x) => ({ value: x, label: x })), match: (r, v) => r.status === v },
         { k: 'tier', label: 'Tier', options: ['Grand Prix', 'Premier', 'No Series'].map((x) => ({ value: x, label: x })), match: (r, v) => r.tier === v },
         { k: 'active', label: 'Active', options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], match: (r, v) => (v === 'on') === (r.is_active !== false) },

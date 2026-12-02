@@ -50,10 +50,11 @@ export function TrashIcon({ className = 'h-3.5 w-3.5' }) {
 //       (e.g. visibility public/anonymous) without opening the edit form.
 //   fields: [{k,label,hint?,wide?,type?('textarea'|'date'),bool?,options?,suggestions?}]
 //     suggestions: strings offered while typing (free text still allowed)
-//   filters: [{k,label,options:[{value,label}],match:(row,value)=>bool}] dropdowns over loaded rows
+//   filters: [{k,label,options:[{value,label}] | (rows)=>[{value,label}],match:(row,value)=>bool}] dropdowns over loaded rows
+//   sort: optional (a, b) => number for the loaded rows (default: API order)
 //   singular: noun for the dialog title (default: title minus trailing s)
 //   hideSearch: true when the list endpoint has no ?q= support.
-export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular, filters = [], capped = 5000 }) {
+export default function ManageTable({ title, sub, base, profile, columns, fields, idKey = 'id', nameKey = 'name', hideSearch = false, singular, filters = [], sort, capped = 5000 }) {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
   // Client-side filters over the loaded rows: { [filter.k]: value } ('' = all).
@@ -109,9 +110,10 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
     return () => clearTimeout(t);
   }, [q]);
 
-  const filtered = filters.length
+  const matching = filters.length
     ? rows.filter((r) => filters.every((f) => !fv[f.k] || f.match(r, fv[f.k])))
     : rows;
+  const filtered = sort ? [...matching].sort(sort) : matching;
   const activeFilters = filters.filter((f) => fv[f.k]).length;
   const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, pages);
@@ -284,7 +286,7 @@ export default function ManageTable({ title, sub, base, profile, columns, fields
         )}
         {filters.map((f) => (
           <Dropdown variant="input" key={f.k} ariaLabel={`Filter by ${f.label.toLowerCase()}`} value={fv[f.k] || ''}
-            options={[{ value: '', label: `${f.label}: All` }, ...f.options.map((o) => ({ value: o.value, label: `${f.label}: ${o.label}` }))]}
+            options={[{ value: '', label: `${f.label}: All` }, ...(typeof f.options === 'function' ? f.options(rows) : f.options).map((o) => ({ value: o.value, label: `${f.label}: ${o.label}` }))]}
             onSelect={(o) => { setFv((cur) => ({ ...cur, [f.k]: o.value })); setPage(1); }} />
         ))}
         {activeFilters > 0 && (
