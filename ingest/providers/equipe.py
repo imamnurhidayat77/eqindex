@@ -49,7 +49,11 @@ def parse_height(raw):
     if raw is None:
         return None
     vals = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", str(raw))]
-    return int(round(max(vals) * 100)) if vals else None
+    if not vals:
+        return None
+    v = max(vals)
+    cm = int(round(v * 100 if v < 10 else v))
+    return cm if 50 <= cm <= 200 else None
 
 
 YOUNG_SERIES = {"5": "five-yo-series", "6": "six-yo-series", "7": "seven-yo-series"}

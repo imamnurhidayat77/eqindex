@@ -11,11 +11,18 @@ async function eqGet(path) {
   return res.json();
 }
 
+// Heights in cm, kept to what a class can be (classes_height_cm_check:
+// 50 to 200). Anything outside is a typo in the title and is dropped.
+const MIN_CM = 50, MAX_CM = 200;
+const sane = (cm) => (cm >= MIN_CM && cm <= MAX_CM ? cm : null);
+// A value of 10 or more given in metres is really cm ("1.40-150m" means 1.50m).
+const toCm = (v, unit) => Math.round(unit === 'm' && v < 10 ? v * 100 : v);
+
 function parseHeight(raw) {
   if (raw === null || raw === undefined) return null;
   const vals = String(raw).match(/\d+(?:\.\d+)?/g);
   if (!vals) return null;
-  return Math.round(Math.max(...vals.map(Number)) * 100);
+  return sane(toCm(Math.max(...vals.map(Number)), 'm'));
 }
 
 function rangeUpper(name) {
@@ -23,8 +30,8 @@ function rangeUpper(name) {
   const re = /(\d+(?:\.\d+)?)\s*[-/]\s*(\d+(?:\.\d+)?)\s*(cm|m)\b/gi;
   let m;
   while ((m = re.exec(name || ''))) {
-    const v = Math.round(Number(m[2]) * (m[3].toLowerCase() === 'm' ? 100 : 1));
-    if (best === null || v > best) best = v;
+    const v = sane(toCm(Number(m[2]), m[3].toLowerCase()));
+    if (v !== null && (best === null || v > best)) best = v;
   }
   return best;
 }
@@ -192,4 +199,4 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
   return { meeting, records, skipped };
 }
 
-module.exports = { equipeRecords, classify, secondPenalties, secondKind, roundFailed, applySecond };
+module.exports = { equipeRecords, parseHeight, rangeUpper, classify, secondPenalties, secondKind, roundFailed, applySecond };

@@ -739,6 +739,8 @@ module.exports = function mountAdminRoutes(app) {
         for (const [v, n] of [[faults, 'faults'], [tsec, 'time'], [tf, 'time_faults'], [hcm, 'height_cm']]) {
           if (v !== null && (typeof v !== 'number' || Number.isNaN(v))) errs.push(`${n} must be numeric`);
         }
+        // Same range as classes_height_cm_check, so a typo shows as a row error, not a failed import.
+        if (typeof hcm === 'number' && !Number.isNaN(hcm) && (hcm < 50 || hcm > 200)) errs.push(`height_cm ${hcm} is not a class height (50 to 200 cm)`);
         // Starter count (Model B field/place multipliers read it; 0/blank =
         // unknown -> falls back to actual DB starters, never "field of 0").
         const fsizeRaw = g(ci.fsize);
