@@ -19,7 +19,7 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v10'; // shown in the status box, so a stale bookmark is easy to spot
+  var VERSION = 'v11'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 1500; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -108,11 +108,18 @@
     var info = cls.info || {};
     var className = String(cls.title || '').replace(/\s+/g, ' ').replace(/^\d+[A-Za-z]?\s*-\s*/, '').trim();
     var base = { class_name: className, class_date: isoDate(info['Start Date']), height_cm: heightCm(info.Height) };
-    var out = { records: [], skipped: 0, odd: 0 };
+    var out = { records: [], skipped: 0, odd: 0, nameless: [] };
     (cls.rows || []).forEach(function (cells) {
       var raw = {};
       keys.forEach(function (k, i) { if (k && raw[k] === undefined) raw[k] = String(cells[i] == null ? '' : cells[i]).replace(/\s+/g, ' ').trim(); });
-      if (!raw.horse_name || !raw.rider_name) return;
+      if (!raw.horse_name || !raw.rider_name) {
+        // A placed row with no horse or rider name can't be imported: list it
+        // so the admin can add that row by hand in review.
+        if (raw.horse_name || raw.rider_name || raw.placing || raw.rank) {
+          if (toNumber(raw.rank || raw.placing)) out.nameless.push(className + ' (place ' + (raw.rank || raw.placing) + ')');
+        }
+        return;
+      }
       if (/scratch/i.test(raw.entry_status || '')) { out.skipped++; return; }
       var rec = Object.assign({}, base, { horse_name: raw.horse_name, rider_name: raw.rider_name });
       if (raw.sire && raw.sire !== '-' && !/^unknown$/i.test(raw.sire)) rec.sire = raw.sire;
@@ -265,7 +272,7 @@
       say('No classes found on this page. Open the show\'s Classes tab (or one class) and click the bookmark again.', true);
       return;
     }
-    var records = [], skipped = 0, odd = 0, empty = 0, otherSection = 0, failed = 0, noTable = 0, sample = '', lastError = '', stoppedAt = -1;
+    var records = [], nameless = [], skipped = 0, odd = 0, empty = 0, otherSection = 0, failed = 0, noTable = 0, sample = '', lastError = '', stoppedAt = -1;
     for (var i = 0; i < pages.length; i++) {
       say('Reading class ' + (i + 1) + ' of ' + pages.length + '… (' + VERSION + ')');
       var doc = document;
@@ -284,6 +291,7 @@
       if (!cls) { noTable++; continue; }
       if (cls.info.Section && !/jump/i.test(cls.info.Section)) { otherSection++; continue; }
       var got = parseClass(cls);
+      nameless = nameless.concat(got.nameless);
       if (!got.records.length) {
         empty++;
         if (!sample && cls.rows.length) sample = cls.headers.map(function (h) { return h.text.replace(/\s+/g, ' '); }).join(' | ') + ' / ' + cls.rows.length + ' rows';
@@ -304,6 +312,7 @@
       say([
         'No results found yet in ' + pages.length + ' class(es) (' + VERSION + ').',
         noTable ? noTable + ' page(s) had no results table.' : '',
+        nameless.length ? 'Placed but with no horse or rider name on Main Events: ' + nameless.join('; ') + '.' : '',
         failed ? failed + ' could not be opened (' + lastError + ').' : '',
         sample ? 'Columns seen: ' + sample : '',
       ].filter(Boolean).join('\n'), true);
@@ -318,6 +327,7 @@
       empty ? empty + ' class(es) have no results yet.' : '',
       otherSection ? otherSection + ' non-jumping class(es) left out.' : '',
       skipped ? skipped + ' entries with no result left out.' : '',
+      nameless.length ? nameless.length + ' placed row(s) have no horse or rider name on Main Events, add them by hand in review: ' + nameless.join('; ') + '.' : '',
       odd ? odd + ' row(s) have a faults value that looks like a time: see the notes column in review.' : '',
       failed ? failed + ' class page(s) could not be opened: run it again later.' : '',
       'Next: upload the CSV in EQIndex Admin > Import Assistant.',

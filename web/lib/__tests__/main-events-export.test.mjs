@@ -190,3 +190,17 @@ test('Canterbury A&P: TOT F is the jump-off faults, R2 F 0 alone is a placeholde
   assert.deepEqual([swipe.placing, swipe.faults, swipe.time, swipe.jumpoff_faults, swipe.jumpoff_time], [1, 4, 72.67, 0, 60.14]);
   assert.equal(swipe.round2_faults ?? null, null);
 });
+
+test('a placed row with no horse or rider name is listed, not imported', () => {
+  const headers = ['St No', 'Horse/Pony', 'Sire', 'Rider', 'Rank', 'R1 F', 'R1 T', 'Qual?', 'R2 F', 'R2 T', 'TOT F', 'JO T', 'Pl', 'Pts', 'Notes', '$PM']
+    .map((text) => ({ text, title: '' }));
+  const out = parseClass({
+    title: '14 - Seahorse Supplements in conj Prydes Easifeed Pro-Am Rider Series 120-130cm Art 238.2.2',
+    info: { 'Start Date': '24 Oct 2026', Height: '1.25' },
+    headers,
+    rows: [['', '', '', '', '', '4', '77.01', '', '', '', '', '', '1', '10', '', '90']],
+  });
+  assert.equal(out.records.length, 0);
+  assert.equal(out.nameless.length, 1);
+  assert.match(out.nameless[0], /place 1/);
+});
