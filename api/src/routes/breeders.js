@@ -7,6 +7,8 @@ const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
 const { bustCache } = require('../middleware/cache');
 const { breederNorm, breederInput, cleanBreederName, planBreederImport, UUID_RE } = require('../lib/breeders');
+const { learnAffixes, suggestFromName, suggestWithAi, AI_MAX_HORSES } = require('../lib/breederSuggest');
+const { aiScanConfigured } = require('../lib/duplicateScan');
 
 const COLS = 'b.id, b.name, b.country, b.region, b.website, b.notes, b.updated_at';
 const HORSES = '(SELECT COUNT(*)::INT FROM horses h WHERE breeder_norm(h.breeder) = b.normalized_name) AS horses';
@@ -65,7 +67,32 @@ module.exports = function mountBreederRoutes(app) {
             WHERE rr.horse_id = h.id ORDER BY e.date_start DESC LIMIT 1) last ON TRUE
         WHERE ${NO_BREEDER}${onlyNew ? ` AND ${IS_NEW}` : ''}
         ORDER BY h.created_at DESC, lower(h.name) LIMIT ${MISSING_MAX}`);
+    const known = (await pool.query(`SELECT h.name, h.breeder FROM horses h WHERE NOT (${NO_BREEDER})`)).rows;
+    const learned = learnAffixes(known);
+    for (const r of rows) r.suggestion = suggestFromName(r.name, learned);
     res.json({ data: rows, meta: { new_days: NEW_HORSE_DAYS } });
+  }));
+
+  // Ask AI for a breeder for horses the name pattern could not match.
+  // Suggestions only: the admin still saves each horse.
+  app.post('/admin/breeders/missing/ai', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!aiScanConfigured()) return res.status(503).json({ error: 'AI suggestions are not set up yet: the API service has no AI key.' });
+    const ids = req.body?.ids;
+    if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'Pick at least one horse.' });
+    if (ids.length > AI_MAX_HORSES) return res.status(400).json({ error: `Ask about at most ${AI_MAX_HORSES} horses at a time.` });
+    if (!ids.every((id) => UUID_RE.test(String(id)))) return res.status(400).json({ error: 'A horse id is not valid.' });
+    const horses = (await pool.query(`SELECT h.id, h.name FROM horses h WHERE h.id = ANY($1::uuid[]) AND ${NO_BREEDER}`, [ids])).rows;
+    const breeders = (await pool.query(`SELECT b.name FROM breeders b
+        LEFT JOIN horses h ON breeder_norm(h.breeder) = b.normalized_name
+       GROUP BY b.id ORDER BY COUNT(h.id) DESC, lower(b.name)`)).rows.map((r) => r.name);
+    try {
+      const out = await suggestWithAi(horses, breeders);
+      audit(req, 'breeder.ai_suggest', 'breeder', null, { asked: horses.length, suggested: out.length });
+      res.json({ data: out });
+    } catch (e) {
+      console.error('ai breeder suggest failed:', e.message);
+      res.status(502).json({ error: 'The AI did not answer. Try again in a minute.' });
+    }
   }));
 
   // Breeder sheet import (Admin > Missing breeders > Import sheet). The browser
