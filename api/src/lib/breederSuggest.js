@@ -76,7 +76,7 @@ function suggestFromName(name, learned) {
   const { hit } = best;
   return {
     breeder: hit.breeder, source: 'name', confidence: confidenceOf(hit), affix: hit.text,
-    reason: `${hit.matches} of ${hit.known} horses with “${hit.text}” in the name were bred by ${hit.breeder}.`,
+    reason: `${hit.matches} of ${hit.known} “${hit.text}” horses`,
   };
 }
 

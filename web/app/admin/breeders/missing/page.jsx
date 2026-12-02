@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_PRIMARY, LINK } from '../../../../lib/admin-tokens';
 import { FIELD } from '../../../../components/AdminForm';
 import { useAdminApi } from '../../../../components/useAdminApi';
@@ -20,15 +19,19 @@ const SCOPES = [
 
 // Max horses per "Suggest with AI" request (AI_MAX_HORSES in api/src/lib/breederSuggest.js).
 const AI_BATCH = 30;
-const SOURCE_LABEL = { name: 'From name pattern', ai: 'AI guess' };
+const SOURCE_LABEL = { name: 'Name match', ai: 'AI guess' };
+const SHOW = [
+  { value: 'all', label: 'Show: All horses' },
+  { value: 'suggested', label: 'Show: With a suggestion' },
+];
 
 function Suggestion({ s, onUse, disabled }) {
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[12px]">
-      <span className="text-muted">{SOURCE_LABEL[s.source]}{s.confidence === 'high' ? ' (strong)' : ''}:</span>
+      <span className="text-muted">{SOURCE_LABEL[s.source]}:</span>
       <button type="button" className={`${LINK} font-semibold`} onClick={() => onUse(s.breeder)} disabled={disabled}
-        aria-label={`Use ${s.breeder} as breeder`}>Use “{s.breeder}”</button>
-      {s.reason && <span className="text-faint basis-full">{s.reason}</span>}
+        title={s.reason || undefined} aria-label={`Use ${s.breeder} as breeder`}>{s.breeder}</button>
+      {s.source === 'name' && s.reason && <span className="text-faint">{s.reason}</span>}
     </div>
   );
 }
@@ -64,6 +67,7 @@ function BreederCell({ horse, onSaved }) {
 export default function MissingBreeders() {
   const call = useAdminApi();
   const [scope, setScope] = useState('new');
+  const [show, setShow] = useState('all');
   const [rows, setRows] = useState([]);
   const [breeders, setBreeders] = useState([]);
   const [q, setQ] = useState('');
@@ -88,8 +92,8 @@ export default function MissingBreeders() {
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return needle ? rows.filter((r) => r.name.toLowerCase().includes(needle)) : rows;
-  }, [rows, q]);
+    return rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (show === 'all' || r.suggestion));
+  }, [rows, q, show]);
   const { view, pager } = usePaged(shown);
 
   // Ask AI about the horses on this page that the name pattern did not match.
@@ -100,7 +104,7 @@ export default function MissingBreeders() {
       const found = await call('/admin/breeders/missing/ai', { method: 'POST', body: JSON.stringify({ ids: unmatched.map((h) => h.id) }) }) || [];
       const byId = new Map(found.map((s) => [s.id, s]));
       setRows((cur) => cur.map((r) => (byId.has(r.id) ? { ...r, suggestion: byId.get(r.id) } : r)));
-      setNotice(`AI suggested a breeder for ${found.length} of ${unmatched.length} horses. Check each one before you use it.`);
+      setNotice(`AI found ${found.length} of ${unmatched.length}. Check before saving.`);
     } catch (e) { setErr(e.message); }
     setAsking(false);
   }
@@ -114,16 +118,14 @@ export default function MissingBreeders() {
   return (
     <>
       <h1 className={H1}>Missing breeders</h1>
-      <p className={SUB}>Horses with no breeder, newest first. Type a breeder and press Enter or Save, and the horse leaves the list.
-        Many studs put their prefix or suffix in the horse's name, so a suggested breeder may show under the box. It is a hint, not a fact: stable and sponsor names look the same.
-        To fill many at once, use Import sheet with a filled-in horses export.
-        A name that is not in <Link className={LINK} href="/admin/breeders">Breeders</Link> yet is added there.</p>
+      <p className={SUB}>Horses with no breeder, newest first. Suggestions are hints from the name, check before saving.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm" role="status">{notice}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input className={FIELD} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search horse…"
           aria-label="Search horses" style={{ maxWidth: 320, width: '100%' }} />
         <Dropdown variant="input" ariaLabel="When the horse was added" value={scope} options={SCOPES} onSelect={(o) => setScope(o.value)} />
+        <Dropdown variant="input" ariaLabel="Which horses to show" value={show} options={SHOW} onSelect={(o) => setShow(o.value)} />
         <button type="button" className={`${BTN} sm:ml-auto disabled:opacity-60`} onClick={askAi} disabled={asking || loading || !unmatched.length}
           title="Ask AI about the horses on this page that have no suggestion yet">
           {asking ? 'Asking AI…' : `Suggest with AI (${unmatched.length})`}
