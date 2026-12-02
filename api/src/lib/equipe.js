@@ -125,6 +125,8 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
   const sched = await eqGet(`/api/v1/meetings/${meetingId}/schedule`);
   const meeting = sched.display_name || sched.name || `Equipe ${meetingId}`;
   const classes = (sched.meeting_classes || []).filter((c) => c.discipline === 'show_jumping');
+  // Review links each class back to the show on Equipe Online.
+  const showUrl = `https://online.equipe.com/shows/${encodeURIComponent(meetingId)}`;
   const records = [], skipped = [];
   // Small concurrency: fast but polite.
   const queue = [...classes];
@@ -174,7 +176,7 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
               class_name: name, class_no: cno || undefined, class_type: ctype,
               class_date: cls.date || undefined, rider_name: rider, horse_name: horse,
               placing: undefined, faults: 0, time_faults: 0, height_cm: height ?? undefined,
-              status, series_key: series || undefined, start_order: so ?? undefined,
+              status, series_key: series || undefined, start_order: so ?? undefined, source_url: showUrl,
             });
             continue;
           }
@@ -184,7 +186,7 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
             placing: s.rank ?? undefined, faults: cleanNum(p1.fence_faults) ?? 0,
             time: cleanNum(p1.time), time_faults: cleanNum(p1.time_faults) ?? 0,
             height_cm: height ?? undefined, status, series_key: series || undefined,
-            start_order: so ?? undefined, prize: s.prize ?? undefined,
+            start_order: so ?? undefined, prize: s.prize ?? undefined, source_url: showUrl,
           };
           // Second round: its penalties (fences + time), as Equipe shows them.
           // The class format follows Equipe's round captions.
