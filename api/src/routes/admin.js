@@ -16,7 +16,7 @@ const {
 const { suggestSeriesKey, seriesLike } = require('../lib/seriesKeys');
 const { importClassParts } = require('../lib/className');
 const {
-  isBatchId, emptyCreated, similarNames, isUngroundedCell, fillIfNull, openBatch, closeBatch, undoBatch, UndoError,
+  isBatchId, emptyCreated, similarNames, isUngroundedCell, fillIfNull, updateRound, openBatch, closeBatch, undoBatch, UndoError,
 } = require('../lib/importBatch');
 const { scanDuplicates, aiScanConfigured } = require('../lib/duplicateScan');
 
@@ -449,7 +449,7 @@ module.exports = function mountAdminRoutes(app) {
     'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize',
     'start_order', 'nominated', 'is_world_cup',
     'region', 'rider_region', 'series_category', 'rider_series', 'nationality', 'rider_nationality',
-    'venue', 'venue_country', 'arena_type', 'event_name', 'date_start', 'date_end'];
+    'venue', 'venue_country', 'arena_type', 'event_name', 'date_start', 'date_end', 'class_id'];
   // Optional enrichment columns (fill-if-null only — never overwrites curated data).
   const GENDERS = ['Mare', 'Gelding', 'Stallion', 'Filly', 'Colt', 'Mare/Other', 'Unknown'];
   // Rider category vocabulary comes from the rider_categories master table
@@ -488,6 +488,7 @@ module.exports = function mountAdminRoutes(app) {
 
   app.post('/admin/import', needRole('ADMIN'), asyncH(async (req, res) => {
     const { event_id, event, csv, records, filename, source, dry_run, batch_id } = req.body || {};
+    const update_existing = req.body?.update_existing === true;
     const src = ['CSV', 'MANUAL', 'ESNZ', 'EQUIPE', 'FEI'].includes(source) ? source : 'CSV';
     if (batch_id !== undefined && batch_id !== null && !isBatchId(batch_id)) {
       return res.status(400).json({ error: 'batch_id must be a UUID' });
@@ -539,6 +540,8 @@ module.exports = function mountAdminRoutes(app) {
     ci.craw = col('class_raw'); ci.csponsor = col('class_sponsor', 'sponsor');
     ci.cno = col('class_no', 'class_number'); ci.crules = col('class_rules', 'rules');
     ci.suggested = col('series_suggested');
+    // Results Review "add to existing class": the class this row belongs to.
+    ci.class_id = col('class_id');
     for (const k of ['cls', 'rider', 'horse']) {
       if (ci[k] < 0) return res.status(400).json({ error: `missing required column for ${k} (class_name, rider_name, horse_name)` });
     }
@@ -681,7 +684,7 @@ module.exports = function mountAdminRoutes(app) {
       }
 
       const out = [];
-      let okCount = 0, enriched = 0, seriesTagged = 0, seriesMemory = 0, heightInferred = 0;
+      let okCount = 0, updatedRows = 0, enriched = 0, seriesTagged = 0, seriesMemory = 0, heightInferred = 0;
       const seriesVerify = new Map(); // class name -> rows, series-like but no key match
       const heightMissing = new Set(); // new class names still without height
       // Remembered series mappings (per admin) fill gaps the name rules miss.
@@ -847,7 +850,25 @@ module.exports = function mountAdminRoutes(app) {
         if (memKey) seriesMemory++;
         if (!seriesKey && cls && seriesLike(clsTitle)) seriesVerify.set(cls, (seriesVerify.get(cls) || 0) + 1);
         const ck = `${rEvId}|${clsTitle}|${cdate || ''}`;
-        let cRow = classCache.get(ck);
+        const wantClass = g(ci.class_id);
+        const ckey = wantClass ? `id|${wantClass}` : ck;
+        let cRow = classCache.get(ckey);
+        if (cRow === undefined && wantClass) {
+          if (!/^[0-9a-f-]{36}$/i.test(wantClass)) {
+            out.push({ line: li + 1, ok: false, errors: ['class_id is not a class id'] });
+            bump(rEvId, rowEv.name, 'failed');
+            continue;
+          }
+          cRow = (await client.query(
+            'SELECT id, series_key, is_active, is_world_cup FROM classes WHERE id = $1 AND event_id = $2',
+            [wantClass, rEvId])).rows[0] || null;
+          if (!cRow) {
+            out.push({ line: li + 1, ok: false, errors: ['class_id is not a class of this event'] });
+            bump(rEvId, rowEv.name, 'failed');
+            continue;
+          }
+          classCache.set(ckey, cRow);
+        }
         if (cRow === undefined) {
           // Same original title = same class. Classes imported before names
           // were cleaned have no raw_name: match those on either name.
@@ -872,7 +893,7 @@ module.exports = function mountAdminRoutes(app) {
             'INSERT INTO classes (event_id, name, class_date, height_cm, class_type, format, series_key, arena_name, arena_type, surface, start_time, is_world_cup, field_size, raw_name, sponsor, class_number, rules, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,\'MANUAL\') RETURNING id',
             [rEvId, cls, cdate || null, classHcm, ctype, fmt, seriesKey, cArenaName, cArenaType, cSurface, cStart, worldCup === true, fsize,
               clsTitle, cp.sponsor, cp.class_number, cp.rules])).rows[0];
-          classCache.set(ck, cRow);
+          classCache.set(ckey, cRow);
           created.classes.push(cRow.id);
         } else {
           if (seriesKey && !cRow.series_key) cRow.series_key = seriesKey;
@@ -890,13 +911,35 @@ module.exports = function mountAdminRoutes(app) {
         let dupSet = dupCache.get(cRow.id);
         if (!dupSet) {
           const existing = await client.query(
-            'SELECT horse_id, rider_id FROM round_results WHERE class_id = $1', [cRow.id]);
-          dupSet = new Set(existing.rows.map((r) => `${r.horse_id}|${r.rider_id}`));
+            'SELECT id, horse_id, rider_id FROM round_results WHERE class_id = $1', [cRow.id]);
+          dupSet = new Map(existing.rows.map((r) => [`${r.horse_id}|${r.rider_id}`, r.id]));
           dupCache.set(cRow.id, dupSet);
         }
         if (dupSet.has(`${hId}|${rId}`)) {
-          out.push({ line: li + 1, ok: false, errors: ['duplicate of an existing round'] });
-          bump(rEvId, rowEv.name, 'failed');
+          const existingId = dupSet.get(`${hId}|${rId}`);
+          if (!update_existing || !existingId) {
+            out.push({ line: li + 1, ok: false, errors: ['duplicate of an existing round'] });
+            bump(rEvId, rowEv.name, 'failed');
+            continue;
+          }
+          // Update mode: the file is the better source. Fill blanks and fix
+          // values that differ; values the file leaves blank are kept.
+          const given = {
+            finish_place: place, status: stRaw ? status : null, jump_faults: faults, time_faults: tf,
+            time_seconds: tsec, round2_faults: r2f, round2_time_seconds: r2t,
+            jumpoff_faults: jof, jumpoff_time_seconds: jot, prize_money: prize, height_cm: hcm,
+          };
+          const changes = await updateRound(client, existingId, given);
+          fills.push(...changes);
+          if (changes.length) { updatedRows++; touchedClasses.add(cRow.id); }
+          okCount++;
+          bump(rEvId, rowEv.name, 'ok');
+          out.push({ line: li + 1, ok: true, errors: [], preview: {
+            event: rowEv.name, rider, horse, class: cls, place, points: null,
+            series_key: seriesKey || null, series_suggested: seriesSuggested || false,
+            new_horse: false, new_rider: false, new_class: false,
+            updated: changes.length > 0, changes: changes.map((c) => ({ column: c.column, old: c.old, new: c.new })),
+          }});
           continue;
         }
         const tot = totalFaults({ jump_faults: faults, time_faults: tf, round2_faults: r2f, jumpoff_faults: jof });
@@ -909,7 +952,7 @@ module.exports = function mountAdminRoutes(app) {
           [rEvId, cRow.id, hId, rId, faults ?? 0, tf ?? 0, tot, tsec, place,
            status === 'finished' && tot === 0 && !/^Phase II: /.test(g(ci.notes) || ''), hcm, status, g(ci.notes) || null, r2f, r2t, jof, jot, prize,
            startOrder, nominated, batchId]);
-        dupSet.add(`${hId}|${rId}`);
+        dupSet.set(`${hId}|${rId}`, ins.rows[0].id);
         okCount++;
         bump(rEvId, rowEv.name, 'ok');
         touchedClasses.add(cRow.id);
@@ -929,6 +972,7 @@ module.exports = function mountAdminRoutes(app) {
       }
       if (touchedClasses.size) {
         const ids = out.filter((x) => x.ok && x.rid).map((x) => x.rid);
+        // (updated rows have no rid: their points are not re-read here)
         if (ids.length) {
           const pts = await client.query('SELECT id, points FROM round_results WHERE id = ANY($1)', [ids]);
           const byId = Object.fromEntries(pts.rows.map((r) => [r.id, r.points]));
@@ -963,7 +1007,7 @@ module.exports = function mountAdminRoutes(app) {
         .filter(([name]) => !verdicts.has(normClass(name)))
         .map(([name, rows]) => ({ name, rows }));
       const summary = {
-        total: grid.length - 1, ok: okCount, failed: out.filter((x) => !x.ok).length,
+        total: grid.length - 1, ok: okCount, failed: out.filter((x) => !x.ok).length, updated: updatedRows,
         enriched, events: evList, series_tagged: seriesTagged, series_memory: seriesMemory,
         series_verify: [...seriesVerify.entries()].map(([name, rows]) => ({ name, rows })),
         series_blocking: blocking,

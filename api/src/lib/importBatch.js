@@ -2,6 +2,7 @@
 // import can be undone exactly. Pure helpers first (unit-tested), then the
 // DB work for recording a batch and undoing it.
 
+const { totalFaults } = require('./roundEdit');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isBatchId = (v) => typeof v === 'string' && UUID_RE.test(v);
 
@@ -109,6 +110,10 @@ const FILL_COLUMNS = {
   riders: ['region', 'series_category', 'nationality'],
   classes: ['series_key', 'is_world_cup', 'arena_name', 'arena_type', 'surface', 'start_time', 'field_size', 'sponsor', 'class_number', 'rules'],
   events: ['venue', 'venue_country', 'region', 'arena_type', 'venue_id'],
+  // Update mode of an import (Results Review "update existing results").
+  round_results: ['finish_place', 'status', 'jump_faults', 'time_faults', 'time_seconds',
+    'round2_faults', 'round2_time_seconds', 'jumpoff_faults', 'jumpoff_time_seconds', 'prize_money',
+    'height_cm', 'total_faults', 'clear_round'],
 };
 // References that are not foreign keys (found by column name; see the
 // undo notes in migration 117). Logs and derived caches are not "uses".
@@ -139,6 +144,42 @@ async function fillIfNull(client, table, id, values) {
   return cols
     .filter((c) => String(rows[0][`old_${c}`] ?? '') !== String(rows[0][`new_${c}`] ?? ''))
     .map((c) => ({ table, id, column: c, old: rows[0][`old_${c}`] ?? null, new: rows[0][`new_${c}`] }));
+}
+
+// Update one existing round from a newer, fuller source: every value the file
+// gives replaces the stored one when it differs (blank in the file = keep).
+// Total faults and clear round follow. Returns fills ({table,id,column,old,new})
+// so an undo puts the old values back.
+const asText = (v) => {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'boolean') return String(v);
+  const n = Number(v);
+  return Number.isNaN(n) ? String(v) : String(n);
+};
+
+function roundChanges(cur, given) {
+  const next = { ...cur };
+  for (const [c, v] of Object.entries(given)) {
+    if (v === null || v === undefined || !FILL_COLUMNS.round_results.includes(c)) continue;
+    next[c] = v;
+  }
+  next.total_faults = totalFaults(next);
+  next.clear_round = next.status === 'finished' && Number(next.total_faults) === 0 && !/^Phase II: /.test(cur.notes || '');
+  return FILL_COLUMNS.round_results
+    .filter((c) => asText(cur[c]) !== asText(next[c]))
+    .map((c) => ({ column: c, old: cur[c] ?? null, new: next[c] ?? null }));
+}
+
+async function updateRound(client, id, given) {
+  const cur = (await client.query(
+    `SELECT notes, ${FILL_COLUMNS.round_results.join(', ')} FROM round_results WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+  if (!cur) return [];
+  const changes = roundChanges(cur, given);
+  if (!changes.length) return [];
+  await client.query(
+    `UPDATE round_results SET ${changes.map((c, i) => `${c.column} = $${i + 2}`).join(', ')} WHERE id = $1`,
+    [id, ...changes.map((c) => c.new)]);
+  return changes.map((c) => ({ table: 'round_results', id, ...c }));
 }
 
 // Start (or continue, for the next chunk / a Resume) a batch inside the
@@ -238,6 +279,10 @@ async function undoBatch(client, batchId, { actorId } = {}) {
   for (const f of fills.revert) {
     await client.query(`UPDATE ${f.table} SET ${f.column} = $2 WHERE id = $1`, [f.id, f.old]);
     if (f.table === 'classes') touched.add(f.id);
+    if (f.table === 'round_results') {
+      const r = (await client.query('SELECT class_id FROM round_results WHERE id = $1', [f.id])).rows[0];
+      if (r) touched.add(r.class_id);
+    }
   }
 
   // 3. Created rows, children first; each one only if nothing references it.
@@ -284,5 +329,5 @@ async function undoBatch(client, batchId, { actorId } = {}) {
 
 module.exports = {
   isBatchId, emptyCreated, mergeCreated, SIMILAR_MIN, pickSimilar, similarNames, isUngroundedCell,
-  planRemoval, revertableFills, FILL_COLUMNS, fillIfNull, openBatch, closeBatch, undoBatch, UndoError,
+  planRemoval, revertableFills, FILL_COLUMNS, fillIfNull, roundChanges, updateRound, openBatch, closeBatch, undoBatch, UndoError,
 };

@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {
-  isBatchId, mergeCreated, pickSimilar, SIMILAR_MIN, isUngroundedCell, planRemoval, revertableFills,
+  isBatchId, mergeCreated, pickSimilar, SIMILAR_MIN, isUngroundedCell, planRemoval, revertableFills, roundChanges,
 } = require('./src/lib/importBatch.js');
 
 test('isBatchId accepts UUIDs only', () => {
@@ -71,4 +71,24 @@ test('revertableFills reverts only values the import wrote and nobody changed', 
   const { revert, skip } = revertableFills(fills, current);
   assert.deepEqual(revert.map((f) => `${f.table}.${f.column}`), ['horses.breed', 'events.venue', 'classes.field_size']);
   assert.deepEqual(skip.map((f) => f.reason), ['changed since the import', 'row no longer exists']);
+});
+
+test('roundChanges fills blanks, fixes differences, keeps what the file leaves blank', () => {
+  const cur = {
+    notes: null, finish_place: 2, status: 'finished', jump_faults: 0, time_faults: 0, time_seconds: null,
+    round2_faults: null, round2_time_seconds: null, jumpoff_faults: null, jumpoff_time_seconds: null,
+    prize_money: '75.00', height_cm: 120, total_faults: 0, clear_round: true,
+  };
+  // Placing-only import later completed from the official PDF.
+  const ch = roundChanges(cur, { finish_place: 2, jump_faults: 4, time_seconds: 72.19, jumpoff_faults: 0, jumpoff_time_seconds: 41.1, prize_money: 75, height_cm: null });
+  const by = Object.fromEntries(ch.map((c) => [c.column, [c.old, c.new]]));
+  assert.deepEqual(by.jump_faults, [0, 4]);
+  assert.deepEqual(by.time_seconds, [null, 72.19]);
+  assert.deepEqual(by.jumpoff_time_seconds, [null, 41.1]);
+  assert.deepEqual(by.total_faults, [0, 4]);
+  assert.deepEqual(by.clear_round, [true, false]);
+  assert.equal(by.finish_place, undefined); // same value
+  assert.equal(by.prize_money, undefined); // '75.00' = 75
+  assert.equal(by.height_cm, undefined); // blank in the file = keep
+  assert.deepEqual(roundChanges(cur, {}), []);
 });

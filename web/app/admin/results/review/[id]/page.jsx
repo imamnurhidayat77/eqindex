@@ -34,6 +34,9 @@ const STEPS = [
   'Approve the classes that are right. Mark the rest Don’t publish.',
   'Check for problems, then publish the approved classes.',
 ];
+// Rows already live for the same rider + horse + class are updated from the
+// draft (blanks filled, differences fixed) instead of refused as duplicates.
+const IMPORT_OPTIONS = { update_existing: true };
 // Class states, in the order the progress bar shows them.
 const STATES = [
   ['live', 'live', 'bg-sky'],
@@ -84,6 +87,9 @@ export default function ResultDraftReview() {
   const [approved, setApproved] = useState([]);
   const [skipped, setSkipped] = useState([]);
   const [seriesKeys, setSeriesKeys] = useState([]);
+  // Classes already in the target event: a draft class can be added to one
+  // of them (another source with other class titles, e.g. completing results).
+  const [eventClasses, setEventClasses] = useState([]);
   const [preview, setPreview] = useState(null);
   // No series warning here: the reviewer sets series per class in the table,
   // and a class without one simply counts toward no series.
@@ -121,6 +127,10 @@ export default function ResultDraftReview() {
   const open = draft?.status === 'open';
   const published = draft?.published || [];
   const liveEventId = draft?.live_event_id || draft?.event_id;
+  useEffect(() => {
+    if (!draft?.event_id) return;
+    call(`/admin/events/${draft.event_id}/results`).then((d) => setEventClasses(d?.classes || [])).catch(() => {});
+  }, [draft?.event_id]);
   // Classes marked Don't publish (skipped) leave the table too; they are listed below with an undo.
   const settled = useMemo(() => [...published, ...skipped], [published, skipped]);
   const { rows: visible, at } = useMemo(() => unpublishedRows(records, settled), [records, settled]);
@@ -182,6 +192,15 @@ export default function ResultDraftReview() {
   };
   const renameClassRows = (indexes, name) => changeRecords(renameClass(records, indexes.map((i) => at[i]), name));
   const classSeries = (indexes, key) => changeRecords(setClassSeries(records, indexes.map((i) => at[i]), key));
+  // '' = match the class by its title (default), else that existing class id.
+  const setTargetClass = (indexes, classId) => {
+    const rows = new Set(indexes.map((i) => at[i]));
+    return changeRecords(records.map((r, k) => {
+      if (!rows.has(k)) return r;
+      const { class_id: _, ...rest } = r;
+      return classId ? { ...rest, class_id: classId } : rest;
+    }));
+  };
   const deleteRecord = (i) => changeRecords(records.filter((_, k) => k !== at[i]), { stale: false });
   // New row goes right after the last row of its class, with the class fields copied.
   function addRow(group, fields) {
@@ -211,7 +230,7 @@ export default function ResultDraftReview() {
     setBusy('validate');
     try {
       const fp = checkFp;
-      const p = await runImportChunks(call, rowsForTarget(visible, targetOf(draft)), { dry: true, target: targetOf(draft), onProgress: setProgress });
+      const p = await runImportChunks(call, rowsForTarget(visible, targetOf(draft)), { dry: true, target: targetOf(draft), options: IMPORT_OPTIONS, onProgress: setProgress });
       const at = Date.now();
       setPreview({ ...p, checkedAt: at });
       saveCheck(store(), id, fp, p, at);
@@ -227,7 +246,7 @@ export default function ResultDraftReview() {
     const keys = [...approved];
     try {
       const d = await runImportChunks(call, rowsForTarget(toPublish, targetOf(draft)), {
-        dry: false, from, batchId, target: targetOf(draft), onProgress: setProgress,
+        dry: false, from, batchId, target: targetOf(draft), options: IMPORT_OPTIONS, onProgress: setProgress,
         acks: { series_ack: seriesAck, names_ack: namesAck, provisional_ack: provisionalAck },
       });
       const saved = (resume?.saved || 0) + d.summary.ok;
@@ -237,7 +256,8 @@ export default function ResultDraftReview() {
         await call(`/admin/result-drafts/${id}/published`, { method: 'POST', body: JSON.stringify({ keys, batch_id: batchId }) });
         const failed = toPublish.length - saved;
         setResume(null); setPreview(null); clearCheck(store(), id);
-        setNotice(`Published ${plural(saved, 'result', 'results')} in ${plural(keys.length, 'class', 'classes')}.${failed > 0 ? ` ${failed} row(s) failed checks and were not saved.` : ''} They now show under Live results below, where you can still fix them.`);
+        const updatedNote = d.summary.updated ? ` ${plural(d.summary.updated, 'result that was already live was', 'results that were already live were')} updated.` : '';
+        setNotice(`Published ${plural(saved, 'result', 'results')} in ${plural(keys.length, 'class', 'classes')}.${updatedNote}${failed > 0 ? ` ${failed} row(s) failed checks and were not saved.` : ''} They now show under Live results below, where you can still fix them.`);
         await load();
       }
     } catch (e) { setErr(e.message); }
@@ -272,6 +292,7 @@ export default function ResultDraftReview() {
   const seriesBlocking = (preview?.summary?.series_blocking || []);
   const failedN = failedApproved(preview, visible, approved, classKey);
   const goLive = toPublish.length - failedN;
+  const updateCount = (preview?.rows || []).filter((r) => r.preview?.updated).length;
   const lockReason = !approvedToPublish ? 'Approve at least one class' : (commitLockReason({
     preview, resume, seriesBlockingCount: seriesBlocking.length, seriesAck,
     ungroundedCount, namesAck, provisionalCount, provisionalAck,
@@ -338,6 +359,11 @@ export default function ResultDraftReview() {
                 You changed rows since the last check. Check again before publishing.
               </p>
             )}
+            {updateCount > 0 && !preview?.stale && (
+              <p role="status" className="mb-2 rounded-md border border-sky/50 bg-ink px-2.5 py-1.5 text-[13px] text-body">
+                {plural(updateCount, 'result is', 'results are')} already live and will be updated from this file: blanks filled, differences replaced. Values this file leaves blank stay as they are. Undo puts the old values back.
+              </p>
+            )}
             {ungroundedCount > 0 && (
               <div className={ACK_BOX}>
                 <p className="font-semibold text-gold">{plural(ungroundedCount, 'approved row has', 'approved rows have')} names the assistant could not find in the source</p>
@@ -360,8 +386,19 @@ export default function ResultDraftReview() {
               pageScroll startCollapsed collapsed={approvedSet} groupStatus={(g) => (approvedSet.has(g.key) ? 'approved' : 'waiting')} groupTone={(g) => (approvedSet.has(g.key) ? 'border-l-moss bg-greenbg/40' : null)}
               groupActions={(g) => {
                 const on = approvedSet.has(g.key);
+                const target = g.rows.every((r) => records[at[r.index]]?.class_id === records[at[g.rows[0].index]]?.class_id)
+                  ? records[at[g.rows[0].index]]?.class_id || '' : '';
                 return (
-                  <span className="inline-flex gap-1.5">
+                  <span className="inline-flex flex-wrap gap-1.5">
+                    {eventClasses.length > 0 && (
+                      <select value={target} disabled={!!busy} onChange={(e) => setTargetClass(g.rows.map((r) => r.index), e.target.value)}
+                        aria-label={`Class on the site for ${g.name || 'class'}`}
+                        title="Add these results to a class that is already on the site, for example to complete or correct it"
+                        className="max-w-[220px] rounded-md border border-line bg-ink px-2 py-1 text-[12px] text-body">
+                        <option value="">Match class by title</option>
+                        {eventClasses.map((c) => <option key={c.id} value={c.id}>Into: {c.name}{c.class_date ? ` · ${c.class_date}` : ''}</option>)}
+                      </select>
+                    )}
                     <button type="button" aria-pressed={on} disabled={!!busy} onClick={() => toggleClass(g.key)}
                       aria-label={`${on ? 'Undo approval of' : 'Approve'} ${g.name || 'class'}`}
                       title={on ? 'Approved. Click to undo, the class goes back to waiting.' : 'Approve this class for publishing'}
