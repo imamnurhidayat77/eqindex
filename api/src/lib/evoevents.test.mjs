@@ -475,3 +475,40 @@ test('prize "$" icon and split macron letters never become a rider', () => {
   assert.equal(gp.horse_name, 'Golden Pāua');
   assert.equal(gp.rider_name, 'Shayde Hanover');
 });
+
+// Great Lake Jumping Taupo 2026 (World Cup R2) web-page print: timed titles
+// with no rules words ("Practice Round"), the number on the line before the
+// timed title, and "✓ Approved SJ plan" tails.
+test('Taupo 2026: timed titles without rules words are titles, not misfiled tables', () => {
+  const H = 'Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total';
+  const text = [
+    '5',
+    '16:30  Open Horse 1.20m Article 274.1.5.3  Hide',
+    '\tRESULTS (PRELIMINARY IF LIVE)', H,
+    '3  Double J Typhoon  Kimberly Carrington  1  33.48  0  0  0',
+    '11:00  6  Practice Round - 80cm  Hide',
+    '\tRESULTS (PRELIMINARY IF LIVE)', H,
+    '1  Amano VL  Kelly Stewart',
+    '11',
+    '15:15  Practice Round - 1.20m  Hide',
+    '\tRESULTS (PRELIMINARY IF LIVE)', H,
+    '1  Lincoln Nzph  Lili-May Chamel',
+    '15:00  30',
+    'ClipMyHorse FEI Jumping World Cup TM Qualifier 1.50 - 1.60m Article 221.3.3.1  ✓  Approved  Hide',
+    '✓  Results approved, 28 Nov, 3:51pm',
+    '\tRESULTS (PRELIMINARY IF LIVE)', H,
+    '150  Equine America Benrose Stellar  Sophie Scott  1  76.77  0  0  0',
+    '8:30  12  Open Horse 1.15m Article 238.2.1  ✓  Approved  SJ plan  Hide',
+    '\tRESULTS (PRELIMINARY IF LIVE)', H,
+    '4  Tidy Horse  Some Rider  1  60.1  0  0  0',
+  ].join('\n');
+  const r = parseEvoEvents(text);
+  assert.equal(r.blocking, null);
+  const names = [...new Set(r.records.map((x) => x.class_name))];
+  assert.deepEqual(names, [
+    '5 Open Horse 1.20m Article 274.1.5.3',
+    '30 ClipMyHorse FEI Jumping World Cup TM Qualifier 1.50 - 1.60m Article 221.3.3.1',
+    '12 Open Horse 1.15m Article 238.2.1',
+  ]);
+  assert.ok(!names.some((n) => /⁣|SJ plan|Approved/.test(n)));
+});

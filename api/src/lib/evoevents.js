@@ -106,7 +106,9 @@ function cleanTitle(raw) {
   name = name.replace(/\s+(Kindly\s+)?Sponsor\w*(\s+by)?\s+(.+?)\s+((?:Art\w*\s*:?\s*)\d[\d.\s]*)$/i, ' $4');
   // Trailing sponsor clause: "… A5 Kindly Sponsored by Float Factory" → "… A5".
   name = name.replace(/\s+(Kindly\s+)?Sponsor\w*(\s+by)?\s.*$/i, '');
-  name = name.replace(/\s+Hide(\s+View full)?\s*$/i, '').replace(APPROVED_TAIL, '').trim();
+  name = name.replace(/\u2063/g, '');
+  name = name.replace(/\s+Hide(\s+View full)?\s*$/i, '').replace(/\s+SJ (?:plan|map)\s*$/i, '')
+    .replace(APPROVED_TAIL, '').trim();
   name = name.replace(/\s+Per Series Conditions\.?\s*$/i, '')
     .replace(/\s+As per series conditions\.?\s*$/i, '').trim();
   // Timetabled exports: "12:40  Property Brokers …" / "14:30  29  Mainland …".
@@ -122,6 +124,9 @@ function cleanTitle(raw) {
 // "33  Hide  View full" / "2004  Hide": a class number with the Hide marker
 // on its own line, the title on the line before or after.
 const NUM_HIDE = /^\d+\s+Hide(\s+View full)?$/i;
+// Marker joinTimedHide puts on a timetabled title it folded, so the title is
+// taken even without rules words ("Practice Round - 80cm"). cleanTitle drops it.
+const TIMED_TITLE = /^\d+\s{2}\u2063\S.*\sHide(\s+View full)?$/;
 
 function isTitleBlock(lines, li) {
   const trimmed = lines[li].trim();
@@ -136,6 +141,8 @@ function isTitleBlock(lines, li) {
   // "2004  Hide" right after a title without rules or sponsor words.
   const bareHide = (l) => NUM_HIDE.test((l || '').trim());
   if ((bareHide(lines[li - 1]) || bareHide(lines[li + 1])) && trimmed.split(/\s+/).length >= 3) return true;
+  // Folded timetabled title (see joinTimedHide): "6  Practice Round - 80cm  Hide".
+  if (TIMED_TITLE.test(trimmed)) return true;
   // "227" on its own line, then "Introductory Pony 80cm AM5 IJO  Hide  View full".
   if (/^\d+$/.test((lines[li - 1] || '').trim()) && HIDE_END.test(trimmed)
     && trimmed.replace(HIDE_END, '').trim().split(/\s+/).length >= 2) return true;
@@ -175,6 +182,17 @@ function joinTimedHide(lines) {
     m = t.match(/^(\d+)$/);
     const h = nxt.match(new RegExp(`^${T}\\s+(Hide(?:\\s+View full)?)$`, 'i'));
     if (m && h) { out.push(`${m[1]}  ${h[1]}`); i++; continue; }
+    // Whole title on the timed line, its number on the line before or in it:
+    // "11:00  6  Practice Round - 80cm  Hide", "11" + "15:15  Practice Round - 1.20m  Hide",
+    // "15:00  30" + "ClipMyHorse … World Cup … Hide" (Great Lake Taupo 2026).
+    const TITLE_HIDE = '(\\S.*?\\s+Hide(?:\\s+View full)?)';
+    let tm = t.match(new RegExp(`^${T}\\s+(\\d+)\\s+${TITLE_HIDE}$`, 'i'));
+    if (tm) { out.push(`${tm[1]}  \u2063${tm[2]}`); continue; }
+    tm = nxt.match(new RegExp(`^${T}\\s+${TITLE_HIDE}$`, 'i'));
+    if (m && tm) { out.push(`${m[1]}  \u2063${tm[1]}`); i++; continue; }
+    m = t.match(new RegExp(`^${T}\\s+(\\d+)$`));
+    tm = nxt.match(new RegExp(`^${TITLE_HIDE}$`, 'i'));
+    if (m && tm && !/^\d+\s/.test(nxt)) { out.push(`${m[1]}  \u2063${tm[1]}`); i++; continue; }
     out.push(lines[i]);
   }
   return out;
