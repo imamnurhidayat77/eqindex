@@ -38,3 +38,45 @@ export function approvedRows(records, approved) {
   const ok = new Set(approved || []);
   return (records || []).filter((r) => ok.has(classKey(r)));
 }
+
+// "Check for problems" runs every row through a dry-run import, which takes a
+// while on a big draft. The result is kept in this browser per draft, tied to
+// a fingerprint of the rows it checked, so a reload shows it again. Any edit
+// to a row or class changes the fingerprint and the saved check is dropped.
+// Approving classes does not touch rows, so it keeps the check. Saved checks
+// expire after CHECK_TTL_MS because the live data they were checked against
+// (existing results, names) can change.
+export const CHECK_TTL_MS = 12 * 60 * 60 * 1000;
+const checkKey = (draftId) => `eqindex:draft-check:${draftId}`;
+
+export function checkFingerprint(rows, target) {
+  const s = JSON.stringify([rows, target || {}]);
+  let h1 = 0x811c9dc5, h2 = 5381;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619);
+    h2 = (Math.imul(h2, 33) + c) | 0;
+  }
+  return `${s.length}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+}
+
+export function saveCheck(storage, draftId, fingerprint, preview, now = Date.now()) {
+  try { storage?.setItem(checkKey(draftId), JSON.stringify({ fp: fingerprint, at: now, preview })); } catch { /* full or blocked: just not kept */ }
+}
+
+export function loadCheck(storage, draftId, fingerprint, now = Date.now()) {
+  try {
+    const raw = storage?.getItem(checkKey(draftId));
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (saved.fp !== fingerprint || !(now - saved.at < CHECK_TTL_MS) || !saved.preview) {
+      storage.removeItem(checkKey(draftId));
+      return null;
+    }
+    return { ...saved.preview, checkedAt: saved.at };
+  } catch { return null; }
+}
+
+export function clearCheck(storage, draftId) {
+  try { storage?.removeItem(checkKey(draftId)); } catch { /* ignore */ }
+}

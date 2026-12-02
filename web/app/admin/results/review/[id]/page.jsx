@@ -11,13 +11,14 @@ import { useAdminApi } from '../../../../../components/useAdminApi';
 import { fmtDay, fmtRange, nzDay } from '../../../../../lib/dates';
 import { classKey, commitLockReason, renameClass, setClassSeries } from '../../../../../lib/importReview';
 import { runImportChunks } from '../../../../../lib/importRun';
-import { approvedRows, sourceLabel, unpublishedRows } from '../../../../../lib/resultDrafts';
+import { approvedRows, checkFingerprint, clearCheck, loadCheck, saveCheck, sourceLabel, unpublishedRows } from '../../../../../lib/resultDrafts';
 import ReviewTable from '../../../assistant/ReviewTable';
 import LiveResults from '../../../../../components/LiveResults';
 import { useConfirm } from '../../../../../components/useConfirm';
 
 const APPROVE_BTN = 'whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed';
 const ACK_BOX = 'mb-2 rounded-md border border-gold/50 bg-ink p-2.5 text-[13px]';
+const store = () => { try { return window.localStorage; } catch { return null; } };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // The shared lock reasons speak of the import's "Validate"; here it is "Check for problems".
 const LOCK_WORDING = {
@@ -125,6 +126,14 @@ export default function ResultDraftReview() {
   const classCount = useMemo(() => new Set(visible.map(classKey)).size, [visible]);
   const approvedSet = useMemo(() => new Set(approved), [approved]);
   const toPublish = useMemo(() => approvedRows(records, approved), [records, approved]);
+  // Fingerprint of exactly what "Check for problems" sends; a saved check is
+  // only shown again while this is unchanged (see lib/resultDrafts.js).
+  const checkFp = useMemo(() => (draft ? checkFingerprint(visible, targetOf(draft)) : null), [draft, visible]);
+  useEffect(() => {
+    if (!checkFp || preview || !open) return;
+    const saved = loadCheck(store(), id, checkFp);
+    if (saved) setPreview(saved);
+  }, [checkFp, open]);
 
   // Every change is saved at once; `version` stops two reviewers from
   // overwriting each other (the server answers 409 and we reload).
@@ -200,7 +209,11 @@ export default function ResultDraftReview() {
     setErr(''); setNotice('');
     setBusy('validate');
     try {
-      setPreview(await runImportChunks(call, visible, { dry: true, target: targetOf(draft), onProgress: setProgress }));
+      const fp = checkFp;
+      const p = await runImportChunks(call, visible, { dry: true, target: targetOf(draft), onProgress: setProgress });
+      const at = Date.now();
+      setPreview({ ...p, checkedAt: at });
+      saveCheck(store(), id, fp, p, at);
     } catch (e) { setErr(e.message); }
     setBusy(null); setProgress(null);
   }
@@ -222,7 +235,7 @@ export default function ResultDraftReview() {
       } else {
         await call(`/admin/result-drafts/${id}/published`, { method: 'POST', body: JSON.stringify({ keys, batch_id: batchId }) });
         const failed = toPublish.length - saved;
-        setResume(null); setPreview(null);
+        setResume(null); setPreview(null); clearCheck(store(), id);
         setNotice(`Published ${plural(saved, 'result', 'results')} in ${plural(keys.length, 'class', 'classes')}.${failed > 0 ? ` ${failed} row(s) failed checks and were not saved.` : ''} They now show under Live results below, where you can still fix them.`);
         await load();
       }
@@ -235,6 +248,7 @@ export default function ResultDraftReview() {
     setBusy('discard');
     try {
       await call(`/admin/result-drafts/${id}/discard`, { method: 'POST', body: '{}' });
+      clearCheck(store(), id);
       await load();
     } catch (e) { setErr(e.message); }
     setBusy(null);
@@ -302,6 +316,9 @@ export default function ResultDraftReview() {
             <button className={`${BTN} disabled:opacity-50`} disabled={!!busy || !visible.length} onClick={validate}>
               {busy === 'validate' ? `Checking… ${progress ? `${progress.done}/${progress.total}` : ''}` : preview ? 'Check again' : 'Check for problems'}
             </button>
+            {preview?.checkedAt && !preview.stale && busy !== 'validate' && (
+              <span className="text-[12px] text-faint">Last checked {checkedWhen(preview.checkedAt)}</span>
+            )}
           </div>
 
           {resume && (
@@ -427,6 +444,13 @@ function classLabel(records, key) {
   const row = records.find((r) => classKey(r) === key);
   const date = row?.class_date ? (nzDay(row.class_date) ? fmtDay(row.class_date) : row.class_date) : '';
   return `${row?.class_name || key.split('|')[0]}${date ? ` · ${date}` : ''}`;
+}
+
+function checkedWhen(at) {
+  const mins = Math.round((Date.now() - at) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  return `at ${new Date(at).toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 function targetOf(draft) {
