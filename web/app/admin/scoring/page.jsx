@@ -6,10 +6,15 @@ import { FIELD, FormField } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminFormSk, AdminCardsSk } from '../../../components/Skeletons';
 import { RowBtn } from '../../../components/TableBits';
-import Modal, { ConfirmDialog, BTN_OUTLINE } from '../../../components/Modal';
+import Modal, { ConfirmDialog } from '../../../components/Modal';
 import { Sec, Fld, Num, Txt, Check, csvGet, csvSet, parsePairs, fmtSliding, parseSliding, fmtMult, parseMult, fmtOverride, parseOverride, MODELB_DEFAULTS, ModelBSummary } from '../../../components/ScoringForms';
 import { TrashIcon } from '../../../components/AdminTable';
 import { nzDateTime } from '../../../lib/dates';
+import { rulesChanges, seriesName, divisionRange, WC_KEY } from '../../../lib/scoring-summary.mjs';
+import ScoringReadout from '../../../components/ScoringReadout';
+
+// Earlier versions shown before "Show older" (rating saves add one each time).
+const OLD_SHOWN = 4;
 
 const stBadge = (s) => s === 'active' ? badge(BADGE.green) : s === 'draft' ? badge(BADGE.goldfill) : badge(BADGE.gray);
 
@@ -18,7 +23,6 @@ const TABS = [
 ];
 // FEI World Cup NZ League runs its own scoring (own tab, never the generic
 // series editor: that one cannot round-trip the event-name multiplier).
-const WC_KEY = 'world-cup-series';
 const WC_DEFAULTS = {
   byRider: true, bestOf: 3, scale: 'none', table: [20, 17, 15, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
   placesCounted: 16, zeroFaultThreshold: null, moveUp: true,
@@ -44,9 +48,9 @@ function RulesSummary({ p }) {
       <div className="flex flex-wrap gap-1.5 mb-2.5">
         {divs.map((d) => (
           <span key={d.key} className="inline-flex items-center gap-1.5 rounded border border-line px-2 py-[3px] text-[12px]"
-            title={`${d.min ?? '−∞'}–${d.max ?? '+∞'}cm`}>
+            title={divisionRange(d)}>
             <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: d.color || '#888' }} />
-            <b className="text-body">{d.label}</b> {d.min ?? '…'}-{d.max ?? '…'}cm
+            <b className="text-body">{d.label}</b> {divisionRange(d)}
           </span>
         ))}
       </div>
@@ -64,11 +68,11 @@ function EsnzSummary({ ez, divisions }) {
   return (
     <div className="mt-2.5 rounded-lg border border-line bg-card2/40 p-3.5 text-muted">
       <div className="mb-2"><span className="inline-flex items-center rounded-md bg-card2 px-2 py-0.5 text-[12px] font-medium text-muted">Series scoring · {ez.scope === 'all_classes' ? 'all classes score' : 'series classes only'}</span></div>
-      <div className={row}><span>Divisions</span><span className="text-body text-right">{(divisions || []).map((d) => d.label).join(' · ') || '—'}</span></div>
+      <div className={row}><span>Divisions</span><span className="text-body text-right">{(divisions || []).map((d) => d.label).join(' · ') || 'None'}</span></div>
       <div className={row}><span>Grand Prix scale</span><span className="text-body text-right">{(ez.scales?.grand_prix || []).join(' / ')}</span></div>
       <div className={row}><span>Premier scale</span><span className="text-body text-right">{(ez.scales?.premier || []).join(' / ')}</span></div>
       <div className={row}><span>Rules</span><span className="text-body text-right">top {ez.placesCounted} · zero at {ez.zeroFaultThreshold ?? 'off'} faults · equal share {ez.shareEqualPlacings === false ? 'off' : 'on'} · nomination {ez.nominationRule === false ? 'off' : 'on'}</span></div>
-      <div className={row}><span>Young-horse clear</span><span className="text-body text-right">{ez.youngHorse?.enabled === false ? 'off' : `${ez.youngHorse?.firstClear}/${ez.youngHorse?.doubleClearTotal} on ${(ez.youngHorse?.seriesKeys || []).join(', ') || '—'}`}</span></div>
+      <div className={row}><span>Young-horse clear</span><span className="text-body text-right">{ez.youngHorse?.enabled === false ? 'off' : `${ez.youngHorse?.firstClear}/${ez.youngHorse?.doubleClearTotal} on ${(ez.youngHorse?.seriesKeys || []).join(', ') || 'none'}`}</span></div>
       <div className={row}><span>Series configured</span><span className="text-body text-right">{Object.keys(series).length}</span></div>
     </div>
   );
@@ -90,7 +94,7 @@ function EsnzSections({ draft, setDraft, tab }) {
   return (
     <>
       {tab === 'divisions' && <DivisionsEditor draft={draft} set={set} />}
-      {tab === 'scales' && (<Sec title="Placing scales" hint="Points per placing, 1st → Nth. Length must equal places counted. Edit numbers directly — live on next activation.">
+      {tab === 'scales' && (<Sec title="Placing scales" hint="Points per placing, 1st to last scoring place. The number of boxes must match places counted. Changes go live when this draft is put live.">
         <div className="flex flex-wrap gap-4 items-end">
           {['grand_prix', 'premier'].map((k) => (
             <Fld key={k} label={k === 'grand_prix' ? 'Grand Prix scale' : 'Premier scale'}>
@@ -104,13 +108,13 @@ function EsnzSections({ draft, setDraft, tab }) {
           <Fld label="Places counted"><Num value={ez.placesCounted} min={1} width={64} onChange={(v) => set((n) => { n.placesCounted = v ?? 6; })} /></Fld>
         </div>
       </Sec>)}
-      {tab === 'rules' && (<Sec title="General rules" hint="Scope is the big switch: strict Charles (series classes only) vs pragmatic (every class scores on its show-tier scale).">
+      {tab === 'rules' && (<Sec title="General rules" hint="The first setting is the big switch: only series classes score, or every class scores on its show's scale.">
         <div className="flex flex-wrap gap-3 items-end">
-          <Fld label="Scope">
+          <Fld label="Which classes score">
             <select className={FIELD} value={ez.scope || 'series_only'}
               onChange={(e) => set((n) => { n.scope = e.target.value; })}>
-              <option value="series_only">series_only — strict (only series classes score)</option>
-              <option value="all_classes">all_classes — every class scores on show-tier scale</option>
+              <option value="series_only">Only series classes score (strict)</option>
+              <option value="all_classes">Every class scores on its show's scale</option>
             </select>
           </Fld>
           <Fld label="Zero at faults ≥"><Num value={ez.zeroFaultThreshold} min={1} width={72} onChange={(v) => set((n) => { n.zeroFaultThreshold = v; })} /></Fld>
@@ -275,17 +279,20 @@ export default function AdminScoring() {
   const [confirming, setConfirming] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [tab, setTab] = useState('divisions');
-  const [season, setSeason] = useState('2026-2027');
-  const [label, setLabel] = useState('');
+  const [note, setNote] = useState('');
+  const [names, setNames] = useState({});
+  const [showAllOld, setShowAllOld] = useState(false);
   const [defaults, setDefaults] = useState(null);
   const [showDefaults, setShowDefaults] = useState(false);
 
   async function load(keepSel) {
     setLoading(true); setErr('');
     try {
-      const data = await call('/admin/scoring/versions');
-      setRows(data || []);
-      if (!keepSel && (data || []).length) await select(data[0].id, data);
+      const list = await call('/admin/scoring/versions');
+      // The list omits params. Load each version so every card can say what changed.
+      const data = await Promise.all((list || []).map((v) => call(`/admin/scoring/versions/${v.id}`).then((full) => ({ ...v, ...full })).catch(() => v)));
+      setRows(data);
+      if (!keepSel && data.length) await select((data.find((v) => v.status === 'active') || data[0]).id, data);
       else if (!keepSel) setSel(null);
     } catch (e) { setErr(e.message); }
     setLoading(false);
@@ -305,47 +312,26 @@ export default function AdminScoring() {
   useEffect(() => { load(false); }, []);
   useEffect(() => {
     fetch(`${API}/scoring/defaults`).then((r) => r.json()).then((j) => setDefaults(j.data || null)).catch(() => {});
+    fetch(`${API}/series`).then((r) => r.json())
+      .then((j) => setNames(Object.fromEntries((j.data || []).map((x) => [x.series_key, x.series_name]))))
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     setDraft(sel ? JSON.parse(JSON.stringify(sel.params || {})) : null);
+    setNote(sel?.label || '');
     setPreview(null);
   }, [sel?.id]);
 
-  const BLANK = {
-    mode: 'esnz',
-    divisions: [{ key: 'div-1', label: 'Division 1', min: null, max: null, color: '#FFD700' }],
-    esnz: {
-      scope: 'series_only',
-      scales: { grand_prix: [10, 8, 6, 4, 2, 1], premier: [20, 17, 14, 11, 8, 4] },
-      placesCounted: 6, zeroFaultThreshold: 12, shareEqualPlacings: true, defaultScale: 'grand_prix',
-      youngHorse: { enabled: true, seriesKeys: ['five-yo-series', 'six-yo-series', 'seven-yo-series'], firstClear: 4, doubleClearTotal: 6 },
-      majorKinds: [...EVENT_KINDS.slice(1)], series: {},
-    },
-    modelb: JSON.parse(JSON.stringify(MODELB_DEFAULTS)),
-  };
   async function create() {
     if (!sel || busy) return;
     setBusy(true); setErr(''); setNotice('');
     try {
       const created = await call('/admin/scoring/versions', {
-        method: 'POST', body: JSON.stringify({ season, label: label || `v${rows.length + 1} (clone)`, cloneFrom: sel.id }),
+        method: 'POST', body: JSON.stringify({ season: sel.season, label: `Copy of v${sel.version}`, cloneFrom: sel.id }),
       });
-      setNotice(`Draft v${created.version} created for ${season}.`);
-      await load(false);
-      await select(created.id);
-    } catch (e) { setErr(e.message); }
-    setBusy(false);
-  }
-  async function createBlank() {
-    if (busy) return;
-    setBusy(true); setErr(''); setNotice('');
-    try {
-      const created = await call('/admin/scoring/versions', {
-        method: 'POST', body: JSON.stringify({ season, label: label || 'Blank draft', params: BLANK }),
-      });
-      setNotice(`Blank draft v${created.version} created for ${season} — fill in the tabs.`);
+      setNotice(`Draft v${created.version} created. Edit it below, then test and put it live.`);
       await load(false);
       await select(created.id);
     } catch (e) { setErr(e.message); }
@@ -356,9 +342,9 @@ export default function AdminScoring() {
     setBusy(true); setErr(''); setNotice('');
     try {
       const created = await call('/admin/scoring/versions', {
-        method: 'POST', body: JSON.stringify({ season: targetSeason, label: label || 'v0.3 defaults', params: defaults }),
+        method: 'POST', body: JSON.stringify({ season: targetSeason, label: 'Built-in default rules', params: defaults }),
       });
-      setNotice(`Draft v${created.version} created for ${targetSeason} from v0.3 defaults — preview, then activate.`);
+      setNotice(`Draft v${created.version} created for ${targetSeason} from the default rules. Test it, then put it live.`);
       await load(false);
       await select(created.id);
     } catch (e) { setErr(e.message); }
@@ -379,7 +365,7 @@ export default function AdminScoring() {
     if (!sel || sel.status !== 'draft' || !draft || busy) return;
     setBusy(true); setErr(''); setNotice('');
     try {
-      const updated = await call(`/admin/scoring/versions/${sel.id}`, { method: 'PUT', body: JSON.stringify({ params: draft }) });
+      const updated = await call(`/admin/scoring/versions/${sel.id}`, { method: 'PUT', body: JSON.stringify({ params: draft, label: note.trim() }) });
       setSel(updated);
       setNotice('Draft saved.');
       await load(true);
@@ -400,97 +386,116 @@ export default function AdminScoring() {
     try {
       await call(`/admin/scoring/versions/${sel.id}/activate`, { method: 'POST' });
       setConfirming(null);
-      setNotice(`v${sel.version} is now ACTIVE for ${sel.season}.`);
+      setNotice(`Version ${sel.version} is now live for ${sel.season}.`);
       await load(false);
     } catch (e) { setErr(e.message); }
     setBusy(false);
   }
 
-  const divs = sel?.params?.divisions || [];
-  // Live status per season, derived from the versions list.
+  // Season by season: what each version changed from the one live before it.
+  // Drafts are compared with the season's live version instead.
+  const changesFor = (v) => {
+    if (!v?.params) return [];
+    if (v.status === 'draft') {
+      const live = rows.find((r) => r.season === v.season && r.status === 'active');
+      return live?.params ? rulesChanges(live.params, v.params, names) : [];
+    }
+    const prev = rows.filter((r) => r.season === v.season && r.status !== 'draft' && r.version < v.version)
+      .sort((a, b) => b.version - a.version)[0];
+    return rulesChanges(prev?.params || null, v.params, names);
+  };
+  const compareLabel = (v) => {
+    if (v.status === 'draft') {
+      const live = rows.find((r) => r.season === v.season && r.status === 'active');
+      return live ? `Differences from live v${live.version}` : '';
+    }
+    const prev = rows.filter((r) => r.season === v.season && r.status !== 'draft' && r.version < v.version)
+      .sort((a, b) => b.version - a.version)[0];
+    return prev ? `What changed from v${prev.version}` : '';
+  };
+  // A draft made before the current live version went live is out of date.
+  const isStale = (v) => {
+    if (v.status !== 'draft') return false;
+    const live = rows.find((r) => r.season === v.season && r.status === 'active');
+    return !!(live?.activated_at && v.created_at && new Date(v.created_at) < new Date(live.activated_at));
+  };
   const seasons = [...new Set(rows.map((v) => v.season))].sort().reverse();
-  const liveBySeason = Object.fromEntries(
-    seasons.map((s) => [s, rows.find((v) => v.season === s && v.status === 'active') || null])
-  );
+  const liveRows = rows.filter((v) => v.status === 'active');
+  const draftRows = rows.filter((v) => v.status === 'draft');
+  const oldRows = rows.filter((v) => v.status === 'archived');
+  const shownOld = showAllOld ? oldRows : oldRows.slice(0, OLD_SHOWN);
+  const seasonsWithoutLive = seasons.filter((s) => !liveRows.some((v) => v.season === s));
   const fmtDate = nzDateTime;
+  const selChanges = changesFor(sel);
+  const versionCard = (v) => {
+    const changes = changesFor(v);
+    const first = changes[0] || v.label || 'No notes';
+    return (
+      <button key={v.id} onClick={() => select(v.id)} aria-current={sel?.id === v.id ? 'true' : undefined}
+        className={`block w-full text-left rounded-md border p-3 mb-2 cursor-pointer transition-colors ${sel?.id === v.id ? 'border-gold/60 bg-goldbg/30' : 'border-line hover:border-faint bg-transparent'}`}>
+        <div className="flex items-center gap-2">
+          <b className={`text-[13px] whitespace-nowrap ${v.status === 'archived' ? 'text-muted' : ''}`}>Version {v.version}</b>
+          {seasons.length > 1 && <span className="text-[12px] text-faint">{v.season}</span>}
+          <span className="ml-auto flex items-center gap-1.5">
+            {v.status === 'active' && <span className="inline-flex items-center rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live</span>}
+            {v.status === 'draft' && <span className={stBadge('draft')}>{isStale(v) ? 'Out of date' : 'Draft'}</span>}
+            {v.status === 'draft' && (
+              <span role="button" tabIndex={0} title={`Delete draft v${v.version}`} aria-label={`Delete draft v${v.version}`}
+                onClick={(e) => { e.stopPropagation(); setDeleting(v); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setDeleting(v); } }}
+                className="w-6 h-6 inline-flex items-center justify-center rounded-md border border-line text-faint hover:text-blood hover:border-blood/60 cursor-pointer"><TrashIcon className="h-3 w-3" /></span>
+            )}
+          </span>
+        </div>
+        <div className="text-[12px] text-muted mt-1 line-clamp-2">
+          {first}{changes.length > 1 ? ` +${changes.length - 1} more` : ''}
+        </div>
+        {v.status === 'active' && v.activated_at && <div className="text-[12px] text-faint mt-0.5">Live since {fmtDate(v.activated_at)}</div>}
+      </button>
+    );
+  };
+  const groupTitle = 'text-[12px] font-medium text-muted mt-4 mb-2 first:mt-0';
+  const BTN_SECONDARY = 'rounded-md border border-line px-4 py-2 text-sm text-body hover:text-white hover:border-faint bg-none cursor-pointer disabled:opacity-60 transition-colors';
   return (
     <>
       <h1 className={H1}>Scoring</h1>
-      <p className={SUB}>Every scoring number lives here. Edit a draft, preview it against the real season, then make it live. A live version is locked, so copy it to change it.</p>
+      <p className={SUB}>The rules that turn results into series points and divisions. The live version is what the public site uses. To change a rule, make an editable copy, test it on this season's results, then put it live. Older versions are kept so you can see what changed.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}
-      {/* live banner: exactly which rules the public site uses right now */}
-      {!loading && !!seasons.length && (
-        <section className="rounded-xl border px-5 py-4 md:px-6 mb-6 border-line bg-card">
-          <div className="text-[12px] text-muted font-medium mb-2">Live on site now</div>
-          {seasons.map((s) => {
-            const live = liveBySeason[s];
-            return live ? (
-              <div key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live</span>
-                <b className="text-[13px]">{s} · v{live.version}</b>
-                <span className="text-[12px] text-muted">{live.label || 'unlabeled'}{live.activated_at ? ` · activated ${fmtDate(live.activated_at)}` : ''}</span>
-              </div>
-            ) : (
-              <div key={s} className="py-1">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-card2 px-2 py-0.5 text-[12px] font-medium text-muted">No active version</span>
-                  <span className="text-[12px] text-muted">{s} runs on built-in v0.3 defaults.</span>
-                  <span className="ml-auto flex gap-2">
-                    <button onClick={() => setShowDefaults((x) => !x)} disabled={!defaults}
-                      className="rounded border border-line px-3 py-1.5 text-[12px] text-muted hover:text-white bg-none cursor-pointer disabled:opacity-40">
-                      {showDefaults ? 'Hide defaults' : 'Show defaults'}
-                    </button>
-                    <button onClick={() => cloneDefaults(s)} disabled={busy || !defaults}
-                      className="rounded-md border border-line bg-card2 px-3 py-1.5 text-[12px] font-medium text-body cursor-pointer hover:text-white disabled:opacity-40">
-                      Copy defaults to a draft
-                    </button>
-                  </span>
-                </div>
-                {showDefaults && <RulesSummary p={defaults} />}
-              </div>
-            );
-          })}
+      {/* Only seasons with no live version need a banner: they run on built-in defaults. */}
+      {!loading && seasonsWithoutLive.map((s) => (
+        <section key={s} className={CARD}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="inline-flex items-center rounded-md bg-card2 px-2 py-0.5 text-[12px] font-medium text-muted">No live version</span>
+            <span className="text-[13px] text-muted">{s} runs on the built-in default rules.</span>
+            <span className="ml-auto flex gap-2">
+              <button onClick={() => setShowDefaults((x) => !x)} disabled={!defaults} className={BTN_SECONDARY}>
+                {showDefaults ? 'Hide default rules' : 'Show default rules'}
+              </button>
+              <button onClick={() => cloneDefaults(s)} disabled={busy || !defaults} className={BTN_SECONDARY}>Copy defaults to a draft</button>
+            </span>
+          </div>
+          {showDefaults && <RulesSummary p={defaults} />}
         </section>
-      )}
+      ))}
       <div className="grid gap-6 lg:grid-cols-[300px_1fr] items-start">
         <section className={CARD} style={{ marginBottom: 0 }}>
-          <h2 className="text-[15px] font-semibold mb-2">Versions</h2>
+          <h2 className="text-[15px] font-semibold mb-3">Versions</h2>
           {!rows.length && !loading && <p className={EMPTY}>No versions yet.</p>}
           {loading && <AdminCardsSk n={2} />}
-          {rows.map((v) => (
-            <button key={v.id} onClick={() => select(v.id)}
-              className={`block w-full text-left rounded border p-3 mb-2 cursor-pointer transition-colors ${sel?.id === v.id ? 'border-gold/60 bg-goldbg/30' : v.status === 'active' ? 'border-moss/50 bg-greenbg/20 hover:border-moss' : 'border-line hover:border-faint bg-transparent'} ${v.status === 'archived' ? '[&_*]:!text-faint' : ''}`}>
-              <div className="flex items-center gap-2">
-                <b className="text-[13px] whitespace-nowrap">{v.season} · v{v.version}</b>
-                <span className="ml-auto flex items-center gap-1.5">
-                  {v.status === 'active'
-                    ? <span className="inline-flex items-center gap-1 rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live</span>
-                    : <span className={stBadge(v.status)}>{v.status}</span>}
-                  {v.status === 'draft' && (
-                    <span role="button" tabIndex={0} title={`Delete draft v${v.version}`}
-                      onClick={(e) => { e.stopPropagation(); setDeleting(v); }}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setDeleting(v); } }}
-                      className="w-6 h-6 inline-flex items-center justify-center rounded-md border border-line text-faint hover:text-blood hover:border-blood/60 cursor-pointer"><TrashIcon className="h-3 w-3" /></span>
-                  )}
-                </span>
-              </div>
-              <div className="text-[12px] text-muted mt-0.5 truncate">{v.label || 'No label'}{v.status === 'active' && v.activated_at ? ` · live since ${fmtDate(v.activated_at)}` : ''}</div>
-            </button>
-          ))}
-          <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
-            <p className="text-[13px] font-medium text-white">New draft</p>
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label="Season">
-                <input className={FIELD} value={season} onChange={(e) => setSeason(e.target.value)} placeholder="2026-2027" />
-              </FormField>
-              <FormField label="Label" optional>
-                <input className={FIELD} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. New GP scale" />
-              </FormField>
-            </div>
-            <button className={`${BTN_PRIMARY} w-full`} disabled={busy || !sel} title={sel ? 'Clone the selected version' : 'Select a version to clone'} onClick={create}>Copy selected version</button>
-            <button className={`${BTN_OUTLINE} w-full`} disabled={busy} onClick={createBlank}>Start blank</button>
-          </div>
+          {!loading && !!liveRows.length && <><p className={groupTitle}>Live now</p>{liveRows.map(versionCard)}</>}
+          {!loading && !!draftRows.length && <><p className={groupTitle}>Drafts (not live)</p>{draftRows.map(versionCard)}</>}
+          {!loading && !!oldRows.length && (
+            <>
+              <p className={groupTitle}>Earlier versions</p>
+              {shownOld.map(versionCard)}
+              {oldRows.length > OLD_SHOWN && (
+                <button onClick={() => setShowAllOld((x) => !x)} className="text-[12px] text-muted hover:text-white bg-none border-0 cursor-pointer px-0 py-1">
+                  {showAllOld ? 'Show fewer' : `Show ${oldRows.length - OLD_SHOWN} older`}
+                </button>
+              )}
+            </>
+          )}
         </section>
         <div className="min-w-0">
           {!sel ? (
@@ -498,53 +503,67 @@ export default function AdminScoring() {
           ) : (
             <>
               <section className={CARD}>
-                <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <h2 className="text-[15px] font-semibold mr-auto">{sel.season} · v{sel.version} {sel.label && <span className="text-muted font-normal">· {sel.label}</span>}</h2>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <h2 className="text-[16px] font-semibold mr-auto">Version {sel.version} <span className="text-muted font-normal">· {sel.season} season</span></h2>
                   {sel.status === 'active'
-                    ? <span className="inline-flex items-center gap-1 rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live{sel.activated_at ? ` since ${fmtDate(sel.activated_at)}` : ''}</span>
-                    : <span className={stBadge(sel.status)}>{sel.status}</span>}
+                    ? <span className="inline-flex items-center rounded-md bg-greenbg px-2 py-0.5 text-[12px] font-medium text-moss">Live{sel.activated_at ? ` since ${fmtDate(sel.activated_at)}` : ''}</span>
+                    : sel.status === 'draft' ? <span className={stBadge('draft')}>Draft, not live</span>
+                    : <span className={stBadge('archived')}>No longer live</span>}
                 </div>
-                {sel.status !== 'draft' ? (
-                  <p className="text-muted text-sm">This version is {sel.status} — clone it to make changes.</p>
-                ) : (
-                  <>
-                    <div className="flex gap-1 bg-card2 border border-line rounded p-1 mb-3 overflow-x-auto items-center">
-                      <span className="text-[12px] text-muted font-medium px-2">Series rules</span>
-                      <span className="ml-auto text-[11px] text-faint pr-2">Series scales · every number editable · points follow series scales</span>
-                    </div>
-                    <div className="flex gap-1 bg-card2 border border-line rounded p-1 mb-3 overflow-x-auto">
-                      {TABS.map(([k, lbl]) => (
-                        <button key={k} onClick={() => setTab(k)}
-                          className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
-                          {lbl}
-                        </button>
-                      ))}
-                    </div>
-                    <EsnzSections draft={draft} setDraft={setDraft} tab={TABS.some(([k]) => k === tab) ? tab : 'divisions'} />
-                    <div className="flex flex-wrap gap-2 mt-4 sticky bottom-0 py-3 border-t border-line" style={{ backgroundColor: '#141414' }}>
-                      <button className={BTN_PRIMARY} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save draft'}</button>
-                      <button className="rounded border border-line px-4 py-2 text-sm text-muted hover:text-white hover:border-faint bg-none cursor-pointer disabled:opacity-60" disabled={busy} onClick={runPreview}>Preview vs season →</button>
-                      <button className={BTN_DANGER} disabled={busy} onClick={() => setConfirming(sel)}>Activate</button>
-                    </div>
-                  </>
+                {sel.label && sel.status !== 'draft' && <p className="text-[13px] text-muted">Note: {sel.label}</p>}
+                {sel.status === 'active' && <p className="text-[13px] text-muted mt-1">This is what the public site uses now. It is locked. To change a rule, make an editable copy.</p>}
+                {sel.status === 'archived' && <p className="text-[13px] text-muted mt-1">This version is kept as history. You can copy it to bring its rules back.</p>}
+                {isStale(sel) && <p className="text-[13px] text-gold mt-1">This draft was made before the current live version. Check the differences below before you use it, or delete it.</p>}
+                {!!compareLabel(sel) && (
+                  <div className="mt-4">
+                    <h3 className="text-[13px] font-medium text-body mb-1.5">{compareLabel(sel)}</h3>
+                    <ul className="list-disc pl-5 text-[13px] text-muted space-y-1">
+                      {selChanges.map((c) => <li key={c}>{c}</li>)}
+                    </ul>
+                  </div>
                 )}
                 {sel.status !== 'draft' && (
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    <button className="rounded border border-line px-4 py-2 text-sm text-muted hover:text-white hover:border-faint bg-none cursor-pointer disabled:opacity-60" disabled={busy} onClick={runPreview}>Preview vs season →</button>
+                  <div className="flex flex-wrap gap-2 mt-5">
+                    <button className={BTN_PRIMARY} disabled={busy} onClick={create}>Make an editable copy</button>
+                    <button className={BTN_SECONDARY} disabled={busy} onClick={runPreview}>{busy ? 'Working…' : 'Test on this season\'s results'}</button>
                   </div>
                 )}
               </section>
+              {sel.status === 'draft' && (
+                <section className={CARD}>
+                  <h2 className="text-[15px] font-semibold mb-3">Edit this draft</h2>
+                  <div className="mb-4 max-w-xl">
+                    <FormField label="Note" optional hint="Say what this draft changes, so others know why it exists.">
+                      <input className={FIELD} value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. New Grand Prix points" />
+                    </FormField>
+                  </div>
+                  <div className="flex gap-1 bg-card2 border border-line rounded-md p-1 mb-3 overflow-x-auto">
+                    {TABS.map(([k, lbl]) => (
+                      <button key={k} onClick={() => setTab(k)}
+                        className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                  <EsnzSections draft={draft} setDraft={setDraft} tab={TABS.some(([k]) => k === tab) ? tab : 'divisions'} />
+                  <div className="flex flex-wrap gap-2 mt-4 sticky bottom-0 py-3 border-t border-line" style={{ backgroundColor: '#141414' }}>
+                    <button className={BTN_PRIMARY} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save draft'}</button>
+                    <button className={BTN_SECONDARY} disabled={busy} onClick={runPreview}>Test on this season's results</button>
+                    <button className={BTN_DANGER} disabled={busy} onClick={() => setConfirming(sel)}>Put live</button>
+                  </div>
+                </section>
+              )}
               {preview && (
                 <section className={CARD}>
                   {preview.mode === 'esnz' ? (
                     <>
-                      <h2 className="text-[15px] font-semibold mb-1">Preview — series under this draft ({preview.scope === 'all_classes' ? 'all classes score' : 'series classes only'})</h2>
+                      <h2 className="text-[15px] font-semibold mb-1">Test result: series standings under these rules</h2>
                       <p className="text-muted text-[13px] mb-3">
-                        {preview.rounds} season rounds rescored · {preview.scoringRounds} in series classes.
+                        {preview.rounds} rounds this season rescored, {preview.scoringRounds} of them in series classes. Nothing on the site changed.
                       </p>
                       {Object.keys(preview.tables || {}).length ? Object.entries(preview.tables).map(([key, t]) => (
                         <div key={key} className="mb-4">
-                          <div className="text-[13px] font-semibold text-body mb-1.5">{key} <span className="text-faint font-semibold">· {t.held} round{t.held === 1 ? '' : 's'} held → {t.counted ?? 'all'} count</span></div>
+                          <div className="text-[13px] font-semibold text-body mb-1.5">{seriesName(key, names)} <span className="text-faint font-normal">· {t.held} round{t.held === 1 ? '' : 's'} held, {t.counted ? `best ${t.counted}` : 'all'} count</span></div>
                           <div className={TABLEWRAP}>
                           <table className={TABLE}>
                             <thead><tr><th className={TH}>#</th><th className={TH}>Rider</th><th className={TH}>Horse</th><th className={`${TH} ${NUM}`}>Total</th><th className={`${TH} ${NUM}`}>Dropped</th></tr></thead>
@@ -562,11 +581,11 @@ export default function AdminScoring() {
                           </table>
                           </div>
                         </div>
-                      )) : <p className={EMPTY}>No series scores under these rules — check scope and series keys.</p>}
+                      )) : <p className={EMPTY}>No series points under these rules. Check which classes score and the series list.</p>}
                     </>
                   ) : (
                     <>
-                      <h2 className="text-[15px] font-semibold mb-1">Preview — best-ten under this version</h2>
+                      <h2 className="text-[15px] font-semibold mb-1">Test result: best ten under this version</h2>
                   <p className="text-muted text-[13px] mb-3">
                     {preview.rounds} season rounds scored
                     {!!preview.excludedSmallField && <> · {preview.excludedSmallField} excluded (field below minimum {preview.minField ?? 3})</>}
@@ -592,26 +611,13 @@ export default function AdminScoring() {
                       </table>
                       </div>
                     </div>
-                   )) : <p className={EMPTY}>No eligible scores under these rules — check the exclusion counts above.</p>}
+                   )) : <p className={EMPTY}>No eligible scores under these rules. Check the exclusion counts above.</p>}
                     </>
                   )}
                 </section>
               )}
-              {!!divs.length && (
-                <section className={CARD}>
-                  <h2 className="text-[15px] font-semibold mb-2">Divisions in this version</h2>
-                  <div className="flex flex-wrap gap-2">
-                    {divs.map((d) => (
-                      <span key={d.key} className="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1 text-[12px]"
-                        title={`${d.min ?? '−∞'}–${d.max ?? '+∞'}cm`}>
-                        <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: d.color || '#888' }} />
-                        <b>{d.label}</b>
-                        <span className="text-muted">{d.min ?? '…'}-{d.max ?? '…'}cm</span>
-                      </span>
-                    ))}
-                  </div>
-                </section>
-              )}
+              <h2 className="font-display text-[18px] font-semibold tracking-tight mb-3 mt-2">{sel.status === 'draft' ? 'This draft in plain words' : 'Rules in this version'}</h2>
+              <ScoringReadout params={sel.status === 'draft' ? draft : sel.params} names={names} />
             </>
           )}
         </div>
@@ -621,7 +627,7 @@ export default function AdminScoring() {
           title={`Delete draft v${deleting.version}?`}
           body={<>
             <p className="mb-2 text-body font-semibold">{deleting.season} · {deleting.label || 'unlabeled draft'}.</p>
-            <p>Only drafts can be deleted. Active and archived versions are history and stay.</p>
+            <p>Only drafts can be deleted. Live and earlier versions are history and stay.</p>
           </>}
           confirmLabel="Delete draft"
           busy={busy}
@@ -630,21 +636,21 @@ export default function AdminScoring() {
         />
       )}
       {confirming && (
-        <Modal title={`Activate v${confirming.version} for ${confirming.season}?`}
+        <Modal title={`Put version ${confirming.version} live for ${confirming.season}?`}
           sub={(() => {
             const live = rows.find((v) => v.season === confirming.season && v.status === 'active' && v.id !== confirming.id);
             return live
-              ? `This archives v${live.version} (${live.label || 'unlabeled'}). Live displays switch to the new numbers.`
-              : 'No version is live for this season yet — this becomes the first. Live displays switch to the new numbers.';
+              ? `Version ${live.version} stops being live and is kept as history. All series points for the season are recalculated with these rules.`
+              : 'No version is live for this season yet, so this becomes the first. All series points for the season are recalculated with these rules.';
           })()}
           onClose={() => setConfirming(null)}
           footer={[
             <button key="c" onClick={() => setConfirming(null)} disabled={busy}
               className="rounded border border-line px-4 py-2 text-sm text-muted hover:text-white bg-none cursor-pointer">Cancel</button>,
             <button key="a" onClick={activate} disabled={busy}
-              className={`${BTN_PRIMARY} disabled:opacity-60`}>{busy ? 'Activating…' : 'Activate version'}</button>,
+              className={`${BTN_PRIMARY} disabled:opacity-60`}>{busy ? 'Putting live…' : 'Put live'}</button>,
           ]}>
-          <p className="text-sm text-muted">Recommended: run Preview first and check the diff.</p>
+          <p className="text-sm text-muted">Tip: run "Test on this season's results" first and check the standings.</p>
         </Modal>
       )}
     </>

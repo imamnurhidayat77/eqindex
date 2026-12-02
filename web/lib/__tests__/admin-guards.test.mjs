@@ -31,7 +31,7 @@ describe('scoring versions: one mutation at a time', () => {
   const s = src('app/admin/scoring/page.jsx');
   test('every mutating path refuses while busy', () => {
     const hits = s.match(/busy\) return/g) || [];
-    assert.ok(hits.length >= 7, `want ≥7 busy guards, got ${hits.length}`);
+    assert.ok(hits.length >= 6, `want ≥6 busy guards ("Start blank" removed 2026-12-02), got ${hits.length}`);
   });
   test('save still refuses non-drafts (guard kept, not replaced)', () => {
     assert.match(s, /sel\.status !== 'draft'/);
