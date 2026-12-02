@@ -599,15 +599,15 @@ function EarBonnetGLB({ color, slots, valid, zoom, aspects, fitted }) {
   );
 }
 
-// Client's Tripo bonnet fitted on the ears by scripts/fit-horse-gear.mjs
-// (socks kept as modelled, the horse's ears are tucked while it is worn).
+// Worn bonnet: cut from the client's Tripo "horse wearing the bonnet" file
+// by scripts/split-worn-rug.mjs (HEAD mode), so it fits that horse exactly.
 // Same rug material path, so the cord keeps its colour on every colourway. Forehead logo
 // on the browband panel, ear logos on the outer side of each sock.
 const BONNET_ZONES_ON_HORSE = [
   // On the horse of the client's Tripo "horse wearing the bonnet" file.
   { face: '+z', slots: ['forehead'], size: 0.05, at: [1.76] },
-  { face: '+x', slots: ['ear-left'], size: 0.024, at: [1.92, 0.85] },
-  { face: '-x', slots: ['ear-right'], size: 0.024, at: [1.92, 0.85] },
+  { face: '+x', slots: ['ear-left'], size: 0.024, at: [1.92, 0.92] },
+  { face: '-x', slots: ['ear-right'], size: 0.024, at: [1.92, 0.92] },
 ];
 
 const BONNET_STUDIO = '/models/horse/ear-bonnet-studio.glb';

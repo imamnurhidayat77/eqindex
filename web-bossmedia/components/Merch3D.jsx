@@ -1127,9 +1127,7 @@ export default function Merch3D({ productId, color, slots, zoom, shift, onShift,
   })();
   const kind = model === 'jacket' ? 'jacket' : model === 'polo' ? 'polo' : 'tee';
   const isHorse = isHorseProduct(productId);
-  // The ear bonnet is shown on its own for now (Imam: no horse for it).
-  const canShowHorse = isHorse && model !== 'ear-bonnet';
-  const horseOn = showHorse && canShowHorse;
+  const horseOn = showHorse && isHorse;
   const topFile = riderModelFile(productId);
   const filledIds = useMemo(() => [...new Set(Object.values(slots).filter(Boolean).map(String))], [slots]);
   const valid = useValidLogos(filledIds);
@@ -1146,7 +1144,7 @@ export default function Merch3D({ productId, color, slots, zoom, shift, onShift,
   );
   // Product-only framing for horse gear; the horse keeps its wide frame.
   const framing = !isHorse ? FRAMING.studio
-    : model === 'ear-bonnet' ? FRAMING.bonnetSolo
+    : model === 'ear-bonnet' ? (horseOn ? FRAMING.bonnet : FRAMING.bonnetSolo)
     : horseOn ? FRAMING.horse
     : model === 'saddle-blanket' ? FRAMING.gearBlanket : FRAMING.gearRug;
   // Shared garment props (every product component takes the same set).
@@ -1172,7 +1170,7 @@ export default function Merch3D({ productId, color, slots, zoom, shift, onShift,
         <button type="button" className={s.viewBtn} aria-pressed={view.angle === Math.PI} onClick={() => setView(Math.PI)}>Back</button>
         <button type="button" className={s.viewBtn} aria-pressed={view.angle === -Math.PI / 2} onClick={() => setView(-Math.PI / 2)}>Left</button>
         <button type="button" className={s.viewBtn} aria-pressed={view.angle === Math.PI / 2} onClick={() => setView(Math.PI / 2)}>Right</button>
-        {canShowHorse && (
+        {isHorse && (
           <button type="button" className={s.viewBtn} aria-pressed={horseOn} onClick={() => setShowHorse((v) => !v)}>
             {horseOn ? 'Hide horse' : 'Show horse'}
           </button>
