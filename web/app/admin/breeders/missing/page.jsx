@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_PRIMARY, LINK } from '../../../../lib/admin-tokens';
 import { FIELD } from '../../../../components/AdminForm';
 import Combobox from '../../../../components/Combobox';
@@ -18,12 +18,12 @@ const SCOPES = [
   { value: 'all', label: 'Added: Any time' },
 ];
 
-// Max horses per "Suggest with AI" request (AI_MAX_HORSES in api/src/lib/breederSuggest.js).
+// Horses per AI request, the API limit (AI_MAX_HORSES in api/src/lib/breederSuggest.js).
 const AI_BATCH = 30;
 const SOURCE_LABEL = { name: 'Name match', ai: 'AI guess' };
-const SHOW = [
-  { value: 'all', label: 'Show: All horses' },
-  { value: 'suggested', label: 'Show: With a suggestion' },
+const showOptions = (all, suggested) => [
+  { value: 'all', label: `Show: All horses (${all})` },
+  { value: 'suggested', label: `Show: Suggested (${suggested})` },
 ];
 
 function Suggestion({ s, onUse, disabled }) {
@@ -86,9 +86,9 @@ export default function MissingBreeders() {
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [reload, setReload] = useState(0);
-  const [asking, setAsking] = useState(false);
-  // Horses AI already looked at; asking again would only repeat the same answer.
-  const [askedIds, setAskedIds] = useState(() => new Set());
+  const [progress, setProgress] = useState(null); // { done, total } while AI runs
+  const [asked, setAsked] = useState(() => new Set()); // horses AI already answered for
+  const stopRef = useRef(false);
 
   useEffect(() => {
     call('/admin/breeders').then((b) => setBreeders(b || [])).catch(() => {});
@@ -111,18 +111,30 @@ export default function MissingBreeders() {
   }, [rows, q, show]);
   const { view, pager } = usePaged(shown);
 
-  // Ask AI about the horses on this page that have no suggestion and were not asked yet.
-  const unmatched = view.filter((h) => !h.suggestion && !askedIds.has(h.id)).slice(0, AI_BATCH);
+  const suggestedCount = useMemo(() => rows.filter((r) => r.suggestion).length, [rows]);
+
+  // Ask AI about every listed horse with no suggestion yet, AI_BATCH at a time.
+  // Horses AI already answered for are not asked again until the page reloads.
+  const unmatched = shown.filter((h) => !h.suggestion && !asked.has(h.id));
   async function askAi() {
-    setAsking(true); setErr(''); setNotice('');
-    try {
-      const found = await call('/admin/breeders/missing/ai', { method: 'POST', body: JSON.stringify({ ids: unmatched.map((h) => h.id) }) }) || [];
-      const byId = new Map(found.map((s) => [s.id, s]));
-      setRows((cur) => cur.map((r) => (byId.has(r.id) ? { ...r, suggestion: byId.get(r.id) } : r)));
-      setAskedIds((cur) => new Set([...cur, ...unmatched.map((h) => h.id)]));
-      setNotice(`AI found ${found.length} of ${unmatched.length}. Check before saving.`);
-    } catch (e) { setErr(e.message); }
-    setAsking(false);
+    const todo = unmatched;
+    stopRef.current = false;
+    setErr(''); setNotice('');
+    setProgress({ done: 0, total: todo.length });
+    let found = 0, done = 0;
+    for (let i = 0; i < todo.length && !stopRef.current; i += AI_BATCH) {
+      const batch = todo.slice(i, i + AI_BATCH);
+      try {
+        const res = await call('/admin/breeders/missing/ai', { method: 'POST', body: JSON.stringify({ ids: batch.map((h) => h.id) }) }) || [];
+        const byId = new Map(res.map((x) => [x.id, x]));
+        setRows((cur) => cur.map((r) => (byId.has(r.id) ? { ...r, suggestion: byId.get(r.id) } : r)));
+        setAsked((cur) => new Set([...cur, ...batch.map((h) => h.id)]));
+        found += res.length; done += batch.length;
+        setProgress({ done, total: todo.length });
+      } catch (e) { setErr(e.message); break; }
+    }
+    setProgress(null);
+    if (done) setNotice(`AI checked ${done} horse${done === 1 ? '' : 's'} and suggested a breeder for ${found}. Check before saving.`);
   }
 
   function saved(horse, breeder) {
@@ -144,11 +156,17 @@ export default function MissingBreeders() {
         <input className={FIELD} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search horse…"
           aria-label="Search horses" style={{ maxWidth: 320, width: '100%' }} />
         <Dropdown variant="input" ariaLabel="When the horse was added" value={scope} options={SCOPES} onSelect={(o) => setScope(o.value)} />
-        <Dropdown variant="input" ariaLabel="Which horses to show" value={show} options={SHOW} onSelect={(o) => setShow(o.value)} />
-        <button type="button" className={`${BTN} sm:ml-auto disabled:opacity-60`} onClick={askAi} disabled={asking || loading || !unmatched.length}
-          title="Ask AI about the horses on this page that have no suggestion and were not asked yet">
-          {asking ? 'Asking AI…' : `Suggest with AI (${unmatched.length})`}
-        </button>
+        <Dropdown variant="input" ariaLabel="Which horses to show" value={show} options={showOptions(rows.length, suggestedCount)} onSelect={(o) => setShow(o.value)}
+          buttonClassName="min-w-[210px]" />
+        {progress ? (
+          <button type="button" className={`${BTN} sm:ml-auto`} onClick={() => { stopRef.current = true; }}
+            aria-live="polite">Asking AI… {progress.done} of {progress.total} · Stop</button>
+        ) : (
+          <button type="button" className={`${BTN} sm:ml-auto disabled:opacity-60`} onClick={askAi} disabled={loading || !unmatched.length}
+            title="Ask AI about every listed horse that has no suggestion yet">
+            Suggest with AI ({unmatched.length})
+          </button>
+        )}
         <button type="button" className={BTN} onClick={() => { setNotice(''); setImporting(true); }}>Import sheet</button>
       </div>
       {importing && <ImportSheet onClose={() => setImporting(false)} onImported={() => setReload((x) => x + 1)} />}
