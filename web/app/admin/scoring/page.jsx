@@ -10,7 +10,7 @@ import Modal, { ConfirmDialog } from '../../../components/Modal';
 import { Sec, Fld, Num, Txt, Check, csvGet, csvSet, ModelBSummary } from '../../../components/ScoringForms';
 import { TrashIcon } from '../../../components/AdminTable';
 import { nzDateTime } from '../../../lib/dates';
-import { rulesChanges, seriesName, divisionRange, WC_KEY } from '../../../lib/scoring-summary.mjs';
+import { rulesChanges, seriesName, divisionRange, ordinal, WC_KEY } from '../../../lib/scoring-summary.mjs';
 import ScoringReadout from '../../../components/ScoringReadout';
 import ScoringSeriesEditor from '../../../components/ScoringSeriesEditor';
 
@@ -20,7 +20,7 @@ const OLD_SHOWN = 4;
 const stBadge = (s) => s === 'active' ? badge(BADGE.green) : s === 'draft' ? badge(BADGE.goldfill) : badge(BADGE.gray);
 
 const TABS = [
-  ['divisions', 'Divisions'], ['scales', 'Scales'], ['rules', 'Rules'], ['younghorse', 'Young horse'], ['series', 'Series'], ['worldcup', 'World Cup'],
+  ['divisions', 'Divisions'], ['scales', 'Placing points'], ['rules', 'General rules'], ['younghorse', 'Young horses'], ['series', 'Series'], ['worldcup', 'World Cup'],
 ];
 // FEI World Cup NZ League runs its own scoring (own tab, never the generic
 // series editor: that one cannot round-trip the event-name multiplier).
@@ -96,24 +96,32 @@ function EsnzSections({ draft, setDraft, tab, names }) {
   return (
     <>
       {tab === 'divisions' && <DivisionsEditor draft={draft} set={set} />}
-      {tab === 'scales' && (<Sec title="Placing scales" hint="Points per placing, 1st to last scoring place. The number of boxes must match places counted. Changes go live when this draft is put live.">
-        <div className="flex flex-wrap gap-4 items-end">
+      {tab === 'scales' && (<Sec title="Placing points" hint="Points for each placing in a series class. Both scales always score the same number of places. Each series picks which scale it uses (see the Series tab).">
+        <div className="flex flex-col gap-4">
           {['grand_prix', 'premier'].map((k) => (
-            <Fld key={k} label={k === 'grand_prix' ? 'Grand Prix scale (most shows)' : 'Premier scale (Premier shows and big championships)'}>
-              <span className="flex gap-1.5">
+            <div key={k}>
+              <div className="text-[13px] font-medium text-body">{k === 'grand_prix' ? 'Grand Prix scale' : 'Premier scale'}</div>
+              <div className="text-[12px] text-muted mb-1.5">{k === 'grand_prix' ? 'Used at most shows.' : 'Used at Premier shows and big championships.'}</div>
+              <div className="flex flex-wrap gap-1.5">
                 {(ez.scales?.[k] || []).map((v, i) => (
-                  <Num key={i} value={v} min={0} width={64} onChange={(nv) => set((n) => { n.scales[k][i] = nv ?? 0; })} />
+                  <Fld key={i} label={ordinal(i + 1)}>
+                    <Num value={v} min={0} width={64} onChange={(nv) => set((n) => { n.scales[k][i] = nv ?? 0; })} />
+                  </Fld>
                 ))}
-              </span>
-            </Fld>
+              </div>
+            </div>
           ))}
-          <Fld label="Places that score"><Num value={ez.placesCounted} min={1} width={64} onChange={(v) => set((n) => { n.placesCounted = v ?? 6; })} /></Fld>
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+            The top {ez.placesCounted} places score.
+            <RowBtn onClick={() => set((n) => { n.scales.grand_prix.push(0); n.scales.premier.push(0); n.placesCounted = n.scales.grand_prix.length; })}>+ Add a place</RowBtn>
+            {ez.placesCounted > 1 && <RowBtn tone="danger" onClick={() => set((n) => { n.scales.grand_prix.pop(); n.scales.premier.pop(); n.placesCounted = n.scales.grand_prix.length; })}>Remove last place</RowBtn>}
+          </div>
         </div>
       </Sec>)}
-      {tab === 'rules' && (<Sec title="General rules" hint="The first setting is the big switch: only series classes score, or every class scores on its show's scale.">
+      {tab === 'rules' && (<Sec title="General rules" hint="Rules that apply to every series. The first setting matters most: strict means a class only earns series points when it belongs to a series.">
         <div className="flex flex-wrap gap-3 items-end">
           <Fld label="Which classes score">
-            <select className={FIELD} value={ez.scope || 'series_only'}
+            <select className={`${FIELD} max-w-full`} value={ez.scope || 'series_only'}
               onChange={(e) => set((n) => { n.scope = e.target.value; })}>
               <option value="series_only">Only series classes score (strict)</option>
               <option value="all_classes">Every class scores on its show's scale</option>
@@ -171,28 +179,28 @@ function WorldCupEditor({ cfg, set }) {
   const setFinal = (patch) => edit((c) => { c.multipliers = [{ ...finalRule, eventKinds: [], ...patch }]; });
   return (
     <>
-      <Sec title="Placing points" hint="Points per placing, 1st to last scoring place. Places counted follows the length of this list.">
+      <Sec title="World Cup placing points" hint="Points for each placing in a World Cup round. Add or remove places at the end.">
         <div className="flex flex-wrap gap-1.5 items-end">
           {table.map((v, i) => (
-            <Fld key={i} label={`${i + 1}`}>
+            <Fld key={i} label={ordinal(i + 1)}>
               <Num value={v} min={0} width={56} onChange={(nv) => edit((c) => { c.table[i] = nv ?? 0; })} />
             </Fld>
           ))}
-          <RowBtn onClick={() => edit((c) => { c.table.push(0); })}>+ Place</RowBtn>
-          {table.length > 1 && <RowBtn tone="danger" onClick={() => edit((c) => { c.table.pop(); })}>Remove last</RowBtn>}
+          <RowBtn onClick={() => edit((c) => { c.table.push(0); })}>+ Add a place</RowBtn>
+          {table.length > 1 && <RowBtn tone="danger" onClick={() => edit((c) => { c.table.pop(); })}>Remove last place</RowBtn>}
         </div>
       </Sec>
       <Sec title="Standings" hint="The league ranks riders, so a rider's best rounds count across all their horses. Equal totals: more wins first, then more 2nd places, and so on.">
         <div className="flex flex-wrap gap-4 items-end">
-          <Fld label="Best of (rounds)"><Num value={cfg.bestOf} min={1} width={64} onChange={(v) => edit((c) => { c.bestOf = v ?? 1; })} /></Fld>
-          <Fld label="Final multiplier"><Num value={finalRule.mult} min={0.1} step={0.5} width={72} onChange={(v) => setFinal({ mult: v ?? 1 })} /></Fld>
+          <Fld label="Best rounds that count"><Num value={cfg.bestOf} min={1} width={64} onChange={(v) => edit((c) => { c.bestOf = v ?? 1; })} /></Fld>
+          <Fld label="Final points times"><Num value={finalRule.mult} min={0.1} step={0.5} width={72} onChange={(v) => setFinal({ mult: v ?? 1 })} /></Fld>
           <Fld label="The Final is an event whose name contains"><Txt value={csvGet(finalRule.eventNameContains)} placeholder="final" width={180}
             onChange={(v) => setFinal({ eventNameContains: csvSet(v).length ? csvSet(v) : ['final'] })} /></Fld>
           <Fld label="No points with this many faults or more (empty = off)"><Num value={cfg.zeroFaultThreshold} min={1} width={72}
             onChange={(v) => edit((c) => { c.zeroFaultThreshold = v ?? null; })} /></Fld>
-          <span className="pb-1"><Check value={cfg.byRider !== false} label="Rank per rider (all horses)"
+          <span className="pb-1"><Check value={cfg.byRider !== false} label="Rank riders, adding up all their horses"
             onChange={(v) => edit((c) => { c.byRider = v; })} /></span>
-          <span className="pb-1"><Check value={!!cfg.moveUp} label="Riders below a second (not nominated) horse move up"
+          <span className="pb-1"><Check value={!!cfg.moveUp} label="When a rider's second horse places, riders behind it move up"
             onChange={(v) => edit((c) => { c.moveUp = v; })} /></span>
         </div>
       </Sec>
@@ -207,19 +215,22 @@ function DivisionsEditor({ draft, set }) {
     <Sec title="Divisions" hint="Each division covers a range of fence heights. Leave a box empty for no limit. World Cup classes always go to the World Cup division. Colour shows on stars and tables.">
       <div className="flex flex-col gap-2">
         {(draft.divisions || []).map((d, i) => (
-          <div key={d.key || i} className="flex flex-wrap items-center gap-2">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: d.color || '#888' }} />
+          <div key={d.key || i} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-line p-2.5">
+            <span className="flex items-center gap-2">
             <input type="color" value={/^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#888888'}
               onChange={(e) => set((n) => { n.divisions[i].color = e.target.value; })}
-              className="w-8 h-8 p-0.5 rounded-md border border-line bg-ink cursor-pointer" title="Division colour" />
+              className="w-8 h-8 p-0.5 rounded-md border border-line bg-ink cursor-pointer" title="Division colour" aria-label="Division colour" />
             <Txt value={d.label} placeholder="Label" width={130}
               onChange={(v) => set((n) => { n.divisions[i].label = v; })} />
-            <span className="text-muted text-[12px]">from</span>
+            </span>
+            <span className="flex items-center gap-2">
+            <span className="text-muted text-[12px]">From</span>
             <Num value={d.min} min={0} width={80} onChange={(v) => set((n) => { n.divisions[i].min = v; })} />
-            <span className="text-muted text-[12px]">cm, under</span>
+            <span className="text-muted text-[12px] whitespace-nowrap">cm, under</span>
             <Num value={d.max} min={0} width={80} onChange={(v) => set((n) => { n.divisions[i].max = v; })} />
             <span className="text-muted text-[12px]">cm</span>
-            <span className="text-faint text-[12px]">{divisionRange(d)}</span>
+            </span>
+            <span className="text-faint text-[12px]">{d.key === 'world_cup' ? 'World Cup classes, any height' : divisionRange(d)}</span>
             <span className="ml-auto"><RowBtn onClick={() => set((n) => { n.divisions.splice(i, 1); })} tone="danger">Remove</RowBtn></span>
           </div>
         ))}
@@ -501,7 +512,7 @@ export default function AdminScoring() {
                       <input className={FIELD} value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. New Grand Prix points" />
                     </FormField>
                   </div>
-                  <div className="flex gap-1 bg-card2 border border-line rounded-md p-1 mb-3 overflow-x-auto">
+                  <div className="flex flex-wrap gap-1 bg-card2 border border-line rounded-md p-1 mb-3">
                     {TABS.map(([k, lbl]) => (
                       <button key={k} onClick={() => setTab(k)}
                         className={`px-3.5 py-[7px] rounded-md text-[13px] whitespace-nowrap cursor-pointer border-0 ${tab === k ? 'bg-card text-white font-medium shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>

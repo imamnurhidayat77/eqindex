@@ -61,15 +61,15 @@ function SeriesCard({ skey, cfg, ez, names, allKeys, edit, remove }) {
           </>
         ) : (
           <>
-            <div className="flex flex-wrap gap-3 items-end">
+            <div className="flex flex-wrap gap-3 items-end [&>label]:min-w-0 [&>label]:max-w-full">
               <Fld label="Placing points">
-                <select className={FIELD} value={cfg.scale || 'show_rating'} onChange={(e) => edit((c) => { c.scale = e.target.value; })}>
+                <select className={`${FIELD} w-full max-w-full`} value={cfg.scale || 'show_rating'} onChange={(e) => edit((c) => { c.scale = e.target.value; })}>
                   {SCALE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Fld>
               {(cfg.scale || 'show_rating') === 'none' && (
                 <Fld label="At major shows">
-                  <select className={FIELD} value={cfg.majorScale || ''} onChange={(e) => edit((c) => { c.majorScale = e.target.value || undefined; })}>
+                  <select className={`${FIELD} w-full max-w-full`} value={cfg.majorScale || ''} onChange={(e) => edit((c) => { c.majorScale = e.target.value || undefined; })}>
                     <option value="">Still no placing points</option>
                     <option value="grand_prix">Use the Grand Prix scale</option>
                     <option value="premier">Use the Premier scale</option>
