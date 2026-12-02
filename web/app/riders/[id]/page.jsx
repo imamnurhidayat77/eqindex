@@ -54,10 +54,10 @@ const MedalIcon = ({ color, elite, label, detail }) => {
 
 // Fallback divisions when no active scoring version is published.
 const DEFAULT_DIVS = [
-  { key: 'development', label: 'Development', min: null, max: 100, color: '#A0A0A0' },
-  { key: 'copper', label: 'Copper', min: 100, max: 120, color: '#B87333' },
-  { key: 'bronze', label: 'Bronze', min: 120, max: 130, color: '#CD7F32' },
-  { key: 'silver', label: 'Silver', min: 130, max: 145, color: '#C0C0C0' },
+  { key: 'development', label: 'Development', min: null, max: 100, color: '#6E7681' },
+  { key: 'copper', label: 'Copper', min: 100, max: 120, color: '#D9643A' },
+  { key: 'bronze', label: 'Bronze', min: 120, max: 130, color: '#9A7A3A' },
+  { key: 'silver', label: 'Silver', min: 130, max: 145, color: '#C9CED6' },
   { key: 'gold', label: 'Gold', min: 145, max: null, color: '#FFD700' },
   // World Cup is class-based, never height-matched — keep last.
   { key: 'world_cup', label: 'World Cup', min: null, max: null, color: '#8E7CFF' },

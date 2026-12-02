@@ -6,10 +6,10 @@
 // matching ?? fallbacks in calc.js.
 const DEFAULTS = {
   divisions: [
-    { key: 'development', label: 'Development', min: null, max: 100, color: '#A0A0A0', neutral: true },
-    { key: 'copper', label: 'Copper', min: 100, max: 120, color: '#B87333' },
-    { key: 'bronze', label: 'Bronze', min: 120, max: 130, color: '#CD7F32' },
-    { key: 'silver', label: 'Silver', min: 130, max: 145, color: '#C0C0C0' },
+    { key: 'development', label: 'Development', min: null, max: 100, color: '#6E7681', neutral: true },
+    { key: 'copper', label: 'Copper', min: 100, max: 120, color: '#D9643A' },
+    { key: 'bronze', label: 'Bronze', min: 120, max: 130, color: '#9A7A3A' },
+    { key: 'silver', label: 'Silver', min: 130, max: 145, color: '#C9CED6' },
     { key: 'gold', label: 'Gold', min: 145, max: null, color: '#FFD700' },
   ],
   points: { clear: 10, doubleBonus: 5, placing: [5, 4, 3, 2, 1], classMax: 20, singleRoundMax: 15, twoPhaseMax: 15 },
