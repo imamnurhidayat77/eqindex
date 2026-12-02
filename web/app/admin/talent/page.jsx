@@ -13,6 +13,13 @@ import { TALENT_LEVELS, talentLevel } from '../../../lib/talent';
 
 const EMPTY_FORM = { level: 'potential', rider_name: '', horse_name: '' };
 const LEVEL_OPTIONS = TALENT_LEVELS.map((l) => ({ value: l.key, label: `${l.fern} · ${l.squad}` }));
+const SQUAD_FILTERS = [{ value: '', label: 'Squad: All' }, ...TALENT_LEVELS.map((l) => ({ value: l.key, label: `Squad: ${l.fern}` }))];
+const LINK_FILTERS = [
+  { value: '', label: 'EQIndex: All' },
+  { value: 'linked', label: 'EQIndex: Has results' },
+  { value: 'missing', label: 'EQIndex: No results yet' },
+];
+const isLinked = (r) => r.riders.length > 0 && (!r.horse_name || r.horses.length > 0);
 const memberLabel = (r) => (r.horse_name ? `${r.rider_name} with ${r.horse_name}` : r.rider_name);
 
 // What a squad name matches in EQIndex: a link, a warning for a name shared
@@ -43,6 +50,9 @@ export default function AdminTalentSquads() {
   const call = useAdminApi();
   const [seasons, setSeasons] = useState([]);
   const [season, setSeason] = useState('');
+  const [squadF, setSquadF] = useState('');
+  const [linkF, setLinkF] = useState('');
+  const [q, setQ] = useState('');
   const [rows, setRows] = useState([]);
   const [editing, setEditing] = useState(null); // {} for new, a row for edit
   const [form, setForm] = useState(EMPTY_FORM);
@@ -70,7 +80,14 @@ export default function AdminTalentSquads() {
   }
   useEffect(() => { load(); }, [season]);
 
-  const groups = useMemo(() => TALENT_LEVELS.map((l) => ({ level: l, rows: rows.filter((r) => r.level === l.key) })), [rows]);
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return rows.filter((r) => (!squadF || r.level === squadF)
+      && (!linkF || (linkF === 'linked') === isLinked(r))
+      && (!needle || `${r.rider_name} ${r.horse_name || ''}`.toLowerCase().includes(needle)));
+  }, [rows, squadF, linkF, q]);
+  const groups = useMemo(() => TALENT_LEVELS.map((l) => ({ level: l, rows: shown.filter((r) => r.level === l.key) })), [shown]);
+  const filtered = squadF || linkF || q.trim();
   const seasonLabel = seasons.find((s) => s.key === season)?.label || season;
   const unmatched = rows.filter((r) => !r.riders.length).length;
 
@@ -116,8 +133,12 @@ export default function AdminTalentSquads() {
         <Dropdown variant="input" ariaLabel="Season" value={season}
           options={seasons.map((s) => ({ value: s.key, label: `Season ${s.label}${s.is_current ? ' (current)' : ''}` }))}
           onSelect={(o) => setSeason(o.value)} />
+        <Dropdown variant="input" ariaLabel="Filter by squad" value={squadF} options={SQUAD_FILTERS} onSelect={(o) => setSquadF(o.value)} />
+        <Dropdown variant="input" ariaLabel="Filter by EQIndex match" value={linkF} options={LINK_FILTERS} onSelect={(o) => setLinkF(o.value)} />
+        <input className={FIELD} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rider or horse…"
+          aria-label="Search squad members" style={{ maxWidth: 240, width: '100%' }} />
         {!loading && !!rows.length && (
-          <span className="text-[13px] text-muted">{rows.length} entries{unmatched ? ` · ${unmatched} not in EQIndex yet` : ''}</span>
+          <span className="text-[13px] text-muted">{filtered ? `${shown.length} of ${rows.length}` : rows.length} entries{unmatched ? ` · ${unmatched} not in EQIndex yet` : ''}</span>
         )}
         <button className={`${BTN_PRIMARY} ml-auto`} onClick={() => open(null)} disabled={!season}>+ Add to squad</button>
       </div>
@@ -125,6 +146,9 @@ export default function AdminTalentSquads() {
       {loading && <section className={CARD}><table className={TABLE}><tbody><TableRowsSk rows={6} /></tbody></table></section>}
       {!loading && !rows.length && (
         <section className={CARD}><p className={EMPTY}>No squad members for {seasonLabel} yet.</p></section>
+      )}
+      {!loading && !!rows.length && !shown.length && (
+        <section className={CARD}><p className={EMPTY}>No squad members match these filters.</p></section>
       )}
       {!loading && groups.filter((g) => g.rows.length).map(({ level, rows: list }) => (
         <section key={level.key} className={CARD} aria-labelledby={`squad-${level.key}`}>

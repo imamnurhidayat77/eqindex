@@ -10,6 +10,7 @@ import { StatCard, StatGrid } from '../../../components/StatCard';
 import PhotoStrip from '../../../components/PhotoStrip';
 import MediaDoorway from '../../../components/MediaDoorway';
 import { bossEventUrl, bossPhotosUrl } from '../../../lib/bossmedia';
+import Fern from '../../../components/Fern';
 
 export const revalidate = 30;
 
@@ -199,8 +200,8 @@ export default async function EventDetail(props) {
             {topHorses.map((h, i) => (
               <tr key={h.horse_id}>
                 <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
-                <td className={TD}><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link></td>
-                <td className={TD}>{h.rider_slug || h.rider_id ? <Link className={LINK} href={`/riders/${h.rider_slug || h.rider_id}`}>{h.rider}</Link> : h.rider}</td>
+                <td className={TD}><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link><Fern kind="horse" id={h.horse_id} /></td>
+                <td className={TD}>{h.rider_slug || h.rider_id ? <><Link className={LINK} href={`/riders/${h.rider_slug || h.rider_id}`}>{h.rider}</Link><Fern kind="rider" id={h.rider_id} /></> : h.rider}</td>
                 <td className={TD}>{h.height_cm ? `${(Number(h.height_cm) / 100).toFixed(2)}m` : '–'}</td>
                 <td className={`${TD} ${NUM} ${Number(h.jump_faults) === 0 ? '' : 'text-blood'}`}>{h.jump_faults}</td>
                 <td className={`${TD} ${NUM}`}>{h.time_seconds === null ? '–' : `${h.time_seconds}s`}</td>
@@ -222,7 +223,7 @@ export default async function EventDetail(props) {
             {topRiders.map((r, i) => (
               <tr key={r.rider_id}>
                 <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
-                <td className={TD}><Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-white font-semibold">{r.rider}</Link></td>
+                <td className={TD}><Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-white font-semibold">{r.rider}</Link><Fern kind="rider" id={r.rider_id} /></td>
                 <td className={`${TD} ${NUM}`}>{r.horses_ridden}</td>
                 <td className={`${TD} ${NUM}`}>{r.starts}</td>
                 <td className={`${TD} ${NUM}`}>{pct1(r.clear_pct)}</td>

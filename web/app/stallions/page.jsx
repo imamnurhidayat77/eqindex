@@ -5,6 +5,7 @@ import { API } from '../../lib/api';
 import { CARD, H1, NUM, SUB, TABLE, TABLEWRAP, TD, TH } from '../../lib/tokens';
 import { Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
+import Fern from '../../components/Fern';
 
 export default function Stallions() {
   const [sort, setSort] = useState('total');
@@ -83,7 +84,7 @@ export default function Stallions() {
                   <td className={`${TD} ${NUM} text-muted`}>{pct(x.clear_120)}</td>
                   <td className={`${TD} ${NUM} text-muted`}>{pct(x.clear_a130)}</td>
                   <td className={`${TD} ${NUM} text-muted`}>{pct(x.pct_reaching_130)}</td>
-                  <td className={TD}>{x.best_place ? <span>#{x.best_place} {x.best_horse_id ? <Link href={`/horses/${x.best_horse_id}`} className="text-muted text-[12px] hover:text-gold">{x.best_horse}</Link> : <span className="text-muted text-[12px]">{x.best_horse}</span>}</span> : <span className="text-faint">—</span>}</td>
+                  <td className={TD}>{x.best_place ? <span>#{x.best_place} {x.best_horse_id ? <><Link href={`/horses/${x.best_horse_id}`} className="text-muted text-[12px] hover:text-gold">{x.best_horse}</Link><Fern kind="horse" id={x.best_horse_id} /></> : <span className="text-muted text-[12px]">{x.best_horse}</span>}</span> : <span className="text-faint">—</span>}</td>
                 </tr>
               );
             })}

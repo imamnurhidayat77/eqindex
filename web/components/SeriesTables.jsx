@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { API } from '../lib/api';
 import DataTable from './DataTable';
 import { INP, NUM, TD, TH } from '../lib/tokens';
+import Fern from './Fern';
 
 // Podium ranks in gold, the rest muted: quieter than a pill on every row.
 function RankNo({ n }) {
@@ -43,9 +44,9 @@ export function SeriesStandingsTable({ table }) {
                 className="border-b border-line/50 last:border-0 hover:bg-white/[0.02] cursor-pointer">
                 <td className="px-3 py-2.5"><RankNo n={r.rank} /></td>
                 <td className="px-3 py-2.5 font-semibold">
-                  {r.rd ? <Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.rider}</Link> : r.rider}
+                  {r.rd ? <><Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.rider}</Link><Fern kind="rider" id={r.rd.id} /></> : r.rider}
                   <span className="text-muted"> × </span>
-                  {r.h ? <Link href={`/horses/${r.h.horse_slug || r.h.id}`} className="text-gold hover:underline" onClick={(e) => e.stopPropagation()}>{r.horse}</Link> : <span className="text-muted">{r.horse}</span>}
+                  {r.h ? <><Link href={`/horses/${r.h.horse_slug || r.h.id}`} className="text-gold hover:underline" onClick={(e) => e.stopPropagation()}>{r.horse}</Link><Fern kind="horse" id={r.h.id} /></> : <span className="text-muted">{r.horse}</span>}
                 </td>
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{r.total}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-muted">{scores.length - nDrop}/{scores.length}</td>
@@ -101,9 +102,9 @@ export function SeriesMatrixTable({ table, evLabels, hasDropped }) {
         <tr key={`${r.rider}-${r.horse}`} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
           <td className="px-3 py-2.5"><RankNo n={r.rank} /></td>
           <td className="px-3 py-2.5 font-semibold">
-            {r.rd ? <Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold">{r.rider}</Link> : r.rider}
+            {r.rd ? <><Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold">{r.rider}</Link><Fern kind="rider" id={r.rd.id} /></> : r.rider}
             <span className="text-muted"> × </span>
-            {r.h ? <Link href={`/horses/${r.h.horse_slug || r.h.id}`} className="text-gold hover:underline">{r.horse}</Link> : <span className="text-muted">{r.horse}</span>}
+            {r.h ? <><Link href={`/horses/${r.h.horse_slug || r.h.id}`} className="text-gold hover:underline">{r.horse}</Link><Fern kind="horse" id={r.h.id} /></> : <span className="text-muted">{r.horse}</span>}
           </td>
           {evLabels.map((e) => (
             <td key={e} className="px-3 py-2.5 text-right tabular-nums text-muted">{r.events?.[e] ?? '–'}</td>
@@ -258,10 +259,10 @@ function GroupedStandingsTable({ rows: all, by, seriesKey }) {
                 <td className="px-3 py-2.5 font-semibold">
                   {isHorse ? (
                     <>
-                      {r.h ? <Link href={`/horses/${r.h.horse_slug || r.h.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.horse}</Link> : r.horse}
+                      {r.h ? <><Link href={`/horses/${r.h.horse_slug || r.h.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.horse}</Link><Fern kind="horse" id={r.h.id} /></> : r.horse}
                       <span className="block text-[12px] font-normal text-muted">{r.riders.map((x) => x.rider).join(', ')}</span>
                     </>
-                  ) : r.rd ? <Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.rider}</Link> : r.rider}
+                  ) : r.rd ? <><Link href={`/riders/${r.rd.rider_slug || r.rd.id}`} className="text-white hover:text-gold" onClick={(e) => e.stopPropagation()}>{r.rider}</Link><Fern kind="rider" id={r.rd.id} /></> : r.rider}
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-muted">{subs(r).length}</td>
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{r.total}</td>
@@ -316,7 +317,7 @@ export function CategoryTable({ rows }) {
       renderRow={(x) => (
         <tr key={x.rider_id}>
           <td className={x._rank === 1 ? 'text-gold font-semibold' : 'text-muted'}>#{x._rank}</td>
-          <td className={TD}><Link href={`/riders/${x.rider_slug || x.rider_id}`} className="text-white font-semibold no-underline hover:text-gold">{x.rider}</Link></td>
+          <td className={TD}><Link href={`/riders/${x.rider_slug || x.rider_id}`} className="text-white font-semibold no-underline hover:text-gold">{x.rider}</Link><Fern kind="rider" id={x.rider_id} /></td>
           <td className={`${TD} ${NUM}`}><b className={x._rank === 1 ? 'text-gold' : ''}>{x.total_points}</b></td>
           <td className={`${TD} ${NUM} text-muted`}>{x.podiums ?? '–'}</td>
           <td className={`${TD} ${NUM} text-muted`}>{x.win_rate == null ? '–' : `${Number(x.win_rate).toFixed(1)}%`}</td>

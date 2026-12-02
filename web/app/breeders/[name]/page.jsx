@@ -4,6 +4,7 @@ import { getJSON, getEntityJSON } from '../../../lib/api';
 import { CARD, H1, NUM, SUB, TABLE, TD, TH } from '../../../lib/tokens';
 import { StatCard, StatGrid } from '../../../components/StatCard';
 import { divisionFor, summaryDivisions } from '../../../lib/divisions.mjs';
+import Fern from '../../../components/Fern';
 
 export const revalidate = 30;
 
@@ -121,7 +122,7 @@ export default async function BreederProfile(props) {
           <tbody>
             {view.map((h) => (
               <tr key={h.horse_id}>
-                <td className={TD}><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link></td>
+                <td className={TD}><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link><Fern kind="horse" id={h.horse_id} /></td>
                 <td className={TD}>{[h.sire, h.dam].filter(Boolean).join(' × ') || '—'}</td>
                 <td className={TD}>{h.year_of_birth || '—'}</td>
                 <td className={`${TD} ${NUM}`}>{h.starts}</td>

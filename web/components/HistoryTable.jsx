@@ -4,6 +4,7 @@ import { statusBadge } from '../lib/tokens';
 import DataTable from './DataTable';
 import { fmtDay } from '../lib/dates';
 import { ordinal } from '../lib/eq';
+import Fern from './Fern';
 
 const fmtDate = fmtDay;
 const num = (v, d = 0) => (v === null || v === undefined || v === '' ? d : Number(v));
@@ -54,8 +55,8 @@ export default function HistoryTable({ rows, mode }) {
           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{r.height_cm ? `${(num(r.height_cm) / 100).toFixed(2)}m` : '—'}</td>
           <td className="whitespace-nowrap px-3 py-2.5">
             {mode === 'horse'
-              ? <Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-body hover:text-white">{r[partnerKey]}</Link>
-              : <Link href={`/horses/${r.horse_slug || r.horse_id}`} className="text-body hover:text-white">{r[partnerKey]}</Link>}
+              ? <><Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-body hover:text-white">{r[partnerKey]}</Link><Fern kind="rider" id={r.rider_id} /></>
+              : <><Link href={`/horses/${r.horse_slug || r.horse_id}`} className="text-body hover:text-white">{r[partnerKey]}</Link><Fern kind="horse" id={r.horse_id} /></>}
           </td>
           {/* A completed first round (time recorded) shows its score even when
               the status is retired/eliminated later — same rule as Model B.

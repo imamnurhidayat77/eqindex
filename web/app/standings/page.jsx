@@ -5,6 +5,7 @@ import { API } from '../../lib/api';
 import { CARD, H1, H2, INP, NUM, SUB, TABLE, TABLEWRAP, TD, TH } from '../../lib/tokens';
 import { Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
+import Fern from '../../components/Fern';
 
 const WORLD_CUP_KEY = 'world_cup';
 
@@ -133,9 +134,9 @@ export default function Standings() {
                 <tr key={`${x.horse_id}-${x.rider_id}`}>
                   <td className={rank === 1 && safePage === 1 ? 'rank1' : ''}>#{rank}</td>
                   <td className={TD}>
-                    <Link href={`/horses/${x.horse_slug || x.horse_id}`} className="text-white font-semibold">{x.horse}</Link>
+                    <Link href={`/horses/${x.horse_slug || x.horse_id}`} className="text-white font-semibold">{x.horse}</Link><Fern kind="horse" id={x.horse_id} />
                     <span className="text-faint"> × </span>
-                    <Link href={`/riders/${x.rider_slug || x.rider_id}`} className="text-white font-semibold">{x.rider}</Link>
+                    <Link href={`/riders/${x.rider_slug || x.rider_id}`} className="text-white font-semibold">{x.rider}</Link><Fern kind="rider" id={x.rider_id} />
                   </td>
                   <td className={`${TD} ${NUM}`}><b className={rank === 1 && safePage === 1 ? 'text-gold' : ''}>{metric === 'clear' ? (x.clear_pct === null || x.clear_pct === undefined ? '–' : `${Number(x.clear_pct).toFixed(0)}%`) : Number(x.avg_round).toFixed(1)}</b></td>
                   <td className={`${TD} ${NUM} text-muted`}>{x.rounds}</td>

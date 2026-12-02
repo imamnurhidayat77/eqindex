@@ -5,6 +5,7 @@ import { API } from '../lib/api';
 import { bossPhotoUrl, bossPhotosUrl } from '../lib/bossmedia';
 import { nzDay } from '../lib/dates';
 import AdminIcon from './AdminIcon';
+import Fern from './Fern';
 
 async function deleteWatch(watchId) {
   const res = await fetch(`${API}/watchlist/${watchId}`, {
@@ -77,7 +78,7 @@ function EventAthleteCard({ a, onUnwatch }) {
     <div className="rounded bg-card2 border border-rowline px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="text-[12px] font-medium text-muted">{a.kind}</span>
-        <Link href={profileHref} className="text-white font-semibold text-[14px] no-underline hover:text-gold">{a.name}</Link>
+        <Link href={profileHref} className="text-white font-semibold text-[14px] no-underline hover:text-gold">{a.name}</Link><Fern kind={a.kind === 'horse' ? 'horse' : 'rider'} id={a.id} />
         <span className="text-faint text-[12px]">
           {rounds} round{rounds === 1 ? '' : 's'} · <span className="text-body">{clears} clear{clears === 1 ? '' : 's'}</span>
           {best !== null ? <> · best <span className="text-gold font-semibold">#{best}</span></> : null}
@@ -145,7 +146,7 @@ function EventPhotoCard({ a, photos, viewAllHref, onUnwatch }) {
     <div className="rounded bg-card2 border border-rowline px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="text-[12px] font-medium text-muted">{a.kind}</span>
-        <Link href={profileHref} className="text-white font-semibold text-[14px] no-underline hover:text-gold">{a.name}</Link>
+        <Link href={profileHref} className="text-white font-semibold text-[14px] no-underline hover:text-gold">{a.name}</Link><Fern kind={a.kind === 'horse' ? 'horse' : 'rider'} id={a.id} />
         <span className="text-faint text-[12px]">
           {shots.length}{shots.length >= 4 && (photos || []).length > 4 ? ` of ${(photos || []).length}` : ''} photo{(photos || []).length === 1 ? '' : 's'} at this event
         </span>

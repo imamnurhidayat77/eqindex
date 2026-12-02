@@ -5,6 +5,7 @@ import { CARD, INP, LINK, NUM, TABLE, TABLEWRAP, TD, TH, badge, BADGE } from '..
 import { ordinal } from '../lib/eq';
 import { Pagination } from './list-controls';
 import { EmptyState, TableEmpty } from './EmptyState';
+import Fern from './Fern';
 
 const fmt1 = (v) => (v === null || v === undefined ? '–' : Number(v).toFixed(1));
 
@@ -237,8 +238,8 @@ export default function ClassResults({ groups }) {
                     return (
                       <tr key={r.id} title={r.notes || undefined}>
                         <td className={TD}>{placeCell(r)}</td>
-                        <td className={TD}><Link className={LINK} href={`/riders/${r.rider_slug || r.rider_id}`}>{r.rider}</Link></td>
-                        <td className={TD}><Link className={LINK} href={`/horses/${r.horse_slug || r.horse_id}`}>{r.horse}</Link></td>
+                        <td className={TD}><Link className={LINK} href={`/riders/${r.rider_slug || r.rider_id}`}>{r.rider}</Link><Fern kind="rider" id={r.rider_id} /></td>
+                        <td className={TD}><Link className={LINK} href={`/horses/${r.horse_slug || r.horse_id}`}>{r.horse}</Link><Fern kind="horse" id={r.horse_id} /></td>
                         {sec ? (
                           <>
                             <td className={`${TD} ${NUM} ${r1zero ? 'text-body font-medium' : 'text-muted'}`}>{f(firstFaults)}</td>
