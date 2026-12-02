@@ -19,6 +19,7 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
+  var VERSION = 'v3'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 400; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -229,9 +230,9 @@
       say('No classes found on this page. Open the show\'s Classes tab (or one class) and click the bookmark again.', true);
       return;
     }
-    var records = [], skipped = 0, odd = 0, empty = 0, otherSection = 0, failed = 0;
+    var records = [], skipped = 0, odd = 0, empty = 0, otherSection = 0, failed = 0, noTable = 0, sample = '';
     for (var i = 0; i < pages.length; i++) {
-      say('Reading class ' + (i + 1) + ' of ' + pages.length + '…');
+      say('Reading class ' + (i + 1) + ' of ' + pages.length + '… (' + VERSION + ')');
       var doc = document;
       if (pages[i]) {
         try {
@@ -242,16 +243,25 @@
         await new Promise(function (r) { setTimeout(r, DELAY_MS); });
       }
       var cls = readClassDoc(doc);
-      if (!cls) { empty++; continue; }
+      if (!cls) { noTable++; continue; }
       if (cls.info.Section && !/jump/i.test(cls.info.Section)) { otherSection++; continue; }
       var got = parseClass(cls);
-      if (!got.records.length) { empty++; continue; }
+      if (!got.records.length) {
+        empty++;
+        if (!sample && cls.rows.length) sample = cls.headers.map(function (h) { return h.text.replace(/\s+/g, ' '); }).join(' | ') + ' / ' + cls.rows.length + ' rows';
+        continue;
+      }
       records = records.concat(got.records);
       skipped += got.skipped;
       odd += got.odd;
     }
     if (!records.length) {
-      say('No results found yet in ' + pages.length + ' class(es)' + (failed ? ' (' + failed + ' could not be opened)' : '') + '.', true);
+      say([
+        'No results found yet in ' + pages.length + ' class(es) (' + VERSION + ').',
+        noTable ? noTable + ' page(s) had no results table.' : '',
+        failed ? failed + ' could not be opened.' : '',
+        sample ? 'Columns seen: ' + sample : '',
+      ].filter(Boolean).join('\n'), true);
       return;
     }
     var ev = here.match(/\/event\/(\d+)\/([^/]+)/);
