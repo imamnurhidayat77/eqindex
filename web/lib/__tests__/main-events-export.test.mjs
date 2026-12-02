@@ -148,3 +148,27 @@ test('SCNO layout: "% Score" holds the faults, no times', () => {
   assert.equal(centi.height_cm, 125);
   assert.equal(endeavour.faults ?? null, null);
 });
+
+test('Central HB: cells pre-filled with 0 are not results, Pl still counts', () => {
+  const headers = ['St No', 'Horse/Pony', 'Sire', 'Rider', 'Rank', 'R1 F', 'R1 T', 'Qual?', 'R2 F', 'R2 T',
+    'TOT F', 'JO T', 'Pl', 'Pts', 'Notes', '$PM'].map((text) => ({ text, title: '' }));
+  const out = parseClass({
+    title: '3040 - MAINLAND COACHWORK Junior Rider Series. As per series conditions.',
+    info: { Height: '1.25', Section: 'Showjumping & Show Hunter' },
+    headers,
+    rows: [
+      ['6', 'Balboa NZPH', '', 'Isla Bowley', '', '', '0', '', '0', '0', '0', '', '1', '10', '', ''],
+      ['10', 'Classic Encounter', 'Warpaint Amigo', 'Molly Presling', '', '', '0', '', '0', '0', '0', '', '5', '2', '', ''],
+      ['9', 'Di Maggio', 'Corofino', 'Sophie Dickson', '', '', '0', '', '0', '0', '0', '', '', '', '', ''],
+      ['', 'Halo', '', 'Ella Rouse', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ],
+  });
+  assert.equal(out.records.length, 2);
+  assert.equal(out.skipped, 2);
+  const [balboa, classic] = out.records;
+  assert.equal(balboa.placing, 1);
+  assert.equal(classic.placing, 5);
+  for (const k of ['faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time']) {
+    assert.equal(balboa[k] ?? null, null, k);
+  }
+});

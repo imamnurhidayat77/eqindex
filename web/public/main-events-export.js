@@ -19,7 +19,7 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v8'; // shown in the status box, so a stale bookmark is easy to spot
+  var VERSION = 'v9'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 1500; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -132,6 +132,11 @@
       var r2f = toNumber(raw.round2_faults), r2t = toNumber(raw.round2_time);
       var jo = unswap(toNumber(raw.jumpoff_faults), toNumber(raw.jumpoff_time));
       var jof = jo[0], jot = jo[1];
+      // A time of 0 means the round was never entered (e.g. Central HB fills
+      // every cell with 0 before results arrive), so that round has no data.
+      if (time === 0) { time = null; faults = null; }
+      if (r2t === 0) { r2f = null; r2t = null; }
+      if (jot === 0) { jof = null; jot = null; }
       var total = toNumber(raw.total_faults);
       if (jof === null && total !== null && jot !== null && r2f === null && r2t === null) {
         jof = faults !== null && total >= faults ? total - faults : total;
