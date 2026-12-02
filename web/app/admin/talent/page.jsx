@@ -8,6 +8,7 @@ import { TableRowsSk } from '../../../components/Skeletons';
 import Modal, { ConfirmDialog, BTN_OUTLINE } from '../../../components/Modal';
 import { PencilIcon, TrashIcon, ROW_ACTION } from '../../../components/AdminTable';
 import Dropdown from '../../../components/Dropdown';
+import Combobox from '../../../components/Combobox';
 import TalentFern from '../../../components/TalentFern';
 import { TALENT_LEVELS, talentLevel } from '../../../lib/talent';
 
@@ -19,6 +20,27 @@ const LINK_FILTERS = [
   { value: 'linked', label: 'EQIndex: Has results' },
   { value: 'missing', label: 'EQIndex: No results yet' },
 ];
+// Name box that suggests existing EQIndex riders or horses as you type
+// (/admin/lookup). A name not in EQIndex yet can still be kept as typed.
+function NameField({ type, value, onChange, placeholder, ariaLabel }) {
+  const [options, setOptions] = useState([]);
+  useEffect(() => {
+    const q = value.trim();
+    if (q.length < 2) { setOptions([]); return undefined; }
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API}/admin/lookup?type=${type}&q=${encodeURIComponent(q)}`, { credentials: 'include' });
+        if (res.ok) setOptions(((await res.json()).data || []).map((r) => ({ value: r.id, label: r.name })));
+      } catch { /* keep the last list */ }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [type, value]);
+  return (
+    <Combobox value={value} onChange={onChange} options={options} allowCreate createLabel="Not in EQIndex yet, use"
+      placeholder={placeholder} ariaLabel={ariaLabel} maxLength={120} />
+  );
+}
+
 const isLinked = (r) => r.riders.length > 0 && (!r.horse_name || r.horses.length > 0);
 const memberLabel = (r) => (r.horse_name ? `${r.rider_name} with ${r.horse_name}` : r.rider_name);
 
@@ -96,7 +118,6 @@ export default function AdminTalentSquads() {
     setForm(r ? { level: r.level, rider_name: r.rider_name, horse_name: r.horse_name || '' } : EMPTY_FORM);
     setFormErr('');
   }
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   async function save() {
     setBusy(true); setFormErr('');
@@ -184,7 +205,7 @@ export default function AdminTalentSquads() {
 
       {editing && (
         <Modal title={editing.id ? `Edit ${memberLabel(editing)}` : `Add to a ${seasonLabel} squad`}
-          sub="Type names as they appear on results. The rider and the horse both get the squad's fern."
+          sub="Pick the rider and horse from EQIndex as you type. Both get the squad's fern."
           onClose={() => setEditing(null)}
           footer={[
             <button key="c" onClick={() => setEditing(null)} disabled={busy} className={BTN_OUTLINE}>Cancel</button>,
@@ -197,9 +218,9 @@ export default function AdminTalentSquads() {
               <Dropdown variant="input" ariaLabel="Squad" value={form.level} options={LEVEL_OPTIONS} block
                 onSelect={(o) => setForm({ ...form, level: o.value })} /></label>
             <label className="flex flex-col gap-2"><span className={LABEL}>Rider</span>
-              <input className={FIELD} value={form.rider_name} onChange={set('rider_name')} placeholder="Sophie Scott" maxLength={120} autoFocus /></label>
+              <NameField type="rider" value={form.rider_name} onChange={(v) => setForm((f) => ({ ...f, rider_name: v }))} placeholder="Start typing a rider" ariaLabel="Rider" /></label>
             <label className="flex flex-col gap-2"><span className={LABEL}>Horse (optional)</span>
-              <input className={FIELD} value={form.horse_name} onChange={set('horse_name')} placeholder="Normandy GHP" maxLength={120} />
+              <NameField type="horse" value={form.horse_name} onChange={(v) => setForm((f) => ({ ...f, horse_name: v }))} placeholder="Start typing a horse" ariaLabel="Horse" />
               <span className="text-[12px] text-muted">For the High Performance squads, which name a horse. Add one entry per horse.</span></label>
           </div>
         </Modal>

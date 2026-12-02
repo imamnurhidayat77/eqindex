@@ -12,7 +12,7 @@ export default function Modal({ title, sub, onClose, children, footer, wide = fa
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') closeRef.current?.(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) closeRef.current?.(); };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

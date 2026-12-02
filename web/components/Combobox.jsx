@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FIELD } from './AdminForm';
 import { rankOptions, highlightParts, isNewValue } from '../lib/combobox.mjs';
 
 // Free-text input with a searchable list (replaces <input list> + <datalist>,
 // whose browser popup ignores the admin theme). WAI-ARIA combobox pattern:
 // arrows move, Enter picks the highlighted row (or submits the form when
-// nothing is highlighted), Escape closes.
+// nothing is highlighted), Escape closes. The menu is portalled to <body> so
+// it also shows above modals (a transformed dialog would trap a fixed menu).
 //
 // value / onChange(text): the text in the box (controlled).
 // options: [{ value, label, meta? }], meta is shown on the right (e.g. "12 horses").
@@ -124,10 +126,10 @@ export default function Combobox({
         <svg viewBox="0 0 16 16" className={`h-4 w-4 transition-transform duration-150 ease-out motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
           fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
       </button>
-      {showMenu && (
+      {showMenu && createPortal(
         <div
           ref={menuRef}
-          style={{ position: 'fixed', left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH, zIndex: 70 }}
+          style={{ position: 'fixed', left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH, zIndex: 95 }}
           className="overflow-y-auto overscroll-contain rounded-lg border border-line bg-card2 py-1 shadow-xl shadow-black/60"
         >
           <ul id={listId} role="listbox" aria-label={ariaLabel}>
@@ -160,7 +162,8 @@ export default function Combobox({
               </li>
             ))}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

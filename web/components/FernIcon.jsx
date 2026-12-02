@@ -29,17 +29,21 @@ const FERN = (() => {
   return { leaves, rib: `M${P0[0]} ${P0[1]}Q${P1[0]} ${P1[1]} ${P2[0]} ${P2[1]}` };
 })();
 
-// A dark-coloured fern (the Black Fern) sits on a light rounded tile so it
-// stays visible on the dark site; the others are drawn bare.
+// A dark-coloured fern (the Black Fern) gets a thin light outline drawn
+// behind it, so it stays visible on the dark site at the same size and shape
+// as the other ferns. The others are drawn bare.
 export default function FernIcon({ level, size = 18 }) {
-  const tile = level.tile;
+  const edge = level.outline;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
-      {tile && <rect width="24" height="24" rx="6" fill={tile} />}
-      <g transform={tile ? 'translate(2.4 2.4) scale(0.8)' : undefined}>
-        <path d={FERN.leaves} fill={level.color} />
-        <path d={FERN.rib} fill="none" stroke={level.color} strokeWidth="1.3" strokeLinecap="round" />
-      </g>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0" overflow="visible">
+      {edge && (
+        <g fill="none" stroke={edge} strokeLinejoin="round" strokeLinecap="round">
+          <path d={FERN.leaves} strokeWidth="1.9" />
+          <path d={FERN.rib} strokeWidth="3.1" />
+        </g>
+      )}
+      <path d={FERN.leaves} fill={level.color} />
+      <path d={FERN.rib} fill="none" stroke={level.color} strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   );
 }
