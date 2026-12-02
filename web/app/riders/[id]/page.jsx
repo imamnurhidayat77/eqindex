@@ -362,7 +362,7 @@ export default async function RiderProfile(props) {
       )}
 
       <h2 className="text-[15px] font-semibold">Season timeline</h2>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted">Every round on every horse: place, clear or faults, height and horse.</p>
+      <p className="mb-3 mt-0.5 text-[13px] text-muted">Recent rounds on every horse, oldest to newest. Hover or tap a round to see the show, class and horse.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <SeasonTimeline history={history} partnerKey="horse" partnerTitle="Horse" />
       </section>

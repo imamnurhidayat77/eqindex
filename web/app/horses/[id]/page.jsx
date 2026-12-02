@@ -153,15 +153,6 @@ export default async function HorseProfile(props) {
     { rounds: 0, clears: 0 });
 
 
-  const ageYears = h.age ?? (h.year_of_birth ? new Date().getFullYear() - Number(h.year_of_birth) : null);
-  const registry = [
-    ['Age', ageYears !== null && ageYears !== undefined ? `${ageYears} years${h.year_of_birth && !h.age ? ` (b. ${h.year_of_birth})` : ''}` : '—'],
-    ['Breed', h.breed || '—'],
-    ['Gender', h.gender || '—'],
-    ['Sire', h.sire || '—'],
-    ['Dam', h.dam || '—'],
-    ['Breeder', h.breeder || '—'],
-  ];
 
   return (
     <div className="text-[14px] text-body">
@@ -270,7 +261,7 @@ export default async function HorseProfile(props) {
       )}
 
       <h2 className="text-[15px] font-semibold">Season timeline</h2>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted">Recent rounds: place, clear or faults, height and rider.</p>
+      <p className="mb-3 mt-0.5 text-[13px] text-muted">Recent rounds, oldest to newest. Hover or tap a round to see the show and class.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <SeasonTimeline history={history} />
       </section>
@@ -293,20 +284,6 @@ export default async function HorseProfile(props) {
       <PhotoStrip query={{ horse_id: h.id, kind: 'photo' }} title="Photos" moreHref={bossPhotosUrl({ q: h.name, kind: 'photo' })} />
 
       <PhotoStrip query={{ horse_id: h.id, kind: 'reel' }} title="Reels" moreHref={bossPhotosUrl({ q: h.name, kind: 'reel' })} />
-
-      <section className="rounded-lg border border-line bg-card p-5">
-        <h2 className="mb-2 text-[15px] font-semibold">Registry</h2>
-        <dl>
-          {registry.map(([k, v]) => (
-            <div key={k} className="flex items-center justify-between border-b border-line/60 py-[9px] text-[13px] last:border-0">
-              <dt className="text-muted">{k}</dt>
-              <dd className="font-semibold text-white">{k === 'Breeder' && v !== '—'
-                ? <Link href={`/breeders/${encodeURIComponent(v)}`} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">{v}</Link>
-                : v}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
 
       <div className="mt-6">
         <MediaDoorway horseId={h.id} horseSlug={h.slug} horseName={h.name} />
