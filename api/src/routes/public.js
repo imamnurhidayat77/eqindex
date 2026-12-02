@@ -1620,12 +1620,13 @@ module.exports = function mountPublicRoutes(app) {
     const { limit } = paging(req, 100, 500);
     const minR = Math.max(1, parseInt(req.query.min_rounds || '1', 10) || 1);
     const div = (req.query.division || '').trim().toLowerCase() || null;
+    const divKeys = require('../scoring/calc').standingsDivisionKeys(div);
     const byClear = (req.query.metric || '').trim().toLowerCase() === 'clear';
     const orderCol = byClear ? 'clear_pct' : 'avg_round';
     const { rows } = await pool.query(
       `WITH f AS (
         SELECT horse_id, rider_id, modelb, clear_round FROM modelb_form
-        WHERE modelb IS NOT NULL AND ($2::TEXT IS NULL OR division = $2)
+        WHERE modelb IS NOT NULL AND ($2::TEXT[] IS NULL OR division = ANY($2))
       ),
       agg AS (
         SELECT horse_id, rider_id, COUNT(*)::INT AS rounds,
@@ -1641,7 +1642,7 @@ module.exports = function mountPublicRoutes(app) {
         FROM agg a
         JOIN horses h ON h.id = a.horse_id
         JOIN riders r ON r.id = a.rider_id
-        ORDER BY ${orderCol} DESC NULLS LAST, rounds DESC, best_round DESC LIMIT $1`, [limit, div, minR]);
+        ORDER BY ${orderCol} DESC NULLS LAST, rounds DESC, best_round DESC LIMIT $1`, [limit, divKeys, minR]);
     res.json({ data: rows, metric: byClear ? 'clear' : 'modelb', division: div, min_rounds: minR });
   }));
 

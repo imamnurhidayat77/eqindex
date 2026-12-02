@@ -2,7 +2,7 @@
 // Run: node --test src/scoring/calc.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { divisionFor, classPoints, bestTen, assessStatus, starsFor, clearPct, awardDivision } from './calc.js';
+import { divisionFor, standingsDivisionKeys, classPoints, bestTen, assessStatus, starsFor, clearPct, awardDivision } from './calc.js';
 
 const P = { clear: 10, doubleBonus: 5, placing: [5, 4, 3, 2, 1], classMax: 20, singleRoundMax: 15, twoPhaseMax: 15 };
 const DIVS = [
@@ -20,6 +20,13 @@ test('§4 divisions', () => {
   assert.equal(divisionFor(90, false, RULES), 'development');
   assert.equal(divisionFor(140, true, RULES), 'world_cup');
   assert.equal(divisionFor(null, false, RULES), null);
+});
+
+test('standings: World Cup rounds count in Gold', () => {
+  assert.deepEqual(standingsDivisionKeys('gold'), ['gold', 'world_cup']);
+  assert.deepEqual(standingsDivisionKeys('silver'), ['silver']);
+  assert.equal(standingsDivisionKeys(null), null);
+  assert.equal(standingsDivisionKeys(''), null);
 });
 
 test('§10/§14 points', () => {

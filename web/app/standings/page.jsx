@@ -6,7 +6,9 @@ import { CARD, H1, H2, INP, NUM, SUB, TABLE, TABLEWRAP, TD, TH } from '../../lib
 import { Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
 
-// Jump range label, e.g. Bronze (1.20–1.30m). World Cup has no range.
+const WORLD_CUP_KEY = 'world_cup';
+
+// Jump range label, e.g. Bronze (1.20–1.30m).
 const divRange = (d) => {
   const lo = d.min === null || d.min === undefined ? null : Number(d.min);
   const hi = d.max === null || d.max === undefined ? null : Number(d.max);
@@ -32,11 +34,12 @@ export default function Standings() {
   useEffect(() => {
     fetch(`${API}/scoring/active`).then((r) => r.json()).then((j) => {
       const d = j?.data?.params?.divisions;
-      setDivs(Array.isArray(d) && d.length ? d : [
+      // World Cup rounds are counted inside Gold by the API, so no WC card.
+      setDivs((Array.isArray(d) && d.length ? d : [
         { key: 'development', label: 'Development' }, { key: 'copper', label: 'Copper' },
         { key: 'bronze', label: 'Bronze' }, { key: 'silver', label: 'Silver' },
-        { key: 'gold', label: 'Gold' }, { key: 'world_cup', label: 'World Cup' },
-      ]);
+        { key: 'gold', label: 'Gold' },
+      ]).filter((x) => x.key !== WORLD_CUP_KEY));
     }).catch(() => {});
   }, []);
 

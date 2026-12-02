@@ -13,6 +13,14 @@ function divisionFor(heightCm, isWorldCup, rules) {
   return div ? div.key : null;
 }
 
+// Standings page: World Cup rounds count inside Gold (Charles 2026-12-03),
+// so a Gold query also pulls world_cup rounds (web hides the WC card).
+const STANDINGS_MERGED_DIVISIONS = { gold: ['gold', 'world_cup'] };
+function standingsDivisionKeys(key) {
+  if (!key) return null;
+  return STANDINGS_MERGED_DIVISIONS[key] || [key];
+}
+
 // §10: clear + double bonus + placing, capped per format.
 function classPoints({ clear, doubleClear, place, twoPhase = false, oneRound = false }, points) {
   const P = points || {};
@@ -110,4 +118,4 @@ function matchCategory(cls, cats) {
   return null;
 }
 
-module.exports = { divisionFor, classPoints, bestTen, assessStatus, starsFor, clearPct, awardDivision, matchCategory };
+module.exports = { divisionFor, standingsDivisionKeys, classPoints, bestTen, assessStatus, starsFor, clearPct, awardDivision, matchCategory };
