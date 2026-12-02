@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, NUM, BTN, BTN_PRIMARY, LINK } from '../../../../lib/admin-tokens';
 import { FIELD } from '../../../../components/AdminForm';
+import Combobox from '../../../../components/Combobox';
 import { useAdminApi } from '../../../../components/useAdminApi';
 import { TableRowsSk } from '../../../../components/Skeletons';
 import Dropdown from '../../../../components/Dropdown';
@@ -36,7 +37,15 @@ function Suggestion({ s, onUse, disabled }) {
   );
 }
 
-function BreederCell({ horse, onSaved }) {
+// The suggestion as a list row: the master spelling, its horse count, and why.
+function suggestedOption(s, options) {
+  const known = options.find((o) => o.label.toLowerCase() === s.breeder.toLowerCase());
+  return { value: s.breeder, label: known?.label || s.breeder, meta: known?.meta, hint: s.source === 'ai' ? `AI guess${s.reason ? `: ${s.reason}` : ''}` : s.reason };
+}
+
+const horsesMeta = (n) => `${n} horse${n === 1 ? '' : 's'}`;
+
+function BreederCell({ horse, options, onSaved }) {
   const call = useAdminApi();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,8 +63,9 @@ function BreederCell({ horse, onSaved }) {
   return (
     <div className="min-w-[260px]">
     <form onSubmit={save} className="flex items-center gap-2">
-      <input className={`${FIELD} flex-1`} value={value} onChange={(e) => setValue(e.target.value)} list="breeder-names"
-        placeholder="Type or pick a breeder" aria-label={`Breeder for ${horse.name}`} maxLength={200} autoComplete="off" disabled={busy} />
+      <Combobox className="flex-1" value={value} onChange={setValue} options={options} allowCreate createLabel="New breeder"
+        pinned={horse.suggestion ? { title: 'Suggested', options: [suggestedOption(horse.suggestion, options)] } : undefined}
+        placeholder="Type or pick a breeder" ariaLabel={`Breeder for ${horse.name}`} maxLength={200} disabled={busy} />
       <button type="submit" className={`${BTN_PRIMARY} disabled:opacity-60`} disabled={busy || !value.trim()}>{busy ? 'Saving…' : 'Save'}</button>
       {err && <span className="text-blood text-[12px]" role="alert">{err}</span>}
     </form>
@@ -81,7 +91,7 @@ export default function MissingBreeders() {
   const [askedIds, setAskedIds] = useState(() => new Set());
 
   useEffect(() => {
-    call('/admin/breeders').then((b) => setBreeders((b || []).map((x) => x.name))).catch(() => {});
+    call('/admin/breeders').then((b) => setBreeders(b || [])).catch(() => {});
   }, [reload]);
   useEffect(() => {
     (async () => {
@@ -92,6 +102,9 @@ export default function MissingBreeders() {
     })();
   }, [scope, reload]);
 
+  // Most used breeders first, so the short list shows the likely ones.
+  const breederOptions = useMemo(() => [...breeders].sort((x, y) => y.horses - x.horses || x.name.localeCompare(y.name))
+    .map((b) => ({ value: b.name, label: b.name, meta: horsesMeta(b.horses) })), [breeders]);
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (show === 'all' || r.suggestion));
@@ -114,7 +127,10 @@ export default function MissingBreeders() {
 
   function saved(horse, breeder) {
     setRows((cur) => cur.filter((r) => r.id !== horse.id));
-    if (!breeders.some((b) => b.toLowerCase() === breeder.toLowerCase())) setBreeders((cur) => [...cur, breeder]);
+    setBreeders((cur) => {
+      const hit = cur.find((b) => b.name.toLowerCase() === breeder.toLowerCase());
+      return hit ? cur.map((b) => (b === hit ? { ...b, horses: b.horses + 1 } : b)) : [...cur, { name: breeder, horses: 1 }];
+    });
     setNotice(`${horse.name}: breeder set to “${breeder}”.`);
   }
 
@@ -136,7 +152,6 @@ export default function MissingBreeders() {
         <button type="button" className={BTN} onClick={() => { setNotice(''); setImporting(true); }}>Import sheet</button>
       </div>
       {importing && <ImportSheet onClose={() => setImporting(false)} onImported={() => setReload((x) => x + 1)} />}
-      <datalist id="breeder-names">{breeders.map((b) => <option key={b} value={b} />)}</datalist>
       <section className={CARD}>
         <div className={TABLEWRAP}>
           <table className={TABLE}>
@@ -158,7 +173,7 @@ export default function MissingBreeders() {
                   <td className={`${TD} text-muted text-[12px] max-w-[240px]`}>
                     {h.last_event ? <>{h.last_event}{h.last_rider && <div className="text-faint">{h.last_rider}</div>}</> : '—'}
                   </td>
-                  <td className={TD}><BreederCell horse={h} onSaved={saved} /></td>
+                  <td className={TD}><BreederCell horse={h} options={breederOptions} onSaved={saved} /></td>
                 </tr>
               ))}
               {!view.length && !loading && (
