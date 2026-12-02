@@ -107,7 +107,9 @@ export default function MissingStallions() {
   const sireOptions = useMemo(() => sires.map((s) => ({ value: s.name, label: s.name, meta: horsesMeta(s.horses) })), [sires]);
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (show === 'all' || r.suggestion));
+    // Horses with a suggestion first; sort is stable, so each group stays newest first.
+    return rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (show === 'all' || r.suggestion))
+      .sort((x, y) => Number(Boolean(y.suggestion)) - Number(Boolean(x.suggestion)));
   }, [rows, q, show]);
   const { view, pager } = usePaged(shown);
 
@@ -146,7 +148,7 @@ export default function MissingStallions() {
   return (
     <>
       <h1 className={H1}>Missing stallions</h1>
-      <p className={SUB}>Horses with no sire, newest first. Known spellings and aliases are saved as the one Stallions name.</p>
+      <p className={SUB}>Horses with no sire, suggested first, then newest. Known spellings and aliases are saved as the one Stallions name.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm" role="status">{notice}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">

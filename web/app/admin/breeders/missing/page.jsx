@@ -107,7 +107,9 @@ export default function MissingBreeders() {
     .map((b) => ({ value: b.name, label: b.name, meta: horsesMeta(b.horses) })), [breeders]);
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (show === 'all' || r.suggestion));
+    // Horses with a suggestion first; sort is stable, so each group stays newest first.
+    return rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (show === 'all' || r.suggestion))
+      .sort((x, y) => Number(Boolean(y.suggestion)) - Number(Boolean(x.suggestion)));
   }, [rows, q, show]);
   const { view, pager } = usePaged(shown);
 
@@ -149,7 +151,7 @@ export default function MissingBreeders() {
   return (
     <>
       <h1 className={H1}>Missing breeders</h1>
-      <p className={SUB}>Horses with no breeder, newest first. Suggestions are hints from the name, check before saving.</p>
+      <p className={SUB}>Horses with no breeder, suggested first, then newest. Suggestions are hints from the name, check before saving.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm" role="status">{notice}</p></section>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
