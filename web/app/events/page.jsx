@@ -6,7 +6,7 @@ import { CARD, H1, SUB, TABLE, TD, TH } from '../../lib/tokens';
 import { FilterBar, Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
 import { useSeason } from '../../components/global';
-import { fmtRange } from '../../lib/dates';
+import { fmtRange, sortEventsByDate } from '../../lib/dates';
 
 const DEF = { q: '', season: '', region: '', arena: '', height: '', minStarts: '1' };
 
@@ -65,9 +65,7 @@ export default function Events() {
   const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, pages);
   const seasonLabel = (s) => (s || '').includes('-') ? (s || '').replace('-', '/') : (s || '—');
-  const ordered = [...filtered].sort((a, b) =>
-    String(b.season || '').localeCompare(String(a.season || '')) ||
-    String(b.date_start || '').localeCompare(String(a.date_start || '')));
+  const ordered = sortEventsByDate(filtered, state === 'upcoming');
   const view = ordered.slice((safePage - 1) * perPage, safePage * perPage);
   const seasonCount = (s) => ordered.filter((y) => y.season === s).length;
 

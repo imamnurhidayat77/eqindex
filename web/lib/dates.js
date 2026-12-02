@@ -64,3 +64,12 @@ export function timeAgo(v, now = Date.now()) {
   if (ms < 7 * DAY) return `${Math.floor(ms / DAY)}d ago`;
   return fmtDay(v);
 }
+
+// Events grouped by season, then by start date. Upcoming lists read soonest
+// first, everything else newest first.
+export function sortEventsByDate(rows, soonestFirst) {
+  const dir = soonestFirst ? 1 : -1;
+  return [...rows].sort((a, b) =>
+    dir * String(a.season || '').localeCompare(String(b.season || '')) ||
+    dir * String(a.date_start || '').localeCompare(String(b.date_start || '')));
+}
