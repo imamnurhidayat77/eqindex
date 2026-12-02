@@ -19,8 +19,9 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v3'; // shown in the status box, so a stale bookmark is easy to spot
+  var VERSION = 'v4'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 400; // between class pages, to stay a polite visitor
+  var FRAME_TIMEOUT_MS = 20000;
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
   function headerKey(text, title, nameSeen) {
@@ -217,6 +218,48 @@
     a.remove();
   }
 
+  // Cloudflare can answer a script's fetch with a challenge (403) while the
+  // same page opened as a frame passes with the visitor's cookie. Try the
+  // cheap fetch first, fall back to a hidden same-site frame.
+  function isChallenge(doc) {
+    return /just a moment|security verification/i.test(doc.title || '') || !doc.querySelector('h1');
+  }
+
+  async function loadPage(url) {
+    try {
+      var res = await fetch(url, { credentials: 'include' });
+      if (res.ok) {
+        var doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+        if (!isChallenge(doc)) return doc;
+      }
+    } catch (e) { /* fall through to the frame */ }
+    return loadInFrame(url);
+  }
+
+  function loadInFrame(url) {
+    return new Promise(function (resolve, reject) {
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;visibility:hidden';
+      var timer = setTimeout(function () { frame.remove(); reject(new Error('timed out')); }, FRAME_TIMEOUT_MS);
+      frame.onload = function () {
+        try {
+          var doc = frame.contentDocument;
+          if (!doc || isChallenge(doc)) throw new Error('blocked by the site check');
+          var copy = new DOMParser().parseFromString(doc.documentElement.outerHTML, 'text/html');
+          clearTimeout(timer);
+          frame.remove();
+          resolve(copy);
+        } catch (e) {
+          clearTimeout(timer);
+          frame.remove();
+          reject(e);
+        }
+      };
+      frame.src = url;
+      document.body.appendChild(frame);
+    });
+  }
+
   async function run() {
     var say = panel();
     if (!/(^|\.)main-events\.com$/.test(location.hostname)) {
@@ -230,16 +273,14 @@
       say('No classes found on this page. Open the show\'s Classes tab (or one class) and click the bookmark again.', true);
       return;
     }
-    var records = [], skipped = 0, odd = 0, empty = 0, otherSection = 0, failed = 0, noTable = 0, sample = '';
+    var records = [], skipped = 0, odd = 0, empty = 0, otherSection = 0, failed = 0, noTable = 0, sample = '', lastError = '';
     for (var i = 0; i < pages.length; i++) {
       say('Reading class ' + (i + 1) + ' of ' + pages.length + '… (' + VERSION + ')');
       var doc = document;
       if (pages[i]) {
         try {
-          var res = await fetch(pages[i], { credentials: 'include' });
-          if (!res.ok) throw new Error(String(res.status));
-          doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-        } catch (e) { failed++; continue; }
+          doc = await loadPage(pages[i]);
+        } catch (e) { failed++; lastError = e.message; continue; }
         await new Promise(function (r) { setTimeout(r, DELAY_MS); });
       }
       var cls = readClassDoc(doc);
@@ -259,7 +300,7 @@
       say([
         'No results found yet in ' + pages.length + ' class(es) (' + VERSION + ').',
         noTable ? noTable + ' page(s) had no results table.' : '',
-        failed ? failed + ' could not be opened.' : '',
+        failed ? failed + ' could not be opened (' + lastError + ').' : '',
         sample ? 'Columns seen: ' + sample : '',
       ].filter(Boolean).join('\n'), true);
       return;
