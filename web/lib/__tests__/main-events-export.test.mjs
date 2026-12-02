@@ -172,3 +172,21 @@ test('Central HB: cells pre-filled with 0 are not results, Pl still counts', () 
     assert.equal(balboa[k] ?? null, null, k);
   }
 });
+
+test('Canterbury A&P: TOT F is the jump-off faults, R2 F 0 alone is a placeholder', () => {
+  const headers = ['St No', 'Horse/Pony', 'Sire', 'Rider', 'Pl', 'TOT F', 'JO T', 'R1 F', 'R1 T', 'Qual?', 'R2 F', 'Pts', 'Notes']
+    .map((text) => ({ text, title: '' }));
+  const out = parseClass({
+    title: '3 - Treadlite Young Rider (Art 238.2.2) 1.25m - 1.35m, Sponsored by KATE HAMILTON.',
+    info: { 'Start Date': '12 Nov 2026', Section: 'Showjumping' },
+    headers,
+    rows: [
+      ['1', 'Dublin VWNZ', '', 'Grace Roy', '2', '23', '63.67', '4', '72.19', '', '0', '8', ''],
+      ['2', 'McMillans Swipe Right', '', 'Zara Hazledine', '1', '0', '60.14', '4', '72.67', '', '0', '10', ''],
+    ],
+  });
+  const [dublin, swipe] = out.records;
+  assert.deepEqual([dublin.placing, dublin.faults, dublin.time, dublin.jumpoff_faults, dublin.jumpoff_time], [2, 4, 72.19, 23, 63.67]);
+  assert.deepEqual([swipe.placing, swipe.faults, swipe.time, swipe.jumpoff_faults, swipe.jumpoff_time], [1, 4, 72.67, 0, 60.14]);
+  assert.equal(swipe.round2_faults ?? null, null);
+});

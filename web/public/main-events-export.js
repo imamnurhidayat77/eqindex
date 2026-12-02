@@ -19,7 +19,7 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v9'; // shown in the status box, so a stale bookmark is easy to spot
+  var VERSION = 'v10'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 1500; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -138,9 +138,11 @@
       if (r2t === 0) { r2f = null; r2t = null; }
       if (jot === 0) { jof = null; jot = null; }
       var total = toNumber(raw.total_faults);
-      if (jof === null && total !== null && jot !== null && r2f === null && r2t === null) {
-        jof = faults !== null && total >= faults ? total - faults : total;
-      }
+      // "R2 F" of 0 with no R2 time is a placeholder, not a second round.
+      if (r2f === 0 && r2t === null) r2f = null;
+      // "TOT F" beside "JO T" holds the jump-off faults only (Canterbury A&P:
+      // R1 4 faults, TOT F 0, winner), not a running total.
+      if (jof === null && total !== null && jot !== null && r2f === null && r2t === null) jof = total;
       // Jump-off cells filled with the round 1 time (no jump-off was ridden).
       var joCopied = (jof !== null && (looksLikeTime(jof, jot) || jof === time)) || (jot !== null && jot === time && (jof === null || jof === faults || jof === time));
       if (joCopied) { jof = null; jot = null; }
