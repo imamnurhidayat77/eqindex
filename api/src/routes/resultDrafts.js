@@ -8,7 +8,7 @@ const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
 const {
   DraftError, UUID_RE, csvToRecords, cleanRecords, cleanTarget, cleanSource,
-  nextApprovals, cleanApproved, draftStatus, markPublished,
+  nextApprovals, cleanApproved, draftStatus, markPublished, skippedClasses, unskip,
 } = require('../lib/resultDrafts');
 
 const LIST_STATUSES = ['open', 'published', 'discarded'];
@@ -58,6 +58,53 @@ module.exports = function mountResultDraftRoutes(app) {
         JSON.stringify(records), req.authUser?.id || null, req.authUser?.name || null]);
     audit(req, 'result_draft.create', 'result_draft', rows[0].id, { rows: records.length, source: cleanSource(b.source) });
     res.status(201).json({ data: { id: rows[0].id, rows: records.length } });
+  }));
+
+  // Classes marked Don't publish in drafts of one event (open or done drafts),
+  // listed on the event's Edit results page so a reviewer can change their mind.
+  app.get('/admin/events/:id/skipped-classes', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Event not found' });
+    const { rows } = await pool.query(
+      `SELECT d.id, d.status, d.source, d.filename, d.created_at, d.records, d.skipped
+         FROM result_drafts d
+        WHERE d.status IN ('open', 'published') AND jsonb_array_length(d.skipped) > 0
+          AND (d.event_id = $1 OR (d.event_id IS NULL AND d.batch_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM round_results rr WHERE rr.import_batch_id = d.batch_id AND rr.event_id = $1)))
+        ORDER BY d.created_at DESC`, [req.params.id]);
+    const data = [];
+    for (const d of rows) {
+      for (const c of skippedClasses(d.records, d.skipped)) {
+        data.push({ ...c, draft_id: d.id, draft_status: d.status, source: d.source, filename: d.filename, created_at: d.created_at });
+      }
+    }
+    res.json({ data });
+  }));
+
+  // Put Don't publish classes back into review. Reopens a done draft.
+  app.post('/admin/result-drafts/:id/unskip', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Draft not found' });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const cur = (await client.query('SELECT * FROM result_drafts WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      if (!cur) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Draft not found' }); }
+      if (cur.status === 'discarded') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'This draft was discarded' }); }
+      let next;
+      try { next = unskip(cur.skipped, (req.body || {}).keys); }
+      catch (e) { await client.query('ROLLBACK'); return sendDraftError(res, e); }
+      const { rows } = await client.query(
+        `UPDATE result_drafts SET skipped = $2, status = $3, version = version + 1, updated_by_name = $4, updated_at = NOW()
+          WHERE id = $1 RETURNING id, version, skipped, status`,
+        [cur.id, JSON.stringify(next.skipped), next.status, req.authUser?.name || null]);
+      await client.query('COMMIT');
+      audit(req, 'result_draft.unskip', 'result_draft', cur.id, { classes: cur.skipped.filter((k) => !next.skipped.includes(k)) });
+      res.json({ data: rows[0] });
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
   }));
 
   app.get('/admin/result-drafts/:id', needRole('ADMIN'), asyncH(async (req, res) => {

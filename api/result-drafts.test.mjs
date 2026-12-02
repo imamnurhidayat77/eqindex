@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {
-  classKey, csvToRecords, cleanRecords, cleanTarget, cleanSource, nextApprovals, cleanApproved, draftStatus, markPublished, MAX_ROWS,
+  classKey, csvToRecords, cleanRecords, cleanTarget, cleanSource, nextApprovals, cleanApproved, draftStatus, markPublished, MAX_ROWS, skippedClasses, unskip,
 } = require('./src/lib/resultDrafts.js');
 
 const row = (cls, rider, horse, extra = {}) => ({ class_name: cls, rider_name: rider, horse_name: horse, class_date: '2026-11-14', ...extra });
@@ -82,4 +82,18 @@ test('skipped classes count as settled, but a draft with nothing live stays open
   assert.equal(draftStatus(recs, [], [A, B]), 'open');
   assert.equal(draftStatus(recs, [A], [B]), 'published');
   assert.equal(markPublished(recs, [A], [], [A], [B]).status, 'published');
+});
+
+test("Don't publish classes: listed per class, and can be taken back", () => {
+  const recs = [
+    { class_name: 'Open 1.10m', class_date: '2026-11-14', rider_name: 'Ann', horse_name: 'Bolt' },
+    { class_name: 'Open 1.10m', class_date: '2026-11-14', rider_name: 'Kim', horse_name: 'Dot' },
+    { class_name: 'Pony 90cm', class_date: '2026-11-15', rider_name: 'Lu', horse_name: 'Pip' },
+  ];
+  const k1 = classKey(recs[0]), k2 = classKey(recs[2]);
+  assert.deepEqual(skippedClasses(recs, [k1]), [{ key: k1, class_name: 'Open 1.10m', class_date: '2026-11-14', rows: 2 }]);
+  assert.deepEqual(skippedClasses(recs, []), []);
+  assert.deepEqual(unskip([k1, k2], [k1]), { skipped: [k2], status: 'open' });
+  assert.throws(() => unskip([k1], ['nope|x']), /not marked/);
+  assert.throws(() => unskip([k1], []), /Pick at least one/);
 });

@@ -142,7 +142,33 @@ function markPublished(records, approved, published, keys, skipped = []) {
   return { approved: nextApproved, published: nextPublished, status: draftStatus(records, nextPublished, skipped) };
 }
 
+// Classes a reviewer marked Don't publish, one entry per class with its
+// name, date and row count, so the event's Edit results page can list them.
+function skippedClasses(records, skipped) {
+  const want = new Set(skipped || []);
+  const out = new Map();
+  for (const r of records || []) {
+    const key = classKey(r);
+    if (!want.has(key)) continue;
+    const c = out.get(key) || { key, class_name: r.class_name, class_date: r.class_date || null, rows: 0 };
+    c.rows += 1;
+    out.set(key, c);
+  }
+  return [...out.values()];
+}
+
+// Taking classes back out of Don't publish. The draft opens again if it was
+// done, since those classes still have to be approved and published.
+function unskip(skipped, keys) {
+  if (!Array.isArray(keys) || !keys.length) throw new DraftError('Pick at least one class');
+  const take = new Set(keys.map(String));
+  const nextSkipped = (skipped || []).filter((k) => !take.has(k));
+  if (nextSkipped.length === (skipped || []).length) throw new DraftError('Those classes are not marked Don\'t publish');
+  return { skipped: nextSkipped, status: 'open' };
+}
+
 module.exports = {
   SOURCES, MAX_ROWS, DraftError, UUID_RE,
   classKey, csvToRecords, cleanRecords, cleanTarget, cleanSource, nextApprovals, cleanApproved, draftStatus, markPublished,
+  skippedClasses, unskip,
 };
