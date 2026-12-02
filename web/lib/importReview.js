@@ -57,6 +57,20 @@ export function classKey(record) {
 // Returns [{ key, name, date, rows: [{ index, record, result, issues, info }], issueCount, failedCount }].
 // acks: { seriesAck, namesAck } — issues the admin already confirmed are
 // no longer counted (the yellow boxes above the table hold the decision).
+// Display order inside a class: placed rows by placing, then the other
+// finishers by penalties, then rows that did not finish. Ties keep file order.
+const num = (v) => { const n = Number(v); return v === '' || v === null || v === undefined || !Number.isFinite(n) ? null : n; };
+function resultRank(rec) {
+  const place = parseInt(rec.placing, 10);
+  if (isFinished(rec) && place >= 1) return [0, place];
+  if (isFinished(rec)) return [1, (num(rec.faults) ?? 0) + (num(rec.time_faults) ?? 0)];
+  return [2, 0];
+}
+function byResult(a, b) {
+  const [ga, va] = resultRank(a.record), [gb, vb] = resultRank(b.record);
+  return ga - gb || va - vb || a.index - b.index;
+}
+
 export function reviewGroups(records, preview, { seriesAck = false, namesAck = false } = {}) {
   const results = new Map((preview?.rows || []).map((r) => [r.line - 1, r]));
   const blocking = new Set((preview?.summary?.series_blocking || []).map((b) => b.name));
@@ -88,6 +102,7 @@ export function reviewGroups(records, preview, { seriesAck = false, namesAck = f
     for (const i of oddPlacings(placed.map((row) => parseInt(row.record.placing, 10)))) placed[i].issues.push('placing');
     return {
       ...g,
+      rows: [...g.rows].sort(byResult),
       issueCount: g.rows.filter((row) => row.issues.length).length,
       failedCount: g.rows.filter((row) => row.issues.includes('failed')).length,
     };

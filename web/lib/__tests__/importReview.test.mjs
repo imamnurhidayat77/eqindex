@@ -156,3 +156,11 @@ test('setClassSeries tags every picked row and clears with an empty key', () => 
   assert.equal('series_key' in cleared[1], false);
   assert.equal(cleared[2].series_key, 'keep');
 });
+
+test('reviewGroups shows a class in placing order, unplaced by penalties, then non-finishers', () => {
+  const rec = (horse, placing, faults, status) => ({ class_name: 'Open 1.10m', horse_name: horse, rider_name: 'R', placing, faults, status });
+  const records = [rec('E', '5', '0'), rec('B', '2', '8'), rec('A', '1', '4'), rec('W', '', '', 'W'), rec('U2', '', '8'), rec('U1', '', '0'), rec('C', '3', '0')];
+  const [g] = reviewGroups(records, null);
+  assert.deepEqual(g.rows.map((r) => r.record.horse_name), ['A', 'B', 'C', 'E', 'U1', 'U2', 'W']);
+  assert.deepEqual(g.rows.map((r) => r.index), [2, 1, 6, 0, 5, 4, 3]);
+});

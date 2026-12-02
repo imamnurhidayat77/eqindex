@@ -204,7 +204,8 @@ export default function ResultDraftReview() {
   const deleteRecord = (i) => changeRecords(records.filter((_, k) => k !== at[i]), { stale: false });
   // New row goes right after the last row of its class, with the class fields copied.
   function addRow(group, fields) {
-    const last = at[group.rows[group.rows.length - 1].index];
+    // Rows are shown sorted by placing, so the last one in the file is the highest index.
+    const last = Math.max(...group.rows.map((r) => at[r.index]));
     const base = records[last];
     const row = { class_name: base.class_name, ...(base.class_raw ? { class_raw: base.class_raw } : {}),
       ...(base.class_date ? { class_date: base.class_date } : {}), ...(base.series_key ? { series_key: base.series_key } : {}), ...fields };
