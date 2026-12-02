@@ -128,6 +128,22 @@ const NUM_HIDE = /^\d+\s+Hide(\s+View full)?$/i;
 // taken even without rules words ("Practice Round - 80cm"). cleanTitle drops it.
 const TIMED_TITLE = /^\d+\s{2}\u2063\S.*\sHide(\s+View full)?$/;
 
+// Class title for a results table whose title line is in a layout
+// isTitleBlock does not know: the title-like line itself, with its class
+// number from the line before or after when that line is only a number
+// (optionally with the Hide marker). '' when nothing usable is left.
+function recoverTitle(lines, li) {
+  let name = cleanTitle(lines[li].trim());
+  if (!name || name.split(/\s+/).length < 2) return '';
+  if (!/^\d+\s/.test(name)) {
+    for (const near of [lines[li - 1], lines[li + 1]]) {
+      const m = (near || '').trim().match(/^(\d+)(?:\s+(?:SJ (?:map|plan)\s+)?Hide(?:\s+View full)?)?$/i);
+      if (m) { name = `${m[1]} ${name}`; break; }
+    }
+  }
+  return name;
+}
+
 function isTitleBlock(lines, li) {
   const trimmed = lines[li].trim();
   if (!trimmed || trimmed.length < 12) return false;
@@ -228,6 +244,11 @@ function parseEvoEvents(text) {
   let rowsInClass = 0;
   let titleishSinceRows = false;
   let missedSections = 0;
+  // Title-like line seen after a class's rows (TITLEISH but not a layout
+  // isTitleBlock knows). When a new results table follows, it is taken as
+  // that table's class title instead of blocking the whole file.
+  let lastTitleish = null;
+  const recovered = [];
   // Approval markers not directly after a recognised title: a title was missed.
   let strayApprovals = 0;
   let hideMarkers = 0;
@@ -386,7 +407,10 @@ function parseEvoEvents(text) {
       continue;
     }
     if (/RESULTS|FIRST ROUND|Back No/i.test(trimmed)) {
-      if (rowsInClass > 0 && titleishSinceRows) missedSections++;
+      if (rowsInClass > 0 && titleishSinceRows) {
+        const guess = lastTitleish ? recoverTitle(rawLines, lastTitleish) : '';
+        if (guess) { takeTitle(guess); recovered.push(guess); titleTail = false; } else missedSections++;
+      }
       titleishSinceRows = false;
     }
     if (/RESULTS|FIRST ROUND/i.test(trimmed) && !/Back No/i.test(trimmed)) {
@@ -411,7 +435,7 @@ function parseEvoEvents(text) {
     // Class title (works inside and outside results: the first title of
     // the day prints before its RESULTS block, after the timetable).
     const isTitle = isTitleBlock(rawLines, li);
-    if (!isTitle && rowsInClass > 0 && TITLEISH.test(trimmed)) titleishSinceRows = true;
+    if (!isTitle && rowsInClass > 0 && TITLEISH.test(trimmed)) { titleishSinceRows = true; lastTitleish = li; }
     if (isTitle) {
       let raw = trimmed;
       if (/^[-–]\s/.test(trimmed) && li > 0) {
@@ -620,6 +644,11 @@ function parseEvoEvents(text) {
   const resultsSections = (src.match(RESULTS_APPROVED) || []).length;
   const problems = [];
   if (missedSections) problems.push(`${missedSections} results table(s) sit under a class title I could not read`);
+  // Every title came from the fallback: the layout is unknown, do not trust it.
+  if (recovered.length && recovered.length >= titlesDetected) problems.push('no class title was in a layout I know');
+  else if (recovered.length) {
+    warnings.push(`${recovered.length} class title(s) were in an unusual layout, check their names in review: ${recovered.slice(0, 6).join(' · ')}${recovered.length > 6 ? ' …' : ''}`);
+  }
   if (strayApprovals) problems.push(`${strayApprovals} approved class section(s) did not match a class title`);
   // A narrow print cuts the right-hand columns: the second round loses its
   // jump penalties and running total (seen live: CD Spring Fling, Auckland).

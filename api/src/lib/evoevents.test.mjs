@@ -253,9 +253,14 @@ test('provisional web export: not blocked, approval kept per row, provisional cl
 test('"45  SJ map  Hide" carries the class number; missing it would be caught', () => {
   const { records } = parseEvoEvents(PROVISIONAL_EXPORT);
   assert.ok(records.some((r) => r.class_name === '45 Equus Elite Horse Championship 1.25m Art 238.2.2' && r.horse_name === 'Haupouri Dakota NZPH'));
-  // Without the number line the title is unreadable: rows would join class 44 → refused.
-  const noNumber = PROVISIONAL_EXPORT.replace('45  SJ map  Hide', 'SJ map');
-  assert.ok(parseEvoEvents(noNumber).blocking);
+  // Without the number line the title is in no known layout. It is still
+  // taken as the next table's class (never filed under class 44), with a
+  // warning to check the name in review, and the file is not refused.
+  const noNumber = parseEvoEvents(PROVISIONAL_EXPORT.replace('45  SJ map  Hide', 'SJ map'));
+  assert.equal(noNumber.blocking, null);
+  assert.ok(noNumber.records.some((r) => r.class_name === 'Equus Elite Horse Championship 1.25m Art 238.2.2' && r.horse_name === 'Haupouri Dakota NZPH'));
+  assert.ok(!noNumber.records.some((r) => /^44 /.test(r.class_name) && r.horse_name === 'Haupouri Dakota NZPH' && r.placing === 1 && r.rider_name === 'Molly Buist Brown' && r.time === 85.93));
+  assert.ok(noNumber.warnings.some((w) => /unusual layout/.test(w)));
 });
 
 test('files without approval markers carry no approval state', () => {
