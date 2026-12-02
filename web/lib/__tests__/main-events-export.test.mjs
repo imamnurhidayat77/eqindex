@@ -102,3 +102,14 @@ test('Southern Canterbury layout: rank, TOT F + JO T', () => {
   assert.deepEqual([jackie.placing, jackie.jumpoff_faults, jackie.jumpoff_time], [7, 4, 33.88]);
   assert.equal(chronos.height_cm, 110);
 });
+
+// Northland class 7 (Art 238.2.2): times typed under "F" and faults under "T".
+test('swapped faults/time cells are put back', () => {
+  const out = parseClass({ ...CLASS, title: '7 - Treadlite Young Rider- Art 238.2.2', rows: [
+    row('', '', '6', 'Global PH Cupid', 'Colman', 'Ella McKay', 'Waipu', '2', '51.86', '0', '51.86', '0', '8', '', '70'),
+    row('', '', '1', 'Schnapps MH', 'Stolzenberg', 'Mia Gilbert', 'Auckland', '3', '', '', '8', '', '6', '', '50'),
+  ] });
+  const [cupid, schnapps] = out.records;
+  assert.deepEqual([cupid.placing, cupid.faults, cupid.time, cupid.notes], [2, 0, 51.86, undefined]);
+  assert.deepEqual([schnapps.placing, schnapps.jumpoff_faults, schnapps.prize], [3, 8, 50]);
+});

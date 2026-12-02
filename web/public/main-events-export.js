@@ -19,7 +19,7 @@
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
     'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v5'; // shown in the status box, so a stale bookmark is easy to spot
+  var VERSION = 'v6'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 1500; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -83,6 +83,14 @@
     return (time !== null && faults === time && faults !== 0) || (faults % 1 !== 0 && faults > MAX_FRACTIONAL_FAULTS);
   }
 
+  // Faults and time typed into each other's cells (time under "F", faults
+  // under "T") — seen live at Northland, class 7. Returns [faults, time].
+  function unswap(faults, time) {
+    var timeInFaults = faults !== null && faults % 1 !== 0 && faults > MAX_FRACTIONAL_FAULTS;
+    var faultsInTime = time !== null && time % 1 === 0 && time < MAX_FRACTIONAL_FAULTS;
+    return timeInFaults && faultsInTime ? [time, faults] : [faults, time];
+  }
+
   // One class: { title, info: {label: value}, headers: [{text, title}], rows: [[cell]] }
   // → { records, skipped, odd } in import-CSV field names.
   function parseClass(cls) {
@@ -109,14 +117,16 @@
       var placing = toNumber(String(placeText).replace(/^=|(st|nd|rd|th)$/gi, ''));
       if (placing !== null && placing >= 1) rec.placing = placing;
       if (status) rec.status = status;
-      var faults = toNumber(raw.faults), time = toNumber(raw.time);
+      var r1 = unswap(toNumber(raw.faults), toNumber(raw.time));
+      var faults = r1[0], time = r1[1];
       if (looksLikeTime(faults, time)) {
         notes.push('Main Events faults cell read ' + raw.faults + ', check faults');
         faults = null;
         out.odd++;
       }
       var r2f = toNumber(raw.round2_faults), r2t = toNumber(raw.round2_time);
-      var jof = toNumber(raw.jumpoff_faults), jot = toNumber(raw.jumpoff_time);
+      var jo = unswap(toNumber(raw.jumpoff_faults), toNumber(raw.jumpoff_time));
+      var jof = jo[0], jot = jo[1];
       var total = toNumber(raw.total_faults);
       if (jof === null && total !== null && jot !== null && r2f === null && r2t === null) {
         jof = faults !== null && total >= faults ? total - faults : total;
