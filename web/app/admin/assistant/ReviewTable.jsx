@@ -317,6 +317,9 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                           <span className="whitespace-nowrap">{plural(g.rows.length, 'result', 'results')}</span>
                           {!!g.issueCount && <span className={`${badge(BADGE.goldfill)} ml-1 whitespace-nowrap`}>{g.issueCount} to check</span>}
                           {!!g.failedCount && <span className="text-blood whitespace-nowrap">· {g.failedCount} failed</span>}
+                          {g.url && (
+                            <a href={g.url} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-gold hover:underline">· Open on the results site ↗</a>
+                          )}
                           {rawWorthShowing(g.raw, g.name) && (
                             <span className="text-faint [overflow-wrap:anywhere]" title="The class name exactly as the results file wrote it. The name above is what the site shows.">· In the file: {g.raw}</span>
                           )}

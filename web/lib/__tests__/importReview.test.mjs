@@ -164,3 +164,9 @@ test('reviewGroups shows a class in placing order, unplaced by penalties, then n
   assert.deepEqual(g.rows.map((r) => r.record.horse_name), ['A', 'B', 'C', 'E', 'U1', 'U2', 'W']);
   assert.deepEqual(g.rows.map((r) => r.index), [2, 1, 6, 0, 5, 4, 3]);
 });
+
+test('reviewGroups keeps an https source link per class and drops anything else', () => {
+  const rec = (class_name, source_url) => ({ class_name, horse_name: 'H', rider_name: 'R', source_url });
+  const groups = reviewGroups([rec('A', 'https://www.main-events.com/event/1/x/classlist/2/y'), rec('B', 'javascript:alert(1)'), rec('C')], null);
+  assert.deepEqual(groups.map((g) => g.url), ['https://www.main-events.com/event/1/x/classlist/2/y', '', '']);
+});

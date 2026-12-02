@@ -71,6 +71,13 @@ function byResult(a, b) {
   return ga - gb || va - vb || a.index - b.index;
 }
 
+// Link back to the class on the results site (Main Events CSV v12+). Only
+// https links are kept: the value comes from an uploaded file.
+function sourceUrl(v) {
+  const s = String(v || '').trim();
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+}
+
 export function reviewGroups(records, preview, { seriesAck = false, namesAck = false } = {}) {
   const results = new Map((preview?.rows || []).map((r) => [r.line - 1, r]));
   const blocking = new Set((preview?.summary?.series_blocking || []).map((b) => b.name));
@@ -80,7 +87,7 @@ export function reviewGroups(records, preview, { seriesAck = false, namesAck = f
     // same name ("Open Horse 1.35m" as class 5 and class 7).
     const raw = record.class_raw || record.class_name || '';
     const key = classKey(record);
-    if (!groups.has(key)) groups.set(key, { key, name: record.class_name || '', raw, date: record.class_date || '', rows: [] });
+    if (!groups.has(key)) groups.set(key, { key, name: record.class_name || '', raw, date: record.class_date || '', url: sourceUrl(record.source_url), rows: [] });
     const result = results.get(index) || null;
     const issues = [], info = [];
     if (record.ungrounded?.length && !namesAck) issues.push('ungrounded');

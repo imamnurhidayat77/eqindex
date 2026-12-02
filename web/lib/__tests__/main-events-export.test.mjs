@@ -204,3 +204,11 @@ test('a placed row with no horse or rider name is listed, not imported', () => {
   assert.equal(out.nameless.length, 1);
   assert.match(out.nameless[0], /place 1/);
 });
+
+test('v12: every row carries the class page url for review links', () => {
+  const url = 'https://www.main-events.com/event/12536/scno/classlist/1/x';
+  const recs = parseClass(CLASS, url).records;
+  assert.ok(recs.length > 0);
+  assert.ok(recs.every((r) => r.source_url === url));
+  assert.equal(parseClass(CLASS).records[0].source_url, undefined);
+});

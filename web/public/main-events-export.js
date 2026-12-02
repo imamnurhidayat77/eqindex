@@ -18,8 +18,8 @@
   // Faults bigger than this with a decimal part are a time typed into the faults column.
   var MAX_FRACTIONAL_FAULTS = 20;
   var CSV_COLUMNS = ['class_name', 'class_date', 'height_cm', 'horse_name', 'rider_name', 'placing', 'status',
-    'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes'];
-  var VERSION = 'v11'; // shown in the status box, so a stale bookmark is easy to spot
+    'faults', 'time', 'round2_faults', 'round2_time', 'jumpoff_faults', 'jumpoff_time', 'prize', 'sire', 'notes', 'source_url'];
+  var VERSION = 'v12'; // shown in the status box, so a stale bookmark is easy to spot
   var DELAY_MS = 1500; // between class pages, to stay a polite visitor
 
   // Header cell → field. Main Events lets each show pick its columns, so map by name.
@@ -98,7 +98,8 @@
 
   // One class: { title, info: {label: value}, headers: [{text, title}], rows: [[cell]] }
   // → { records, skipped, odd } in import-CSV field names.
-  function parseClass(cls) {
+  // url: the class page, kept on every row so review can link back to it.
+  function parseClass(cls, url) {
     var keys = [], nameSeen = false;
     (cls.headers || []).forEach(function (h) {
       var k = headerKey(h.text, h.title, nameSeen);
@@ -108,6 +109,7 @@
     var info = cls.info || {};
     var className = String(cls.title || '').replace(/\s+/g, ' ').replace(/^\d+[A-Za-z]?\s*-\s*/, '').trim();
     var base = { class_name: className, class_date: isoDate(info['Start Date']), height_cm: heightCm(info.Height) };
+    if (url) base.source_url = url;
     var out = { records: [], skipped: 0, odd: 0, nameless: [] };
     (cls.rows || []).forEach(function (cells) {
       var raw = {};
@@ -290,7 +292,7 @@
       var cls = readClassDoc(doc);
       if (!cls) { noTable++; continue; }
       if (cls.info.Section && !/jump/i.test(cls.info.Section)) { otherSection++; continue; }
-      var got = parseClass(cls);
+      var got = parseClass(cls, pages[i] || here);
       nameless = nameless.concat(got.nameless);
       if (!got.records.length) {
         empty++;
