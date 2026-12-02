@@ -5235,7 +5235,7 @@
     "time": 33
    }
   ],
-  "knownShortNames": 2,
-  "notes": "Known parser bug kept as is: horse \"Golden Pāua\" is printed with a combining macron (a + U+0304), so cleanPdfLine does not rejoin it and 2 rows read horse \"Golden P\", rider \"ā\" (real rider Shayde Hanover). Fix: normalize the line to NFC before the macron rules, then set knownShortNames to 0."
+  "knownShortNames": 0,
+  "notes": "Horse \"Golden Pāua\" is printed with a combining macron (a + U+0304); cleanPdfLine normalizes to NFC so it reads Golden Pāua / Shayde Hanover."
  }
 }

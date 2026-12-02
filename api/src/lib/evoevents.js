@@ -63,7 +63,8 @@ function num(v) {
 //    horse "Golden P" and rider "ā".
 const MACRON = 'āēīōūĀĒĪŌŪ';
 function cleanPdfLine(line) {
-  return String(line)
+  // NFC first: some prints split "ā" into "a" + a combining macron (Wanganui "Golden Pāua").
+  return String(line).normalize('NFC')
     .replace(/(^|\s)\$(?=\s|$)/g, '$1')
     .replace(new RegExp(`(\\p{L})[ \\t]{2,}([${MACRON}])[ \\t]{2,}(\\p{Ll})`, 'gu'), '$1$2$3')
     .replace(new RegExp(`(\\p{L})[ \\t]{2,}([${MACRON}])(?=[ \\t]{2,}|$)`, 'gu'), '$1$2')
@@ -649,9 +650,11 @@ function parseEvoEvents(text) {
   const problems = [];
   if (missedSections) problems.push(`${missedSections} results table(s) sit under a class title I could not read`);
   // Every title came from the fallback: the layout is unknown, do not trust it.
+  // Only titles that got rows matter: an empty class is never imported.
+  const recoveredUsed = recovered.filter((t) => classSizes.has(t));
   if (recovered.length && recovered.length >= titlesDetected) problems.push('no class title was in a layout I know');
-  else if (recovered.length) {
-    warnings.push(`${recovered.length} class title(s) were in an unusual layout, check their names in review: ${recovered.slice(0, 6).join(' · ')}${recovered.length > 6 ? ' …' : ''}`);
+  else if (recoveredUsed.length) {
+    warnings.push(`${recoveredUsed.length} class title(s) were in an unusual layout, check their names in review: ${recoveredUsed.slice(0, 6).join(' · ')}${recoveredUsed.length > 6 ? ' …' : ''}`);
   }
   if (strayApprovals) problems.push(`${strayApprovals} approved class section(s) did not match a class title`);
   // A narrow print cuts the right-hand columns: the second round loses its
