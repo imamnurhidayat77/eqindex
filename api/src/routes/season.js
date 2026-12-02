@@ -14,6 +14,7 @@ const { UUID_RE } = require('../lib/resultDrafts');
 const { mergeFields, reopenedDraft, MERGE_PARTS } = require('../lib/eventFix');
 
 const SEASON_RE = /^\d{4}-\d{4}$/;
+const NO_RESULTS_STATUS = 'No results expected';
 
 class FixError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -56,7 +57,8 @@ module.exports = function mountSeasonRoutes(app) {
     const season = SEASON_RE.test(String(req.query.season || '')) ? String(req.query.season) : seasons[0] || null;
     const { rows: events } = await pool.query(
       `SELECT e.id, e.name, e.slug, e.venue, e.date_start::TEXT AS date_start, e.date_end::TEXT AS date_end,
-              e.tier, e.source, e.external_event_id, e.is_active, ${EVENT_STATUS_SQL} AS status,
+              e.tier, e.source, e.external_event_id, e.is_active, e.calendar_ok, e.no_results_expected,
+              ${EVENT_STATUS_SQL} AS status,
               (SELECT COUNT(*)::INT FROM classes c WHERE c.event_id = e.id) AS classes,
               (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.event_id = e.id) AS results,
               (SELECT json_agg(json_build_object('id', d.id, 'source', d.source) ORDER BY d.created_at DESC)
@@ -78,13 +80,15 @@ module.exports = function mountSeasonRoutes(app) {
       seasons, season, has_calendar: !!shows,
       events: events.map((e) => {
         const hit = check?.byEvent.get(e.id);
-        const dup = dupes.get(e.id);
+        // Keep as is: an admin checked this event, so stop flagging it.
+        const dup = e.calendar_ok ? null : dupes.get(e.id);
         return {
           ...e,
+          status: e.no_results_expected && e.status === 'Awaiting results' ? NO_RESULTS_STATUS : e.status,
           open_drafts: e.open_drafts || [],
           expected_source: hit?.show?.results_source || null,
           calendar: hit?.show ? { name: hit.show.name, date_start: hit.show.date_start, date_end: hit.show.date_end, esnz_id: hit.show.esnz_id } : null,
-          issues: hit?.issues || [],
+          issues: e.calendar_ok ? [] : hit?.issues || [],
           duplicate_of: dup ? { id: dup, name: names.get(dup) } : null,
         };
       }),
@@ -142,6 +146,44 @@ module.exports = function mountSeasonRoutes(app) {
       if (!dryRun) audit(req, 'event.unpublish', 'events', eventId, { ...summary, batches: batchIds });
       return summary;
     });
+  }));
+
+  // Fix… on the Season page: take the calendar's name and/or dates (looked up
+  // here, never sent by the browser), keep the event as it is, and/or mark a
+  // show whose results are never published.
+  app.post('/admin/events/:id/season-fix', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Event not found' });
+    const b = req.body || {};
+    const set = {};
+    for (const k of ['calendar_ok', 'no_results_expected']) {
+      if (b[k] === undefined) continue;
+      if (typeof b[k] !== 'boolean') return res.status(400).json({ error: `${k} must be true or false` });
+      set[k] = b[k];
+    }
+    const ev = (await pool.query(
+      'SELECT id, name, season, date_start::TEXT AS date_start, date_end::TEXT AS date_end FROM events WHERE id = $1',
+      [req.params.id])).rows[0];
+    if (!ev) return res.status(404).json({ error: 'Event not found' });
+    if (b.use_name || b.use_dates) {
+      const shows = calendarFor(ev.season);
+      const season = (await pool.query(
+        `SELECT id, name, venue, date_start::TEXT AS date_start, date_end::TEXT AS date_end, external_event_id
+           FROM events WHERE season = $1 AND review_status IS NULL`, [ev.season])).rows;
+      const show = shows && compareCalendar(shows, season).byEvent.get(ev.id)?.show;
+      if (!show) return res.status(409).json({ error: 'This event has no matching show on the ESNZ calendar.' });
+      if (b.use_name) set.name = show.name;
+      if (b.use_dates) Object.assign(set, { date_start: show.date_start, date_end: show.date_end });
+    }
+    const cols = Object.keys(set);
+    if (!cols.length) return res.status(400).json({ error: 'Nothing to change' });
+    const { rows } = await pool.query(
+      `UPDATE events SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE id = $1
+       RETURNING id, name, date_start::TEXT AS date_start, date_end::TEXT AS date_end, calendar_ok, no_results_expected`,
+      [ev.id, ...cols.map((c) => set[c])]);
+    audit(req, 'event.season_fix', 'events', ev.id, { before: { name: ev.name, date_start: ev.date_start, date_end: ev.date_end }, set });
+    bustCache('/events');
+    bustPublic();
+    res.json({ data: rows[0] });
   }));
 
   // Fold a duplicate event into the one that stays: everything pointing at

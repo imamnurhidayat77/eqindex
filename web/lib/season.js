@@ -38,7 +38,6 @@ export function calendarNotes(e) {
   if (!c) return out;
   if (e.issues.includes('name')) out.push(`Calendar name: ${c.name}`);
   if (e.issues.includes('dates')) out.push(`Calendar dates: ${fmtRange(c.date_start, c.date_end)}`);
-  if (e.issues.includes('esnz_id')) out.push(e.external_event_id ? 'ESNZ id differs from the calendar' : 'No ESNZ id yet');
   return out;
 }
 
@@ -50,6 +49,23 @@ export function resultsSource(e) {
   }
   if (e.expected_source) return { label: sourceLabel(e.expected_source), note: 'expected' };
   return { label: '', note: '' };
+}
+
+// Fix… is offered where there is something to decide or undo.
+export function canFix(e) {
+  return e.issues.length > 0 || !!e.duplicate_of || e.status === 'Awaiting results'
+    || !!e.calendar_ok || !!e.no_results_expected;
+}
+
+// Fix… dialog: the request body for the ticked choices, or null when
+// nothing changes. Flags are sent only when they differ from the event.
+export function fixBody(e, choice) {
+  const body = {};
+  if (choice.use_name) body.use_name = true;
+  if (choice.use_dates) body.use_dates = true;
+  if (choice.calendar_ok !== !!e.calendar_ok) body.calendar_ok = choice.calendar_ok;
+  if (choice.no_results_expected !== !!e.no_results_expected) body.no_results_expected = choice.no_results_expected;
+  return Object.keys(body).length ? body : null;
 }
 
 // Merge dialog: what to take from the event that goes away. A calendar

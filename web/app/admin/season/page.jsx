@@ -9,7 +9,7 @@ import { CARD, EMPTY, H1, H2, LINK, SUB, TABLE, TABLEWRAP, TH, TD, NUM, BTN_PRIM
 import { useAdminApi } from '../../../components/useAdminApi';
 import { fmtRange, fmtDay } from '../../../lib/dates';
 import { sourceLabel } from '../../../lib/resultDrafts';
-import { SEASON_TABS, inTab, seasonCounts, calendarNotes, resultsSource, mergeDefaults } from '../../../lib/season';
+import { SEASON_TABS, inTab, seasonCounts, calendarNotes, resultsSource, mergeDefaults, canFix, fixBody } from '../../../lib/season';
 import { RowBtn, StatusPill, FilterSelect } from '../../../components/TableBits';
 import { CheckField, FormNotice } from '../../../components/AdminForm';
 import Modal, { BTN_OUTLINE, Field } from '../../../components/Modal';
@@ -33,6 +33,7 @@ export default function SeasonPage() {
   const [msg, setMsg] = useState('');
   const [merging, setMerging] = useState(null);
   const [pulling, setPulling] = useState(null);
+  const [fixing, setFixing] = useState(null);
 
   function load(s = season) {
     setErr('');
@@ -44,7 +45,7 @@ export default function SeasonPage() {
 
   const counts = useMemo(() => seasonCounts(data), [data]);
   const rows = (data?.events || []).filter((e) => inTab(e, tab));
-  const done = (text) => { setMsg(text); setMerging(null); setPulling(null); load(); };
+  const done = (text) => { setMsg(text); setMerging(null); setPulling(null); setFixing(null); load(); };
 
   return (
     <>
@@ -88,7 +89,7 @@ export default function SeasonPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((e) => <EventRow key={e.id} e={e} onMerge={() => setMerging(e)} onPull={() => setPulling(e)} />)}
+                    {rows.map((e) => <EventRow key={e.id} e={e} onMerge={() => setMerging(e)} onPull={() => setPulling(e)} onFix={() => setFixing(e)} />)}
                   </tbody>
                 </table>
               </div>
@@ -130,12 +131,13 @@ export default function SeasonPage() {
         </>
       )}
       {merging && <MergeDialog from={merging} events={data?.events || []} call={call} onClose={() => setMerging(null)} onDone={done} />}
+      {fixing && <FixDialog event={fixing} call={call} onClose={() => setFixing(null)} onDone={done} />}
       {pulling && <PullBackDialog event={pulling} call={call} onClose={() => setPulling(null)} onDone={done} />}
     </>
   );
 }
 
-function EventRow({ e, onMerge, onPull }) {
+function EventRow({ e, onMerge, onPull, onFix }) {
   const notes = calendarNotes(e);
   const src = resultsSource(e);
   const draft = e.open_drafts[0];
@@ -145,6 +147,7 @@ function EventRow({ e, onMerge, onPull }) {
       <td className={`${TD} min-w-[240px]`}>
         <Link href={`/admin/events/${e.id}/results`} className="font-semibold text-white no-underline hover:underline underline-offset-2 [overflow-wrap:anywhere]">{e.name}</Link>
         {notes.map((n) => <p key={n} className="mt-0.5 text-[12px] text-ember [overflow-wrap:anywhere]">{n}</p>)}
+        {e.calendar_ok && <p className="mt-0.5 text-[12px] text-faint">Calendar checked, kept as is</p>}
       </td>
       <td className={TD}><StatusPill value={e.status} className="whitespace-nowrap" /></td>
       <td className={`${TD} ${NUM}`}>{e.results ? e.results.toLocaleString() : <span className="text-faint">0</span>}</td>
@@ -154,6 +157,7 @@ function EventRow({ e, onMerge, onPull }) {
       <td className={`${TD} whitespace-nowrap text-right`}>
         <span className="inline-flex gap-2">
           {draft && <Link href={`/admin/results/review/${draft.id}`} className="inline-flex items-center rounded-md border border-sky/40 px-2.5 py-1 text-[13px] font-semibold text-sky no-underline hover:bg-sky/10 transition-colors">Review{e.open_drafts.length > 1 ? ` (${e.open_drafts.length})` : ''}</Link>}
+          {canFix(e) && <RowBtn tone="muted" onClick={onFix}>Fix…</RowBtn>}
           {e.results > 0 && <RowBtn tone="muted" onClick={onPull} title="Take these results off the site and back into review">Pull back</RowBtn>}
           <RowBtn tone="muted" onClick={onMerge}>Merge…</RowBtn>
         </span>
@@ -256,6 +260,47 @@ function MergeDialog({ from, events, call, onClose, onDone }) {
             )}
           </div>
         )}
+      </div>
+    </Modal>
+  );
+}
+
+// Fix… one event against the calendar: take the calendar's name or dates,
+// keep it as it is, or mark a show whose results never get published.
+function FixDialog({ event: e, call, onClose, onDone }) {
+  const c = e.calendar;
+  const [choice, setChoice] = useState({
+    use_name: false, use_dates: false, calendar_ok: !!e.calendar_ok, no_results_expected: !!e.no_results_expected,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const body = fixBody(e, choice);
+  const flip = (k) => setChoice((x) => ({ ...x, [k]: !x[k] }));
+  async function save() {
+    setBusy(true); setError('');
+    try {
+      const d = await call(`/admin/events/${e.id}/season-fix`, { method: 'POST', body: JSON.stringify(body) });
+      onDone(`Saved "${d.name}".`);
+    } catch (err) { setError(err.message); setBusy(false); }
+  }
+  return (
+    <Modal title="Fix this event" sub={`${e.name} · ${fmtRange(e.date_start, e.date_end)}`} onClose={onClose}
+      footer={DialogActions({ busy, disabled: !body, label: 'Save', onCancel: onClose, onConfirm: save })}>
+      <div className="flex flex-col gap-4">
+        {c && e.issues.includes('name') && (
+          <CheckField label="Use the calendar name" hint={c.name} checked={choice.use_name} onChange={() => flip('use_name')} />
+        )}
+        {c && e.issues.includes('dates') && (
+          <CheckField label="Use the calendar dates" hint={fmtRange(c.date_start, c.date_end)} checked={choice.use_dates} onChange={() => flip('use_dates')} />
+        )}
+        {(e.issues.length > 0 || e.duplicate_of || e.calendar_ok) && (
+          <CheckField label="Keep as is" hint="You checked the calendar differences. The Season page stops flagging this event."
+            checked={choice.calendar_ok} onChange={() => flip('calendar_ok')} />
+        )}
+        <CheckField label="No results expected" hint="For shows whose results are never published. They stop counting as Awaiting results."
+          checked={choice.no_results_expected} onChange={() => flip('no_results_expected')} />
+        {e.duplicate_of && !e.calendar_ok && <p className="text-[12px] text-faint">A duplicate is fixed with Merge…, not here.</p>}
+        <FormNotice tone="error">{error}</FormNotice>
       </div>
     </Modal>
   );

@@ -29,7 +29,7 @@ test('an event with the calendar id matches even when renamed, and the name is f
 test('without an id, close dates and a similar name match; punctuation is not a difference', () => {
   const shows = [show({ esnz_id: 'egm', name: 'Egmont A&P Association – EQUESTRIAN ONLY' }), show({ esnz_id: 'other', name: 'Lets Jump' })];
   const { byEvent, missing } = compareCalendar(shows, [ev({ id: 'a', name: 'Egmont A&P Association - Equestrian Only' })]);
-  assert.deepEqual(byEvent.get('a').issues, ['esnz_id']);
+  assert.deepEqual(byEvent.get('a').issues, []);
   assert.deepEqual(missing.map((s) => s.esnz_id), ['other']);
 });
 

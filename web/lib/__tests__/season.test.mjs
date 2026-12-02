@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inTab, seasonCounts, calendarNotes, resultsSource, mergeDefaults } from '../season.js';
+import { inTab, seasonCounts, calendarNotes, resultsSource, mergeDefaults, canFix, fixBody } from '../season.js';
 
 const ev = (o) => ({ status: 'Completed', open_drafts: [], issues: [], duplicate_of: null, calendar: null, ...o });
 
@@ -15,10 +15,10 @@ test('tabs pick the events that need that kind of work', () => {
 
 test('calendar notes say what differs in words', () => {
   const notes = calendarNotes(ev({
-    issues: ['name', 'dates', 'esnz_id'], external_event_id: null,
+    issues: ['name', 'dates'],
     calendar: { name: 'Rotorua Spring Show', date_start: '2026-09-25', date_end: '2026-09-27' },
   }));
-  assert.deepEqual(notes, ['Calendar name: Rotorua Spring Show', 'Calendar dates: 25–27 Sep 2026', 'No ESNZ id yet']);
+  assert.deepEqual(notes, ['Calendar name: Rotorua Spring Show', 'Calendar dates: 25–27 Sep 2026']);
   assert.deepEqual(calendarNotes(ev({ issues: ['not_on_calendar'] })), ['Not on the ESNZ calendar']);
 });
 
@@ -32,4 +32,14 @@ test('results source prefers what was imported and flags a mismatch', () => {
 test('merging away a calendar shell takes its name and ESNZ link', () => {
   assert.deepEqual(mergeDefaults({ source: 'ESNZ' }), ['name', 'esnz']);
   assert.deepEqual(mergeDefaults({ source: 'MANUAL' }), []);
+});
+
+test('Fix… shows where there is something to decide, and sends only changes', () => {
+  assert.equal(canFix(ev({})), false);
+  assert.equal(canFix(ev({ status: 'Awaiting results' })), true);
+  assert.equal(canFix(ev({ no_results_expected: true, status: 'No results expected' })), true);
+  const e = ev({ calendar_ok: false, no_results_expected: true });
+  assert.equal(fixBody(e, { calendar_ok: false, no_results_expected: true }), null);
+  assert.deepEqual(fixBody(e, { use_dates: true, calendar_ok: true, no_results_expected: true }), { use_dates: true, calendar_ok: true });
+  assert.deepEqual(fixBody(e, { calendar_ok: false, no_results_expected: false }), { no_results_expected: false });
 });

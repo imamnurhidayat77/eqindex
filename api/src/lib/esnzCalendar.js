@@ -38,7 +38,9 @@ const MIN_SIMILARITY = 0.25;
 
 // events: [{id, name, date_start, date_end, external_event_id, source}]
 // Returns { byEvent: Map(id → {show, issues[]}), missing: [show] }.
-// issues: 'not_on_calendar' | 'name' | 'dates' | 'esnz_id'
+// issues: 'not_on_calendar' | 'name' | 'dates'
+// (The calendar id is EQIndex's own link key, not an ESNZ number: a renamed
+// event keeps its old one, so it is never shown as a difference.)
 function compareCalendar(shows, events) {
   const byEvent = new Map();
   const taken = new Set();
@@ -71,7 +73,6 @@ function compareCalendar(shows, events) {
     if (!sameName(ev.name, show.name)) issues.push('name');
     if (String(ev.date_start).slice(0, 10) !== show.date_start
       || String(ev.date_end || ev.date_start).slice(0, 10) !== show.date_end) issues.push('dates');
-    if (ev.external_event_id !== show.esnz_id) issues.push('esnz_id');
     hit.issues = issues;
   }
   return { byEvent, missing: shows.filter((s) => !taken.has(s.esnz_id)) };
