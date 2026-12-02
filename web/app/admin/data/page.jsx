@@ -6,6 +6,9 @@ import { FIELD, FormField, FormNotice } from '../../../components/AdminForm';
 import { ConfirmDialog } from '../../../components/Modal';
 import { useConfirm } from '../../../components/useConfirm';
 
+// The API refuses /admin/wipe in production (prod and dev share one database).
+const WIPE_ENABLED = process.env.NODE_ENV !== 'production';
+
 export default function AdminData() {
   const [confirm, setConfirm] = useState('');
   const [msg, setMsg] = useState('');
@@ -64,7 +67,7 @@ export default function AdminData() {
         <p className="text-muted text-sm mt-1 mb-3">Deletes storage files of unpublished drafts older than 90 days (published work never touched) and sends one checkout reminder per stale pending order. For automation, schedule Cloud Scheduler against <code>/admin/maintenance/run</code> with header <code>x-maintenance-secret</code> = MAINTENANCE_SECRET.</p>
         <button className={BTN} disabled={busy} onClick={() => setAskMaintenance(true)}>{busy ? 'Running…' : 'Run maintenance now'}</button>
       </section>
-      <section className={`${CARD} !border-blood/40`}>
+      {WIPE_ENABLED && <section className={`${CARD} !border-blood/40`}>
         <h2 className={`${H2} text-blood`}>Danger zone: wipe competition data</h2>
         <p className="text-muted text-sm mt-1 mb-4">Deletes rounds, classes, events, series standings, raw results and weather cache. Horses, riders and users stay. Type <code>WIPE COMPETITION DATA</code> to arm.</p>
         <FormField label="Confirmation phrase" className="max-w-[320px]">
@@ -73,7 +76,7 @@ export default function AdminData() {
         <div className="mt-3">
           <button className={BTN_DANGER} disabled={busy} onClick={wipe}>{busy ? 'Wiping…' : 'Wipe competition data'}</button>
         </div>
-      </section>
+      </section>}
       {askMaintenance && (
         <ConfirmDialog
           title="Run maintenance now?"

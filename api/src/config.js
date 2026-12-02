@@ -39,6 +39,8 @@ module.exports = {
   // server console and let the flow succeed instead of 503ing. NEVER set in
   // production — the emailed link IS the ownership proof for guest claims.
   DEV_MAIL_SKIP: process.env.DEV_MAIL_SKIP === '1',
+  // POST /admin/wipe only works off production.
+  DATA_WIPE_ENABLED: process.env.NODE_ENV !== 'production',
 };
 
 // Production boot guard: these are load-bearing (session cookies, claim

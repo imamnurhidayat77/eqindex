@@ -7,6 +7,7 @@ export const ADMIN_NAV = [
     { href: '/admin', label: 'Overview', icon: 'home', hint: 'Console home' },
   ]},
   { title: 'Results', items: [
+    { href: '/admin/season', label: 'Season', icon: 'calendar', hint: 'Missing results, drafts, calendar check' },
     { href: '/admin/results/review', label: 'Review results', icon: 'check', hint: 'Approve imports before they go public', badge: 'drafts' },
     { href: '/admin/import', label: 'CSV import', icon: 'upload', hint: 'Upload organiser results' },
     { href: '/admin/assistant', label: 'Import assistant', icon: 'sparkle', hint: 'Link, PDF or pasted results' },
@@ -38,7 +39,7 @@ export const ADMIN_NAV = [
   { title: 'System', items: [
     { href: '/admin/users', label: 'Users', icon: 'users', hint: 'Roles & sessions' },
     { href: '/admin/activity', label: 'Audit log', icon: 'history', hint: 'Every change, who and when' },
-    { href: '/admin/data', label: 'Data tools', icon: 'database', hint: 'Backup & wipe' },
+    { href: '/admin/data', label: 'Data tools', icon: 'database', hint: 'Backup & maintenance' },
     { href: '/admin/settings', label: 'Settings', icon: 'settings', hint: 'Password, sessions & workspace' },
   ]},
 ];

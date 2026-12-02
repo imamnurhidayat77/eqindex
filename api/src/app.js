@@ -8,6 +8,7 @@ const mountUserRoutes = require('./routes/user');
 const mountAuthRoutes = require('./routes/auth');
 const mountAdminRoutes = require('./routes/admin');
 const mountResultDraftRoutes = require('./routes/resultDrafts');
+const mountSeasonRoutes = require('./routes/season');
 const mountEventResultRoutes = require('./routes/eventResults');
 const mountSponsorBillingRoutes = require('./routes/sponsorBilling');
 const mountScoringRoutes = require('./routes/scoring');
@@ -41,6 +42,7 @@ function createApp() {
   mountAuthRoutes(app);
   mountAdminRoutes(app);
   mountResultDraftRoutes(app);
+  mountSeasonRoutes(app);
   mountEventResultRoutes(app);
   mountSponsorBillingRoutes(app);
   mountScoringRoutes(app);

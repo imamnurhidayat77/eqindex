@@ -1,0 +1,1331 @@
+{
+ "_about": "ESNZ Jumping 2026-2027 show dates (Charles' calendar xlsx, converted from DATES-CARD-RELEASE-2026-FINALv3). Show hunter only rows left out. results_source comes from Charles' colour code (Aug to Nov only). esnz_id = the id the calendar import gave each show. Used by the admin Season page to flag events that differ.",
+ "season": "2026-2027",
+ "shows": [
+  {
+   "esnz_id": "takapoto-showjumping20260918",
+   "name": "Takapoto Showjumping",
+   "venue": "Takapoto Estate",
+   "date_start": "2026-09-18",
+   "date_end": "2026-09-20",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": "EQUIPE"
+  },
+  {
+   "esnz_id": "nelson-spring-showjumping20260919",
+   "name": "Nelson Spring Showjumping",
+   "venue": "Richmond Park",
+   "date_start": "2026-09-19",
+   "date_end": "2026-09-20",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "feilding-iap-spring-show20260919",
+   "name": "Feilding IA&P Spring Show",
+   "venue": "Manfeild Park, Feilding",
+   "date_start": "2026-09-19",
+   "date_end": "2026-09-20",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "rotorua-spring-show20260925",
+   "name": "Rotorua Spring Show",
+   "venue": "Fiber Fresh NEC Taupo",
+   "date_start": "2026-09-25",
+   "date_end": "2026-09-27",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "EVOEVENTS"
+  },
+  {
+   "esnz_id": "northland-mini-circuit-1-no-series20260926",
+   "name": "Northland Mini Circuit 1 No Series",
+   "venue": "Barge Showgrounds",
+   "date_start": "2026-09-26",
+   "date_end": "2026-09-26",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "northland-mini-circuit-2-no-series20261003",
+   "name": "Northland Mini Circuit 2 No Series",
+   "venue": "Barge Showgrounds",
+   "date_start": "2026-10-03",
+   "date_end": "2026-10-03",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "scno-area-sj-sh20261003",
+   "name": "SCNO Area SJ & SH",
+   "venue": "Waimate",
+   "date_start": "2026-10-03",
+   "date_end": "2026-10-04",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "lets-jump20261010",
+   "name": "Lets Jump",
+   "venue": "Fiber Fresh NEC Taupo",
+   "date_start": "2026-10-10",
+   "date_end": "2026-10-11",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "auckland-sj-waitemata-sj-spring-showjumping-festival20261010",
+   "name": "Auckland SJ & Waitemata SJ Spring Showjumping Festival",
+   "venue": "Woodhill Sands",
+   "date_start": "2026-10-10",
+   "date_end": "2026-10-11",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "EVOEVENTS"
+  },
+  {
+   "esnz_id": "southern-canterbury-ap-equestrian-show20261010",
+   "name": "Southern Canterbury A&P (Equestrian Show)",
+   "venue": "Waimate",
+   "date_start": "2026-10-10",
+   "date_end": "2026-10-11",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "central-districts-spring-fling20261010",
+   "name": "Central Districts Spring Fling",
+   "venue": "CD Equine Park (Foxton Racecourse)",
+   "date_start": "2026-10-10",
+   "date_end": "2026-10-11",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "poverty-bay-ap-association-202620261014",
+   "name": "Poverty Bay A&P Association 2026",
+   "venue": "Poverty Bay A&P Showgrounds",
+   "date_start": "2026-10-14",
+   "date_end": "2026-10-17",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "show-jumping-waikato-at-equifest-north-island20261016",
+   "name": "Show Jumping Waikato at Equifest North Island",
+   "venue": "Claudelands Event Centre, Hamilton",
+   "date_start": "2026-10-16",
+   "date_end": "2026-10-18",
+   "tier": "Grand Prix",
+   "flags": [
+    "J",
+    "AR"
+   ],
+   "results_source": "EVOEVENTS"
+  },
+  {
+   "esnz_id": "otago-show-jumping-spring-show20261017",
+   "name": "Otago Show Jumping Spring Show",
+   "venue": "Otago Taieri Showgrounds",
+   "date_start": "2026-10-17",
+   "date_end": "2026-10-18",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "marlborough-show-jumping-2-days-sh-series20261017",
+   "name": "Marlborough Show Jumping (2 days SH Series)",
+   "venue": "Blenheim",
+   "date_start": "2026-10-17",
+   "date_end": "2026-10-18",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "hawkes-bay-ap-society-2026-2-days-sh-series20261022",
+   "name": "Hawkes Bay A&P Society 2026 (2 Days SH Series)",
+   "venue": "Tomonana Showgrounds",
+   "date_start": "2026-10-22",
+   "date_end": "2026-10-23",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "PGP",
+    "YR",
+    "J",
+    "AR"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "northland-area-grand-prix-show-2-days-sh-series20261024",
+   "name": "Northland Area Grand Prix Show (2 days SH Series)",
+   "venue": "Barge Showgrounds",
+   "date_start": "2026-10-24",
+   "date_end": "2026-10-25",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "southland-labour-weekend-show20261024",
+   "name": "Southland Labour Weekend Show",
+   "venue": "Gore A & P Showgrounds",
+   "date_start": "2026-10-24",
+   "date_end": "2026-10-25",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "wairarapa-area-jumping-championships-2-days-sh-series20261025",
+   "name": "Wairarapa Area Jumping Championships (2 Days SH Series)",
+   "venue": "Solway Showgrounds",
+   "date_start": "2026-10-25",
+   "date_end": "2026-10-26",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "canterbury-labour-weekend-jumping-carnival20261025",
+   "name": "Canterbury Labour Weekend Jumping Carnival",
+   "venue": "Dunstan Horsefeeds NEC Chch",
+   "date_start": "2026-10-25",
+   "date_end": "2026-10-26",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "ashburton-ap20261030",
+   "name": "Ashburton A&P",
+   "venue": "Ashburton Showgrounds",
+   "date_start": "2026-10-30",
+   "date_end": "2026-10-31",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "showjumping-waikato-show20261030",
+   "name": "Showjumping Waikato Show",
+   "venue": "Takapoto Estate",
+   "date_start": "2026-10-30",
+   "date_end": "2026-11-01",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "EQUIPE"
+  },
+  {
+   "esnz_id": "wairarapa-a-p-show20261031",
+   "name": "Wairarapa A & P Show",
+   "venue": "Clareville, Wairarapa",
+   "date_start": "2026-10-31",
+   "date_end": "2026-11-01",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "manawatu-ap-association-202620261107",
+   "name": "Manawatu A&P Association 2026",
+   "venue": "Feilding, Manawatu",
+   "date_start": "2026-11-07",
+   "date_end": "2026-11-08",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "waitemata-sj-woodhill-sands-jumping-show20261107",
+   "name": "Waitemata SJ Woodhill Sands Jumping Show",
+   "venue": "Woodhill Sands",
+   "date_start": "2026-11-07",
+   "date_end": "2026-11-08",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "EVOEVENTS"
+  },
+  {
+   "esnz_id": "southern-canterbury-ap20261107",
+   "name": "Southern Canterbury A&P",
+   "venue": "Waimate",
+   "date_start": "2026-11-07",
+   "date_end": "2026-11-08",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "canterbury-ap-show20261111",
+   "name": "Canterbury A&P Show",
+   "venue": "102 Curletts Road, Hillmorton, Chch",
+   "date_start": "2026-11-11",
+   "date_end": "2026-11-13",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "central-hawkes-bay-ap-association-202620261113",
+   "name": "Central Hawkes Bay A&P Association 2026",
+   "venue": "26 Mitchell Street Waipukurau",
+   "date_start": "2026-11-13",
+   "date_end": "2026-11-14",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "takapoto-wc-world-cup-round-120261113",
+   "name": "Takapoto WC - WORLD CUP ROUND 1",
+   "venue": "Takapoto Estate",
+   "date_start": "2026-11-13",
+   "date_end": "2026-11-15",
+   "tier": "Premier",
+   "flags": [
+    "WC"
+   ],
+   "results_source": "EQUIPE"
+  },
+  {
+   "esnz_id": "wanganui-ap-association-202620261114",
+   "name": "Wanganui A&P Association 2026",
+   "venue": "Wanganui Racecourse",
+   "date_start": "2026-11-14",
+   "date_end": "2026-11-15",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "egmont-ap-association-equestrian-only-2-days-sh-series20261120",
+   "name": "Egmont A&P Association – EQUESTRIAN ONLY (2 days SH Series)",
+   "venue": "Egmont A&P Showgrounds, Hawera",
+   "date_start": "2026-11-20",
+   "date_end": "2026-11-21",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "brookby-show-jumping20261120",
+   "name": "Brookby Show Jumping",
+   "venue": "Papatoetoe Pony Club",
+   "date_start": "2026-11-20",
+   "date_end": "2026-11-22",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "EVOEVENTS"
+  },
+  {
+   "esnz_id": "ashburton-show-jumping-and-show-hunter20261121",
+   "name": "Ashburton Show Jumping and Show Hunter",
+   "venue": "Ashburton A&P Show Grounds",
+   "date_start": "2026-11-21",
+   "date_end": "2026-11-22",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "taupo-wc-world-cup-round-220261127",
+   "name": "Taupo WC - WORLD CUP ROUND 2",
+   "venue": "Fiber Fresh NEC Taupo",
+   "date_start": "2026-11-27",
+   "date_end": "2026-11-29",
+   "tier": "Premier",
+   "flags": [
+    "WC",
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "EVOEVENTS"
+  },
+  {
+   "esnz_id": "scno-area-sj-sh20261128",
+   "name": "SCNO Area SJ & SH",
+   "venue": "Waimate",
+   "date_start": "2026-11-28",
+   "date_end": "2026-11-29",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "wellington-and-horowhenua-show-jumping-and-show-hunter-champs-2-days-sh-series20261128",
+   "name": "Wellington and Horowhenua Show Jumping and Show Hunter Champs (2 days SH Series)",
+   "venue": "Foxton",
+   "date_start": "2026-11-28",
+   "date_end": "2026-11-29",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": "MAIN_EVENTS"
+  },
+  {
+   "esnz_id": "feilding-industrial-ap-association-2026-2-days-sh-series20261204",
+   "name": "Feilding Industrial A&P Association 2026 (2 days SH Series)",
+   "venue": "Manfeild Park, Feilding",
+   "date_start": "2026-12-04",
+   "date_end": "2026-12-05",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "canterbury-xmas-cracker-2-days-sh-series20261204",
+   "name": "Canterbury Xmas Cracker (2 days SH Series)",
+   "venue": "Dunstan Horsefeeds NEC Chch",
+   "date_start": "2026-12-04",
+   "date_end": "2026-12-06",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "opotiki-show-jumping-and-derby-show20261205",
+   "name": "Opotiki Show Jumping and Derby Show",
+   "venue": "Racecourse Park, Te Teko",
+   "date_start": "2026-12-05",
+   "date_end": "2026-12-06",
+   "tier": "Grand Prix",
+   "flags": [
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "waitemata-sj-woodhill-sands-jumping-show20261205",
+   "name": "Waitemata SJ Woodhill Sands Jumping Show",
+   "venue": "Woodhill Sands",
+   "date_start": "2026-12-05",
+   "date_end": "2026-12-06",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "southland-festival-show-south-island-championships-2-days-sh-series20261211",
+   "name": "Southland Festival Show South Island Championships (2 days SH Series)",
+   "venue": "Gore A & P Showgrounds",
+   "date_start": "2026-12-11",
+   "date_end": "2026-12-13",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "northern-hawkes-bay-north-island-championships-2-days-sh-series20261211",
+   "name": "Northern Hawkes Bay North Island Championships (2 days SH Series)",
+   "venue": "Tomoana Showgrounds",
+   "date_start": "2026-12-11",
+   "date_end": "2026-12-13",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "auckland-christmas-cracker20261218",
+   "name": "Auckland Christmas Cracker",
+   "venue": "Pukekohe A&P Showgrounds",
+   "date_start": "2026-12-18",
+   "date_end": "2026-12-20",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "central-southern-hawkes-bay-jumping-show-hunter-group-world-cup-round-320270108",
+   "name": "Central & Southern Hawkes Bay Jumping & Show Hunter Group -WORLD CUP ROUND 3",
+   "venue": "Dannevirke A&P Showgrounds",
+   "date_start": "2027-01-08",
+   "date_end": "2027-01-10",
+   "tier": "Premier",
+   "flags": [
+    "WC",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "otago-show-jumping-championship-show-2-days-sh-series20270109",
+   "name": "Otago Show Jumping Championship Show (2 days SH Series)",
+   "venue": "Otago Taieri Showgrounds",
+   "date_start": "2027-01-09",
+   "date_end": "2027-01-10",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "larsen-sawmilling-jumping-show-hunter-transtasman-2-days-sh-series20270115",
+   "name": "Larsen Sawmilling Jumping & Show Hunter Trans-Tasman (2 days SH Series)",
+   "venue": "Poverty Bay A&P Showgrounds",
+   "date_start": "2027-01-15",
+   "date_end": "2027-01-17",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "waitemata-sj-woodhill-sands-jumping-show20270116",
+   "name": "Waitemata SJ Woodhill Sands Jumping Show",
+   "venue": "Woodhill Sands",
+   "date_start": "2027-01-16",
+   "date_end": "2027-01-17",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "south-canterbury-north-otago-area-sj-sh20270116",
+   "name": "South Canterbury North Otago Area SJ & SH",
+   "venue": "Waimate",
+   "date_start": "2027-01-16",
+   "date_end": "2027-01-17",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "horowhenua-agricultural-pastoral-industrial-association-2027-2-days-sh-series20270121",
+   "name": "Horowhenua Agricultural, Pastoral & Industrial Association 2027 (2 days SH Series)",
+   "venue": "Tiro Tiro Road, Levin",
+   "date_start": "2027-01-21",
+   "date_end": "2027-01-24",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "AR"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "takapoto-wc-final-world-cup-final20270122",
+   "name": "Takapoto WC Final - WORLD CUP FINAL",
+   "venue": "Takapoto Estate",
+   "date_start": "2027-01-22",
+   "date_end": "2027-01-24",
+   "tier": "Premier",
+   "flags": [
+    "WC"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "wairoa-combined-equestrian-sports20270123",
+   "name": "Wairoa Combined Equestrian Sports",
+   "venue": "TBC",
+   "date_start": "2027-01-23",
+   "date_end": "2027-01-23",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "ashburton-show-jumping-and-show-hunter20270123",
+   "name": "Ashburton Show Jumping and Show Hunter",
+   "venue": "Ashburton A&P Show Grounds",
+   "date_start": "2027-01-23",
+   "date_end": "2027-01-24",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "eastern-bay-showjumping-and-showhunter-show-2-days-sh-series20270130",
+   "name": "Eastern Bay Showjumping and Showhunter Show (2 days SH Series)",
+   "venue": "Racecourse Park Te Teko",
+   "date_start": "2027-01-30",
+   "date_end": "2027-01-31",
+   "tier": "Grand Prix",
+   "flags": [
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "dannevirke-district-ap-association-202720270130",
+   "name": "Dannevirke District A&P Association 2027",
+   "venue": "Dannevirke A&P Showgrounds",
+   "date_start": "2027-01-30",
+   "date_end": "2027-01-31",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "oliver-road-queenstown-showjumping-classic20270130",
+   "name": "Oliver Road Queenstown Showjumping Classic",
+   "venue": "Queenstown",
+   "date_start": "2027-01-30",
+   "date_end": "2027-01-31",
+   "tier": "Grand Prix",
+   "flags": [
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "taihape-68th-annual-jumping-show20270206",
+   "name": "Taihape 68th Annual Jumping Show",
+   "venue": "Memorial Park, Taihape",
+   "date_start": "2027-02-06",
+   "date_end": "2027-02-07",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "waitemata-sj-woodhill-sands-jumping-show20270206",
+   "name": "Waitemata SJ Woodhill Sands Jumping Show",
+   "venue": "Woodhill Sands",
+   "date_start": "2027-02-06",
+   "date_end": "2027-02-07",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "marlborough-nelson-show-jumping-2-days-sh-series20270206",
+   "name": "Marlborough - Nelson Show Jumping (2 days SH Series)",
+   "venue": "Blenheim",
+   "date_start": "2027-02-06",
+   "date_end": "2027-02-07",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "taranaki-equestrian-grand-prix-show-2-days-sh-series20270212",
+   "name": "Taranaki Equestrian Grand Prix Show (2 Days SH Series)",
+   "venue": "Egmont A&P Showgrounds, Hawera",
+   "date_start": "2027-02-12",
+   "date_end": "2027-02-14",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "southland-circuit-show-2-days-sh-series20270220",
+   "name": "Southland Circuit Show (2 days SH Series)",
+   "venue": "Gore A & P Showgrounds",
+   "date_start": "2027-02-20",
+   "date_end": "2027-02-21",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "pukekohe-ap20270220",
+   "name": "Pukekohe A&P",
+   "venue": "Pukekohe A&P Showgrounds",
+   "date_start": "2027-02-20",
+   "date_end": "2027-02-21",
+   "tier": "Grand Prix",
+   "flags": [
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "feilding-iap20270220",
+   "name": "Feilding IA&P",
+   "venue": "Manfeild Park, Feilding",
+   "date_start": "2027-02-20",
+   "date_end": "2027-02-21",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "waimarino-ap-show20270220",
+   "name": "Waimarino A&P Show",
+   "venue": "Raetihi",
+   "date_start": "2027-02-20",
+   "date_end": "2027-02-21",
+   "tier": "No Series",
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "takapoto-classic20270223",
+   "name": "Takapoto Classic",
+   "venue": "Takapoto Estate",
+   "date_start": "2027-02-23",
+   "date_end": "2027-02-28",
+   "tier": null,
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "canterbury-championships20270227",
+   "name": "Canterbury Championships",
+   "venue": "Dunstan Horsefeeds NEC Chch",
+   "date_start": "2027-02-27",
+   "date_end": "2027-02-28",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "waitemata-sj-woodhill-sands-jumping-show20270306",
+   "name": "Waitemata SJ Woodhill Sands Jumping Show",
+   "venue": "Woodhill Sands",
+   "date_start": "2027-03-06",
+   "date_end": "2027-03-07",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "ashburton-autumn-classic-2-days-sh-series20270306",
+   "name": "Ashburton Autumn Classic (2 days SH Series)",
+   "venue": "Ashburton A&P Show Grounds",
+   "date_start": "2027-03-06",
+   "date_end": "2027-03-07",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "glistening-waters-2-days-sh-series20270306",
+   "name": "Glistening Waters (2 days SH Series)",
+   "venue": "Solway Showgrounds",
+   "date_start": "2027-03-06",
+   "date_end": "2027-03-07",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "hastings-show20270311",
+   "name": "Hastings Show",
+   "venue": "Tōmoana Showgrounds",
+   "date_start": "2027-03-11",
+   "date_end": "2027-03-14",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "pegasus-cup20270315",
+   "name": "Pegasus Cup",
+   "venue": "Takapoto Estate",
+   "date_start": "2027-03-15",
+   "date_end": "2027-03-17",
+   "tier": null,
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "nz-nationals-show-jumping-show-hunter-championships20270318",
+   "name": "NZ Nationals Show Jumping & Show Hunter Championships",
+   "venue": "Dunstan Horsefeeds NEC Chch",
+   "date_start": "2027-03-18",
+   "date_end": "2027-03-21",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "brookby-show-jumping20270320",
+   "name": "Brookby Show Jumping",
+   "venue": "Papatoetoe Pony Club",
+   "date_start": "2027-03-20",
+   "date_end": "2027-03-21",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "national-young-horse-show-taupo-show-jumping20270326",
+   "name": "National Young Horse Show - Taupo Show Jumping",
+   "venue": "Fiber Fresh NEC Taupo",
+   "date_start": "2027-03-26",
+   "date_end": "2027-03-29",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "kiwi-super-classic20270402",
+   "name": "Kiwi Super Classic",
+   "venue": "Manfeild Park, Feilding",
+   "date_start": "2027-04-02",
+   "date_end": "2027-04-04",
+   "tier": null,
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "kiwi-super-classic20270409",
+   "name": "Kiwi Super Classic",
+   "venue": "Marlborough Eq Park, Blenheim",
+   "date_start": "2027-04-09",
+   "date_end": "2027-04-11",
+   "tier": null,
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "kiwi-super-classic20270416",
+   "name": "Kiwi Super Classic",
+   "venue": "Marlborough Eq Park, Blenheim",
+   "date_start": "2027-04-16",
+   "date_end": "2027-04-18",
+   "tier": null,
+   "flags": [],
+   "results_source": null
+  },
+  {
+   "esnz_id": "taupo-gp-show20270417",
+   "name": "Taupo GP Show",
+   "venue": "Fiber Fresh NEC Taupo",
+   "date_start": "2027-04-17",
+   "date_end": "2027-04-18",
+   "tier": "Grand Prix",
+   "flags": [
+    "HGP",
+    "PGP",
+    "YR",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  },
+  {
+   "esnz_id": "jumping-series-finals20270422",
+   "name": "Jumping Series Finals",
+   "venue": "Fiber Fresh NEC Taupo",
+   "date_start": "2027-04-22",
+   "date_end": "2027-04-24",
+   "tier": "Premier",
+   "flags": [
+    "PL",
+    "HGP",
+    "PGP",
+    "YR",
+    "T",
+    "J",
+    "AR",
+    "PA",
+    "7YO",
+    "6YO",
+    "5YO"
+   ],
+   "results_source": null
+  }
+ ]
+}

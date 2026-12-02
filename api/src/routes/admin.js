@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { DATA_WIPE_ENABLED } = require('../config');
 const pool = require('../db');
 const privacy = require('../privacy');
 const { asyncH } = require('../lib/async');
@@ -19,6 +20,7 @@ const {
   isBatchId, emptyCreated, similarNames, isUngroundedCell, fillIfNull, updateRound, openBatch, closeBatch, undoBatch, UndoError,
 } = require('../lib/importBatch');
 const { scanDuplicates, aiScanConfigured } = require('../lib/duplicateScan');
+const { EVENT_STATUS_SQL, STORED_EVENT_STATUSES } = require('../lib/eventStatus');
 
 module.exports = function mountAdminRoutes(app) {
   // ---- Rank snapshots: capture today's points ranks (idempotent per day) ----
@@ -1362,16 +1364,6 @@ module.exports = function mountAdminRoutes(app) {
     res.json({ data: rows });
   }));
 
-  // The stored status only matters for 'Cancelled'. Everything else follows the
-  // dates (NZ time) and whether results exist, so a calendar import can never
-  // leave a 2027 show marked Completed.
-  const STORED_EVENT_STATUSES = ['Upcoming', 'Live', 'Completed', 'Cancelled'];
-  const EVENT_STATUS_SQL = `CASE
-      WHEN e.status = 'Cancelled' THEN 'Cancelled'
-      WHEN e.date_start > (NOW() AT TIME ZONE 'Pacific/Auckland')::date THEN 'Upcoming'
-      WHEN COALESCE(e.date_end, e.date_start) >= (NOW() AT TIME ZONE 'Pacific/Auckland')::date THEN 'Live'
-      WHEN NOT EXISTS (SELECT 1 FROM round_results rr WHERE rr.event_id = e.id) THEN 'Awaiting results'
-      ELSE 'Completed' END`;
   app.get('/admin/events', needRole('PHOTOGRAPHER'), asyncH(async (req, res) => {
     const q = `%${String(req.query.q || '').trim()}%`;
     const { rows } = await pool.query(
@@ -2282,7 +2274,10 @@ module.exports = function mountAdminRoutes(app) {
   }));
 
   // ---- Danger: wipe competition data (typed confirmation) ----
+  // Off in production: prod and dev share one database, and one typed phrase
+  // must never be able to erase every show (pentest P5).
   app.post('/admin/wipe', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!DATA_WIPE_ENABLED) return res.status(403).json({ error: 'Wiping competition data is turned off on the live site.' });
     if (req.body?.confirm !== 'WIPE COMPETITION DATA') {
       return res.status(400).json({ error: 'send {confirm: "WIPE COMPETITION DATA"}' });
     }
