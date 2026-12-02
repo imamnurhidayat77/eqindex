@@ -39,18 +39,6 @@ export const Check = ({ value, onChange, label }) => (
 export const csvGet = (arr) => (arr || []).join(', ');
 export const csvSet = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 
-// ---- Series draft editor (no raw JSON) ----
-export const parsePairs = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
-  const [a, b] = x.split(':').map((y) => y.trim());
-  return [a, b];
-});
-export const fmtSliding = (sl) => (sl || []).map(([h, c]) => `${h}:${c}`).join(', ');
-export const parseSliding = (s) => parsePairs(s).map(([h, c]) => [Number(h), Number(c)]).filter(([h, c]) => Number.isFinite(h) && Number.isFinite(c));
-export const fmtMult = (arr) => (arr || []).map((m) => `${(m.eventKinds || []).join('+')}:${m.mult}`).join(', ');
-export const parseMult = (s) => parsePairs(s).map(([k, m]) => ({ eventKinds: k.split('+').map((x) => x.trim()).filter(Boolean), mult: Number(m) })).filter((m) => m.eventKinds.length && Number.isFinite(m.mult));
-export const fmtOverride = (arr) => (arr || []).map((o) => `${(o.eventKinds || []).join('+')}:${o.scale}`).join(', ');
-export const parseOverride = (s) => parsePairs(s).map(([k, sc]) => ({ eventKinds: k.split('+').map((x) => x.trim()).filter(Boolean), scale: (sc || '').trim() })).filter((o) => o.eventKinds.length && o.scale);
-
 export function ModelBSummary({ mb }) {
   if (!mb) return null;
   const row = 'flex justify-between gap-3 py-1 border-b border-rowline/60 last:border-0 text-[13px]';

@@ -7,11 +7,12 @@ import { useAdminApi } from '../../../components/useAdminApi';
 import { AdminFormSk, AdminCardsSk } from '../../../components/Skeletons';
 import { RowBtn } from '../../../components/TableBits';
 import Modal, { ConfirmDialog } from '../../../components/Modal';
-import { Sec, Fld, Num, Txt, Check, csvGet, csvSet, parsePairs, fmtSliding, parseSliding, fmtMult, parseMult, fmtOverride, parseOverride, MODELB_DEFAULTS, ModelBSummary } from '../../../components/ScoringForms';
+import { Sec, Fld, Num, Txt, Check, csvGet, csvSet, ModelBSummary } from '../../../components/ScoringForms';
 import { TrashIcon } from '../../../components/AdminTable';
 import { nzDateTime } from '../../../lib/dates';
 import { rulesChanges, seriesName, divisionRange, WC_KEY } from '../../../lib/scoring-summary.mjs';
 import ScoringReadout from '../../../components/ScoringReadout';
+import ScoringSeriesEditor from '../../../components/ScoringSeriesEditor';
 
 // Earlier versions shown before "Show older" (rating saves add one each time).
 const OLD_SHOWN = 4;
@@ -28,7 +29,6 @@ const WC_DEFAULTS = {
   placesCounted: 16, zeroFaultThreshold: null, moveUp: true,
   multipliers: [{ eventKinds: [], eventNameContains: ['final'], mult: 1.5 }],
 };
-const EVENT_KINDS = ['regular', 'national_championship', 'series_final', 'islands', 'hoy', 'national_young_horse'];
 
 // Read-only summary of a rules params object (defaults or any version).
 function RulesSummary({ p }) {
@@ -80,7 +80,7 @@ function EsnzSummary({ ez, divisions }) {
 
 // ---- Series draft editor (no raw JSON; formatters live in ScoringForms) ----
 
-function EsnzSections({ draft, setDraft, tab }) {
+function EsnzSections({ draft, setDraft, tab, names }) {
   const set = (fn) => setDraft((prev) => {
     const next = JSON.parse(JSON.stringify(prev || {}));
     next.mode = 'esnz';
@@ -90,6 +90,8 @@ function EsnzSections({ draft, setDraft, tab }) {
   });
   const ez = (draft || {}).esnz || {};
   const series = ez.series || {};
+  const seriesKeys = Object.keys(series).filter((k) => k !== WC_KEY)
+    .sort((a, b) => seriesName(a, names).localeCompare(seriesName(b, names)));
   if (!draft) return <AdminFormSk rows={4} />;
   return (
     <>
@@ -97,7 +99,7 @@ function EsnzSections({ draft, setDraft, tab }) {
       {tab === 'scales' && (<Sec title="Placing scales" hint="Points per placing, 1st to last scoring place. The number of boxes must match places counted. Changes go live when this draft is put live.">
         <div className="flex flex-wrap gap-4 items-end">
           {['grand_prix', 'premier'].map((k) => (
-            <Fld key={k} label={k === 'grand_prix' ? 'Grand Prix scale' : 'Premier scale'}>
+            <Fld key={k} label={k === 'grand_prix' ? 'Grand Prix scale (most shows)' : 'Premier scale (Premier shows and big championships)'}>
               <span className="flex gap-1.5">
                 {(ez.scales?.[k] || []).map((v, i) => (
                   <Num key={i} value={v} min={0} width={64} onChange={(nv) => set((n) => { n.scales[k][i] = nv ?? 0; })} />
@@ -105,7 +107,7 @@ function EsnzSections({ draft, setDraft, tab }) {
               </span>
             </Fld>
           ))}
-          <Fld label="Places counted"><Num value={ez.placesCounted} min={1} width={64} onChange={(v) => set((n) => { n.placesCounted = v ?? 6; })} /></Fld>
+          <Fld label="Places that score"><Num value={ez.placesCounted} min={1} width={64} onChange={(v) => set((n) => { n.placesCounted = v ?? 6; })} /></Fld>
         </div>
       </Sec>)}
       {tab === 'rules' && (<Sec title="General rules" hint="The first setting is the big switch: only series classes score, or every class scores on its show's scale.">
@@ -117,59 +119,30 @@ function EsnzSections({ draft, setDraft, tab }) {
               <option value="all_classes">Every class scores on its show's scale</option>
             </select>
           </Fld>
-          <Fld label="Zero at faults ≥"><Num value={ez.zeroFaultThreshold} min={1} width={72} onChange={(v) => set((n) => { n.zeroFaultThreshold = v; })} /></Fld>
-          <span className="pb-1"><Check value={ez.shareEqualPlacings !== false} label="Equal placings share points (half-up rounding)"
+          <Fld label="No points with this many faults or more"><Num value={ez.zeroFaultThreshold} min={1} width={72} onChange={(v) => set((n) => { n.zeroFaultThreshold = v; })} /></Fld>
+          <span className="pb-1"><Check value={ez.shareEqualPlacings !== false} label="Riders on equal placings share the points (rounded half up)"
             onChange={(v) => set((n) => { n.shareEqualPlacings = v; })} /></span>
-          <span className="pb-1"><Check value={ez.nominationRule !== false} label="First-horse nomination (series points only for the nominated horse)"
+          <span className="pb-1"><Check value={ez.nominationRule !== false} label="Only the rider's nominated (first) horse earns series points"
             onChange={(v) => set((n) => { n.nominationRule = v; })} /></span>
         </div>
-        <div className="text-[12px] text-faint mt-2">Event kinds for overrides/multipliers: {EVENT_KINDS.join(', ')}</div>
       </Sec>)}
-      {tab === 'younghorse' && (<Sec title="Young-horse clear points" hint="First-round clear and double-clear totals (double = total, not added). Applies to the series keys below, plus any series with clearRound on.">
+      {tab === 'younghorse' && (<Sec title="Young horse clear round points" hint="Points for jumping clear. The double clear number is the total, not added on top. Applies to the series ticked below, plus any series with clear round points turned on.">
         <div className="flex flex-wrap gap-3 items-end">
           <span className="pb-1"><Check value={ez.youngHorse?.enabled !== false} label="Enabled"
             onChange={(v) => set((n) => { n.youngHorse.enabled = v; })} /></span>
-          <Fld label="First-round clear"><Num value={ez.youngHorse?.firstClear} min={0} width={72} onChange={(v) => set((n) => { n.youngHorse.firstClear = v ?? 4; })} /></Fld>
-          <Fld label="Double-clear total"><Num value={ez.youngHorse?.doubleClearTotal} min={0} width={72} onChange={(v) => set((n) => { n.youngHorse.doubleClearTotal = v ?? 6; })} /></Fld>
-          <Fld label="Series keys (comma separated)"><Txt value={csvGet(ez.youngHorse?.seriesKeys)} placeholder="five-yo-series, six-yo-series, seven-yo-series"
-            onChange={(v) => set((n) => { n.youngHorse.seriesKeys = csvSet(v); })} /></Fld>
+          <Fld label="First round clear"><Num value={ez.youngHorse?.firstClear} min={0} width={72} onChange={(v) => set((n) => { n.youngHorse.firstClear = v ?? 4; })} /></Fld>
+          <Fld label="Double clear (total)"><Num value={ez.youngHorse?.doubleClearTotal} min={0} width={72} onChange={(v) => set((n) => { n.youngHorse.doubleClearTotal = v ?? 6; })} /></Fld>
+        </div>
+        <div className="text-[12px] text-muted mt-3 mb-1.5">Young horse series</div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {seriesKeys.map((k) => (
+            <Check key={k} label={seriesName(k, names)} value={(ez.youngHorse?.seriesKeys || []).includes(k)}
+              onChange={(v) => set((n) => { n.youngHorse.seriesKeys = seriesKeys.filter((x) => (x === k ? v : (n.youngHorse.seriesKeys || []).includes(x))); })} />
+          ))}
         </div>
       </Sec>)}
-      {tab === 'series' && (<Sec title="Per-series rules" hint="bestOf XOR sliding table. Scale: show_rating follows the show tier. Multipliers/overrides as kind:mult pairs (kinds joined by +).">
-        <div className="flex flex-col gap-3">
-          {Object.entries(series).filter(([key]) => key !== WC_KEY).map(([key, cfg]) => (
-            <div key={key} className="rounded border border-line p-3">
-              <div className="flex items-center gap-2 mb-2">
-                <b className="text-[13px]">{key}</b>
-                <span className="ml-auto"><RowBtn onClick={() => set((n) => { delete n.series[key]; })} tone="danger">Remove</RowBtn></span>
-              </div>
-              <div className="flex flex-wrap gap-3 items-end">
-                <Fld label="Best of (N)"><Num value={cfg.bestOf} min={1} width={64} onChange={(v) => set((n) => { n.series[key].bestOf = v; })} /></Fld>
-                <Fld label="or sliding held:count,…"><Txt value={fmtSliding(cfg.sliding)} placeholder="15:10, 14:9, …" width={220}
-                  onChange={(v) => set((n) => { n.series[key].sliding = parseSliding(v).length ? parseSliding(v) : undefined; })} /></Fld>
-                <Fld label="Scale">
-                  <select className={FIELD} value={cfg.scale || 'show_rating'}
-                    onChange={(e) => set((n) => { n.series[key].scale = e.target.value; })}>
-                    {['show_rating', 'grand_prix', 'premier', 'none'].map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </Fld>
-                <Fld label="Major scale"><Txt value={cfg.majorScale || ''} placeholder="grand_prix"
-                  onChange={(v) => set((n) => { n.series[key].majorScale = v || undefined; })} /></Fld>
-                <span className="pb-1"><Check value={!!cfg.clearRound} label="Clear-round points"
-                  onChange={(v) => set((n) => { n.series[key].clearRound = v || undefined; })} /></span>
-              </div>
-              <div className="flex flex-wrap gap-3 items-end mt-2">
-                <Fld label="Multipliers kind:mult,…"><Txt value={fmtMult(cfg.multipliers)} placeholder="national_championship:2, series_final+hoy:1.5" width={300}
-                  onChange={(v) => set((n) => { n.series[key].multipliers = parseMult(v).length ? parseMult(v) : undefined; })} /></Fld>
-                <Fld label="Scale override kind:scale,…"><Txt value={fmtOverride(cfg.scaleOverride)} placeholder="series_final+hoy:premier" width={300}
-                  onChange={(v) => set((n) => { n.series[key].scaleOverride = parseOverride(v).length ? parseOverride(v) : undefined; })} /></Fld>
-                <Fld label="Sources (aggregate)"><Txt value={csvGet(cfg.sources)} placeholder="grand-prix-series, …"
-                  onChange={(v) => set((n) => { n.series[key].sources = csvSet(v).length ? csvSet(v) : undefined; })} /></Fld>
-              </div>
-            </div>
-          ))}
-          <AddSeriesKey set={set} />
-        </div>
+      {tab === 'series' && (<Sec title="Series" hint="Open a series to change how it scores. Changes only go live when this draft is put live.">
+        <ScoringSeriesEditor ez={ez} names={names} set={set} />
       </Sec>)}
       {tab === 'worldcup' && <WorldCupEditor cfg={series[WC_KEY]} set={set} />}
     </>
@@ -213,9 +186,9 @@ function WorldCupEditor({ cfg, set }) {
         <div className="flex flex-wrap gap-4 items-end">
           <Fld label="Best of (rounds)"><Num value={cfg.bestOf} min={1} width={64} onChange={(v) => edit((c) => { c.bestOf = v ?? 1; })} /></Fld>
           <Fld label="Final multiplier"><Num value={finalRule.mult} min={0.1} step={0.5} width={72} onChange={(v) => setFinal({ mult: v ?? 1 })} /></Fld>
-          <Fld label="Final = event name contains"><Txt value={csvGet(finalRule.eventNameContains)} placeholder="final" width={180}
+          <Fld label="The Final is an event whose name contains"><Txt value={csvGet(finalRule.eventNameContains)} placeholder="final" width={180}
             onChange={(v) => setFinal({ eventNameContains: csvSet(v).length ? csvSet(v) : ['final'] })} /></Fld>
-          <Fld label="No points at faults ≥ (empty = off)"><Num value={cfg.zeroFaultThreshold} min={1} width={72}
+          <Fld label="No points with this many faults or more (empty = off)"><Num value={cfg.zeroFaultThreshold} min={1} width={72}
             onChange={(v) => edit((c) => { c.zeroFaultThreshold = v ?? null; })} /></Fld>
           <span className="pb-1"><Check value={cfg.byRider !== false} label="Rank per rider (all horses)"
             onChange={(v) => edit((c) => { c.byRider = v; })} /></span>
@@ -227,22 +200,11 @@ function WorldCupEditor({ cfg, set }) {
   );
 }
 
-function AddSeriesKey({ set }) {
-  const [v, setV] = useState('');
-  return (
-    <div className="flex gap-2 items-end">
-      <Fld label="New series key"><Txt value={v} placeholder="e.g. pro-am-series" width={220} onChange={setV} /></Fld>
-      <button onClick={() => { const k = v.trim(); if (k) set((n) => { n.series ||= {}; n.series[k] ||= { bestOf: 12, scale: 'show_rating' }; }); setV(''); }}
-        className="rounded-md border border-line px-3 py-2 text-[13px] text-body hover:text-white bg-none cursor-pointer transition-colors">+ Add series</button>
-    </div>
-  );
-}
-
 // Shared divisions editor (height bands) — used by both modes.
 // Divisions are display/award bands; points always follow the series engine.
 function DivisionsEditor({ draft, set }) {
   return (
-    <Sec title="Divisions" hint="Height bands in cm (empty = open-ended). Colour shows on stars and tables.">
+    <Sec title="Divisions" hint="Each division covers a range of fence heights. Leave a box empty for no limit. World Cup classes always go to the World Cup division. Colour shows on stars and tables.">
       <div className="flex flex-col gap-2">
         {(draft.divisions || []).map((d, i) => (
           <div key={d.key || i} className="flex flex-wrap items-center gap-2">
@@ -252,10 +214,12 @@ function DivisionsEditor({ draft, set }) {
               className="w-8 h-8 p-0.5 rounded-md border border-line bg-ink cursor-pointer" title="Division colour" />
             <Txt value={d.label} placeholder="Label" width={130}
               onChange={(v) => set((n) => { n.divisions[i].label = v; })} />
+            <span className="text-muted text-[12px]">from</span>
             <Num value={d.min} min={0} width={80} onChange={(v) => set((n) => { n.divisions[i].min = v; })} />
-            <span className="text-faint text-[12px]">–</span>
+            <span className="text-muted text-[12px]">cm, under</span>
             <Num value={d.max} min={0} width={80} onChange={(v) => set((n) => { n.divisions[i].max = v; })} />
-            <span className="text-faint text-[12px]">cm</span>
+            <span className="text-muted text-[12px]">cm</span>
+            <span className="text-faint text-[12px]">{divisionRange(d)}</span>
             <span className="ml-auto"><RowBtn onClick={() => set((n) => { n.divisions.splice(i, 1); })} tone="danger">Remove</RowBtn></span>
           </div>
         ))}
@@ -448,7 +412,7 @@ export default function AdminScoring() {
           </span>
         </div>
         <div className="text-[12px] text-muted mt-1 line-clamp-2">
-          {first}{changes.length > 1 ? ` +${changes.length - 1} more` : ''}
+          {first}{changes.length > 1 ? ` And ${changes.length - 1} more change${changes.length === 2 ? '' : 's'}.` : ''}
         </div>
         {v.status === 'active' && v.activated_at && <div className="text-[12px] text-faint mt-0.5">Live since {fmtDate(v.activated_at)}</div>}
       </button>
@@ -545,7 +509,7 @@ export default function AdminScoring() {
                       </button>
                     ))}
                   </div>
-                  <EsnzSections draft={draft} setDraft={setDraft} tab={TABS.some(([k]) => k === tab) ? tab : 'divisions'} />
+                  <EsnzSections draft={draft} setDraft={setDraft} names={names} tab={TABS.some(([k]) => k === tab) ? tab : 'divisions'} />
                   <div className="flex flex-wrap gap-2 mt-4 sticky bottom-0 py-3 border-t border-line" style={{ backgroundColor: '#141414' }}>
                     <button className={BTN_PRIMARY} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save draft'}</button>
                     <button className={BTN_SECONDARY} disabled={busy} onClick={runPreview}>Test on this season's results</button>

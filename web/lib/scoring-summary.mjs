@@ -4,7 +4,7 @@
 
 export const WC_KEY = 'world-cup-series';
 
-const EVENT_KIND_NAMES = {
+export const EVENT_KIND_NAMES = {
   regular: 'regular shows',
   national_championship: 'National Championships',
   series_final: 'series finals',
