@@ -517,3 +517,17 @@ test('Taupo 2026: timed titles without rules words are titles, not misfiled tabl
   ]);
   assert.ok(!names.some((n) => /⁣|SJ plan|Approved/.test(n)));
 });
+
+test('Brookby 2026: empty waitlist classes after the last results are not unreadable tables', () => {
+  const src = PROVISIONAL_EXPORT + '\n' + [
+    'OTHER CLASSES', '200', 'Waitlist Ring 1 Friday  Hide', '',
+    'No entries or results to show for this class yet.',
+    '201  Waitlist Ring 1 Saturday  Hide',
+    'No entries or results to show for this class yet.',
+    'OUR SPONSORS',
+  ].join('\n');
+  const out = parseEvoEvents(src);
+  assert.equal(out.blocking, null);
+  assert.ok(!out.warnings.some((w) => /unusual layout/.test(w)));
+  assert.ok(!out.records.some((r) => /Waitlist/.test(r.class_name)));
+});

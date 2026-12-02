@@ -406,6 +406,10 @@ function parseEvoEvents(text) {
       pendH = []; pendR = []; pendSingles = [];
       continue;
     }
+    // "No entries or results to show for this class yet." is an empty class,
+    // not a results table (Brookby 2026: five empty waitlist classes).
+    const emptyClass = /^No entries or results/i.test(trimmed);
+    if (emptyClass) { titleishSinceRows = false; continue; }
     if (/RESULTS|FIRST ROUND|Back No/i.test(trimmed)) {
       if (rowsInClass > 0 && titleishSinceRows) {
         const guess = lastTitleish ? recoverTitle(rawLines, lastTitleish) : '';
