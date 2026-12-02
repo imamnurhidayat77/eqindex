@@ -12,6 +12,7 @@ import SeasonTimeline from '../../../components/SeasonTimeline';
 import { StatCard, StatGrid } from '../../../components/StatCard';
 import TalentFern from '../../../components/TalentFern';
 import { talentFor } from '../../../lib/talent';
+import { roundDivisionKey, summaryDivisions } from '../../../lib/divisions.mjs';
 
 export const revalidate = 30;
 
@@ -49,24 +50,7 @@ const MedalIcon = ({ color, elite, label, detail }) => {
   );
 };
 
-// v0.3 fallback divisions when no active scoring version is published.
-const DEFAULT_DIVS = [
-  { key: 'development', label: 'Development', min: null, max: 100, color: '#6E7681' },
-  { key: 'copper', label: 'Copper', min: 100, max: 120, color: '#D9643A' },
-  { key: 'bronze', label: 'Bronze', min: 120, max: 130, color: '#9A7A3A' },
-  { key: 'silver', label: 'Silver', min: 130, max: 145, color: '#C9CED6' },
-  { key: 'gold', label: 'Gold', min: 145, max: null, color: '#FFD700' },
-  // World Cup is class-based, never height-matched — keep last.
-  { key: 'world_cup', label: 'World Cup', min: null, max: null, color: '#8E7CFF' },
-];
-const divisionFor = (heightCm, divs) => {
-  if (heightCm === null || heightCm === undefined || heightCm === '' || Number.isNaN(Number(heightCm))) return null;
-  const hgt = Number(heightCm);
-  return (divs || []).find((d) =>
-    (d.min === null || d.min === undefined || hgt >= d.min) &&
-    (d.max === null || d.max === undefined || hgt < d.max)) || null;
-};
-// Jump range label, e.g. Bronze (1.20–1.30m). World Cup has no range.
+// Jump range label, e.g. Bronze (1.20–1.30m).
 const divRange = (d) => {
   const lo = d.min === null || d.min === undefined ? null : Number(d.min);
   const hi = d.max === null || d.max === undefined ? null : Number(d.max);
@@ -93,7 +77,7 @@ export default async function HorseProfile(props) {
     getJSON('/scoring/active').catch(() => null),
     getJSON('/talent-squads').catch(() => null),
   ]);
-  const divisions = scoring?.data?.params?.divisions?.length ? scoring.data.params.divisions : DEFAULT_DIVS;
+  const divisions = summaryDivisions(scoring?.data?.params?.divisions);
   if (!p?.data) notFound();
   const { data: h, stats: s, history = [] } = p;
   // UUID links and old slugs of merged horses both land on the current slug.
@@ -138,8 +122,8 @@ export default async function HorseProfile(props) {
     const [lo, hi] = hBand.split('-');
     return cm >= Number(lo) && (!hi || cm <= Number(hi));
   });
-  // World Cup flag wins over height bands (Charles sheet WC column).
-  const divOf = (r) => (r.is_world_cup ? 'world_cup' : divisionFor(r.height_cm, divisions)?.key || '');
+  // World Cup classes count as Gold at any height.
+  const divOf = (r) => roundDivisionKey(r, divisions);
   const divSummary = divisions
     .map((d) => {
       const rs = history.filter((r) => divOf(r) === d.key);

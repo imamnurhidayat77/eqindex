@@ -3,27 +3,9 @@ import { notFound } from 'next/navigation';
 import { getJSON, getEntityJSON } from '../../../lib/api';
 import { CARD, H1, NUM, SUB, TABLE, TD, TH } from '../../../lib/tokens';
 import { StatCard, StatGrid } from '../../../components/StatCard';
+import { divisionFor, summaryDivisions } from '../../../lib/divisions.mjs';
 
 export const revalidate = 30;
-
-// v0.3 fallback divisions when no active scoring version is published
-// (same source as the horse profile division summary).
-const DEFAULT_DIVS = [
-  { key: 'development', label: 'Development', min: null, max: 100, color: '#6E7681' },
-  { key: 'copper', label: 'Copper', min: 100, max: 120, color: '#D9643A' },
-  { key: 'bronze', label: 'Bronze', min: 120, max: 130, color: '#9A7A3A' },
-  { key: 'silver', label: 'Silver', min: 130, max: 145, color: '#C9CED6' },
-  { key: 'gold', label: 'Gold', min: 145, max: null, color: '#FFD700' },
-  // World Cup is class-based, never height-matched — keep last.
-  { key: 'world_cup', label: 'World Cup', min: null, max: null, color: '#8E7CFF' },
-];
-const divisionFor = (heightCm, divs) => {
-  if (heightCm === null || heightCm === undefined || heightCm === '' || Number.isNaN(Number(heightCm))) return null;
-  const hgt = Number(heightCm);
-  return (divs || []).find((d) =>
-    (d.min === null || d.min === undefined || hgt >= d.min) &&
-    (d.max === null || d.max === undefined || hgt < d.max)) || null;
-};
 
 const HORSES_PER_PAGE = 25;
 
@@ -41,7 +23,7 @@ export default async function BreederProfile(props) {
     getJSON('/scoring/active').catch(() => null),
   ]);
   if (!res || !res.data) notFound();
-  const divisions = scoring?.data?.params?.divisions?.length ? scoring.data.params.divisions : DEFAULT_DIVS;
+  const divisions = summaryDivisions(scoring?.data?.params?.divisions);
   const d = res.data;
   const horses = res.horses || [];
   const pages = Math.max(1, Math.ceil(horses.length / HORSES_PER_PAGE));
