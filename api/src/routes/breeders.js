@@ -12,6 +12,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const COLS = 'b.id, b.name, b.country, b.region, b.website, b.notes, b.updated_at';
 const HORSES = '(SELECT COUNT(*)::INT FROM horses h WHERE breeder_norm(h.breeder) = b.normalized_name) AS horses';
 
+// Horses without a breeder, for Admin > Missing breeders. "New" is a horse
+// added in the last NEW_HORSE_DAYS (the sidebar badge counts the same set).
+const NEW_HORSE_DAYS = 30;
+const MISSING_MAX = 5000;
+const NO_BREEDER = 'breeder_norm(h.breeder) IS NULL';
+const IS_NEW = `h.created_at > NOW() - INTERVAL '${NEW_HORSE_DAYS} days'`;
+
 const bustBreeders = () => { bustCache('/breeders'); bustCache('/horses'); };
 
 async function inTx(fn) {
@@ -35,10 +42,30 @@ async function nameTaken(db, name, exceptId) {
   return rows[0]?.name || null;
 }
 
+async function countNewWithoutBreeder(db = pool) {
+  return (await db.query(`SELECT COUNT(*)::INT AS n FROM horses h WHERE ${NO_BREEDER} AND ${IS_NEW}`)).rows[0].n;
+}
+
 module.exports = function mountBreederRoutes(app) {
   app.get('/admin/breeders', needRole('ADMIN'), asyncH(async (req, res) => {
     const { rows } = await pool.query(`SELECT ${COLS}, ${HORSES} FROM breeders b ORDER BY lower(b.name)`);
     res.json({ data: rows });
+  }));
+
+  app.get('/admin/breeders/missing', needRole('ADMIN'), asyncH(async (req, res) => {
+    const onlyNew = req.query.scope !== 'all';
+    const { rows } = await pool.query(
+      `SELECT h.id, h.name, h.slug, h.created_at, h.year_of_birth, h.sire, h.dam,
+              COALESCE(s.starts, 0)::INT AS starts, last.event AS last_event, last.rider AS last_rider
+         FROM horses h
+         LEFT JOIN (SELECT horse_id, COUNT(*) AS starts FROM round_results GROUP BY horse_id) s ON s.horse_id = h.id
+         LEFT JOIN LATERAL (
+           SELECT e.name AS event, r.name AS rider FROM round_results rr
+             JOIN events e ON e.id = rr.event_id JOIN riders r ON r.id = rr.rider_id
+            WHERE rr.horse_id = h.id ORDER BY e.date_start DESC LIMIT 1) last ON TRUE
+        WHERE ${NO_BREEDER}${onlyNew ? ` AND ${IS_NEW}` : ''}
+        ORDER BY h.created_at DESC, lower(h.name) LIMIT ${MISSING_MAX}`);
+    res.json({ data: rows, meta: { new_days: NEW_HORSE_DAYS } });
   }));
 
   app.post('/admin/breeders', needRole('ADMIN'), asyncH(async (req, res) => {
@@ -115,3 +142,4 @@ module.exports = function mountBreederRoutes(app) {
     res.json({ data: out });
   }));
 };
+module.exports.countNewWithoutBreeder = countNewWithoutBreeder;

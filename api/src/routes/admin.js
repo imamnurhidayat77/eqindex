@@ -1087,13 +1087,15 @@ module.exports = function mountAdminRoutes(app) {
     const { listUntaggedClasses } = require('../lib/seriesVerify');
     const untaggedClasses = (await listUntaggedClasses({ limit: 500 })).length;
     const users = await q('SELECT COUNT(*)::INT AS n FROM users');
+    // New horses without a breeder (migration 130; 0 until it is applied).
+    const newNoBreeder = await require('./breeders').countNewWithoutBreeder().catch(() => 0);
     const lastImport = await q('SELECT created_at, rows_ok, rows_failed FROM import_logs ORDER BY created_at DESC LIMIT 1');
     const recent = (await pool.query(
       'SELECT action, actor, entity_type, created_at FROM entity_audit ORDER BY created_at DESC LIMIT 8')).rows;
     res.json({ data: {
       counts: { horses: horses.n, riders: riders.n, events: events.n, rounds: rounds.n,
                 pendingReview: pendingReview.n, pendingClaims: pendingClaims.n,
-                openCorrections: openCorrections.n, pendingDrafts: pendingDrafts.n, untaggedClasses, users: users.n },
+                openCorrections: openCorrections.n, pendingDrafts: pendingDrafts.n, untaggedClasses, users: users.n, newNoBreeder },
       lastImport: lastImport || null, recent,
     }});
   }));
