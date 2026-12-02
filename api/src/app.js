@@ -56,6 +56,13 @@ function createApp() {
     // Deliberate client errors carry .status (message is safe by convention);
     // everything else stays a generic 500 so internals never leak.
     if (err.status) return res.status(err.status).json({ error: err.message });
+    // A database rule refused a value (bad data, not a server fault): say
+    // which rule, so the admin can fix the row instead of seeing "internal error".
+    const DB_RULES = { 23514: 'a value is out of range', 23505: 'it would duplicate an existing record', 23502: 'a required value is missing', 22001: 'a value is too long', 22003: 'a number is too large', '22P02': 'a value has the wrong format' };
+    if (DB_RULES[err.code]) {
+      const rule = err.constraint ? ` (${err.constraint})` : '';
+      return res.status(400).json({ error: `Not saved: ${DB_RULES[err.code]}${rule}. Nothing was changed. Fix the row and try again.` });
+    }
     res.status(500).json({ error: 'internal error' });
   });
   return app;
