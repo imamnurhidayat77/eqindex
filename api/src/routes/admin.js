@@ -1312,16 +1312,27 @@ module.exports = function mountAdminRoutes(app) {
     res.json({ data: rows });
   }));
 
+  // The stored status only matters for 'Cancelled'. Everything else follows the
+  // dates (NZ time) and whether results exist, so a calendar import can never
+  // leave a 2027 show marked Completed.
+  const STORED_EVENT_STATUSES = ['Upcoming', 'Live', 'Completed', 'Cancelled'];
+  const EVENT_STATUS_SQL = `CASE
+      WHEN e.status = 'Cancelled' THEN 'Cancelled'
+      WHEN e.date_start > (NOW() AT TIME ZONE 'Pacific/Auckland')::date THEN 'Upcoming'
+      WHEN COALESCE(e.date_end, e.date_start) >= (NOW() AT TIME ZONE 'Pacific/Auckland')::date THEN 'Live'
+      WHEN NOT EXISTS (SELECT 1 FROM round_results rr WHERE rr.event_id = e.id) THEN 'Awaiting results'
+      ELSE 'Completed' END`;
   app.get('/admin/events', needRole('PHOTOGRAPHER'), asyncH(async (req, res) => {
     const q = `%${String(req.query.q || '').trim()}%`;
     const { rows } = await pool.query(
       `SELECT e.*, o.id AS organizer_id, o.name AS organizer_name,
         (SELECT COUNT(*)::INT FROM classes c WHERE c.event_id = e.id) AS class_count,
-        (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.event_id = e.id) AS round_count
+        (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.event_id = e.id) AS round_count,
+        ${EVENT_STATUS_SQL} AS live_status
        FROM events e LEFT JOIN organizers o ON o.id = e.organizer_id ${req.query.q ? 'WHERE e.name ILIKE $1' : ''}
        ORDER BY e.date_start DESC LIMIT ${ADMIN_LIST_MAX}`,
       req.query.q ? [q] : []);
-    res.json({ data: rows });
+    res.json({ data: rows.map(({ live_status, ...e }) => ({ ...e, status: live_status })) });
   }));
 
   const normFn = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -1367,6 +1378,9 @@ module.exports = function mountAdminRoutes(app) {
                 UNION ALL SELECT 1 FROM classes WHERE series_key = $1 LIMIT 1`, [v])).rows.length;
             if (!known) return res.status(400).json({ error: 'unknown series' });
           }
+          // The admin list shows derived statuses (e.g. 'Awaiting results') that
+          // are not stored values. Saving one back keeps the stored status.
+          if (table === 'events' && f === 'status' && !STORED_EVENT_STATUSES.includes(v)) continue;
           if (f === 'height_cm' && v !== null) {
             v = Number(v);
             if (!Number.isInteger(v) || v < 10 || v > 250) return res.status(400).json({ error: 'height_cm must be a whole number from 10 to 250' });
