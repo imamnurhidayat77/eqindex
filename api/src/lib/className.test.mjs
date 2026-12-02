@@ -84,3 +84,9 @@ test('records keep the original and are not cleaned twice', () => {
   assert.equal(recs[1].class_name, 'My edited name');
   assert.deepEqual(recs[2], { class_name: 'Grand Prix', class_raw: 'Grand Prix' });
 });
+
+test('a prefix is kept when only a height would be left (Equifest Pegasus)', () => {
+  assert.equal(cleanClassName('Phase 1 - Pegasus Style Phase, 70cm').name, 'Phase 1 - Pegasus Style Phase, 70cm');
+  assert.equal(cleanClassName('Phase 2 - Pegasus Power Phase, 1.00m').name, 'Phase 2 - Pegasus Power Phase, 1.00m');
+  assert.equal(cleanClassName('Equifest Championship Horse 1.25m').name, 'Championship Horse 1.25m');
+});

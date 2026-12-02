@@ -131,7 +131,9 @@ function cleanClassName(raw) {
   for (const re of REMARKS) s = s.replace(re, ' ');
   s = tidy(s);
   const pre = prefixSponsor(s);
-  if (pre && pre.rest.length >= MIN_NAME) {
+  // Keep the prefix when only a height would be left ("Phase 1 - Pegasus
+  // Style Phase, 70cm" must not become "70cm").
+  if (pre && pre.rest.length >= MIN_NAME && !/^\d+(?:\.\d+)?\s*c?m$/i.test(pre.rest.trim())) {
     // A stray mark before the name ("*Open Pony …") is not a sponsor.
     if (/[a-z0-9]/i.test(pre.sponsor)) sponsors.unshift(tidy(pre.sponsor));
     s = pre.rest;
