@@ -35,6 +35,9 @@ const HEAD = process.env.HEAD ? process.env.HEAD.split(',').map(Number) : null;
 // Saddle pad: BOX=z0,z1,ymin keeps black or white triangles in that band
 // of the back (white piping), which leaves the mane and tail out.
 const BOX = process.env.BOX ? process.env.BOX.split(',').map(Number) : null;
+// Darkest fabric max channel (default black). DARK=110 takes in the grey
+// knit of the client's bonnet render.
+const DARK = +(process.env.DARK || 60);
 const RUG_LIFT = 0.0015; // m, rug drawn just off the horse's copy of the edge
 
 // ---- classify triangles from the source
@@ -58,7 +61,7 @@ for (let t = 0; t < T; t++) {
   for (let k = 0; k < 3; k++) { const v = I[t * 3 + k]; const c = texel(UV[v * 2], UV[v * 2 + 1]); r += c[0]; g += c[1]; b += c[2]; }
   r /= 3; g /= 3; b /= 3;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-  cls[t] = r > 150 && g > 130 && b < 90 ? 2 : mx < 60 && mx - mn < 25 ? 1 : 0;
+  cls[t] = r > 150 && g > 130 && b < 90 ? 2 : mx < DARK && mx - mn < 25 ? 1 : 0;
   // ear bonnet: its piping is white
   if ((HEAD || BOX) && mn > 150 && mx - mn < 30) cls[t] = 2;
   coatTri[t] = (r - b > 45 && r > 70) || mn > 150 ? 1 : 0;

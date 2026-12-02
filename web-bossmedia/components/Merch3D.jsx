@@ -980,7 +980,7 @@ const FRAMING = {
   // Tuned on the client's horse (horse-client.glb, 1.70 tall, ears at
   // y 1.70, z 0.86).
   horse: { pos: [3.4, 1.5, 3.9], target: [0, 0.92, 0] },
-  bonnet: { pos: [0.9, 1.92, 2.0], target: [0, 1.72, 0.75] },
+  bonnet: { pos: [1.35, 1.98, 2.85], target: [0, 1.62, 0.8] },
   // Bonnet on its own (studio file, centred at y 1.63, z 0.83, ~0.27 wide).
   bonnetSolo: { pos: [0.5, 1.72, 1.54], target: [0, 1.63, 0.82] },
   // Fitted gear without the horse: per-size frames (the bonnet reuses
