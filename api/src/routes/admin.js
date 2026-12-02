@@ -955,7 +955,8 @@ module.exports = function mountAdminRoutes(app) {
             start_order, nominated_manual, import_batch_id)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'MANUAL',0,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id, points`,
           [rEvId, cRow.id, hId, rId, faults ?? 0, tf ?? 0, tot, tsec, place,
-           status === 'finished' && tot === 0 && !/^Phase II: /.test(g(ci.notes) || ''), hcm, status, g(ci.notes) || null, r2f, r2t, jof, jot, prize,
+           // A row without faults in the source (placing-only results) is not a clear round.
+           status === 'finished' && tot === 0 && (faults !== null || tf !== null) && !/^Phase II: /.test(g(ci.notes) || ''), hcm, status, g(ci.notes) || null, r2f, r2t, jof, jot, prize,
            startOrder, nominated, batchId]);
         dupSet.set(`${hId}|${rId}`, ins.rows[0].id);
         okCount++;

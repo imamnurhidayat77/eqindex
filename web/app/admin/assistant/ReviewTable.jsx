@@ -74,6 +74,7 @@ const SECOND = {
   round2: { label: 'Phase II', first: 'Phase I', totalHint: 'Phase I penalties (faults + time faults) plus Phase II penalties. Equipe ranks two-phase classes on this, then Phase II time.' },
   jumpoff: { label: 'Jump-off', first: 'Round 1', totalHint: 'Round 1 penalties (faults + time faults). The jump-off decides places among the clears.' },
 };
+const hasNum = (v) => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
 const n0 = (v) => (Number.isFinite(Number(v)) && v !== '' && v !== null && v !== undefined ? Number(v) : 0);
 // Penalties the class is ranked on: phase I + phase II for two-phase,
 // round 1 only when the second round is a jump-off.
@@ -364,9 +365,12 @@ export default function ReviewTable({ records, preview, seriesKeys, disabled, on
                       <td className={`${cell} ${NUM}`}>
                         {/* Like Equipe: penalties (faults + time faults) with the parts below as a note.
                             Editing the penalties changes the fence faults, time faults stay. */}
-                        <EditCell value={n0(r.faults) + n0(r.time_faults)} label={`Phase I penalties, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
+                        {/* No faults in the source stays empty: showing 0 would read as a clear round. */}
+                        <EditCell value={hasNum(r.faults) || hasNum(r.time_faults) ? n0(r.faults) + n0(r.time_faults) : ''} label={`Phase I penalties, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
                           onSave={(v) => onEdit(index, 'faults', v === '' ? '' : String(Math.max(0, Number(v) - n0(r.time_faults))))} />
-                        <span className="block pr-1.5 text-[11px] leading-none text-faint tabular-nums">({n0(r.faults)} + {n0(r.time_faults)})</span>
+                        {(hasNum(r.faults) || hasNum(r.time_faults))
+                          ? <span className="block pr-1.5 text-[11px] leading-none text-faint tabular-nums">({n0(r.faults)} + {n0(r.time_faults)})</span>
+                          : <span className="block pr-1.5 text-[11px] leading-none text-faint">not given</span>}
                       </td>
                       <td className={`${cell} ${NUM}`}>
                         <EditCell value={r.time} label={`Time in seconds, row ${n}`} className={`${NUM_INPUT_WIDTH} text-right tabular-nums`}
