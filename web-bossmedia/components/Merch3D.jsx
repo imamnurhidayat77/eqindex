@@ -521,7 +521,22 @@ const DECALS = {
 // fallbacks pass none, their units differ.
 // Name spots (horse name) show when a name is typed, or always while an
 // admin edits the spots (`nameEdit`), so they can be moved.
-function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName = '', nameEdit = false }) {
+// `geometry` (optional): the default name pose is pressed onto the cloth
+// along the logo's normal, so it keeps the logo's straight frame but never
+// floats off a curved panel (a floating decal gets cut).
+function snapToCloth(geometry, pose) {
+  if (!geometry || !pose) return pose;
+  const n = slotFrame(pose.rx || 0, pose.ry || 0, pose.rz || 0).normal;
+  const probe = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const ray = new THREE.Raycaster(
+    new THREE.Vector3(pose.x + n[0] * 0.3, pose.y + n[1] * 0.3, pose.z + n[2] * 0.3),
+    new THREE.Vector3(-n[0], -n[1], -n[2]), 0, 0.6,
+  );
+  const hit = ray.intersectObject(probe, false)[0];
+  return hit ? { ...pose, x: hit.point.x, y: hit.point.y, z: hit.point.z } : pose;
+}
+
+function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName = '', nameEdit = false, geometry = null }) {
   const validKey = valid.join('|');
   const version = merchCatalogVersion();
   return useMemo(() => {
@@ -533,7 +548,7 @@ function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, r
     }
     const nameSlots = horseName || nameEdit ? horseNameSlots(productId) : [];
     for (const id of nameSlots) {
-      const d = poseOf(id) || defaultNamePose(productId, id, poseOf(NAME_SPOT_PARTNER[id]), refW);
+      const d = poseOf(id) || snapToCloth(geometry, defaultNamePose(productId, id, poseOf(NAME_SPOT_PARTNER[id]), refW));
       if (d) own[id] = d;
     }
     return buildHoverTargets(own, {
@@ -542,7 +557,7 @@ function useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, r
       horseName, nameSlots,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defs, productId, slots, validKey, zoom, aspects, shift, refW, space, version, horseName, nameEdit]);
+  }, [defs, productId, slots, validKey, zoom, aspects, shift, refW, space, version, horseName, nameEdit, geometry]);
 }
 
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -840,7 +855,7 @@ function SlotStickers({ anchors, depth, selectedPos, draggingPos, clean, hotspot
 // the print areas come out at their real size on the rug.
 function GearSlotLayer({ geometry, material, defs, productId, color, slots, valid, zoom, aspects, shift, onShift, selectedPos, onSelectPos, draggingPos, onDragging, onDragVis, tipRef, posLabels, clean, hotspots, onPlace, onMoveSlot, space, horseName }) {
   const refW = (GARMENT_WIDTH_MM[merchModel(productId)] || 1000) / 1000;
-  const anchors = useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName, nameEdit: !!onMoveSlot });
+  const anchors = useSlotAnchors(defs, { productId, slots, valid, zoom, aspects, shift, refW, space, horseName, nameEdit: !!onMoveSlot, geometry });
   const gdrag = useGarmentDrag(anchors, { refW, selectedPos, onSelectPos, onShift, onDragging, onDragVis, tipRef, posLabels, onPlace, onMoveSlot, space });
   return (
     <mesh geometry={geometry} material={material} {...gdrag.props}>
