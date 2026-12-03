@@ -215,9 +215,14 @@ function joinTimedHide(lines) {
   return out;
 }
 
+// The EvoEvents site menu bar, printed again at a page break. Seen live
+// (Manawatu A&P 2026) between a class title and its "Results approved" line,
+// where it made the reader think the title was missing.
+const SITE_MENU_LINE = /^Events\s+Series\s+Join a Club\b.*\bLog\s*out$/i;
+
 function parseEvoEvents(text) {
   const src = String(text || '');
-  const rawLines = joinTimedHide(src.split(/\r?\n/).map(cleanPdfLine));
+  const rawLines = joinTimedHide(src.split(/\r?\n/).map(cleanPdfLine).filter((l) => !SITE_MENU_LINE.test(l.trim())));
   const hasTabs = /^\t/m.test(src);
   const records = [];
   let dropped = 0;

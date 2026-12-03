@@ -5237,5 +5237,863 @@
   ],
   "knownShortNames": 0,
   "notes": "Horse \"Golden Pāua\" is printed with a combining macron (a + U+0304); cleanPdfLine normalizes to NFC so it reads Golden Pāua / Shayde Hanover."
+ },
+ "manawatu-ap-2026.txt": {
+  "blocking": null,
+  "classes": 34,
+  "records": 275,
+  "classNames": [
+   "4101 Intro Horse 70cm Art 238.1.1 A1 1 Round Only",
+   "4102 Intro Horse 80cm Art 274.2.5.1 Special 2 Phase",
+   "4103 Intro Horse 90cm Article 274.2.5.1 Special 2 Phase",
+   "4104 Horse 95cm Article 274.2.5.1 Special 2 Phase",
+   "4105 Horse 1.00m Art 238.2.2 IJO",
+   "4106 Horse 1.05m Art 238.2.2 IJO",
+   "4107 Horse 1.10m Art 238.2.2 IJO",
+   "4108 Horse 1.15m Art 238.2.2 IJO",
+   "4109 Intro Horse 70cm Art 238.1.1 A1 1 Round Only",
+   "4110 Intro Horse 80cm Art 274.2.5.1 Special 2 Phase",
+   "4111 Intro Horse 90cm Article 274.2.5.1 Special 2 Phase",
+   "4112 Horse 95cm Article 274.2.5.1 Special 2 Phase",
+   "4113 Horse 1.00m Art 238.2.2 IJO",
+   "4114 Horse 1.05m Art 271 TYOL",
+   "4115 Horse 1.10m Art 238.2.2 IJO",
+   "4116 Horse 1.15m Art 238.2.2 IJO",
+   "4117 Horse 1.20m Art 238.2.2 IJO",
+   "4201 Intro Pony 50cm Article 238.1.1 A1 - 1 Round",
+   "4202 Intro Pony 60cm Article 238.1.1 A1 - 1 Round",
+   "4203 Intro Pony 70cm Article 238.1.1 A1 - 1 Round",
+   "4204 Intro Pony 80cm Article 238.1.1 A1 - 1 Round",
+   "4205 Pony 85cm Article 274.2.5.1 Special 2 phase",
+   "4206 Pony 90cm Article 274.2.5.1 Special 2 phase",
+   "4207 Pony 1m Article 238.2.2 IJO",
+   "4208 Pony 1.05m Article 238.2.2 IJO",
+   "4209 Intro Pony 50cm Article 238.1.1 A1 - 1 Round",
+   "4210 Intro Pony 60cm Article 238.1.1 A1 - 1 Round",
+   "4211 Intro Pony 70cm Article 238.1.1 A1 - 1 Round",
+   "4212 Intro Pony 80cm Article 238.1.1 A1 - 1 Round",
+   "4213 Pony 85cm Article 274.2.5.1 Special 2 phase",
+   "4214 Pony 90cm Article 274.2.5.1 Special 2 phase",
+   "4215 Pony 95cm Article 271 TYOL",
+   "4216 Pony 1m Article 238.2.2 IJO",
+   "4217 Pony 1.05m Article 238.2.2 IJO"
+  ],
+  "firstRows": [
+   {
+    "class_name": "4101 Intro Horse 70cm Art 238.1.1 A1 1 Round Only",
+    "placing": 1,
+    "rider_name": "Abbie Headifen",
+    "horse_name": "Demerara KN",
+    "faults": 0,
+    "time": 83.15
+   },
+   {
+    "class_name": "4102 Intro Horse 80cm Art 274.2.5.1 Special 2 Phase",
+    "placing": 1,
+    "rider_name": "Georgia Taylor",
+    "horse_name": "Rata Mill Rhythm",
+    "faults": 0,
+    "time": 42.87
+   },
+   {
+    "class_name": "4103 Intro Horse 90cm Article 274.2.5.1 Special 2 Phase",
+    "placing": 1,
+    "rider_name": "Nina Eichhorn",
+    "horse_name": "Breckenleigh's Welsh Guard",
+    "faults": 0,
+    "time": 49.22
+   },
+   {
+    "class_name": "4104 Horse 95cm Article 274.2.5.1 Special 2 Phase",
+    "placing": 1,
+    "rider_name": "Olivia Wilson",
+    "horse_name": "Bess Believe It",
+    "faults": 0,
+    "time": 36.69
+   },
+   {
+    "class_name": "4105 Horse 1.00m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Nigel Horton",
+    "horse_name": "Quinclear",
+    "faults": 0,
+    "time": 82.25
+   },
+   {
+    "class_name": "4106 Horse 1.05m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Olivia Wilson",
+    "horse_name": "Bess Believe It",
+    "faults": 0,
+    "time": 79.03
+   },
+   {
+    "class_name": "4107 Horse 1.10m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Elyza Mcdonald",
+    "horse_name": "De Silver Lining",
+    "faults": 0,
+    "time": 85.59
+   },
+   {
+    "class_name": "4108 Horse 1.15m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Tessa Harre",
+    "horse_name": "Quincey Mae",
+    "faults": 4,
+    "time": 97.5
+   },
+   {
+    "class_name": "4109 Intro Horse 70cm Art 238.1.1 A1 1 Round Only",
+    "placing": 1,
+    "rider_name": "Susie Dalgety",
+    "horse_name": "MJK Mimosa",
+    "faults": 0,
+    "time": 86.84
+   },
+   {
+    "class_name": "4110 Intro Horse 80cm Art 274.2.5.1 Special 2 Phase",
+    "placing": 1,
+    "rider_name": "Rachel Nelson",
+    "horse_name": "Tory",
+    "faults": 0,
+    "time": 94.09
+   },
+   {
+    "class_name": "4111 Intro Horse 90cm Article 274.2.5.1 Special 2 Phase",
+    "placing": 1,
+    "rider_name": "Rachel Nelson",
+    "horse_name": "Melody NZPH",
+    "faults": 0,
+    "time": 101.6
+   },
+   {
+    "class_name": "4112 Horse 95cm Article 274.2.5.1 Special 2 Phase",
+    "placing": 1,
+    "rider_name": "Esme Garman",
+    "horse_name": "Made of Gold",
+    "faults": 0,
+    "time": 66.19
+   },
+   {
+    "class_name": "4113 Horse 1.00m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Libby Warner",
+    "horse_name": "SuperFreak",
+    "faults": 0,
+    "time": 65.75
+   },
+   {
+    "class_name": "4114 Horse 1.05m Art 271 TYOL",
+    "placing": 1,
+    "rider_name": "Leah Zydenbos",
+    "horse_name": "Waihaha Falls",
+    "faults": 0,
+    "time": 95.69
+   },
+   {
+    "class_name": "4115 Horse 1.10m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Tessa Harre",
+    "horse_name": "Darcy GS",
+    "faults": 0,
+    "time": 62.28
+   },
+   {
+    "class_name": "4116 Horse 1.15m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Holly McInnes",
+    "horse_name": "Valdez",
+    "faults": 0,
+    "time": 81.12
+   },
+   {
+    "class_name": "4117 Horse 1.20m Art 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Holly McInnes",
+    "horse_name": "Pop It",
+    "faults": 0,
+    "time": 74.28
+   },
+   {
+    "class_name": "4201 Intro Pony 50cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Tilly Richmond-Field",
+    "horse_name": "Thomas On Tour",
+    "faults": 0,
+    "time": 80.28
+   },
+   {
+    "class_name": "4202 Intro Pony 60cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Evie Jordan",
+    "horse_name": "Charlie",
+    "faults": 0,
+    "time": 72.12
+   },
+   {
+    "class_name": "4203 Intro Pony 70cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Baylee Brown",
+    "horse_name": "PS Pippi Longstocking",
+    "faults": 0,
+    "time": 58.25
+   },
+   {
+    "class_name": "4204 Intro Pony 80cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Lily Clairmont",
+    "horse_name": "Ascot II",
+    "faults": 0,
+    "time": 54.37
+   },
+   {
+    "class_name": "4205 Pony 85cm Article 274.2.5.1 Special 2 phase",
+    "placing": 1,
+    "rider_name": "Sophie Dickson",
+    "horse_name": "Just A Lad",
+    "faults": 0,
+    "time": 35.69
+   },
+   {
+    "class_name": "4206 Pony 90cm Article 274.2.5.1 Special 2 phase",
+    "placing": 1,
+    "rider_name": "Addison Jones",
+    "horse_name": "Madame Brownie",
+    "faults": 0,
+    "time": 37.15
+   },
+   {
+    "class_name": "4207 Pony 1m Article 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Sophia Neale",
+    "horse_name": "Galaxy Make a Splash",
+    "faults": 0,
+    "time": 57.46
+   },
+   {
+    "class_name": "4208 Pony 1.05m Article 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Katie Peacock",
+    "horse_name": "Imperial Mint",
+    "faults": 0,
+    "time": 52.68
+   },
+   {
+    "class_name": "4209 Intro Pony 50cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Tilly Richmond-Field",
+    "horse_name": "Thomas On Tour",
+    "faults": 0,
+    "time": 59.1
+   },
+   {
+    "class_name": "4210 Intro Pony 60cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Tilly Richmond-Field",
+    "horse_name": "Thomas On Tour",
+    "faults": 0,
+    "time": 58.96
+   },
+   {
+    "class_name": "4211 Intro Pony 70cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Abbey Clapison",
+    "horse_name": "Onika off Guard",
+    "faults": 0,
+    "time": 50.46
+   },
+   {
+    "class_name": "4212 Intro Pony 80cm Article 238.1.1 A1 - 1 Round",
+    "placing": 1,
+    "rider_name": "Ruby Bicheno",
+    "horse_name": "Pacific Gold",
+    "faults": 0,
+    "time": 29.28
+   },
+   {
+    "class_name": "4213 Pony 85cm Article 274.2.5.1 Special 2 phase",
+    "placing": 1,
+    "rider_name": "Harriet McAree",
+    "horse_name": "Windsor Gangster",
+    "faults": 0,
+    "time": 34.48
+   },
+   {
+    "class_name": "4214 Pony 90cm Article 274.2.5.1 Special 2 phase",
+    "placing": 1,
+    "rider_name": "Tilly Richmond-Field",
+    "horse_name": "Triple Star Galaxy",
+    "faults": 0,
+    "time": 32.14
+   },
+   {
+    "class_name": "4215 Pony 95cm Article 271 TYOL",
+    "placing": 1,
+    "rider_name": "Sophie Dickson",
+    "horse_name": "Just A Lad",
+    "faults": 0,
+    "time": 48.06
+   },
+   {
+    "class_name": "4216 Pony 1m Article 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Quinn Wickham",
+    "horse_name": "Whakapirau Cherry Ripe",
+    "faults": 0,
+    "time": 50.44
+   },
+   {
+    "class_name": "4217 Pony 1.05m Article 238.2.2 IJO",
+    "placing": 1,
+    "rider_name": "Quinn Wickham",
+    "horse_name": "Whakapirau Cherry Ripe",
+    "faults": 4,
+    "time": 49.66
+   }
+  ],
+  "knownShortNames": 0
+ },
+ "egmont-ap-2026.txt": {
+  "blocking": "cut off on the right",
+  "classes": 38,
+  "records": 404,
+  "classNames": [
+   "1 Open Pony Welcome Stakes 1.20m Art: 274 2.5.1 (Special 2 Phase)",
+   "10 Open Pony 1.00m Art: 274.2.5.1 (2 phase special)",
+   "11 Open Pony 1.10m Art: 274.2.5.1 (2 phase special)",
+   "12 Introdutory Pony 60cm Art: 274.2.5.1 (2 phase special)",
+   "13 Introdutory Pony 70cm Art: 274.2.5.1 (2 phase special)",
+   "14 Introductory Pony 80cm Art: 274.2.5.1 (2 phase special)",
+   "15 Open Pony 90cm Art: 274.2.5.1 (2 phase special)",
+   "16 Introductory Horse 70cm Art: 274.2.5.1 (2 phase special)",
+   "17 Introductory Horse 80cm Art: 274.2.5.1 (2 phase special)",
+   "18 Introductory Horse 90cm Art: 274.2.5.1 (2 phase special)",
+   "19 The Rider Shop Pony Grand Prix Art: 261.5.1.2 1.20 - 1.30m",
+   "2 Mainland Coachwork Junior Rider Series Art: 238.2.2 1.15m - 1.25m",
+   "20 NZPH 7 Year Old Horse Series Art: 238.2.2 1.30m",
+   "21 Seahorse Supplements Pro Am Rider Series Art: 238.2.2 1.20m - 1.30m",
+   "22 TEJ Horse Mini Prix Art: 238.2.2 1.30m - 1.40m",
+   "23 Property Brokers Horse Grand Prix 1.40 -1.50m Art: 261.5.1.2",
+   "24 Open Horse 1.10m Art 238.2.2",
+   "25 East Coast Performance Horses 5 Year Old Young Horse Series Art: 238.1.1 -1.10m max",
+   "26 NZ Warmblood Assn. Six Year old Young Horse Series 1.20-1.30m",
+   "27 Open Horse 1.15 - 1.20m Art: 238.2.2",
+   "28 Open Pony 1.10m Art: 238.2.2: AM 5",
+   "29 Pony Mini Pre 1.15m Art: 238.2.2",
+   "3 Dunstan Horse Feeds Am Rider Series Art: 238.2.2 1.10m - 1.20m",
+   "30 Introductory Horse 75cm Art: 238.2.2",
+   "31 Action Moto Introductory Horse 85cm Art: 238.2.2",
+   "32 Zodiac Signs Open Horse 95cm Art: 238.2.2",
+   "33 Primo Open Horse 1.05m Art: 238.2.2",
+   "34 Holdem Contracting Introductory Pony 60cm Art: 238.2.2",
+   "35 Introductory Pony 70cm Art: 238.2.2",
+   "36 Agtrans Introductory Pony 80cm Art: 238.2.2",
+   "37 Open Pony 90cm (incl. Egmont Horse Coaches Pony Series ) 90cm Art: 238.2.2: AM 5",
+   "38 Health & Safety Lead Open Pony 1.00m Art: 238.2.2",
+   "4 Open Horse 1.30m Art: 274.2.5.1 (special 2ph)",
+   "5 Treadlite Young Rider Series Art: 238.2.2 1.25m - 1.35m",
+   "6 Open Horse 1.40m Art: 238.2.2",
+   "7 Hunts Farm Services Open Horse 1.0m Art. 274.2.5.1 (Special 2 phase)",
+   "8 Jill Watson Open Horse 1.10m Art: 238 2.2 (2 phase special)",
+   "9 Open Horse 1.20m Art: 238.2.2 includes ESNZ Tertiary Series"
+  ],
+  "firstRows": [
+   {
+    "class_name": "1 Open Pony Welcome Stakes 1.20m Art: 274 2.5.1 (Special 2 Phase)",
+    "placing": 1,
+    "rider_name": "Lucy",
+    "horse_name": "Doctor",
+    "faults": 0,
+    "time": 48.38
+   },
+   {
+    "class_name": "2 Mainland Coachwork Junior Rider Series Art: 238.2.2 1.15m - 1.25m",
+    "placing": 1,
+    "rider_name": "Pippa Honeyfield",
+    "horse_name": "Kabo Silver Lining",
+    "faults": 0,
+    "time": 85.06
+   },
+   {
+    "class_name": "3 Dunstan Horse Feeds Am Rider Series Art: 238.2.2 1.10m - 1.20m",
+    "placing": 1,
+    "rider_name": "Carolyn Hinton",
+    "horse_name": "Dancing Queen MW",
+    "faults": 0,
+    "time": 79.21
+   },
+   {
+    "class_name": "4 Open Horse 1.30m Art: 274.2.5.1 (special 2ph)",
+    "placing": 1,
+    "rider_name": "Parys Marshall",
+    "horse_name": "Haupouri Evandro NZPH",
+    "faults": 0,
+    "time": 34.12
+   },
+   {
+    "class_name": "5 Treadlite Young Rider Series Art: 238.2.2 1.25m - 1.35m",
+    "placing": 1,
+    "rider_name": "Chloe Armstrong",
+    "horse_name": "Benrose Casino ECPH",
+    "faults": 0,
+    "time": 86.76
+   },
+   {
+    "class_name": "6 Open Horse 1.40m Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Sofia Williams",
+    "horse_name": "Royal MVNZ",
+    "faults": 4,
+    "time": 79.12
+   },
+   {
+    "class_name": "7 Hunts Farm Services Open Horse 1.0m Art. 274.2.5.1 (Special 2 phase)",
+    "placing": 1,
+    "rider_name": "Stella Williamson",
+    "horse_name": "Double O Seven",
+    "faults": 0,
+    "time": 49.78
+   },
+   {
+    "class_name": "8 Jill Watson Open Horse 1.10m Art: 238 2.2 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Tessa Harre",
+    "horse_name": "Darcy GS",
+    "faults": 0,
+    "time": 49.63
+   },
+   {
+    "class_name": "9 Open Horse 1.20m Art: 238.2.2 includes ESNZ Tertiary Series",
+    "placing": 1,
+    "rider_name": "Chloe Armstrong",
+    "horse_name": "Navajo Xtreme",
+    "faults": 0,
+    "time": 74.71
+   },
+   {
+    "class_name": "10 Open Pony 1.00m Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Aggie Shearer",
+    "horse_name": "Bizzie McGuire",
+    "faults": 0,
+    "time": 41.06
+   },
+   {
+    "class_name": "11 Open Pony 1.10m Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Shayde Hanover",
+    "horse_name": "Golden Pāua",
+    "faults": 0,
+    "time": 46.25
+   },
+   {
+    "class_name": "12 Introdutory Pony 60cm Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Holly McDonald",
+    "horse_name": "Flight of Fancy",
+    "faults": 0,
+    "time": 35.26
+   },
+   {
+    "class_name": "13 Introdutory Pony 70cm Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Holly McDonald",
+    "horse_name": "Flight of Fancy",
+    "faults": 0,
+    "time": 36.53
+   },
+   {
+    "class_name": "14 Introductory Pony 80cm Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Molly George",
+    "horse_name": "Golden Charm",
+    "faults": 0,
+    "time": 45.38
+   },
+   {
+    "class_name": "15 Open Pony 90cm Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Molly George",
+    "horse_name": "Golden Charm",
+    "faults": 0,
+    "time": 42.78
+   },
+   {
+    "class_name": "16 Introductory Horse 70cm Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Gill Matheson",
+    "horse_name": "Perfect Diamond",
+    "faults": 0,
+    "time": 38.9
+   },
+   {
+    "class_name": "17 Introductory Horse 80cm Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Ava Porter",
+    "horse_name": "Silverson",
+    "faults": 0,
+    "time": 37.6
+   },
+   {
+    "class_name": "18 Introductory Horse 90cm Art: 274.2.5.1 (2 phase special)",
+    "placing": 1,
+    "rider_name": "Vinnie Drought",
+    "horse_name": "Piccalilli Pickle",
+    "faults": 0,
+    "time": 35.41
+   },
+   {
+    "class_name": "19 The Rider Shop Pony Grand Prix Art: 261.5.1.2 1.20 - 1.30m",
+    "placing": 1,
+    "rider_name": "Aggie Shearer",
+    "horse_name": "Vapour Trail NZPH",
+    "faults": 4,
+    "time": 82.79
+   },
+   {
+    "class_name": "20 NZPH 7 Year Old Horse Series Art: 238.2.2 1.30m",
+    "placing": 1,
+    "rider_name": "Robert Steele",
+    "horse_name": "Ginny",
+    "faults": 0,
+    "time": 97.19
+   },
+   {
+    "class_name": "21 Seahorse Supplements Pro Am Rider Series Art: 238.2.2 1.20m - 1.30m",
+    "placing": 1,
+    "rider_name": "Lucy Fell",
+    "horse_name": "Faratona STS",
+    "faults": 0,
+    "time": 88.79
+   },
+   {
+    "class_name": "22 TEJ Horse Mini Prix Art: 238.2.2 1.30m - 1.40m",
+    "placing": 1,
+    "rider_name": "Henry Martin",
+    "horse_name": "Kiwi Strike",
+    "faults": 0,
+    "time": 90.95
+   },
+   {
+    "class_name": "23 Property Brokers Horse Grand Prix 1.40 -1.50m Art: 261.5.1.2",
+    "placing": 1,
+    "rider_name": "Sofia Williams",
+    "horse_name": "Grassendale Enzo",
+    "faults": 0,
+    "time": 83.65
+   },
+   {
+    "class_name": "24 Open Horse 1.10m Art 238.2.2",
+    "placing": 1,
+    "rider_name": "Laine Cameron",
+    "horse_name": "Audi Xtreme",
+    "faults": 0,
+    "time": 71.69
+   },
+   {
+    "class_name": "25 East Coast Performance Horses 5 Year Old Young Horse Series Art: 238.1.1 -1.10m max",
+    "placing": 1,
+    "rider_name": "Chloe Hansen",
+    "horse_name": "Que Sera",
+    "faults": 0,
+    "time": 70.47
+   },
+   {
+    "class_name": "26 NZ Warmblood Assn. Six Year old Young Horse Series 1.20-1.30m",
+    "placing": 1,
+    "rider_name": "Lucy Fell",
+    "horse_name": "Away Laughing",
+    "faults": 0,
+    "time": 89.15
+   },
+   {
+    "class_name": "27 Open Horse 1.15 - 1.20m Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Hannah Ashwell",
+    "horse_name": "Starlight Dalaman",
+    "faults": 0,
+    "time": 71.38
+   },
+   {
+    "class_name": "28 Open Pony 1.10m Art: 238.2.2: AM 5",
+    "placing": 1,
+    "rider_name": "Aggie Shearer",
+    "horse_name": "Bizzie McGuire",
+    "faults": 0,
+    "time": 84.4
+   },
+   {
+    "class_name": "29 Pony Mini Pre 1.15m Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Shayde Hanover",
+    "horse_name": "Golden Pāua",
+    "faults": 8,
+    "time": 86.51
+   },
+   {
+    "class_name": "30 Introductory Horse 75cm Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Chloe Neilson",
+    "horse_name": "Dancing",
+    "faults": 0,
+    "time": 78.53
+   },
+   {
+    "class_name": "31 Action Moto Introductory Horse 85cm Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Vinnie Drought",
+    "horse_name": "Piccalilli Pickle",
+    "faults": 0,
+    "time": 59.41
+   },
+   {
+    "class_name": "32 Zodiac Signs Open Horse 95cm Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Libby Warner",
+    "horse_name": "SuperFreak",
+    "faults": 0,
+    "time": 73.22
+   },
+   {
+    "class_name": "33 Primo Open Horse 1.05m Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Libby Warner",
+    "horse_name": "SuperFreak",
+    "faults": 0,
+    "time": 79.96
+   },
+   {
+    "class_name": "34 Holdem Contracting Introductory Pony 60cm Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Lily Fenton",
+    "horse_name": "Poppy",
+    "faults": 0,
+    "time": 66.19
+   },
+   {
+    "class_name": "35 Introductory Pony 70cm Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Xina Ross",
+    "horse_name": "Meersbrooke Special FX",
+    "faults": 0,
+    "time": 60.4
+   },
+   {
+    "class_name": "36 Agtrans Introductory Pony 80cm Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Molly George",
+    "horse_name": "Golden Charm",
+    "faults": 0,
+    "time": 60.41
+   },
+   {
+    "class_name": "37 Open Pony 90cm (incl. Egmont Horse Coaches Pony Series ) 90cm Art: 238.2.2: AM 5",
+    "placing": 1,
+    "rider_name": "Harriet McAree",
+    "horse_name": "Windsor Gangster",
+    "faults": 0,
+    "time": 68.59
+   },
+   {
+    "class_name": "38 Health & Safety Lead Open Pony 1.00m Art: 238.2.2",
+    "placing": 1,
+    "rider_name": "Zola Gibbs",
+    "horse_name": "Galaxy Moment In Time",
+    "faults": 0,
+    "time": 75.47
+   }
+  ],
+  "knownShortNames": 0
+ },
+ "wellington-horowhenua-2026.txt": {
+  "blocking": null,
+  "classes": 20,
+  "records": 321,
+  "classNames": [
+   "1 Orizen Tyres Pony 1.15m -1.20m 2 Phase Art 274. 2.5.1",
+   "10 Future Focus Syndicate 5yr old League Horse 1.05m 2 Phase Art 274 1.5.1",
+   "14 Intro Pony 70cm 2 Phase Art 274.2.5.1",
+   "16 Cody's K9 Classic Pony 90cm 2 Phase Art 274.2.5.1",
+   "18 Intro Horse 80cm 2 Phase Art 274.2.5.1",
+   "20 East Coast Performance Horse 5 year old Breeding Series in Conjunction with Vets on Riverbank Per Series condtions",
+   "21 NZ Warmblood Association 6 year old Breeding Series in conjunction with Euro Sports Horses as",
+   "22 The Rider Shop Pony Grand Prix Series 1.20 - 1.30 in conjunction with Sophie Scott Benrose Sport Horses Art 261.5.1.2",
+   "23 Property Brokers Horse Grand Prix Series 1.40 - 1.50 in conjunction with Orizen Tyres",
+   "24 Fran James Property Brokers Horse Mini Prix - Horse 1.35m AM5 Art 238.2.2",
+   "25 Dunstan Horsefeeds Amateur Rider Series in conjunction with Lease Solutions,",
+   "26 Upright Signs Pony 1.05m AM5 IJO Art 238.2.2",
+   "27 Lease Solutions Pony Mini Prix 1.10- 1.15m AM5 IJO Art 238.2.2",
+   "28 Jess Giles Equestrian Horse 1.10m AM5 IJO Art 238.2.2 Main Events 1.10 series",
+   "29 Bretta Jarden Real Estate 1.20m Championship including NZEF Tertiary Series AM5 IJO Art 238.2.2",
+   "30 Intro Horse 85cm AM5 IJO Art 238.2.2",
+   "31 Levin Cars Horse 95cm Table C Art 239",
+   "32 Intro pony75 cm AM5 IJO art 238.2.2",
+   "33 Vet on Riverbank Pony 85cm Table C Art 239",
+   "34 DENZA Wellington Pony 95cm Table C"
+  ],
+  "firstRows": [
+   {
+    "class_name": "1 Orizen Tyres Pony 1.15m -1.20m 2 Phase Art 274. 2.5.1",
+    "placing": 1,
+    "rider_name": "Lily Kent",
+    "horse_name": "Jonsey",
+    "faults": 0,
+    "time": 46.16
+   },
+   {
+    "class_name": "10 Future Focus Syndicate 5yr old League Horse 1.05m 2 Phase Art 274 1.5.1",
+    "placing": 1,
+    "rider_name": "Jessica Giles",
+    "horse_name": "Pallas ECPH",
+    "faults": 0,
+    "time": 52
+   },
+   {
+    "class_name": "14 Intro Pony 70cm 2 Phase Art 274.2.5.1",
+    "placing": 1,
+    "rider_name": "Shay Johnson-Newton",
+    "horse_name": "TCP Idaho",
+    "faults": 0,
+    "time": 36.18
+   },
+   {
+    "class_name": "16 Cody's K9 Classic Pony 90cm 2 Phase Art 274.2.5.1",
+    "placing": 1,
+    "rider_name": "Nina Brown",
+    "horse_name": "Redcliffs Lets Get It on",
+    "faults": 0,
+    "time": 44.47
+   },
+   {
+    "class_name": "18 Intro Horse 80cm 2 Phase Art 274.2.5.1",
+    "placing": 1,
+    "rider_name": "Vicky Sowry",
+    "horse_name": "Annie",
+    "faults": 0,
+    "time": 39.53
+   },
+   {
+    "class_name": "20 East Coast Performance Horse 5 year old Breeding Series in Conjunction with Vets on Riverbank Per Series condtions",
+    "placing": 1,
+    "rider_name": "Katharine Coleman",
+    "horse_name": "Colorado BL",
+    "faults": 0,
+    "time": 75.57
+   },
+   {
+    "class_name": "21 NZ Warmblood Association 6 year old Breeding Series in conjunction with Euro Sports Horses as",
+    "placing": 1,
+    "rider_name": "Jessica Todd",
+    "horse_name": "Centa Cadenza",
+    "faults": 0,
+    "time": 87.26
+   },
+   {
+    "class_name": "22 The Rider Shop Pony Grand Prix Series 1.20 - 1.30 in conjunction with Sophie Scott Benrose Sport Horses Art 261.5.1.2",
+    "placing": 1,
+    "rider_name": "Aggie Shearer",
+    "horse_name": "Vapour Trail NZPH",
+    "faults": 0,
+    "time": 87.23
+   },
+   {
+    "class_name": "23 Property Brokers Horse Grand Prix Series 1.40 - 1.50 in conjunction with Orizen Tyres",
+    "placing": 1,
+    "rider_name": "Oliver Edgecombe",
+    "horse_name": "Clariton",
+    "faults": 0,
+    "time": 92.84
+   },
+   {
+    "class_name": "24 Fran James Property Brokers Horse Mini Prix - Horse 1.35m AM5 Art 238.2.2",
+    "placing": 1,
+    "rider_name": "Katharine Coleman",
+    "horse_name": "Double J Sunshine",
+    "faults": 0,
+    "time": 85.02
+   },
+   {
+    "class_name": "25 Dunstan Horsefeeds Amateur Rider Series in conjunction with Lease Solutions,",
+    "placing": 1,
+    "rider_name": "John MacLennan",
+    "horse_name": "Tolley",
+    "faults": 0,
+    "time": 84.05
+   },
+   {
+    "class_name": "26 Upright Signs Pony 1.05m AM5 IJO Art 238.2.2",
+    "placing": 1,
+    "rider_name": "Frances Smith",
+    "horse_name": "BMW Sharpshooter",
+    "faults": 0,
+    "time": 83.5
+   },
+   {
+    "class_name": "27 Lease Solutions Pony Mini Prix 1.10- 1.15m AM5 IJO Art 238.2.2",
+    "placing": 1,
+    "rider_name": "Isabelle Murrow",
+    "horse_name": "Tallyho It's Foggy",
+    "faults": 0,
+    "time": 79.8
+   },
+   {
+    "class_name": "28 Jess Giles Equestrian Horse 1.10m AM5 IJO Art 238.2.2 Main Events 1.10 series",
+    "placing": 1,
+    "rider_name": "Alex Loiselle",
+    "horse_name": "Compton ECPH",
+    "faults": 0,
+    "time": 78.57
+   },
+   {
+    "class_name": "29 Bretta Jarden Real Estate 1.20m Championship including NZEF Tertiary Series AM5 IJO Art 238.2.2",
+    "placing": 1,
+    "rider_name": "Alex Loiselle",
+    "horse_name": "Competitive Kairakau",
+    "faults": 0,
+    "time": 79.45
+   },
+   {
+    "class_name": "30 Intro Horse 85cm AM5 IJO Art 238.2.2",
+    "placing": 1,
+    "rider_name": "Monique Dey",
+    "horse_name": "Toot Sweet",
+    "faults": 0,
+    "time": 68.66
+   },
+   {
+    "class_name": "31 Levin Cars Horse 95cm Table C Art 239",
+    "placing": 1,
+    "rider_name": "Monique Dey",
+    "horse_name": "Toot Sweet",
+    "faults": 0,
+    "time": 59.53
+   },
+   {
+    "class_name": "32 Intro pony75 cm AM5 IJO art 238.2.2",
+    "placing": 1,
+    "rider_name": "Libby Symes",
+    "horse_name": "Van Gogh",
+    "faults": 0,
+    "time": 70.5
+   },
+   {
+    "class_name": "33 Vet on Riverbank Pony 85cm Table C Art 239",
+    "placing": 1,
+    "rider_name": "Isabella Duncan",
+    "horse_name": "Barbie Doll RSNZ",
+    "faults": 0,
+    "time": 45.67
+   },
+   {
+    "class_name": "34 DENZA Wellington Pony 95cm Table C",
+    "placing": 1,
+    "rider_name": "Zara Peacock",
+    "horse_name": "Ngahiwi Roany Pony",
+    "faults": 0,
+    "time": 56.72
+   }
+  ],
+  "knownShortNames": 0
  }
 }
