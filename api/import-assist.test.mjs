@@ -117,11 +117,11 @@ test('show hunter and equitation classes are left out of a CSV import (Central H
 
 test('style prize classes are left out as non-jumping', () => {
   const { splitNonJumping } = require('./src/lib/assist.js');
-  const rows = ['11.1 - Stable Solutions 7 Year Old Style Prize (must enter class 11)', 'Open Horse 120cm Art 238.2.2']
+  const rows = ['11.1 - Stable Solutions 7 Year Old Style Prize (must enter class 11)', 'Open Horse 120cm Art 238.2.2', '*NRM Open Horse National Series 1.10m']
     .map((class_name) => ({ class_name, horse_name: 'H', rider_name: 'R' }));
   const { keep, skipped } = splitNonJumping(rows);
   assert.deepEqual(keep.map((r) => r.class_name), ['Open Horse 120cm Art 238.2.2']);
-  assert.equal(skipped.length, 1);
+  assert.equal(skipped.length, 2);
 });
 
 // Real Main Events classes, SCNO Spring and Central HB 2026: the show hunter
@@ -160,11 +160,18 @@ test('class name height beats a wrong Height column', () => {
   assert.deepEqual(rows.map((r) => Number(r.height_cm)), [115, 75, 115, 100]);
   assert.match(rows[0].notes, /said 100, set to 115/);
   assert.equal(nameHeight('Open Horse Art 238.2.2'), null);
+  assert.deepEqual(nameHeight('Pony Grand Prix 1.20m-1.30m Art 261 5.1.2'), { lo: 120, hi: 130 });
+  assert.deepEqual(nameHeight('Pro Am 1.20m - 1.30m'), { lo: 120, hi: 130 });
+  assert.deepEqual(nameHeight('Open Pony 1m-1.05m'), { lo: 100, hi: 105 });
+  assert.deepEqual(nameHeight('Horse 55-60cm one round'), { lo: 55, hi: 60 });
+  assert.deepEqual(nameHeight('Open Pony 95m Art 238 2.2'), { lo: 95, hi: 95 });
+  assert.deepEqual(nameHeight('Open Horse 1.10m Two phase Art 274 2.5.1'), { lo: 110, hi: 110 });
 });
 
 test('series typos seen live still get their key', () => {
   const { suggestSeriesKey } = require('./src/lib/seriesKeys.js');
   assert.equal(suggestSeriesKey('The Rider Shop Pony Grand Prox Series in conj with Tony Hutton'), 'pony-grand-prix-series');
   assert.equal(suggestSeriesKey('New Zealand Warmblood Assn 6 Yr Old Young Horse Series in conjun with The Point Butcher'), 'six-yo-series');
+  assert.equal(suggestSeriesKey('ESNZ Pony Grad Prix Series 120-130cm Art 261.5.1.2'), 'pony-grand-prix-series');
   assert.equal(suggestSeriesKey('5-year-old Futurity – 1.05m'), null);
 });

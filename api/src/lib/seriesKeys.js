@@ -9,9 +9,9 @@ const RULES = [
   // FEI Jumping World Cup NZ League qualifiers/final (own scoring, migration 128).
   // First: WC classes are often also called a Grand Prix.
   [/world\s*cup/, 'world-cup-series'],
-  // "Grand Prox" is a typo seen live (SCNO Championship 2026).
-  [/pony\s*grand\s*pr[io]x/, 'pony-grand-prix-series'],
-  [/\bgrand\s*pr[io]x\b/, 'grand-prix-series'],
+  // "Grand Prox" and "Grad Prix" are typos seen live (SCNO, Southern Canterbury 2026).
+  [/pony\s*gran?d\s*pr[io]x/, 'pony-grand-prix-series'],
+  [/\bgran?d\s*pr[io]x\b/, 'grand-prix-series'],
   [/young\s*rider/, 'young-rider-series'],
   [/junior\s*rider/, 'junior-rider-series'],
   // "Pro Am", "Pro-Am", "Pro Amateur", "Pro-Amateur" (2026-27 class names)

@@ -10,8 +10,8 @@ RULES = [
     # FEI Jumping World Cup NZ League (own scoring, migration 128). First:
     # WC classes are often also called a Grand Prix.
     (re.compile(r'world\s*cup'), 'world-cup-series'),
-    (re.compile(r'pony\s*grand\s*pr[io]x'), 'pony-grand-prix-series'),
-    (re.compile(r'\bgrand\s*pr[io]x\b'), 'grand-prix-series'),
+    (re.compile(r'pony\s*gran?d\s*pr[io]x'), 'pony-grand-prix-series'),
+    (re.compile(r'\bgran?d\s*pr[io]x\b'), 'grand-prix-series'),
     (re.compile(r'young\s*rider'), 'young-rider-series'),
     (re.compile(r'junior\s*rider'), 'junior-rider-series'),
     # "Pro Am", "Pro-Am", "Pro Amateur", "Pro-Amateur" (2026-27 class names)

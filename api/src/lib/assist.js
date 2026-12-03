@@ -151,7 +151,8 @@ function summarizeAssist(type, meta, records, skipped) {
 // exports list beside the jumping (Main Events Central HB 2026: Welcome
 // Hunter, HOYQ, Cat A/B/C, Equitation Series). Matched on the class name.
 // Style prizes (SCNO 2026: "7 Year Old Style Prize") are judged on style, placings only.
-const NON_JUMPING_CLASS = /\b(?:show ?hunters?|hunters?|equitation|HOYQ|dressage|Cat\.? [ABC]|style\s*prizes?)\b|\bSH\b/i;
+// "National Series" is the show hunter national series (Poverty Bay 2026 ring 2).
+const NON_JUMPING_CLASS = /\b(?:show ?hunters?|hunters?|equitation|HOYQ|dressage|Cat\.? [ABC]|style\s*prizes?|national\s*series)\b|\bSH\b/i;
 const JUMPING_ARTICLE = /\bArt(?:icle)?\.?\s*\d{3}|\b2(?:38|61|62|63|69|70|71|73|74|76)\.\d/i;
 function splitNonJumping(records) {
   const keep = [], skipped = [], seen = new Set();
@@ -215,13 +216,15 @@ function splitSameNameClasses(records) {
 // the class name gives a height, the name wins: a range takes its top.
 function nameHeight(name) {
   const s = String(name || '').toLowerCase();
-  let m = s.match(/\b(\d(?:\.\d{1,2})?)\s*(?:-|to)\s*(\d(?:\.\d{1,2})?)\s*m\b/);
+  // "1.20m-1.30m", "1.20m - 1.30m", "1m-1.05m", "1.10 to 1.15m" (first unit optional).
+  let m = s.match(/(?:^|[^\d.])(\d(?:\.\d{1,2})?)\s*m?\s*(?:-|to)\s*(\d(?:\.\d{1,2})?)\s*m\b/);
   if (m) return { lo: Math.round(m[1] * 100), hi: Math.round(m[2] * 100) };
-  m = s.match(/\b(\d{2,3})\s*(?:-|to)\s*(\d{2,3})\s*cm\b/);
+  m = s.match(/\b(\d{2,3})\s*(?:cm)?\s*(?:-|to)\s*(\d{2,3})\s*cm\b/);
   if (m) return { lo: Number(m[1]), hi: Number(m[2]) };
-  m = s.match(/(?:^|[^\d.])(\d(?:\.\d{1,2})?)\s*m\b/) || null;
+  m = s.match(/(?:^|[^\d.])(\d(?:\.\d{1,2})?)\s*m\b/);
   if (m) { const v = Math.round(m[1] * 100); return { lo: v, hi: v }; }
-  m = s.match(/\b(\d{2,3})\s*cm\b/);
+  // "95cm", and "95m" / "75m" (a cm height typed with m: Poverty Bay, Northland 2026).
+  m = s.match(/\b(\d{2,3})\s*c?m\b/);
   if (m) { const v = Number(m[1]); return { lo: v, hi: v }; }
   return null;
 }
