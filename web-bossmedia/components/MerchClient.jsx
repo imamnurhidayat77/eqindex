@@ -751,7 +751,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
               <p id="merch-horse-name-hint" className={nameCheck.error ? s.nameError : s.est}>
                 {nameCheck.error
                   ? `The ${nameCheck.error}.`
-                  : `Printed in its own spot on ${nameSlots.length > 1 ? 'both sides' : 'one side'}, apart from the logos, +${nzd(currentMerchSettings().horseNameCents)} per item.`}
+                  : `Printed in its own spot on ${nameSlots.length > 1 ? 'both sides' : 'one side'}, apart from the logos${currentMerchSettings().horseNameCents > 0 ? `, +${nzd(currentMerchSettings().horseNameCents)} per item` : ', free'}.`}
               </p>
             </div>
           )}

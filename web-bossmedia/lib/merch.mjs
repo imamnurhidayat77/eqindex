@@ -826,7 +826,8 @@ export function quoteMerch(productId, slots, ctx = {}) {
   // ctx.horseName: printed in the name spots (both sides), one price
   // per item. Products without a name band ignore it.
   const horseName = horseNameSlots(productId).length ? cleanHorseName(ctx.horseName).name : '';
-  if (horseName) {
+  // Free by default (Imam 2026-12-03): a 0 price adds no line.
+  if (horseName && rules.horseNameCents > 0) {
     premium += rules.horseNameCents;
     lines.push({ kind: 'horse-name', label: `Horse name: ${horseName}`, cents: rules.horseNameCents });
   }

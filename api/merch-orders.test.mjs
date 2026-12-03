@@ -236,9 +236,9 @@ test('horse name: kept on rugs and saddle blankets, priced in the server quote',
   const ok = parseOrderInput({ ...rug, horseName: '  Midnight   Express ' }, m);
   assert.deepEqual(ok.errors, []);
   assert.equal(ok.values.horseName, 'Midnight Express');
-  const q = m.quoteMerchOrder('rug-light', ok.values.slots, ok.values.lines, { strict: true, horseName: ok.values.horseName }, 'courier', m.merchOrderSettings());
+  const q = m.quoteMerchOrder('rug-light', ok.values.slots, ok.values.lines, { strict: true, horseName: ok.values.horseName }, 'courier', m.merchOrderSettings({ horseNameCents: 1000 }));
   assert.ok(q.item.lines.some((l) => l.kind === 'horse-name' && l.label === 'Horse name: Midnight Express'));
-  assert.equal(q.item.premiumCents, m.MERCH_PRICING_RULES.horseNameCents);
+  assert.equal(q.item.premiumCents, 1000);
   assert.equal(parseOrderInput({ ...rug, horseName: '' }, m).values.horseName, '');
   assert.ok(parseOrderInput({ ...rug, horseName: 'Star 🐴' }, m).errors.some((e) => e.startsWith('horse name can use')));
   assert.ok(parseOrderInput({ ...rug, horseName: 'A'.repeat(25) }, m).errors.some((e) => e.includes('at most 24')));

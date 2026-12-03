@@ -447,7 +447,8 @@ test('horse name: only rugs and saddle blankets, own spots, one price per item',
   assert.equal(q.lines.filter((l) => l.kind === 'horse-name').length, 1);
   assert.equal(q.premiumCents, 1500);
   assert.equal(quoteMerch('jacket', {}, { horseName: 'Star', settings: s }).premiumCents, 0);
-  assert.equal(merchOrderSettings({ horseNameCents: -5 }).horseNameCents, 1000);
+  assert.equal(merchOrderSettings({ horseNameCents: -5 }).horseNameCents, 0, 'free by default');
+  assert.equal(quoteMerch('rug-warm', {}, { horseName: 'Star' }).lines.filter((l) => l.kind === 'horse-name').length, 0, 'a free name adds no price line');
   // A logo sent for a name spot is ignored.
   assert.equal(quoteMerch('rug-warm', { 'name-left': 'a' }, { settings: s }).lines.filter((l) => l.slot === 'name-left').length, 0);
 });
