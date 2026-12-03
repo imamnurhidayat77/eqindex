@@ -17,6 +17,7 @@ import { StatCard, StatGrid } from '../../../components/StatCard';
 import TalentFern from '../../../components/TalentFern';
 import { talentFor } from '../../../lib/talent';
 import { roundDivisionKey, roundTally, summaryDivisions } from '../../../lib/divisions.mjs';
+import { BOARD_LIMIT } from '../../../lib/unranked-matches.mjs';
 
 export const revalidate = 30;
 
@@ -104,7 +105,7 @@ export default async function RiderProfile(props) {
     getJSON('/rankings/horses?limit=100').catch(() => ({ data: [] })),
     getJSON('/height-stats?limit=200').catch(() => ({ data: [] })),
     getJSON(`/riders/${params.id}/splits`).catch(() => ({ data: [] })),
-    getJSON('/rankings/modelb/riders?limit=500').catch(() => ({ data: [] })),
+    getJSON(`/rankings/modelb/riders?limit=${BOARD_LIMIT}&rider_id=${encodeURIComponent(params.id)}`).catch(() => ({ data: [] })),
     getJSON(`/formguide/rider/${params.id}`).catch(() => null),
     getJSON('/scoring/active').catch(() => null),
     getJSON('/talent-squads').catch(() => null),

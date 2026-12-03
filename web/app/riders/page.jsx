@@ -7,6 +7,8 @@ import { Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
 import FormCell from '../../components/FormCell';
 import Fern from '../../components/Fern';
+import UnrankedMatches from '../../components/UnrankedMatches';
+import { BOARD_LIMIT } from '../../lib/unranked-matches.mjs';
 
 export default function Riders() {
   const [q, setQ] = useState('');
@@ -17,7 +19,7 @@ export default function Riders() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`${API}/rankings/modelb/riders?limit=500`)
+    fetch(`${API}/rankings/modelb/riders?limit=${BOARD_LIMIT}`)
       .then((r) => r.json())
       .then((j) => { setRows(j.data || []); setPage(1); })
       .catch(() => setRows([]))
@@ -73,7 +75,7 @@ export default function Riders() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty title="No riders match these filters" hint="Try widening the season, region or search — or reset the filters." />
+                <TableEmpty title="No ranked riders match these filters" hint="Try widening the season, region or search — or reset the filters." />
               )
             )}
           </tbody>
@@ -81,6 +83,7 @@ export default function Riders() {
         </div>
         <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} total={filtered.length} />
       </section>
+      {!loading && <UnrankedMatches kind="rider" q={q} boardRows={rows} />}
     </>
   );
 }

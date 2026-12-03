@@ -16,6 +16,9 @@ const { canonCategoryKey, masterCategoryKeys } = require('../lib/categories');
 const { seriesCountFor } = require('./scoring');
 const { ensureModelbFresh } = require('../lib/modelbFresh');
 
+// Ranking boards are sent whole so the public pages can search every horse/rider.
+const RANKING_MAX_ROWS = 20000;
+
 // Active ESNZ series config (mode='esnz' version), cached 60s.
 let esnzCache = { t: 0, cfg: null };
 // Per-rider standing that rode several horses: list every horse by name,
@@ -165,7 +168,7 @@ module.exports = function mountPublicRoutes(app) {
 
   // ---- Rankings (PRD §7.5) ----
   app.get('/rankings/horses', asyncH(async (req, res) => {
-    const { limit, minStarts } = paging(req);
+    const { limit, minStarts } = paging(req, 20, RANKING_MAX_ROWS);
     // EQIndex Rating mode (Briefing §13): ?metric=eqindex — 0–2000 centred 1000.
     // Min 5 rounds per methodology; adapted to 3 while circuit data is thin
     // (max 4 starts/horse in current data — revisit to 5 as volume grows).
@@ -231,7 +234,7 @@ module.exports = function mountPublicRoutes(app) {
   }));
 
   app.get('/rankings/riders', asyncH(async (req, res) => {
-    const { limit, minStarts } = paging(req);
+    const { limit, minStarts } = paging(req, 20, RANKING_MAX_ROWS);
     // Series filter accepts master keys; legacy labels resolve too (old URLs).
     const cat = canonCategoryKey(req.query.series, await masterCategoryKeys(pool)) || '';
     if (req.query.metric === 'eqindex' || req.query.metric === 'ei') {
@@ -1608,8 +1611,12 @@ module.exports = function mountPublicRoutes(app) {
       'SELECT * FROM modelb_rank_rider WHERE rider_id = $1', [req.params.id])).rows[0] || null;
     res.json({ data: { ...(await formGuide('rider_id', req.params.id)), rank: rank?.rank ?? null } });
   }));
+  // Ranking boards return every horse/rider (no 500 cap), so the public
+  // Horses/Riders pages can search the whole board. ?horse_id / ?rider_id
+  // (id or slug) returns just that row: profile pages need one rating, not the board.
   app.get('/rankings/modelb/horses', asyncH(async (req, res) => {
-    const { limit } = paging(req, 100, 500);
+    const { limit } = paging(req, 100, RANKING_MAX_ROWS);
+    const one = String(req.query.horse_id || '').trim().slice(0, 200) || null;
     const { rows } = await pool.query(
       `SELECT m.horse_id, m.horse, h.slug AS horse_slug, h.year_of_birth,
           m.best12, m.rounds,
@@ -1618,11 +1625,13 @@ module.exports = function mountPublicRoutes(app) {
         FROM modelb_horse m
         JOIN horses h ON h.id = m.horse_id
         LEFT JOIN modelb_rank_horse g ON g.horse_id = m.horse_id
-        ORDER BY g.eligible DESC NULLS LAST, m.rank LIMIT $1`, [limit]);
+        WHERE $2::TEXT IS NULL OR m.horse_id::TEXT = $2 OR h.slug = $2
+        ORDER BY g.eligible DESC NULLS LAST, m.rank LIMIT $1`, [limit, one]);
     res.json({ data: rows, metric: 'modelb' });
   }));
   app.get('/rankings/modelb/riders', asyncH(async (req, res) => {
-    const { limit } = paging(req, 100, 500);
+    const { limit } = paging(req, 100, RANKING_MAX_ROWS);
+    const one = String(req.query.rider_id || '').trim().slice(0, 200) || null;
     const { rows } = await pool.query(
       `SELECT m.rider_id, m.rider, r.slug AS rider_slug,
           m.best12, m.rounds,
@@ -1631,7 +1640,8 @@ module.exports = function mountPublicRoutes(app) {
         FROM modelb_rider m
         JOIN riders r ON r.id = m.rider_id
         LEFT JOIN modelb_rank_rider g ON g.rider_id = m.rider_id
-        ORDER BY g.eligible DESC NULLS LAST, m.rank LIMIT $1`, [limit]);
+        WHERE $2::TEXT IS NULL OR m.rider_id::TEXT = $2 OR r.slug = $2
+        ORDER BY g.eligible DESC NULLS LAST, m.rank LIMIT $1`, [limit, one]);
     res.json({ data: rows, metric: 'modelb' });
   }));
   // ?metric=avg (default) | clear — both computed over the same

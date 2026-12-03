@@ -9,6 +9,8 @@ import FormCell from '../../components/FormCell';
 import Fern from '../../components/Fern';
 import { heightParams } from '../../lib/heights';
 import { useSeason } from '../../components/global';
+import UnrankedMatches from '../../components/UnrankedMatches';
+import { BOARD_LIMIT } from '../../lib/unranked-matches.mjs';
 
 const DEF = { q: '', season: '', region: '', arena: '', height: '', minStarts: '5' };
 const TABS = [['rating', 'Rating'], ['clear', 'Clear %']];
@@ -50,7 +52,7 @@ export default function Horses() {
   useEffect(() => {
     if (tab === 'rating') {
       setLoading(true);
-      fetch(`${API}/rankings/modelb/horses?limit=500`)
+      fetch(`${API}/rankings/modelb/horses?limit=${BOARD_LIMIT}`)
         .then((r) => r.json())
         .then((j) => { setRows(j.data || []); setPage(1); })
         .catch(() => setRows([]))
@@ -58,7 +60,7 @@ export default function Horses() {
       return;
     }
     setLoading(true);
-    const p = new URLSearchParams({ limit: '500', min_starts: f.minStarts, ...heightParams(f.height) });
+    const p = new URLSearchParams({ limit: String(BOARD_LIMIT), min_starts: f.minStarts, ...heightParams(f.height) });
     if (f.season) p.set('season', f.season);
     if (f.region) p.set('region', f.region);
     if (f.arena) p.set('arena', f.arena);
@@ -159,7 +161,7 @@ export default function Horses() {
                   </span>
                 </td></tr>
               ) : (
-                <TableEmpty title="No horses match these filters" hint="Try widening the season, region or search — or reset the filters." />
+                <TableEmpty title="No ranked horses match these filters" hint="Try widening the season, region or search — or reset the filters." />
               )
             )}
           </tbody>
@@ -167,6 +169,7 @@ export default function Horses() {
         </div>
         <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage} total={list.length} />
       </section>
+      {!loading && <UnrankedMatches kind="horse" q={f.q} boardRows={rows} />}
     </>
   );
 }

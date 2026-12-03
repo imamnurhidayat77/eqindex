@@ -13,6 +13,7 @@ import { StatCard, StatGrid } from '../../../components/StatCard';
 import TalentFern from '../../../components/TalentFern';
 import { talentFor } from '../../../lib/talent';
 import { roundDivisionKey, roundTally, summaryDivisions } from '../../../lib/divisions.mjs';
+import { BOARD_LIMIT } from '../../../lib/unranked-matches.mjs';
 
 export const revalidate = 30;
 
@@ -72,7 +73,7 @@ export default async function HorseProfile(props) {
   const hBand = (searchParams && searchParams.h) || '';
   const [p, mbBoard, fg, scoring, talent] = await Promise.all([
     getEntityJSON(`/horses/${params.id}`),
-    getJSON('/rankings/modelb/horses?limit=500').catch(() => ({ data: [] })),
+    getJSON(`/rankings/modelb/horses?limit=${BOARD_LIMIT}&horse_id=${encodeURIComponent(params.id)}`).catch(() => ({ data: [] })),
     getJSON(`/formguide/horse/${params.id}`).catch(() => null),
     getJSON('/scoring/active').catch(() => null),
     getJSON('/talent-squads').catch(() => null),
