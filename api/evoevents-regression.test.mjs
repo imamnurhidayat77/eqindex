@@ -53,3 +53,11 @@ for (const [file, want] of Object.entries(expected)) {
     assert.equal(badHeight.length, 0, 'height_cm outside 50..200');
   });
 }
+
+// A cut-off table is left out only for a class that is not a series class.
+test('evoevents: a cut-off series class still blocks the file', () => {
+  const src = readFixture('egmont-ap-2026.txt')
+    .replace('Open Pony Welcome Stakes 1.20m', 'Pony Grand Prix 1.20m');
+  const r = parseEvoEvents(src);
+  assert.match(String(r.blocking || ''), /cut off on the right/);
+});

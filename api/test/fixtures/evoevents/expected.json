@@ -5555,11 +5555,10 @@
   "knownShortNames": 0
  },
  "egmont-ap-2026.txt": {
-  "blocking": "cut off on the right",
-  "classes": 38,
-  "records": 404,
+  "blocking": null,
+  "classes": 37,
+  "records": 401,
   "classNames": [
-   "1 Open Pony Welcome Stakes 1.20m Art: 274 2.5.1 (Special 2 Phase)",
    "10 Open Pony 1.00m Art: 274.2.5.1 (2 phase special)",
    "11 Open Pony 1.10m Art: 274.2.5.1 (2 phase special)",
    "12 Introdutory Pony 60cm Art: 274.2.5.1 (2 phase special)",
@@ -5599,14 +5598,6 @@
    "9 Open Horse 1.20m Art: 238.2.2 includes ESNZ Tertiary Series"
   ],
   "firstRows": [
-   {
-    "class_name": "1 Open Pony Welcome Stakes 1.20m Art: 274 2.5.1 (Special 2 Phase)",
-    "placing": 1,
-    "rider_name": "Lucy",
-    "horse_name": "Doctor",
-    "faults": 0,
-    "time": 48.38
-   },
    {
     "class_name": "2 Mainland Coachwork Junior Rider Series Art: 238.2.2 1.15m - 1.25m",
     "placing": 1,
@@ -5904,7 +5895,8 @@
     "time": 75.47
    }
   ],
-  "knownShortNames": 0
+  "knownShortNames": 0,
+  "notes": "A1 print: class 1 has Rnd 1 + Rnd 2 + jump-off and is still cut off at any paper size, it is left out (not a series class)."
  },
  "wellington-horowhenua-2026.txt": {
   "blocking": null,

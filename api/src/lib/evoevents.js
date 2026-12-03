@@ -636,6 +636,41 @@ function parseEvoEvents(text) {
     for (const k of ['horse_name', 'rider_name']) if (typeof r[k] === 'string') r[k] = r[k].replace(/''/g, "'");
   }
 
+  // A narrow print cuts the right-hand columns: the second round loses its
+  // jump penalties and running total (seen live: CD Spring Fling, Auckland).
+  // A three-section table (Rnd 1, Rnd 2, jump-off) is wider than the page's
+  // own scroll box, so no paper size helps (Egmont 2026 at A1). Such a class
+  // is left out with a warning when it is not a series class. A cut series
+  // class, or a cut table whose class is unknown, still blocks the file.
+  const cutTitles = [];
+  let cutUnknown = 0;
+  {
+    const titles = [...classSizes.keys()].sort((a, b) => b.length - a.length);
+    let lastTitle = null;
+    for (const l of rawLines) {
+      const t = l.replace(/\s+/g, ' ').trim();
+      const hit = titles.find((name) => t === name || t.startsWith(`${name} `));
+      if (hit) lastTitle = hit;
+      if (/^Back No\b.*\bRnd 1 Place\b/i.test(t) && !/(Rnd 2 Total|Final Total)\s*$/i.test(t)) {
+        if (lastTitle && !cutTitles.includes(lastTitle)) cutTitles.push(lastTitle);
+        else if (!lastTitle) cutUnknown++;
+      }
+    }
+  }
+  const isSeriesClass = (name) => seriesLike(name) || suggestSeriesKey(name) || youngHorseSeries(name);
+  const cutSeries = cutTitles.filter(isSeriesClass);
+  const cutLeftOut = cutTitles.filter((name) => !isSeriesClass(name));
+  if (cutLeftOut.length && !cutSeries.length && !cutUnknown) {
+    const out = new Set(cutLeftOut);
+    let removed = 0;
+    for (let i = records.length - 1; i >= 0; i--) {
+      if (out.has(records[i].class_name)) { records.splice(i, 1); removed++; }
+    }
+    for (const name of cutLeftOut) classSizes.delete(name);
+    warnings.push(`${cutLeftOut.length} class(es) left out because their results table is cut off on the right (${removed} rows, not a series class): ${cutLeftOut.join(' · ')}`);
+  }
+  const cutHeaders = cutSeries.length + cutUnknown + (cutSeries.length || cutUnknown ? cutLeftOut.length : 0);
+
   const classesFound = classSizes.size;
   if (dropped) warnings.push(`${dropped} row(s) skipped (missing class/rider/horse)`);
   if (ambiguous) warnings.push(`${ambiguous} name fragment(s) could not be paired confidently — check split names`);
@@ -662,11 +697,6 @@ function parseEvoEvents(text) {
     warnings.push(`${recoveredUsed.length} class title(s) were in an unusual layout, check their names in review: ${recoveredUsed.slice(0, 6).join(' · ')}${recoveredUsed.length > 6 ? ' …' : ''}`);
   }
   if (strayApprovals) problems.push(`${strayApprovals} approved class section(s) did not match a class title`);
-  // A narrow print cuts the right-hand columns: the second round loses its
-  // jump penalties and running total (seen live: CD Spring Fling, Auckland).
-  const cutHeaders = rawLines.filter((l) => /^Back No\b.*\bRnd 1 Place\b/i.test(l.trim())
-    && !/(Rnd 2 Total|Final Total)\s*$/i.test(l.trim())).length;
-
   const blocking = cutHeaders
     ? `${cutHeaders} results table(s) are cut off on the right: the second round's jump penalties and total are missing. Print the results page again in landscape at a smaller scale (the header must end with "Rnd 2 Total" or "Final Total"), then upload that file.`
     : problems.length
@@ -691,5 +721,6 @@ function parseEvoEvents(text) {
 }
 
 const { placeSecondRound } = require('./secondRound');
+const { seriesLike, suggestSeriesKey, youngHorseSeries } = require('./seriesKeys');
 
 module.exports = { parseEvoEvents, looksEvoEvents, isTitleBlock, joinTimedHide };

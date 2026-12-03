@@ -35,7 +35,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 4  Classic Encounter  Molly Presling  9  81.81  0  4  4  9
 3
 Dunstan Horse Feeds Am Rider Series Art: 238.2.2 1.10m - 1.20m  Hide
-
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 6  Dancing Queen MW  Carolyn Hinton  1  79.21  0  0  0  1  45.65  0  0  0
@@ -52,6 +51,7 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 1  Flamenco  Nakeysha Dickey  2  33.84  0  0  0  1  42.94  0  0  0
 2  Glenara Kodiac  Brooke Edgecombe  3  34.18  0  0  0  1  45.66  0  0  0
 4  Henton Serenade  Emily Oliver  4  28.95  0  4  4  4  43.32  0  4  8
+
 5  Treadlite Young Rider Series Art: 238.2.2 1.25m - 1.35m  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
@@ -70,9 +70,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 5  Double O Seven  Stella Williamson  1  49.78  0  0  0  1  31.09  0  0  0
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 23  The Commissioners Daughter  Mathew Dickey  2  49.66  0  0  0  1  32.66  0  0  0
 6  Echo Warrior  Quinn Hamilton  3  49.85  0  0  0  1  33.87  0  0  0
 7  El Pablo  Sheree McDonald  4  54.72  0  0  0  1  34.54  0  0  0
@@ -107,10 +104,10 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 11  Hit Parade  Mya Beckett  4  45.31  0  0  0  1  33.47  0  0  0
 27  WSJ Dakota  Daniel Webb  5  46.19  0  0  0  1  33.93  0  0  0
 10  Grassendale Diva  Luce Williams  6  47.09  0  0  0  1  35.46  0  0  0
-9  Grand Central  Lauryn Hamblyn  7  45.03  0  0  0  1  35.79  0  0  0
 
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
+9  Grand Central  Lauryn Hamblyn  7  45.03  0  0  0  1  35.79  0  0  0
 17  Mid Century  Olivia Clifton  8  45.56  0  0  0  1  39.17  0  0  0
 16  LV Touch of Success  Joshua Borostyan  9  50.21  0  0  0  1  41.07  2  0  2
 26  WSJ Bewitched  Hana Bognuda  10  45.15  0  0  0  1  29.38  0  4  4
@@ -144,7 +141,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 4  Glenara C-Star  Emily Oliver  0  0  DNS  DNS
 1  Campari  Emily Oliver  0  0  E  E
 10  Open Pony 1.00m Art: 274.2.5.1 (2 phase special)  Hide
-
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 3  Bizzie McGuire  Aggie Shearer  1  41.06  0  0  0  1  29.69  0  0  0
@@ -161,11 +157,15 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 3  Golden P  ā  ua  Shayde Hanover  1  46.25  0  0  0  1  32.25  0  0  0
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 6  White Wizard  Lily Fenton  2  45.4  0  0  0  1  32.89  0  0  0
 4  Kabo Pinnacle  Annabel Stevenson  3  44.66  0  4  4  3  35.53  0  0  4
 2  BMW Sharpshooter  Frances Smith  4  46  0  4  4  3  36.88  0  0  4
 1  Bizzie McGuire  Aggie Shearer  5  42.85  0  4  4  3  33.31  0  4  8
-12  Introdutory Pony 60cm Art: 274.2.5.1 (2 phase special)  Hide
+12
+Introdutory Pony 60cm Art: 274.2.5.1 (2 phase special)  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 2  Flight of Fancy  Holly McDonald  1  35.26  0  0  0  1  37.38  0  0  0
@@ -180,15 +180,11 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 3  Holly Bank Moondust  Emma Eades  2  36.71  0  0  0  1  45.09  0  0  0
 6  Timmy the tank engine  Estela Rose Romero-Young  3  40.13  0  0  0  1  47.35  0  0  0
 202  Windermere Silvery Moon  Issy Fenton  4  40.33  0  0  0  1  50.43  0  0  0
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 2  Hi Ho Silver  Sophie Edgecombe  5  47.38  0  0  0  1  64.01  0  0  0
 201  Alatin''s Murphy  Bella Maindonald  6  42.56  0  4  4  7  48.83  0  0  4
 4  Kingstons Coco  Clare Coatsworth  7  37.56  0  0  0  1  67.35  0  4  4
 5  My Solar Flare  Pippa McCoubrie  8  37.27  0  4  4  7  56.95  0  4  8
-14
-Introductory Pony 80cm Art: 274.2.5.1 (2 phase special)  Hide
+14  Introductory Pony 80cm Art: 274.2.5.1 (2 phase special)  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 2  Golden Charm  Molly George  1  45.38  0  0  0  1  26.19  0  0  0
@@ -214,10 +210,12 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 8  Lego Master  Sophie Perrett  8  44.16  0  0  0  1  42.27  0  4  4
 1  Benrose Silverdale  Paige Hunter  9  68  8  12  20  10  37.17  0  0  20
 2  Capall Neal  Chloe Fabish  10  63.65  4  4  8  9  0  0  E  E
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 9  Otairi Ringmaster  Ava Porter  0  0  DNS  DNS
 12  Timmy the tank engine  Estela Rose Romero-Young  0  0  r  r
 16  Introductory Horse 70cm Art: 274.2.5.1 (2 phase special)  Hide
-
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 4  Perfect Diamond  Gill Matheson  1  38.9  0  0  0  1  47.07  0  0  0
@@ -226,8 +224,7 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 201  Midnight Oil  Rachael Gibbs  4  41.91  0  0  0  1  75.56  8  12  20
 1  Cha Cha Cha  Rose Holmes  0  0  E  E
 5  Portfields Bezerro  Maria Miller  0  0  DNS  DNS
-17
-Introductory Horse 80cm Art: 274.2.5.1 (2 phase special)  Hide
+17  Introductory Horse 80cm Art: 274.2.5.1 (2 phase special)  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 1166  Silverson  Ava Porter  1  37.6  0  0  0  1  43.16  0  0  0
@@ -255,9 +252,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 13  Piccalilli Pickle  Vinnie Drought  1  35.41  0  0  0  1  37.6  0  0  0
 11  Leo  Matthew Grayling  2  41.96  0  0  0  1  46.65  0  0  0
 3  Calgary Copper  Samantha Perrett  3  40.31  0  0  0  1  48.21  0  0  0
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 12  Matahina Mistress  Isabelle Dawson  4  43.81  0  0  0  1  49.29  0  0  0
 1167  Talk About Tea  Parys Marshall  5  45.88  0  0  0  1  55.25  0  0  0
 16  Illusion SSH  Libby Warner  6  40.75  0  0  0  1  56.59  0  0  0
@@ -269,34 +263,31 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 18  WSJ Comet  Daniel Webb  12  46.94  0  4  4  9  64.97  0  0  4
 4  Dixie’s Statesman  Kalea Fairweather  13  40.16  0  4  4  9  52.87  0  8  12
 2  Benrose Heartstopper  Lucy Bourke  14  41.13  0  4  4  9  60.43  0  8  12
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 14  Pure Blindside  William Lawrence  15  43.44  0  0  0  1  96.81  29  12  41
 17  TMS Elvera  Ida Roberts  0  0  DNS  DNS
 201  Alatin''s Murphy  Bella Maindonald  0  0  DNS  DNS
 8  Hendricks EBH  Lauryn Hamblyn  0  0  DNS  DNS
 15  Simply Lenny  Molly Presling  0  0  DNS  DNS
 5  EF Delphinus  Brittany Howlett  0  0  DNS  DNS
-19
-The Rider Shop Pony Grand Prix Art: 261.5.1.2 1.20 - 1.30m  Hide
+19  The Rider Shop Pony Grand Prix Art: 261.5.1.2 1.20 - 1.30m  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 1  Vapour Trail NZPH  Aggie Shearer  1  82.79  0  4  4  1
 3  Doctor Jones  Lucy Oliver  2  83.19  0  8  8  2
 2  Showtym Highlight  Holly Cambie  0  0  E  E
-20
-NZPH 7 Year Old Horse Series Art: 238.2.2 1.30m  Hide
+20  NZPH 7 Year Old Horse Series Art: 238.2.2 1.30m  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 1  Ginny  Robert Steele  1  97.19  2  0  2  1
-21
-Seahorse Supplements Pro Am Rider Series Art: 238.2.2 1.20m - 1.30m  Hide
+21  Seahorse Supplements Pro Am Rider Series Art: 238.2.2 1.20m - 1.30m  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 4  Faratona STS  Lucy Fell  1  88.79  0  0  0  1  51.72  0  0  0
 1  Gothenburg  Charlotte Miles  2  90.19  0  0  0  2  46.29  0  8  8
 3  Blackstone Rio  Jacob Thompson  3  90.46  0  4  4  3
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 2  Waka  Rebecca Kerwin  4  109.95  14  12  26  4
 22  TEJ Horse Mini Prix Art: 238.2.2 1.30m - 1.40m  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
@@ -306,8 +297,7 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 4  Haupouri Evandro NZPH  Parys Marshall  3  84.02  0  4  4  3
 1  Rata Mill Eclipse  Samantha Megchelse  4  90.19  0  4  4  4
 3  Flamenco  Nakeysha Dickey  5  87.85  0  8  8  5
-23
-Property Brokers Horse Grand Prix 1.40 -1.50m Art: 261.5.1.2  Hide
+23  Property Brokers Horse Grand Prix 1.40 -1.50m Art: 261.5.1.2  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 4  Grassendale Enzo  Sofia Williams  1  83.65  0  0  0  1
@@ -324,6 +314,9 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 1054  A & P Firenze  Bev Mulder  5  74.06  0  0  0  7  51.16  2  0  2
 1184  WSJ Dakota  Daniel Webb  6  73.65  0  0  0  6  47.35  0  4  4
 1050  Kahlua NZPH  Chloe Hansen  7  75.69  0  0  0  9  49.16  0  4  4
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 1043  Gigolo George  Amy O''Rorke  8  75.03  0  0  0  8  40.6  0  8  8
 1111  Mustangs Gas Gas  Rod McCoubrie  9  69.74  0  0  0  2  60.69  11  4  15
 1044  Our Boy Ollie  Amy O''Rorke  10  68.66  0  4  4  10
@@ -332,9 +325,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 1  Grassendale Diva  Luce Williams  13  73.85  0  4  4  13
 1148  LT Holst Sao Paulo  Leah Harre  14  74.72  0  4  4  14
 1079  Elton I  Jacob Thompson  15  77.44  0  4  4  15
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 1185  LT Holst Torben  Sofia Williams  16  84.25  6  0  6  16
 1020  LV Touch of Success  Joshua Borostyan  17  81.84  3  4  7  17
 1121  Grand Central  Lauryn Hamblyn  18  71.56  0  8  8  18
@@ -369,9 +359,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 12  Gale  Marjie McCoubrie  6  68.98  0  0  0  3  41.28  0  8  8
 17  Silverstream Coachella  Tessa Harre  7  66.51  0  4  4  7
 14  Starlight Deanna  Twyla Ashwell  8  67.25  0  4  4  8
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 8  Kabo Silver Lining  Pippa Honeyfield  9  69.36  0  4  4  9
 2  Haupouri Jedi  Madeline Honeyfield  10  71.54  0  4  4  10
 16  Navajo Xtreme  Chloe Armstrong  11  73.64  0  4  4  11
@@ -380,6 +367,9 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 4  Starlight Rayna  Hannah Ashwell  14  72.46  0  8  8  14
 7  Diamond Blue  Robert Steele  15  77.52  0  8  8  15
 9  Quincey Mae  Tessa Harre  16  76.34  0  12  12  16
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 13  Woodrow Lillian  Lily McIntyre  DNS  DNS
 6  Papanui Just a Diamond  Maria Miller  DNS  DNS
 28  Open Pony 1.10m Art: 238.2.2: AM 5  Hide
@@ -388,7 +378,8 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 1  Bizzie McGuire  Aggie Shearer  1  84.4  0  0  0  1  38.06  0  0  0
 3  Galaxy Little Nut Brown  Phoebe Rickard  2  99.87  0  8  8  2
 2  Classic Rock WSH  Hannah Ashwell  3  89.2  0  12  12  3
-29  Pony Mini Pre 1.15m Art: 238.2.2  Hide
+29
+Pony Mini Pre 1.15m Art: 238.2.2  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 1  Golden P  ā  ua  Shayde Hanover  1  86.51  5  8  13  1
@@ -405,7 +396,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 2  Ballindoney  Lara Quinn  5  82.84  0  4  4  5
 7  Theodore BRF  Tasmin Lotter  0  0  E  E
 1  Afterallthistime  Kyla Hamblyn  0  0  DNS  DNS
-
 31  Action Moto Introductory Horse 85cm Art: 238.2.2  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
@@ -430,10 +420,14 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 7  Dancing  Chloe Neilson  19  76.44  0  8  8  19
 4  Benrose Heartstopper  Lucy Bourke  20  108.25  24  16  40  20
 18  On the Point Airtime MSH  Laine Cameron  0  0  DNS  DNS
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 20  Pure Blindside  William Lawrence  0  0  DNS  DNS
 22  Theodore BRF  Tasmin Lotter  0  0  DNS  DNS
 3  Ballindoney  Lara Quinn  0  0  DNS  DNS
-32  Zodiac Signs Open Horse 95cm Art: 238.2.2  Hide
+32
+Zodiac Signs Open Horse 95cm Art: 238.2.2  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 25  SuperFreak  Libby Warner  1  73.22  0  0  0  1  35.59  0  0  0
@@ -443,9 +437,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 204  Pure Blindside  William Lawrence  5  82.35  0  0  0  5  46.44  0  0  0
 12  Hey Porsche  Heather Gee-taylor  6  92.97  0  0  0  10  49.38  0  0  0
 24  Silverson  Ava Porter  7  87.79  0  0  0  8  49.56  0  0  0
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 7  El Pablo  Sheree McDonald  8  81.15  0  0  0  4  44.79  0  4  4
 3  Chico Estrella BL  Charlotte Mitchell  9  84.43  0  0  0  7  47.99  0  4  4
 16  Kiwi Fire  Te Paea Hathaway  10  93.78  0  0  0  11  49.9  0  4  4
@@ -481,12 +472,12 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 5  Essjay Lu Royale  Holly Cambie  6  90.59  0  0  0  6  48.7  0  4  4
 2  Calgary Copper  Samantha Perrett  7  81.94  0  0  0  3  0  0  E  E
 6  Evergreen  Leah Harre  8  85.41  0  4  4  8
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 13  Our Boy Ollie  Amy O''Rorke  9  86.04  0  4  4  9
 15  Rockafella Just n the Money  Cara Yates  10  86.77  0  4  4  10
 8  Harry Wakatipu  Lucy Win-Hewetson  11  89.85  0  4  4  11
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 7  Gigolo George  Amy O''Rorke  12  83.98  0  8  8  12
 16  Silverson  Ava Porter  13  113.85  14  4  18  13
 12  LV Saint Nicholas  Marley Jones  14  112.94  13  12  25  14
@@ -507,8 +498,7 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 2  Charlie  Evie Jordan  0  0  DNS  DNS
 9  Willful  Violeta Sofia grace Romero-Young  0  0  E  E
 4  Glynmawr Pete''s boy  Evie Hansen  0  0  E  E
-35
-Introductory Pony 70cm Art: 238.2.2  Hide
+35  Introductory Pony 70cm Art: 238.2.2  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 9  Meersbrooke Special FX  Xina Ross  1  60.4  0  0  0  2  34.34  0  0  0
@@ -519,17 +509,13 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 2  Blazing Fox  Mckenzie Maindonald  6  78.19  0  0  0  6  51.3  0  0  0
 11  Poppy  Archie Buchanan  7  60.1  0  4  4  7
 12  The Last Gladiator  Lilly Raithby  8  65.62  0  4  4  8
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 8  Lightning  Dominic Deeks  9  72.25  0  4  4  9
 1  Bingo is his Namo  Madison Bartley  10  72.88  0  4  4  10
 13  Timmy the tank engine  Estela Rose Romero-Young  11  112.75  28  12  40  11
 6  Hi Ho Silver  Sophie Edgecombe  12  115.9  31  12  43  12
 3  Charlie  Evie Jordan  0  0  DNS  DNS
 5  Glynmawr Pete''s boy  Evie Hansen  0  0  DNS  DNS
-36  Hide
-Agtrans Introductory Pony 80cm Art: 238.2.2
+36  Agtrans Introductory Pony 80cm Art: 238.2.2  Hide
 FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
 Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 5  Golden Charm  Molly George  1  60.41  0  0  0  2  30.75  0  0  0
@@ -542,6 +528,9 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 9  My Solar Flare  Pippa McCoubrie  8  81.78  3  0  3  8
 6  Lightning  Dominic Deeks  9  73.13  0  4  4  9
 1  Bingo is his Namo  Madison Bartley  10  85.5  7  4  11  10
+
+FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
+Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 2  Blazing Fox  Mckenzie Maindonald  11  93.25  15  4  19  11
 12  The Last Gladiator  Lilly Raithby  0  0  DNS  DNS
 13  Timmy the tank engine  Estela Rose Romero-Young  0  0  DNS  DNS
@@ -557,9 +546,6 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 7  Golden Charm  Molly George  5  63.87  0  0  0  3  34.81  0  4  4
 4  Colours of Lansing  Nathan Terrill  6  58.63  0  0  0  1  47.22  0  4  4
 17  Venus  Holly Cambie  7  60.34  0  4  4  7
-
-FIRST ROUND RESULTS  FINAL ROUND RESULTS (PRELIMINARY IF LIVE)
-Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ Total  Rnd 1 Place  Rnd 2 Time  Rnd 2 TP  Rnd 2 JP  Rnd 2 Total
 14  Scott Free  Vinnie Drought  7  60.34  0  4  4  7
 9  Lego Master  Sophie Perrett  9  64.06  0  4  4  9
 10  Lovely Rose  Hannah Crawford  10  72.22  0  4  4  10
@@ -583,8 +569,7 @@ Back No  Horse  Rider  Est Time  Place  SJ Time  SJ Time Pen  SJ Jump Pen  SJ To
 201  Awatai Henessey  Matilda Johnson  0  0  E  E
 4  Flyzhigh Daisy Dules  Annabel Stevenson  DNS  DNS
 6  Hearty Ngati  Ada Reid  E  E
-9052
-Yarding only  Hide
+9052  Yarding only  Hide
 No entries or results to show for this class yet.
 Contact  Unsubscribe
 What should we build next?  Terms of Service
