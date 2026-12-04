@@ -8,6 +8,7 @@ import { safeError } from '../../lib/errors';
 import { Icon, SiteFooter, SiteHeader } from '../../components/figma';
 import { Pager } from '../../components/studio';
 import SmartImage from '../../components/SmartImage';
+import AccountSecurity from '../../components/AccountSecurity';
 import { resetMe, useAuthed } from '../../lib/use-authed';
 import { useDocumentTitle } from '../../lib/use-document-title';
 import { walletTxLabel } from '../../lib/wallet-labels.mjs';
@@ -209,13 +210,8 @@ export default function AccountPage() {
                   </div>
                   <div className="st-card" style={{ marginTop: 18 }}>
                     <h3>Security</h3>
-                    <p className="st-csub">Password and sessions on this account.</p>
-                    <PasswordForm />
-                    <MfaPanel role={user.role} />
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 24, paddingTop: 20, borderTop: '1px solid #242424' }}>
-                      <Link href="/media" className="st-btn-ghost" style={{ textDecoration: 'none' }}>Open media library</Link>
-                      <SignOutButton />
-                    </div>
+                    <p className="st-csub">Keep your account safe: password, sign-in codes and this device’s session.</p>
+                    <AccountSecurity />
                   </div>
                 </>
               )}
@@ -591,157 +587,8 @@ function ActivityPreview({ wallet, photos, onGo }) {
 
 const linkBtn = { background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' };
 
-function PasswordForm() {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    setErr(''); setMsg('');
-    if (!current) { setErr('Enter your current password.'); return; }
-    if (next.length < 8) { setErr('New password needs at least 8 characters.'); return; }
-    if (next !== confirm) { setErr('New passwords do not match.'); return; }
-    setBusy(true);
-    try {
-      const res = await fetch(`${API}/auth/password`, {
-        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ current, next }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || 'Could not change password — try again.');
-      setCurrent(''); setNext(''); setConfirm('');
-      setMsg(j.relogin ? 'Password changed — please sign in again.' : 'Password changed.');
-      if (j.relogin) setTimeout(() => { window.location.href = '/login?next=/account'; }, 1200);
-    } catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
-  return (
-    <div style={{ marginTop: 22, maxWidth: 420 }}>
-      <p style={{ color: '#999', fontSize: 13, fontWeight: 700, margin: '0 0 10px' }}>Change password</p>
-      {err && <p className="auth-error" role="alert">{safeError(err)}</p>}
-      {msg && <p style={{ color: '#8fd694', fontSize: 13 }}>{msg}</p>}
-      <label style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-        <span style={{ color: '#888', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.09em' }}>Current password</span>
-        <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} style={field} />
-      </label>
-      <label style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-        <span style={{ color: '#888', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.09em' }}>New password (8+ chars)</span>
-        <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} style={field} />
-      </label>
-      <label style={{ display: 'grid', gap: 6, marginBottom: 12 }}>
-        <span style={{ color: '#888', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.09em' }}>Confirm new password</span>
-        <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} style={field} />
-      </label>
-      <button className="st-btn" disabled={busy} onClick={submit} style={{ minHeight: 44 }}>
-        {busy ? 'Saving…' : 'Save new password'}
-      </button>
-    </div>
-  );
-}
-
-const MFA_ROLES = ['ADMIN', 'PHOTOGRAPHER', 'ORGANIZER'];
-
-function MfaPanel({ role }) {
-  const [st, setSt] = useState(null); // null=loading {enabled, eligible}
-  const [secret, setSecret] = useState('');
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const load = () => {
-    fetch(`${API}/auth/mfa/status`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : null)).then((j) => setSt(j?.data || { enabled: false, eligible: false }))
-      .catch(() => setSt({ enabled: false, eligible: false }));
-  };
-  useEffect(() => { load(); }, []);
-  if (!MFA_ROLES.includes(role)) return null;
-  const call = async (path, body) => {
-    const r = await fetch(`${API}${path}`, {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'That didn’t work — try again.');
-    return j.data;
-  };
-  const start = async () => {
-    setErr(''); setMsg(''); setBusy(true);
-    try { const d = await call('/auth/mfa/setup'); setSecret(d.secret); }
-    catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
-  const verify = async () => {
-    setErr(''); setMsg('');
-    if (!/^\d{6}$/.test(code.trim())) { setErr('Enter the 6-digit code from your authenticator app.'); return; }
-    setBusy(true);
-    try { await call('/auth/mfa/verify', { token: code.trim() }); setSecret(''); setCode(''); setMsg('Two-factor is on — it applies from your next sign-in.'); load(); }
-    catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
-  const disable = async () => {
-    setErr(''); setMsg('');
-    if (!password) { setErr('Enter your password to turn it off.'); return; }
-    setBusy(true);
-    try { await call('/auth/mfa/disable', { password }); setPassword(''); setMsg('Two-factor is off.'); load(); }
-    catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
-  return (
-    <div style={{ marginTop: 22, paddingTop: 20, borderTop: '1px solid #242424', maxWidth: 420 }}>
-      <p style={{ color: '#999', fontSize: 13, fontWeight: 700, margin: '0 0 10px' }}>Two-factor authentication</p>
-      {st === null ? <p style={{ color: '#777', fontSize: 13 }}>Loading…</p>
-      : !st.enabled && !secret ? (
-        <>
-          <p style={{ color: '#777', fontSize: 13, margin: '0 0 12px', lineHeight: 1.6 }}>Authenticator-app codes at sign-in. Recommended for money handlers.</p>
-          <button className="st-btn-ghost" disabled={busy} onClick={start}>Set up authenticator app</button>
-        </>
-      ) : !st.enabled ? (
-        <>
-          <p style={{ color: '#777', fontSize: 13, margin: '0 0 10px', lineHeight: 1.6 }}>Add this key to your authenticator app, then enter a code to finish:</p>
-          <p style={{ color: '#fff', fontSize: 15, fontWeight: 700, letterSpacing: '.06em', wordBreak: 'break-all', margin: '0 0 12px' }}>{secret}</p>
-          <label style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-            <span style={{ color: '#888', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.09em' }}>6-digit code</span>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" inputMode="numeric" maxLength={6} style={field} />
-          </label>
-          <button className="st-btn" disabled={busy} onClick={verify} style={{ minHeight: 44 }}>{busy ? 'Checking…' : 'Verify and turn on'}</button>
-        </>
-      ) : (
-        <>
-          <p style={{ color: '#8fd694', fontSize: 13, margin: '0 0 12px' }}>On — codes required at sign-in.</p>
-          <label style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-            <span style={{ color: '#888', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.09em' }}>Current password (to turn off)</span>
-            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={field} />
-          </label>
-          <button className="st-btn-ghost st-btn-danger" disabled={busy} onClick={disable}>Turn off two-factor</button>
-        </>
-      )}
-      {err && <p className="auth-error" role="alert">{err}</p>}
-      {msg && <p style={{ color: '#8fd694', fontSize: 13 }}>{msg}</p>}
-    </div>
-  );
-}
-
-const field = { minHeight: 46, padding: '0 12px', color: '#fff', background: '#0b0b0b', border: '1px solid #333', outline: 0, fontSize: 13 };
-
 const avatarLg = { width: 56, height: 56, borderRadius: '50%', background: '#fff', color: '#101010', display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 700, flex: 'none' };
 const rolePill = { marginLeft: 'auto', flex: 'none', fontSize: 11, fontWeight: 700, textTransform: 'capitalize', letterSpacing: '.06em', color: '#bbb', border: '1px solid #444', borderRadius: 999, padding: '6px 12px' };
-
-function SignOutButton() {
-  const [busy, setBusy] = useState(false);
-  const out = async () => {
-    if (busy) return;
-    setBusy(true);
-    try { await fetch(`${API}/auth/logout`, { method: 'POST', credentials: 'include' }); } catch {}
-    window.location.href = '/';
-  };
-  return (
-    <button type="button" className="st-btn-ghost st-btn-danger" disabled={busy} onClick={out}>
-      {busy ? 'Signing out…' : 'Sign out'}
-    </button>
-  );
-}
 
 function VerifyEmailBanner({ email }) {
   const [state, setState] = useState('idle');

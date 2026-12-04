@@ -1,0 +1,91 @@
+/* Account > Security settings list. Scoped here because globals.css is frozen. */
+.list { display: grid; margin-top: 4px; border-top: 1px solid #262626; }
+.row { padding: 18px 0; border-bottom: 1px solid #262626; min-width: 0; }
+.row:last-child { border-bottom: 0; padding-bottom: 2px; }
+
+.head { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.icon { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #2e2e2e; background: #0d0d0d; color: #cfcfcf; }
+.text { min-width: 0; }
+.title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; color: #fff; }
+.desc { margin: 3px 0 0; color: #8a8a8a; font-size: 12.5px; line-height: 1.55; }
+.action { display: flex; justify-content: flex-end; }
+
+.badgeOn, .badgeOff { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.badgeOn { color: #8fd694; background: rgba(143, 214, 148, .1); border: 1px solid rgba(143, 214, 148, .3); }
+.badgeOff { color: #a8a8a8; background: #1a1a1a; border: 1px solid #333; }
+.badgeOn::before, .badgeOff::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.body { margin: 18px 0 0 50px; min-width: 0; animation: reveal 200ms cubic-bezier(.23, 1, .32, 1); }
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
+
+.form { display: grid; gap: 12px; max-width: 420px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.label { color: #8a8a8a; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .09em; }
+.inputWrap { position: relative; display: block; }
+.input { width: 100%; min-height: 46px; padding: 0 12px; color: #fff; background: #0b0b0b; border: 1px solid #333; outline: 0; font-size: 14px; transition: border-color 150ms ease-out; }
+.inputWrap .input { padding-right: 46px; }
+.input:focus-visible { border-color: #8a8a8a; }
+.input[aria-invalid='true'] { border-color: #a65252; }
+.reveal { position: absolute; top: 0; right: 0; width: 44px; height: 46px; display: grid; place-items: center; background: none; border: 0; color: #8a8a8a; cursor: pointer; transition: color 150ms ease-out; }
+.reveal:hover, .reveal[aria-pressed='true'] { color: #fff; }
+.reveal:focus-visible { outline: 1px solid #8a8a8a; outline-offset: -4px; }
+
+.meter { display: flex; align-items: center; gap: 10px; margin-top: -4px; }
+.bars { display: grid; grid-template-columns: repeat(4, 28px); gap: 4px; flex: none; }
+.bars i { height: 4px; background: #2a2a2a; transition: background-color 200ms ease-out; }
+.meterLabel { color: #8a8a8a; font-size: 12px; }
+.meter[data-score='0'] .meterLabel, .meter[data-score='1'] .meterLabel { color: #ff9d9d; }
+.meter[data-score='1'] i:nth-child(-n+1) { background: #e06c6c; }
+.meter[data-score='2'] i:nth-child(-n+2) { background: #e0b25a; }
+.meter[data-score='2'] .meterLabel { color: #e0b25a; }
+.meter[data-score='3'] i:nth-child(-n+3) { background: #8fd694; }
+.meter[data-score='4'] i { background: #8fd694; }
+.meter[data-score='3'] .meterLabel, .meter[data-score='4'] .meterLabel { color: #8fd694; }
+
+.hint { margin: -4px 0 0; color: #8a8a8a; font-size: 12px; line-height: 1.55; }
+.error { margin: 0; color: #ff9d9d; font-size: 13px; }
+.ok { margin: 12px 0 0; color: #8fd694; font-size: 13px; }
+.warn { margin: 0; color: #d9b36c; font-size: 13px; line-height: 1.55; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+
+/* 2FA setup steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; max-width: 560px; }
+.step { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; }
+.stepNo { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid #444; color: #ddd; font-size: 12px; font-weight: 700; }
+.stepMain { display: grid; gap: 12px; min-width: 0; }
+.stepTitle { margin: 3px 0 0; color: #fff; font-size: 13.5px; font-weight: 600; }
+.stepText { margin: 4px 0 0; color: #8a8a8a; font-size: 12.5px; line-height: 1.55; }
+
+.qrWrap { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.qr { width: 184px; height: 184px; flex: none; display: block; padding: 8px; background: #fff; }
+.manual { flex: 1 1 220px; min-width: 0; }
+.textBtn { padding: 0 0 3px; background: none; border: 0; border-bottom: 1px solid #555; color: #ddd; font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; transition: border-color 150ms ease-out, color 150ms ease-out; }
+.textBtn:hover { color: #fff; border-color: #aaa; }
+
+.keyList { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; margin: 12px 0 0; font-size: 12.5px; }
+.keyList dt { color: #777; }
+.keyList dd { margin: 0; color: #ddd; min-width: 0; }
+.keyRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; letter-spacing: .04em; color: #fff; word-break: break-all; }
+
+.copy { display: inline-grid; min-height: 32px; padding: 0 12px; background: transparent; border: 1px solid #555; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color 150ms ease-out, transform 120ms ease-out; }
+.copy:hover { border-color: #999; }
+.copy:active { transform: scale(.97); }
+.copyLabel { grid-area: 1 / 1; align-self: center; transition: opacity 220ms cubic-bezier(.22, 1, .36, 1), transform 220ms cubic-bezier(.22, 1, .36, 1); }
+.copy .copyLabel:last-child { opacity: 0; transform: translateY(4px); color: #8fd694; }
+.copy[data-copied] .copyLabel:first-child { opacity: 0; transform: translateY(-4px); }
+.copy[data-copied] .copyLabel:last-child { opacity: 1; transform: none; }
+
+.otp { max-width: 200px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; letter-spacing: .4em; text-align: center; padding-left: calc(12px + .4em); }
+
+@media (max-width: 640px) {
+  .head { grid-template-columns: 36px minmax(0, 1fr); }
+  .action { grid-column: 2; justify-content: flex-start; }
+  .body { margin-left: 0; }
+  .qr { width: 200px; height: 200px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body { animation: none; }
+  .copyLabel, .copy, .input, .reveal, .bars i, .textBtn { transition: none; }
+}
