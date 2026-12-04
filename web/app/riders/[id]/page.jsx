@@ -128,9 +128,9 @@ export default async function RiderProfile(props) {
   const eventsEntered = new Set(history.map((x) => x.event_id || x.event_name)).size;
   const mbRow = (mbBoard.data || []).find((x) => x.rider_id === r.id || x.rider_id === params.id);
   const riderRating = mbRow ? Number(mbRow.best12) : null;
-  // Rank only counts once the 20-round form window is full — never fall back
-  // to the ungated best-12 order.
-  const formRank = fg?.data?.rank ?? null;
+  // Same # as the Riders list (best-12 board), shown only once the rider is
+  // eligible (20-round form window full).
+  const boardRank = mbRow?.eligible ? mbRow.board_rank ?? null : null;
   const formEligible = fg?.data?.eligible ?? null;
   const formMin = fg?.data?.window?.min_n ?? 20;
   const formRounds = mbRow ? Number(mbRow.rounds) || 0 : 0;
@@ -280,7 +280,7 @@ export default async function RiderProfile(props) {
             </div>
             <div className="text-center">
               <div className="text-[22px] font-semibold leading-none tabular-nums text-gold">{riderRating === null || !formEligible ? '–' : riderRating.toFixed(1)}</div>
-              <div className="mt-1 text-[12px] text-muted">Rating{formRank ? ` · #${formRank}` : ''}</div>
+              <div className="mt-1 text-[12px] text-muted">Rating{boardRank ? ` · #${boardRank}` : ''}</div>
               {!!roundsNeeded && (
                 <div className="mt-1 text-[11px] text-faint">needs {roundsNeeded} more round{roundsNeeded === 1 ? '' : 's'} to rank</div>
               )}

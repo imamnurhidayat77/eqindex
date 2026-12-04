@@ -55,7 +55,8 @@ export default function Riders() {
             <th className={`${TH} ${NUM}`}>Rating</th><th className={`${TH} ${NUM}`}>Horses</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={TH} title="Last 20 rounds, 5 worst dropped">Form</th></tr></thead>
           <tbody>
             {view.map((x, i) => {
-              const rank = (safePage - 1) * perPage + i + 1;
+              // A name search keeps each row's place on the full board.
+              const rank = (q.trim() && x.board_rank) || (safePage - 1) * perPage + i + 1;
               return (
                 <tr key={x.rider_id}>
                   <td className={rank === 1 && safePage === 1 ? 'rank1' : ''}>{!x.eligible ? '–' : `#${rank}`}</td>

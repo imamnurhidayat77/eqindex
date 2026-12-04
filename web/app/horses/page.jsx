@@ -133,7 +133,8 @@ export default function Horses() {
           </tr></thead>
           <tbody>
             {view.map((x, i) => {
-              const rank = (safePage - 1) * perPage + i + 1;
+              // A name search keeps each row's place on the full board.
+              const rank = (f.q.trim() && x.board_rank) || (safePage - 1) * perPage + i + 1;
               const age = horseAge(x.year_of_birth, f.season);
               return (
                 <tr key={x.horse_id}>

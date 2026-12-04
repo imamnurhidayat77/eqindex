@@ -1614,34 +1614,39 @@ module.exports = function mountPublicRoutes(app) {
   // Ranking boards return every horse/rider (no 500 cap), so the public
   // Horses/Riders pages can search the whole board. ?horse_id / ?rider_id
   // (id or slug) returns just that row: profile pages need one rating, not the board.
+  // board_rank is the row's place on the full board (the # the list page shows).
   app.get('/rankings/modelb/horses', asyncH(async (req, res) => {
     const { limit } = paging(req, 100, RANKING_MAX_ROWS);
     const one = String(req.query.horse_id || '').trim().slice(0, 200) || null;
     const { rows } = await pool.query(
-      `SELECT m.horse_id, m.horse, h.slug AS horse_slug, h.year_of_birth,
+      `SELECT * FROM (SELECT m.horse_id, m.horse, h.slug AS horse_slug, h.year_of_birth,
           m.best12, m.rounds,
           m.avg_round, m.best_round, m.rank,
-          g.eligible, g.rank_score AS form_score
+          g.eligible, g.rank_score AS form_score,
+          ROW_NUMBER() OVER (ORDER BY g.eligible DESC NULLS LAST, m.rank, m.horse_id)::INT AS board_rank
         FROM modelb_horse m
         JOIN horses h ON h.id = m.horse_id
         LEFT JOIN modelb_rank_horse g ON g.horse_id = m.horse_id
-        WHERE $2::TEXT IS NULL OR m.horse_id::TEXT = $2 OR h.slug = $2
-        ORDER BY g.eligible DESC NULLS LAST, m.rank LIMIT $1`, [limit, one]);
+      ) b
+      WHERE $2::TEXT IS NULL OR b.horse_id::TEXT = $2 OR b.horse_slug = $2
+      ORDER BY b.board_rank LIMIT $1`, [limit, one]);
     res.json({ data: rows, metric: 'modelb' });
   }));
   app.get('/rankings/modelb/riders', asyncH(async (req, res) => {
     const { limit } = paging(req, 100, RANKING_MAX_ROWS);
     const one = String(req.query.rider_id || '').trim().slice(0, 200) || null;
     const { rows } = await pool.query(
-      `SELECT m.rider_id, m.rider, r.slug AS rider_slug,
+      `SELECT * FROM (SELECT m.rider_id, m.rider, r.slug AS rider_slug,
           m.best12, m.rounds,
           m.horses_ridden, m.avg_round, m.best_round, m.rank,
-          g.eligible, g.rank_score AS form_score
+          g.eligible, g.rank_score AS form_score,
+          ROW_NUMBER() OVER (ORDER BY g.eligible DESC NULLS LAST, m.rank, m.rider_id)::INT AS board_rank
         FROM modelb_rider m
         JOIN riders r ON r.id = m.rider_id
         LEFT JOIN modelb_rank_rider g ON g.rider_id = m.rider_id
-        WHERE $2::TEXT IS NULL OR m.rider_id::TEXT = $2 OR r.slug = $2
-        ORDER BY g.eligible DESC NULLS LAST, m.rank LIMIT $1`, [limit, one]);
+      ) b
+      WHERE $2::TEXT IS NULL OR b.rider_id::TEXT = $2 OR b.rider_slug = $2
+      ORDER BY b.board_rank LIMIT $1`, [limit, one]);
     res.json({ data: rows, metric: 'modelb' });
   }));
   // ?metric=avg (default) | clear — both computed over the same
