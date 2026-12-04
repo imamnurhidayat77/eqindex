@@ -19,6 +19,24 @@ const { ensureModelbFresh } = require('../lib/modelbFresh');
 // Ranking boards are sent whole so the public pages can search every horse/rider.
 const RANKING_MAX_ROWS = 20000;
 
+// Profile pages: ?season=2026-2027 limits the history to that season and
+// returns all of its rounds (a whole season, not the latest 50).
+const SEASON_KEY_RE = /^\d{4}-\d{4}$/;
+const PROFILE_HISTORY_LIMIT = 50;
+const SEASON_HISTORY_LIMIT = 2000;
+const seasonParam = (req) => (SEASON_KEY_RE.test(String(req.query.season || '')) ? String(req.query.season) : null);
+
+// Seasons a horse or rider has visible rounds in, newest first.
+async function profileSeasons(col, id) {
+  const { rows } = await pool.query(
+    `SELECT s.key, s.label, s.is_current FROM seasons s
+     WHERE EXISTS (SELECT 1 FROM round_results rr
+       JOIN classes c ON c.id = rr.class_id JOIN events e ON e.id = rr.event_id
+       WHERE rr.${col} = $1 AND e.season = s.key AND c.is_active IS NOT FALSE)
+     ORDER BY s.key DESC`, [id]);
+  return rows;
+}
+
 // Active ESNZ series config (mode='esnz' version), cached 60s.
 let esnzCache = { t: 0, cfg: null };
 // Per-rider standing that rode several horses: list every horse by name,
@@ -643,18 +661,21 @@ module.exports = function mountPublicRoutes(app) {
        LEFT JOIN users u ON u.id = h.owner_id WHERE h.id = $1`, [req.params.id]);
     if (!horse.rows.length) return res.status(404).json({ error: 'horse not found' });
     const stats = await pool.query('SELECT * FROM horse_stats WHERE horse_id = $1', [req.params.id]);
+    const season = seasonParam(req);
     // A class an admin hid (classes.is_active FALSE) is taken out of the
     // history too; category-wide exclusions only leave the stats.
     const history = await pool.query(
-      `SELECT rr.*, COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm, c.name AS class_name, e.name AS event_name, COALESCE(c.class_date, e.date_start) AS class_date, c.is_world_cup, c.format AS class_format, e.tier AS event_tier, r.name AS rider, r.slug AS rider_slug,
+      `SELECT rr.*, COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm, c.name AS class_name, e.name AS event_name, COALESCE(c.class_date, e.date_start) AS class_date, c.is_world_cup, c.format AS class_format, c.series_key, e.season, e.tier AS event_tier, r.name AS rider, r.slug AS rider_slug,
           m.modelb AS modelb_score
        FROM round_results rr
        JOIN classes c ON c.id = rr.class_id
        JOIN events e ON e.id = rr.event_id
        JOIN riders r ON r.id = rr.rider_id
        LEFT JOIN modelb_round m ON m.id = rr.id
-       WHERE rr.horse_id = $1 AND c.is_active IS NOT FALSE ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT 50`,
-      [req.params.id]
+       WHERE rr.horse_id = $1 AND c.is_active IS NOT FALSE
+         AND ($2::TEXT IS NULL OR e.season = $2)
+       ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT $3`,
+      [req.params.id, season, season ? SEASON_HISTORY_LIMIT : PROFILE_HISTORY_LIMIT]
     );
     const partners = await pool.query(
       'SELECT * FROM partnership_stats WHERE horse_id = $1 ORDER BY rounds_together DESC',
@@ -663,7 +684,8 @@ module.exports = function mountPublicRoutes(app) {
     // Privacy opt-out: mask the profile row itself (history/partnership rows
     // are masked by the generic response wrapper). Admins see real names.
     const sets = req.authUser?.role === 'ADMIN' ? null : await privacy.privacySets(pool);
-    res.json({ data: privacy.maskHorseRow(horse.rows[0], sets), stats: stats.rows[0] || null, history: history.rows, partnerships: partners.rows });
+    res.json({ data: privacy.maskHorseRow(horse.rows[0], sets), stats: stats.rows[0] || null, history: history.rows, partnerships: partners.rows,
+      season, seasons: await profileSeasons('horse_id', req.params.id) });
   }));
 
   // ---- EQIndex rating breakdown (transparency: every component per round) ----
@@ -717,16 +739,19 @@ module.exports = function mountPublicRoutes(app) {
     const rider = await pool.query('SELECT * FROM riders WHERE id = $1', [req.params.id]);
     if (!rider.rows.length) return res.status(404).json({ error: 'rider not found' });
     const stats = await pool.query('SELECT * FROM rider_stats WHERE rider_id = $1', [req.params.id]);
+    const season = seasonParam(req);
     const history = await pool.query(
-      `SELECT rr.*, COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm, c.name AS class_name, e.name AS event_name, COALESCE(c.class_date, e.date_start) AS class_date, c.is_world_cup, c.format AS class_format, e.tier AS event_tier, h.name AS horse, h.slug AS horse_slug,
+      `SELECT rr.*, COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm, c.name AS class_name, e.name AS event_name, COALESCE(c.class_date, e.date_start) AS class_date, c.is_world_cup, c.format AS class_format, c.series_key, e.season, e.tier AS event_tier, h.name AS horse, h.slug AS horse_slug,
           m.modelb AS modelb_score
        FROM round_results rr
        JOIN classes c ON c.id = rr.class_id
        JOIN events e ON e.id = rr.event_id
        JOIN horses h ON h.id = rr.horse_id
        LEFT JOIN modelb_round m ON m.id = rr.id
-       WHERE rr.rider_id = $1 AND c.is_active IS NOT FALSE ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT 50`,
-      [req.params.id]
+       WHERE rr.rider_id = $1 AND c.is_active IS NOT FALSE
+         AND ($2::TEXT IS NULL OR e.season = $2)
+       ORDER BY COALESCE(c.class_date, e.date_start) DESC NULLS LAST LIMIT $3`,
+      [req.params.id, season, season ? SEASON_HISTORY_LIMIT : PROFILE_HISTORY_LIMIT]
     );
     const partners = await pool.query(
       'SELECT * FROM partnership_stats WHERE rider_id = $1 ORDER BY rounds_together DESC',
@@ -735,7 +760,8 @@ module.exports = function mountPublicRoutes(app) {
     // Privacy opt-out: mask the profile row itself (history/partnership rows
     // are masked by the generic response wrapper). Admins see real names.
     const sets = req.authUser?.role === 'ADMIN' ? null : await privacy.privacySets(pool);
-    res.json({ data: privacy.maskRiderRow(rider.rows[0], sets), stats: stats.rows[0] || null, history: history.rows, partnerships: partners.rows });
+    res.json({ data: privacy.maskRiderRow(rider.rows[0], sets), stats: stats.rows[0] || null, history: history.rows, partnerships: partners.rows,
+      season, seasons: await profileSeasons('rider_id', req.params.id) });
   }));
 
   // ---- Public identity search (gallery filters) ----
@@ -1649,6 +1675,40 @@ module.exports = function mountPublicRoutes(app) {
       ORDER BY b.board_rank LIMIT $1`, [limit, one]);
     res.json({ data: rows, metric: 'modelb' });
   }));
+  // Rating breakdown (profile modal): every scored round of one horse or
+  // rider with the Model B factors behind its score, best first. The rating
+  // is the sum of the best N (counted = TRUE), as in modelb_horse/_rider.
+  app.get('/rankings/modelb/breakdown', asyncH(async (req, res) => {
+    const kind = req.query.horse_id ? 'horses' : req.query.rider_id ? 'riders' : null;
+    if (!kind) return res.status(400).json({ error: 'need {horse_id} or {rider_id}' });
+    const id = await resolveId(kind, String(req.query.horse_id || req.query.rider_id).slice(0, 200), res);
+    if (!id) return;
+    const col = kind === 'horses' ? 'horse_id' : 'rider_id';
+    const { rows } = await pool.query(
+      `WITH n AS (SELECT COALESCE((modelb_cfg()->>'bestN')::INT, 12) AS best_n)
+      SELECT m.id AS round_id, COALESCE(c.class_date, e.date_start) AS class_date,
+          e.name AS event_name, e.tier AS event_tier, c.name AS class_name,
+          h.name AS horse, h.slug AS horse_slug, r.name AS rider, r.slug AS rider_slug,
+          m.h AS height_cm, rr.finish_place, rr.total_faults, rr.clear_round, rr.status,
+          ROUND(m.base::NUMERIC, 1) AS base, ROUND(m.perf::NUMERIC, 2) AS perf,
+          ROUND(m.place_m::NUMERIC, 2) AS place_m, ROUND(m.field_m::NUMERIC, 2) AS field_m,
+          ROUND(m.diff_m::NUMERIC, 2) AS diff_m, ROUND(m.event_m::NUMERIC, 2) AS event_m,
+          ROUND(m.class_m::NUMERIC, 2) AS class_m, ROUND(m.dc_m::NUMERIC, 2) AS dc_m,
+          m.modelb, n.best_n,
+          ROW_NUMBER() OVER (ORDER BY m.modelb DESC, m.id) <= n.best_n AS counted
+        FROM modelb_round m
+        JOIN round_results rr ON rr.id = m.id
+        JOIN classes c ON c.id = m.class_id
+        JOIN events e ON e.id = rr.event_id
+        JOIN horses h ON h.id = m.horse_id
+        JOIN riders r ON r.id = m.rider_id
+        CROSS JOIN n
+        WHERE m.${col} = $1 AND m.modelb IS NOT NULL
+        ORDER BY m.modelb DESC, m.id`, [id]);
+    const bestN = rows[0]?.best_n ?? null;
+    const total = rows.filter((r) => r.counted).reduce((t, r) => t + Number(r.modelb), 0);
+    res.json({ data: { best_n: bestN, total: Math.round(total * 10) / 10, rounds: rows } });
+  }));
   // ?metric=avg (default) | clear — both computed over the same
   // modelb_form rounds (WC-flag override included), optional ?division.
   app.get('/rankings/modelb/combinations', asyncH(async (req, res) => {
@@ -1691,8 +1751,10 @@ module.exports = function mountPublicRoutes(app) {
   }));
 
   // ---- Series engine (spec v2 S5): matrix, completed/remaining, drops, recalc ----
+  // ?season=2026-2027 limits a calculated series to that season's classes.
   app.get('/series/:key/detail', asyncH(async (req, res) => {
     const key = req.params.key;
+    const season = seasonParam(req);
     const info = (await pool.query('SELECT * FROM series_info WHERE series_key = $1', [key])).rows[0] || null;
     let standings, events, source;
     if (info && info.auto_calc) {
@@ -1717,7 +1779,8 @@ module.exports = function mountPublicRoutes(app) {
          JOIN horses h ON h.id = rr.horse_id
          WHERE c.series_key IS NOT NULL AND NOT (c.series_key = ANY($1))
            AND h.breeder IS NOT NULL AND h.breeder <> '' AND ${vis}
-         GROUP BY h.breeder, e.name, e.id`, [excl])
+           AND ($2::TEXT IS NULL OR e.season = $2)
+         GROUP BY h.breeder, e.name, e.id`, [excl, season])
       : await pool.query(
         `SELECT r.name AS rider, h.name AS horse, e.name AS event, e.id AS event_id,
            c.id AS class_id, c.name AS class_name,
@@ -1731,7 +1794,8 @@ module.exports = function mountPublicRoutes(app) {
          JOIN riders r ON r.id = rr.rider_id
          JOIN horses h ON h.id = rr.horse_id
          WHERE c.series_key = ANY($1) AND ${vis}
-         GROUP BY r.name, h.name, e.name, e.id, c.id, c.name`, [keys]);
+           AND ($2::TEXT IS NULL OR e.season = $2)
+         GROUP BY r.name, h.name, e.name, e.id, c.id, c.name`, [keys, season]);
       // Charles rule: the best-N limit applies to competition ROUNDS, so
       // each class is its own score (first round + jump-off are never split).
       const roundLabel = (row) => `${row.event} — ${row.class_name}`;
@@ -1813,7 +1877,8 @@ module.exports = function mountPublicRoutes(app) {
   // ---- Series scoring rounds: one row per class for a rider (all horses)
   // or a single rider × horse combo (powers the watchlist-style drill-down:
   // class, event, height, horse, series pts, placing — no fault columns).
-  // GET /series/:key/rounds?rider_id=[&horse_id=] (calculated series)
+  // GET /series/:key/rounds?rider_id=[&horse_id=] (calculated series; a
+  //   horse_id alone gives the horse's rounds with every rider, &season= limits)
   //   | ?rider=[&horse=] (official/imported series, event-level rows)
   app.get('/series/:key/rounds', asyncH(async (req, res) => {
     const key = req.params.key;
@@ -1821,21 +1886,25 @@ module.exports = function mountPublicRoutes(app) {
     const info = (await pool.query('SELECT * FROM series_info WHERE series_key = $1', [key])).rows[0] || null;
     if (info && info.auto_calc) {
       const { rider_id, horse_id } = req.query;
-      if (!UUID_RE.test(String(rider_id || ''))) {
-        return res.status(400).json({ error: 'need {rider_id}' });
+      if (rider_id !== undefined && !UUID_RE.test(String(rider_id))) {
+        return res.status(400).json({ error: 'bad rider_id' });
       }
       if (horse_id !== undefined && !UUID_RE.test(String(horse_id))) {
         return res.status(400).json({ error: 'bad horse_id' });
       }
+      if (!rider_id && !horse_id) return res.status(400).json({ error: 'need {rider_id} or {horse_id}' });
       const vis = await visSql();
       const cfg = ((await loadEsnzSeries()) || {})[key] || {};
       const keys = Array.isArray(cfg.sources) && cfg.sources.length ? cfg.sources : [key];
       const { rows } = await pool.query(
         `SELECT e.name AS event, e.id AS event_id,
+            e.tier, e.event_kind, COALESCE(c.class_date, e.date_start) AS class_date,
             c.name AS class,
             COALESCE(rr.height_cm, c.height_cm) AS height_cm,
             h.name AS horse, h.id AS horse_id,
+            r.name AS rider, r.id AS rider_id,
             rr.finish_place AS place, rr.points AS pts,
+            rr.total_faults, rr.clear_round, rr.jumpoff_faults, rr.round2_faults,
             rr.status AS status,
             rr.nominated_auto AS nominated_auto,
             rr.nominated_manual AS nominated_manual
@@ -1843,10 +1912,13 @@ module.exports = function mountPublicRoutes(app) {
           JOIN classes c ON c.id = rr.class_id
           JOIN events e ON e.id = rr.event_id
           JOIN horses h ON h.id = rr.horse_id
-          WHERE c.series_key = ANY($1) AND rr.rider_id = $2
+          JOIN riders r ON r.id = rr.rider_id
+          WHERE c.series_key = ANY($1)
+            AND ($2::UUID IS NULL OR rr.rider_id = $2)
             AND ($3::UUID IS NULL OR rr.horse_id = $3) AND ${vis}
+            AND ($4::TEXT IS NULL OR e.season = $4)
           ORDER BY e.name, c.name`,
-        [keys, String(rider_id), horse_id ? String(horse_id) : null]);
+        [keys, rider_id ? String(rider_id) : null, horse_id ? String(horse_id) : null, seasonParam(req)]);
       // Plain-English reason for scoreless rounds (saves "why 0 pts?" questions).
       for (const r of rows) {
         r.note = (Number(r.pts) || 0) > 0 ? null

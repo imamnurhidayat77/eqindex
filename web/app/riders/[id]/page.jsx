@@ -18,6 +18,10 @@ import TalentFern from '../../../components/TalentFern';
 import { talentFor } from '../../../lib/talent';
 import { roundDivisionKey, roundTally, summaryDivisions } from '../../../lib/divisions.mjs';
 import { BOARD_LIMIT } from '../../../lib/unranked-matches.mjs';
+import SeasonPicker from '../../../components/SeasonPicker';
+import SeriesPositions from '../../../components/SeriesPositions';
+import RatingBreakdown from '../../../components/RatingBreakdown';
+import { ALL_SEASONS, loadSeasonProfile, profileSeriesKeys, seasonStats, seriesPositions } from '../../../lib/profile-season.mjs';
 
 export const revalidate = 30;
 
@@ -99,8 +103,10 @@ export async function generateMetadata(props) {
 export default async function RiderProfile(props) {
   const params = await props.params;
   const searchParams = await props.searchParams;
+  const seasonList = await getJSON('/seasons').catch(() => ({ data: [] }));
+  const currentSeason = (seasonList.data || []).find((x) => x.is_current)?.key;
   const [p, allRiders, allHorses, heightStats, splits, mbBoard, fg, scoring, talent] = await Promise.all([
-    getEntityJSON(`/riders/${params.id}`),
+    loadSeasonProfile((season) => getEntityJSON(`/riders/${params.id}${season ? `?season=${season}` : ''}`), searchParams?.season, currentSeason),
     getJSON('/rankings/riders?limit=100').catch(() => ({ data: [] })),
     getJSON('/rankings/horses?limit=100').catch(() => ({ data: [] })),
     getJSON('/height-stats?limit=200').catch(() => ({ data: [] })),
@@ -112,7 +118,21 @@ export default async function RiderProfile(props) {
   ]);
   const divisions = summaryDivisions(scoring?.data?.params?.divisions);
   if (!p?.data) notFound();
-  const { data: r, stats: s, history = [], partnerships = [] } = p;
+  const { data: r, history = [], partnerships = [], season: seasonKey, seasons } = p;
+  const bySeason = seasonKey !== ALL_SEASONS;
+  const seasonLabel = bySeason ? seasons.find((x) => x.key === seasonKey)?.label || seasonKey : 'All seasons';
+  // A picked season counts its own rounds; All seasons keeps the career totals.
+  const s = bySeason ? seasonStats(history) : p.stats;
+  const esnz = scoring?.data?.params?.esnz || null;
+  const seriesKeys = bySeason ? profileSeriesKeys(history) : [];
+  const seriesDetails = await Promise.all(seriesKeys.map((k) =>
+    getJSON(`/series/${encodeURIComponent(k)}/detail?season=${seasonKey}`).catch(() => null)));
+  const positions = seriesKeys.flatMap((k, i) => {
+    const d = seriesDetails[i]?.data;
+    if (!d) return [];
+    return seriesPositions({ seriesKey: k, standings: d.standings, profile: 'rider', id: r.id, history })
+      .map((x) => ({ ...x, seriesName: d.info?.display_name || k, held: (d.rounds || []).length }));
+  });
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-/.test(params.id) && r.slug && r.slug !== params.id) {
     const { redirect } = await import('next/navigation');
     redirect(`/riders/${r.slug}`);
@@ -262,7 +282,7 @@ export default async function RiderProfile(props) {
       {/* hero */}
       <div className="mb-6">
         <section className="rounded-lg border border-line bg-card p-5">
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Rider</div>
               <div className="mt-1 flex items-center gap-2 text-[24px] font-semibold tracking-tight leading-none break-words"><span className="min-w-0">{r.name}</span><TalentFern level={talentFor(talent, 'rider', r.id)} season={talent?.season} size={22} /></div>
@@ -278,19 +298,16 @@ export default async function RiderProfile(props) {
               )}
               <div className="mt-2"><WatchButton entityType="rider" entityId={params.id} /></div>
             </div>
-            <div className="text-center">
-              <div className="text-[22px] font-semibold leading-none tabular-nums text-gold">{riderRating === null || !formEligible ? '–' : riderRating.toFixed(1)}</div>
-              <div className="mt-1 text-[12px] text-muted">Rating{boardRank ? ` · #${boardRank}` : ''}</div>
-              {!!roundsNeeded && (
-                <div className="mt-1 text-[11px] text-faint">needs {roundsNeeded} more round{roundsNeeded === 1 ? '' : 's'} to rank</div>
-              )}
-            </div>
+            <RatingBreakdown kind="rider" id={r.id} rating={riderRating} rank={boardRank} eligible={formEligible}
+              roundsNeeded={roundsNeeded} minRounds={formMin} listName="Riders" />
           </div>
         </section>
       </div>
 
+      <SeasonPicker seasons={seasons} value={seasonKey} />
+
       {/* markers */}
-      <h2 className="text-[15px] font-semibold">Career summary</h2>
+      <h2 className="text-[15px] font-semibold">{bySeason ? 'Season summary' : 'Career summary'}</h2>
       <StatGrid cols={7} className="mt-3">
         {markers.map((m) => (
           <StatCard
@@ -305,7 +322,7 @@ export default async function RiderProfile(props) {
       {!!divSummary.length && (
         <>
           <h2 className="text-[15px] font-semibold">Division summary</h2>
-          <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division across the full record. A jump-off or second round counts as its own round.</p>
+          <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division {bySeason ? `in ${seasonLabel}` : 'across the recent record'}. A jump-off or second round counts as its own round.</p>
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
             <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13px]">
@@ -353,6 +370,16 @@ export default async function RiderProfile(props) {
         </>
       )}
 
+      {!!positions.length && (
+        <>
+          <h2 className="text-[15px] font-semibold">Series standings</h2>
+          <p className="mb-3 mt-0.5 text-[13px] text-muted">Places in this season's series. Open one to see every round and how the points add up.</p>
+          <section className="mb-6">
+            <SeriesPositions positions={positions} season={seasonKey} seasonLabel={seasonLabel} esnz={esnz} />
+          </section>
+        </>
+      )}
+
       <h2 className="text-[15px] font-semibold">Season timeline</h2>
       <p className="mb-3 mt-0.5 text-[13px] text-muted">Recent rounds on every horse, oldest to newest. Hover or tap a round to see the show, class and horse.</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
@@ -364,7 +391,7 @@ export default async function RiderProfile(props) {
         <h2 className="text-[15px] font-semibold">Competition history</h2>
         <ExportCsv rows={history} filename={`${r.name}-record.csv`} />
       </div>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted">Every recorded round, newest first.</p>
+      <p className="mb-3 mt-0.5 text-[13px] text-muted">{bySeason ? `Every round in ${seasonLabel}, newest first.` : 'Recent rounds, newest first.'}</p>
       <section className="mb-6 rounded-lg border border-line bg-card p-4">
         <HistoryTable rows={history} mode="rider" />
       </section>
