@@ -64,6 +64,8 @@ function createApp() {
     if (err.status) return res.status(err.status).json({ error: err.message });
     // A database rule refused a value (bad data, not a server fault): say
     // which rule, so the admin can fix the row instead of seeing "internal error".
+    // A read with a malformed id (e.g. /photos/abc) just finds nothing.
+    if (err.code === '22P02' && req.method === 'GET') return res.status(404).json({ error: 'not found' });
     const DB_RULES = { 23514: 'a value is out of range', 23505: 'it would duplicate an existing record', 23502: 'a required value is missing', 22001: 'a value is too long', 22003: 'a number is too large', '22P02': 'a value has the wrong format' };
     if (DB_RULES[err.code]) {
       const rule = err.constraint ? ` (${err.constraint})` : '';

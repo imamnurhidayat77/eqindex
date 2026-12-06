@@ -313,10 +313,12 @@ module.exports = function mountAuthRoutes(app) {
         const t = require('../lib/emailTemplates').resetPassword({ name: u.name, link });
         await sendMail({ to: cleanEmail, subject: t.subject, text: t.text, html: t.html });
       } catch (e) {
-        // Don't leave a live token the user can never receive.
+        // Don't leave a live token the user can never receive. Same reply as
+        // an unknown address, so a mail outage can't reveal who has an account.
         console.error('[forgot] sendMail failed:', e.message);
         await pool.query(`DELETE FROM password_resets WHERE user_id = $1 AND used_at IS NULL`, [u.id]);
-        return mailUnavailable(res);
+        audit(req, 'auth.forgot.mail_failed', 'user', u.id, {});
+        return res.json({ ok: true });
       }
       audit(req, 'auth.forgot', 'user', u.id, {});
     }

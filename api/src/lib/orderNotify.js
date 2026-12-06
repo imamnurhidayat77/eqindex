@@ -126,7 +126,7 @@ async function notifyMerch(o, status, { note = null, link, buyerMailed = false, 
 
 const PURCHASE_COPY = {
   paid: [
-    ['Payment received', (what, total) => `We received ${total} for ${what}. Your downloads are ready.`],
+    ['Payment received', (what, total, _buyer, next) => `We received ${total} for ${what}. ${next}`],
     ['Photo sale', (what, total, buyer) => `${buyer} paid ${total} for ${what}.`],
   ],
   refunded: [
@@ -139,6 +139,16 @@ const PURCHASE_COPY = {
   ],
 };
 
+// What the buyer can do right after paying, by what they bought: photos
+// download now, credits wait to be spent, a pre-book waits for the event.
+function paidNextStep(rows) {
+  const kinds = new Set(rows.map((r) => (r.reel_order_id ? 'prebook' : r.credit_bundle_id ? 'credits' : 'download')));
+  if (kinds.size > 1) return 'Everything is in My media.';
+  if (kinds.has('prebook')) return 'Your coverage is booked. We confirm timing before the event.';
+  if (kinds.has('credits')) return 'Your photo credits are ready to use on this event.';
+  return 'Your downloads are ready.';
+}
+
 // Photo / package / service purchases that moved to `status` together (one
 // checkout). Grouped per buyer: one bell row and one email per checkout.
 async function notifyPurchases(ids, status) {
@@ -146,7 +156,7 @@ async function notifyPurchases(ids, status) {
   if (!copy || !ids?.length) return;
   await safely(`purchases ${status}`, async () => {
     const { rows } = await pool.query(
-      `SELECT p.id, p.buyer_user_id, p.buyer_email, p.amount_cents, u.name AS buyer_name
+      `SELECT p.id, p.buyer_user_id, p.buyer_email, p.amount_cents, p.reel_order_id, p.credit_bundle_id, u.name AS buyer_name
          FROM purchases p LEFT JOIN users u ON u.id = p.buyer_user_id
         WHERE p.id = ANY($1::UUID[]) ORDER BY p.id`, [ids]);
     const groups = new Map();
@@ -160,7 +170,7 @@ async function notifyPurchases(ids, status) {
       const total = nzd(g.reduce((s, r) => s + Number(r.amount_cents), 0));
       const buyer = first.buyer_name || first.buyer_email;
       const [[bTitle, bBody], [aTitle, aBody]] = copy;
-      const buyerMsg = { title: bTitle, body: bBody(what, total) };
+      const buyerMsg = { title: bTitle, body: bBody(what, total, buyer, paidNextStep(g)) };
       const adminMsg = { title: aTitle, body: aBody(what, total, buyer) };
       const receipts = `/receipts?purchases=${g.map((r) => r.id).join(',')}`;
       // Keyed by the first purchase, the same key the unpaid nudge uses, so
@@ -193,4 +203,4 @@ async function notifyReelUpdated(orderId) {
   });
 }
 
-module.exports = { notifyMerch, notifyPurchases, notifyReelUpdated, merchCopy, adminEmails };
+module.exports = { notifyMerch, notifyPurchases, notifyReelUpdated, merchCopy, adminEmails, paidNextStep };

@@ -21,6 +21,7 @@ const {
 } = require('../lib/importBatch');
 const { scanDuplicates, aiScanConfigured } = require('../lib/duplicateScan');
 const { EVENT_STATUS_SQL, STORED_EVENT_STATUSES } = require('../lib/eventStatus');
+const { applicationOrgName } = require('../lib/applicationName');
 
 module.exports = function mountAdminRoutes(app) {
   // ---- Rank snapshots: capture today's points ranks (idempotent per day) ----
@@ -1852,12 +1853,12 @@ module.exports = function mountAdminRoutes(app) {
       } else if (existing.rows.length) {
         photographer = (await client.query(
           'UPDATE photographers SET is_active = true, name = $2, contact_email = $3 WHERE id = $1 RETURNING id, name, contact_email, is_active',
-          [existing.rows[0].id, c.name || user.name, c.email])).rows[0];
+          [existing.rows[0].id, applicationOrgName(c, user), c.email])).rows[0];
       } else {
         photographer = (await client.query(
           `INSERT INTO photographers (user_id, name, contact_email, commission_rate, is_active)
            VALUES ($1, $2, $3, 0, true) RETURNING id, name, contact_email, is_active`,
-          [user.id, c.name || user.name, c.email])).rows[0];
+          [user.id, applicationOrgName(c, user), c.email])).rows[0];
       }
       let role = user.role;
       if (role !== 'ADMIN') {
@@ -1903,12 +1904,12 @@ module.exports = function mountAdminRoutes(app) {
       } else if (existing.rows.length) {
         organizer = (await client.query(
           'UPDATE organizers SET is_active = true, name = $2, contact_email = $3 WHERE id = $1 RETURNING id, name, contact_email, is_active',
-          [existing.rows[0].id, c.name || user.name, c.email])).rows[0];
+          [existing.rows[0].id, applicationOrgName(c, user), c.email])).rows[0];
       } else {
         organizer = (await client.query(
           `INSERT INTO organizers (user_id, name, contact_email, is_active)
            VALUES ($1, $2, $3, true) RETURNING id, name, contact_email, is_active`,
-          [user.id, c.name || user.name, c.email])).rows[0];
+          [user.id, applicationOrgName(c, user), c.email])).rows[0];
       }
       let role = user.role;
       if (role !== 'ADMIN') {
@@ -1956,12 +1957,12 @@ module.exports = function mountAdminRoutes(app) {
       } else if (existing.rows.length) {
         sponsor = (await client.query(
           'UPDATE sponsors SET is_active = true, name = $2, contact_email = $3 WHERE id = $1 RETURNING id, name, contact_email, is_active',
-          [existing.rows[0].id, c.name || user.name, c.email])).rows[0];
+          [existing.rows[0].id, applicationOrgName(c, user), c.email])).rows[0];
       } else {
         sponsor = (await client.query(
           `INSERT INTO sponsors (user_id, name, contact_email, is_active)
            VALUES ($1, $2, $3, true) RETURNING id, name, contact_email, is_active`,
-          [user.id, c.name || user.name, c.email])).rows[0];
+          [user.id, applicationOrgName(c, user), c.email])).rows[0];
       }
       let role = user.role;
       if (role !== 'ADMIN') {

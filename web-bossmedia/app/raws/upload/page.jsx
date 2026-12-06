@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import UploadQrClient from '../../../components/UploadQrClient';
 
 export const metadata = {
@@ -8,5 +9,8 @@ export const metadata = {
 
 export default async function RawsUploadPage(props) {
   const searchParams = await props.searchParams;
-  return <UploadQrClient eventId={String(searchParams?.event || '')} />;
+  const eventId = String(searchParams?.event || '');
+  // No event picked: send people to the code entry page instead of an error.
+  if (!eventId) redirect('/upload');
+  return <UploadQrClient eventId={eventId} />;
 }

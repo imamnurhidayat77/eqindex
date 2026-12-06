@@ -47,7 +47,7 @@ test('sponsor repost: community rows only, sponsor or admin accounts only', () =
   assert.equal(sponsorRepostRefusal('sponsor-repost', community, { role: 'ADMIN' }), null);
   assert.match(sponsorRepostRefusal('sponsor-repost', community, { role: 'PUBLIC' }), /sponsor accounts only/);
   assert.match(sponsorRepostRefusal('sponsor-repost', community, null), /sponsor accounts only/);
-  assert.match(sponsorRepostRefusal('sponsor-repost', studio, { role: 'SPONSOR' }), /community moments only/);
+  assert.match(sponsorRepostRefusal('sponsor-repost', studio, { role: 'SPONSOR' }), /Raws only/);
 });
 
 const { publicTierFilter } = require('./src/routes/media.js');
@@ -60,8 +60,8 @@ test('public tier list: sponsor repost only when asked for community', () => {
 const { licenseDefaultRefusal } = require('./src/routes/media.js');
 
 test('license default: sponsor repost refused for studio media only', () => {
-  assert.match(licenseDefaultRefusal('sponsor-repost', 'studio'), /community moments/);
-  assert.match(licenseDefaultRefusal('sponsor-repost', undefined), /community moments/); // unknown row
+  assert.match(licenseDefaultRefusal('sponsor-repost', 'studio'), /Raws/);
+  assert.match(licenseDefaultRefusal('sponsor-repost', undefined), /Raws/); // unknown row
   assert.equal(licenseDefaultRefusal('sponsor-repost', 'web'), null);
   assert.equal(licenseDefaultRefusal('web', 'studio'), null);
 });

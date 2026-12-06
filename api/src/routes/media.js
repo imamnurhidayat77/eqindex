@@ -1861,9 +1861,11 @@ module.exports = function mountMediaRoutes(app) {
     }
     return out;
   }
-  async function linkPurchaseLogos(purchaseId, logoIds, positions) {
+  // Runs on the caller's transaction client: the purchase row is not
+  // committed yet, so another pool connection would fail its foreign key.
+  async function linkPurchaseLogos(db, purchaseId, logoIds, positions) {
     for (let i = 0; i < logoIds.length; i++) {
-      await pool.query(
+      await db.query(
         `INSERT INTO purchase_sponsor_logos (purchase_id, sponsor_logo_id, position)
          VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
         [purchaseId, logoIds[i], (positions && positions[logoIds[i]]) || LOGO_POSITIONS[i % LOGO_POSITIONS.length]]
@@ -2267,14 +2269,7 @@ module.exports = function mountMediaRoutes(app) {
         );
         purchaseId = ins.rows[0].id;
         if (logoIds.length) {
-          const positions = resolveLogoPositions(req.body?.sponsor_logo_positions, logoIds);
-          for (let i = 0; i < logoIds.length; i++) {
-            await client.query(
-              `INSERT INTO purchase_sponsor_logos (purchase_id, sponsor_logo_id, position)
-               VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-              [purchaseId, logoIds[i], positions[logoIds[i]]]
-            );
-          }
+          await linkPurchaseLogos(client, purchaseId, logoIds, resolveLogoPositions(req.body?.sponsor_logo_positions, logoIds));
         }
         await reserveBalance(client, buyer.id, useBalance, purchaseId);
         await client.query('COMMIT');
@@ -2311,7 +2306,7 @@ module.exports = function mountMediaRoutes(app) {
       );
       purchaseId = rows[0].id;
       if (logoIds.length) {
-        await linkPurchaseLogos(purchaseId, logoIds, resolveLogoPositions(req.body?.sponsor_logo_positions, logoIds));
+        await linkPurchaseLogos(client, purchaseId, logoIds, resolveLogoPositions(req.body?.sponsor_logo_positions, logoIds));
       }
       await client.query('COMMIT');
     } catch (e) {
@@ -5365,6 +5360,19 @@ module.exports = function mountMediaRoutes(app) {
        WHERE cb.buyer_user_id = ${$uid} AND cr.media_id = ${$mid}
          AND (p2.status = 'paid' OR cb.purchase_id IS NULL))`;
 
+  // Photos a credit pack could unlock: published photos of this subject at
+  // this event (an event pack only covers its own photographer, same rule
+  // as /api/credits/unlock, which needs the pack's photographer). A pack with more credits than photos is never
+  // offered or sold, so nobody pays for credits they cannot use.
+  async function creditPhotoCount(pack, eventId, subjectCol, subjectId) {
+    const { rows } = await pool.query(
+      `SELECT COUNT(*)::INT AS n FROM media
+        WHERE kind = 'photo' AND status = 'published' AND event_id = $1 AND ${subjectCol} = $2
+          AND ($3::UUID IS NULL OR photographer_id = $4)`,
+      [eventId, subjectId, pack.event_id || null, pack.photographer_id || null]);
+    return rows[0].n;
+  }
+
   // Public: applicable credit pack for one event x subject (event-specific
   // first, global default fallback). Prices are admin-set (MASTER_PLAN §2).
   app.get('/api/credit-packs', asyncH(async (req, res) => {
@@ -5383,6 +5391,10 @@ module.exports = function mountMediaRoutes(app) {
         ORDER BY event_id NULLS LAST, sort_order LIMIT 1`,
       [String(event_id), scope]
     );
+    const pack = rows[0];
+    if (pack && await creditPhotoCount(pack, String(event_id), `${scope}_id`, subjectId) < pack.slots) {
+      return res.json({ data: [] });
+    }
     res.json({ data: rows });
   }));
 
@@ -5424,6 +5436,9 @@ module.exports = function mountMediaRoutes(app) {
     if (!subj.rows.length) return res.status(404).json({ error: `${scope} not found` });
     if (!Number.isInteger(p.price_cents) || p.price_cents <= 0 || !Number.isInteger(p.slots) || p.slots <= 0) {
       return res.status(409).json({ error: 'pack has no valid price/slots' });
+    }
+    if (await creditPhotoCount(p, String(b.event_id), subjectCol, subjectId) < p.slots) {
+      return res.status(409).json({ error: `there are fewer than ${p.slots} photos to unlock here, buy single photos instead` });
     }
     const amount = earlyPriceOf(p) ?? p.price_cents;
     if (!Number.isInteger(amount) || amount <= 0) {
@@ -5573,6 +5588,18 @@ module.exports = function mountMediaRoutes(app) {
         return res.status(200).json({ data: { unlocked: true, reused: true, redesigned: true, logo_ids: logoIds } });
       }
       return res.status(200).json({ data: { unlocked: true, reused: true } });
+    }
+    // A plain unlock of a photo already bought would burn a credit for
+    // nothing. A sponsor design is a new version, so that one stays allowed.
+    if (!logoIds.length) {
+      const bought = await pool.query(
+        `SELECT 1 FROM purchases WHERE status = 'paid' AND buyer_user_id = $2
+            AND (media_id = $1 OR package_id IN (SELECT package_id FROM package_items WHERE media_id = $1))
+          LIMIT 1`,
+        [media.id, req.authUser.id]);
+      if (bought.rows.length) {
+        return res.status(409).json({ error: 'you already own this photo — download it from My photos', owned: true });
+      }
     }
     const client = await pool.connect();
     try {

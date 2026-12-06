@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { API } from '../lib/api';
+import { fetchMe } from '../lib/use-authed';
 import { currentMerchSettings, isUploadSlot, merchOrderSettings, quoteMerchOrder } from '../lib/merch.mjs';
 import { MERCH_ORDER_RULES } from '../lib/merch-config.mjs';
 import s from './MerchOrderForm.module.css';
@@ -55,6 +56,12 @@ export default function MerchOrderForm({
       if (d?.address) setAddress((v) => ({ ...v, ...d.address }));
     } catch { /* ignore */ }
     setRestored(true);
+    // Signed in: fill name and email from the account when still empty.
+    let live = true;
+    fetchMe().then((me) => {
+      if (live && me) setContact((v) => ({ ...v, name: v.name || me.name || '', email: v.email || me.email || '' }));
+    });
+    return () => { live = false; };
   }, []);
   useEffect(() => {
     if (!restored) return;

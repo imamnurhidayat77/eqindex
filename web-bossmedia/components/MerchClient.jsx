@@ -457,6 +457,7 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
   // Logged in: save to the account so the logo is reusable on photos too.
   const saveMyLogos = async (list) => {
     setMyBusy(true);
+    let placed = !!effSlots[activePos];
     for (const f of list) {
       const okType = ['image/png', 'image/jpeg'].includes(f.type) || /\.(png|jpe?g)$/i.test(f.name || '');
       if (!okType) { setUploadErr('Logos must be PNG or JPEG.'); continue; }
@@ -469,6 +470,8 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
         const j = await r.json().catch(() => null);
         if (!r.ok) { setUploadErr(j?.error ? `Upload failed: ${j.error}.` : 'Upload failed. Try again.'); continue; }
         setMyLogos((v) => [{ id: j.data.id, label: j.data.label, sponsor_name: j.data.sponsor_name }, ...(v || [])]);
+        // The upload was meant for the slot being edited: fill it if empty.
+        if (!placed) { setSlot(activePos, `my:${j.data.id}`); placed = true; }
       } catch { setUploadErr('Upload failed. Check your connection.'); }
     }
     setMyBusy(false);
@@ -501,7 +504,10 @@ export default function MerchClient({ productId: initialProductId = 'jacket', si
       const label = String(f.name || 'Club logo').replace(/\.[^.]+$/, '').slice(0, 40) || 'Club logo';
       next.push({ key: `u${Date.now().toString(36)}${next.length}`, url: URL.createObjectURL(f), label, file: f });
     }
-    if (next.length) setUploads((v) => [...v, ...next]);
+    if (next.length) {
+      setUploads((v) => [...v, ...next]);
+      if (!effSlots[activePos]) setSlot(activePos, `upload:${next[0].url}`);
+    }
   };
   const clearUploads = () => {
     uploads.forEach((u) => { try { URL.revokeObjectURL(u.url); } catch { /* ignore */ } });
