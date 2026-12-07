@@ -32,7 +32,7 @@ export default function RootLayout({ children }) {
         <PublicChrome>
         <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-8 h-[72px]">
-            <Link href="/" aria-label="EQIndex home" className="flex items-center gap-2 no-underline font-semibold text-[18px] whitespace-nowrap">
+            <Link href="/" aria-label="EQIndex home" className="flex items-center gap-2 no-underline font-semibold text-[18px] whitespace-nowrap" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
               <span className="text-[#FFD700] border-[1.5px] border-[#FFD700] rounded-full w-[24px] h-[24px] inline-flex items-center justify-center text-[13px]" aria-hidden="true">✕</span>
               <span><span className="text-white">EQ</span><span className="text-[#FFD700]">Index</span></span>
             </Link>
@@ -50,7 +50,7 @@ export default function RootLayout({ children }) {
         <footer className="border-t border-rowline mt-12 flex justify-center">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
-              <div className="font-semibold text-[15px]"><span className="text-white">EQ</span><span className="text-[#FFD700]">Index</span></div>
+              <div className="font-semibold text-[15px]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}><span className="text-white">EQ</span><span className="text-[#FFD700]">Index</span></div>
               <p className="text-faint text-xs mt-1">New Zealand show-jumping results &amp; photos · © 2026</p>
             </div>
             <nav className="flex gap-5 text-[13px]">
