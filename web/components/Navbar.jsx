@@ -9,6 +9,7 @@ import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
+import { EQEVENTS, PRODUCT_NAMES, currentProduct, onSite, otherProduct, productOf, productUrls } from '../lib/products';
 
 // Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
 // While /auth/me is still loading, show the app nav when the visitor is
@@ -23,9 +24,14 @@ function useLandingHidden() {
   return !(hint || !isPublicPath(pathname));
 }
 
-// Flat interest-group tabs.
-export const NAV = [
-  { href: '/', label: 'Home', match: (p) => p === '/' },
+const PRODUCT = currentProduct();
+const OTHER = otherProduct(PRODUCT);
+const OTHER_URL = OTHER ? productUrls()[OTHER] : '';
+
+// Flat interest-group tabs. On a split deploy each site keeps its own tabs
+// (lib/products.js) and links to the other site at the end.
+const ALL_NAV = [
+  { href: '/', label: PRODUCT === EQEVENTS ? 'Shows' : 'Home', match: (p) => p === '/' },
   { href: '/events', label: 'Events', match: (p) => p.startsWith('/events') },
   // Riders enter shows here, spectators follow the ring (both public).
   { href: '/enter', label: 'Enter', match: (p) => p.startsWith('/enter') },
@@ -39,7 +45,11 @@ export const NAV = [
   // Watchlists — the old /dashboard URL redirects here.
   // Photos & reels live on Boss Media now (no nav entries here).
   { href: '/watchlist', label: 'Watchlist', match: (p) => p.startsWith('/watchlist') || p.startsWith('/dashboard') },
+  // A tab only on EQEvents: the combined site reaches it from the user menu.
+  { href: '/account', label: 'My entries', match: (p) => p.startsWith('/account'), only: EQEVENTS },
 ];
+
+export const NAV = ALL_NAV.filter((item) => (item.only ? item.only === PRODUCT : onSite(productOf(item.href), PRODUCT)));
 
 // Tabs a visitor without an account can open (everything else asks to log in).
 export const PUBLIC_NAV = NAV.filter((item) => isPublicPath(item.href));
@@ -50,9 +60,10 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const menuRef = useDismiss(open, () => setOpen(false));
   const items = visitor ? PUBLIC_NAV : NAV;
-  // Three public tabs fit from tablet width, the full set needs 1440px.
-  const wide = visitor ? 'hidden md:flex' : 'hidden min-[1440px]:flex';
-  const narrow = visitor ? 'md:hidden' : 'min-[1440px]:hidden';
+  // A few tabs fit from tablet width, the full EQIndex set needs 1440px.
+  const few = visitor || PRODUCT === EQEVENTS;
+  const wide = few ? 'hidden md:flex' : 'hidden min-[1440px]:flex';
+  const narrow = few ? 'md:hidden' : 'min-[1440px]:hidden';
   const linkCls = (active) =>
     `no-underline whitespace-nowrap text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
       active ? 'text-white underline decoration-1 underline-offset-[10px]' : 'text-white/60'
@@ -65,6 +76,9 @@ export default function Navbar() {
             {item.label}
           </Link>
         ))}
+        {OTHER_URL && (
+          <a href={OTHER_URL} className={`${linkCls(false)} border-l border-line ml-1 pl-4`}>{PRODUCT_NAMES[OTHER]} <span aria-hidden="true">↗</span></a>
+        )}
       </nav>
       <button
         className={`${narrow} inline-flex items-center justify-center bg-card border border-line rounded-lg text-body w-10 h-10`}
@@ -96,6 +110,9 @@ export default function Navbar() {
               </Link>
             );
           })}
+          {OTHER_URL && (
+            <a href={OTHER_URL} className="no-underline text-[15px] py-3 text-muted">{PRODUCT_NAMES[OTHER]} <span aria-hidden="true">↗</span></a>
+          )}
         </div>
       )}
     </span>

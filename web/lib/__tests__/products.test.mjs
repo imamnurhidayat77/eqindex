@@ -1,0 +1,66 @@
+// Unit: EQIndex / EQEvents route split (lib/products.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { productOf, currentProduct, redirectFor, hrefFor, onSite, EQINDEX, EQEVENTS, SHARED } from '../products.js';
+import { adminNavFor, ADMIN_ITEMS } from '../admin-nav.js';
+
+const URLS = { [EQINDEX]: 'https://eqindex.example', [EQEVENTS]: 'https://eqevents.example' };
+
+test('productOf: show running pages are EQEvents, data pages EQIndex', () => {
+  for (const p of ['/enter', '/enter/12/new', '/live', '/live/4/board', '/organizer', '/organizer/shows/9/ring', '/admin/live', '/admin/live/3', '/admin/organizers']) {
+    assert.equal(productOf(p), EQEVENTS, p);
+  }
+  for (const p of ['/events', '/events/7', '/series/gold', '/standings', '/riders/2', '/horses', '/stallions/x', '/breeders', '/watchlist', '/glossary', '/admin/horses', '/admin/results/review/4']) {
+    assert.equal(productOf(p), EQINDEX, p);
+  }
+  for (const p of ['/', '/login', '/register', '/forgot', '/account', '/privacy', '/admin', '/admin/users', '/admin/activity', '/admin/settings']) {
+    assert.equal(productOf(p), SHARED, p);
+  }
+});
+
+test('productOf: prefixes match whole segments only', () => {
+  assert.equal(productOf('/livestock'), EQINDEX);
+  assert.equal(productOf('/admin/liveliness'), EQINDEX);
+});
+
+test('currentProduct: only the two known names, else combined site', () => {
+  assert.equal(currentProduct('eqevents'), EQEVENTS);
+  assert.equal(currentProduct(' EQIndex '), EQINDEX);
+  assert.equal(currentProduct(''), null);
+  assert.equal(currentProduct('boss'), null);
+});
+
+test('redirectFor: other product pages move to the other site, path and query kept', () => {
+  assert.equal(redirectFor('/enter/5', '?t=abc', EQINDEX, URLS), 'https://eqevents.example/enter/5?t=abc');
+  assert.equal(redirectFor('/horses/9', '', EQEVENTS, URLS), 'https://eqindex.example/horses/9');
+  assert.equal(redirectFor('/enter/5', '', EQEVENTS, URLS), null);
+  assert.equal(redirectFor('/login', '?next=/x', EQEVENTS, URLS), null);
+});
+
+test('redirectFor: never redirects in combined mode or without the other URL', () => {
+  assert.equal(redirectFor('/enter', '', null, URLS), null);
+  assert.equal(redirectFor('/enter', '', EQINDEX, { [EQINDEX]: 'https://eqindex.example', [EQEVENTS]: '' }), null);
+});
+
+test('hrefFor: relative on its own site, absolute across sites', () => {
+  assert.equal(hrefFor('/enter/3?x=1', EQINDEX, URLS), 'https://eqevents.example/enter/3?x=1');
+  assert.equal(hrefFor('/enter/3', EQEVENTS, URLS), '/enter/3');
+  assert.equal(hrefFor('/account', EQINDEX, URLS), '/account');
+  assert.equal(hrefFor('/enter', null, URLS), '/enter');
+});
+
+test('onSite: combined mode shows everything', () => {
+  assert.equal(onSite(EQEVENTS, null), true);
+  assert.equal(onSite(EQEVENTS, EQINDEX), false);
+  assert.equal(onSite(SHARED, EQEVENTS), true);
+});
+
+test('adminNavFor: each admin lists only its own pages plus the shared ones', () => {
+  const hrefs = (product) => adminNavFor(product).flatMap((s) => s.items.map((i) => i.href));
+  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', '/admin/users', '/admin/activity', '/admin/settings']);
+  const data = hrefs(EQINDEX);
+  assert.ok(!data.includes('/admin/live') && !data.includes('/admin/organizers'));
+  assert.ok(data.includes('/admin/horses') && data.includes('/admin/users') && data.includes('/admin/data'));
+  assert.equal(hrefs(null).length, ADMIN_ITEMS.length);
+  assert.ok(adminNavFor(EQEVENTS).every((s) => s.items.length), 'no empty sections');
+});

@@ -10,6 +10,7 @@ import { CARD } from '../lib/tokens';
 import { fmtDay } from '../lib/dates';
 import { FOLLOW_EVENT, MAX_FOLLOW, followAlerts, followQuery, isFollowing, readFollows, toggleFollow } from '../lib/follow.mjs';
 import { Score } from './LiveBits';
+import { hrefFor } from '../lib/products';
 
 const POLL_MS = 30000;
 const NOTIFY_KEY = 'eq-follow-notify';
@@ -134,7 +135,7 @@ export function FollowingPanel() {
         <ul className="mt-4 divide-y divide-rowline">
           {starts.map((s) => (
             <li key={s.entry_id}>
-              <Link href={`/live/${s.class_id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-body no-underline hover:text-white">
+              <Link href={hrefFor(`/live/${s.class_id}`)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-body no-underline hover:text-white">
                 <span className="min-w-0">
                   <span className="block [overflow-wrap:anywhere]"><b className="font-semibold">{s.rider_name}</b> <span className="text-muted">· {s.horse_name}</span></span>
                   <span className="block text-[12px] text-muted [overflow-wrap:anywhere]">{fmtDay(s.class_date)} · {s.class_name}{s.ring ? ` · ${s.ring}` : ''} · {s.event_name} · no. {s.start_order}</span>

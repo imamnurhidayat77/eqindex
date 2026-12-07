@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { isPublicPath } from './lib/public-paths';
+import { currentProduct, productUrls, redirectFor } from './lib/products';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -13,6 +14,10 @@ function safeNext(v, role) {
 
 export async function proxy(req) {
   const { pathname, search } = req.nextUrl;
+  // Pages of the other product (EQIndex vs EQEvents) live on the other site.
+  // 308 keeps old links, QR codes and printed show documents working.
+  const elsewhere = redirectFor(pathname, search, currentProduct(), productUrls());
+  if (elsewhere) return NextResponse.redirect(elsewhere, 308);
   // Logged-in visitors have no business on login/register — bounce them forward.
   if (pathname === '/login' || pathname === '/register') {
     const token = req.cookies.get('eq_session')?.value;

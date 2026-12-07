@@ -5,8 +5,9 @@ import { CARD, LINK } from '../../lib/admin-tokens';
 import AdminNav from '../../components/AdminNav';
 import AdminTopbar from '../../components/AdminTopbar';
 import styles from './admin.module.css';
+import { SITE_NAME } from '../../lib/products';
 
-export const metadata = { title: { default: 'Admin', template: '%s · Admin · EQIndex' } };
+export const metadata = { title: { default: 'Admin', template: `%s · Admin · ${SITE_NAME}` } };
 
 async function currentUser() {
   try {

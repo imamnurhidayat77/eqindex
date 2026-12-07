@@ -25,6 +25,7 @@ import { enqueue, isOffline } from '../../lib/score-queue.mjs';
 import { QueueBar, queuedEntries, useScoreQueue } from './ScoreQueue';
 import { chooseTimer, connectTimer, timerSupported, useTimer } from './TimerLink';
 import { TIMERS } from '../../lib/timers.mjs';
+import { hrefFor } from '../../lib/products';
 
 const TABS = [['score', 'Score'], ['start', 'Start list & times'], ['signoff', 'Sign off']];
 // Other devices (a second scorer, the verifier) see changes this often.
@@ -888,7 +889,7 @@ function SignOffTab({ data, reload }) {
               {live.organizer
                 ? <p className={`text-[13px] ${review?.status === 'published' ? 'text-moss' : 'text-muted'}`}>{REVIEW_TEXT[review?.status] || REVIEW_TEXT.open}</p>
                 : published
-                ? <p className="text-[13px] text-moss">Saved into the results. <Link className={LINK} href={`/admin/events/${data.event.id}/results`}>Open event results</Link></p>
+                ? <p className="text-[13px] text-moss">Saved into the results. <Link className={LINK} href={hrefFor(`/admin/events/${data.event.id}/results`)}>Open event results</Link></p>
                 : <button className={BTN_PRIMARY} disabled={!!busy} onClick={() => run('publish')}>{busy === 'publish' ? 'Saving…' : 'Save into results'}</button>}
             </>
           )}

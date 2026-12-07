@@ -3,7 +3,13 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { API } from '../lib/api';
-import { ADMIN_NAV, activeAdminHref } from '../lib/admin-nav';
+import { activeAdminHref, adminNavFor } from '../lib/admin-nav';
+import { BRAND_TAIL, PRODUCT_NAMES, currentProduct, otherProduct, productUrls } from '../lib/products';
+
+// Split deploy: this admin's own pages, plus a link to the other site's admin.
+const NAV = adminNavFor(currentProduct());
+const OTHER = otherProduct(currentProduct());
+const OTHER_ADMIN = OTHER && productUrls()[OTHER] ? `${productUrls()[OTHER]}/admin` : '';
 import { useAuth } from './auth';
 import AdminIcon from './AdminIcon';
 import CommandPalette, { useCommandPalette } from './CommandPalette';
@@ -16,7 +22,7 @@ function Brand({ className = '' }) {
   return (
     <Link href="/admin" className={`${className} flex items-center gap-2 no-underline font-semibold text-[15px] whitespace-nowrap`}>
       <span className="text-gold border-[1.5px] border-gold rounded-full w-[20px] h-[20px] inline-flex items-center justify-center text-[11px]" aria-hidden="true">✕</span>
-      <span><span className="text-white">EQ</span><span className="text-gold">Index</span></span>
+      <span><span className="text-white">EQ</span><span className="text-gold">{BRAND_TAIL}</span></span>
       <span className="hidden sm:inline rounded border border-line px-1.5 py-px text-[11px] font-semibold text-muted">Admin</span>
     </Link>
   );
@@ -39,7 +45,7 @@ export default function AdminNav({ user, brandClassName }) {
   const [palOpen, setPalOpen] = useCommandPalette();
   // Photographers work in Boss Media studio now: no console pages remain for
   // them (the API blocks them from every one anyway), so the nav is empty.
-  const sections = user?.role === 'PHOTOGRAPHER' ? [] : ADMIN_NAV;
+  const sections = user?.role === 'PHOTOGRAPHER' ? [] : NAV;
   const current = activeAdminHref(pathname);
 
   // The top bar's search button opens this palette.
@@ -72,7 +78,7 @@ export default function AdminNav({ user, brandClassName }) {
       <div className="lg:hidden px-4 py-2.5 flex items-center gap-3">
         <Brand className={brandClassName} />
         <label htmlFor="admin-section" className="sr-only">Admin section</label>
-        <select id="admin-section" value={current} onChange={(e) => router.push(e.target.value)}
+        <select id="admin-section" value={current} onChange={(e) => { const to = e.target.value; if (to === OTHER_ADMIN) window.location.assign(to); else router.push(to); }}
           className="min-w-0 flex-1 rounded-md border border-line bg-card px-2.5 py-2 text-[13px] text-body focus:border-gold/60 focus:outline-none">
           {sections.map((s) => (
             <optgroup key={s.title || 'home'} label={s.title || 'Console'}>
@@ -83,6 +89,7 @@ export default function AdminNav({ user, brandClassName }) {
               ))}
             </optgroup>
           ))}
+          {OTHER_ADMIN && sections.length > 0 && <option value={OTHER_ADMIN}>{PRODUCT_NAMES[OTHER]} admin ↗</option>}
         </select>
         <button type="button" onClick={() => setPalOpen(true)} aria-label="Search the console"
           className="shrink-0 w-9 h-9 rounded-md border border-line bg-card text-muted inline-flex items-center justify-center hover:text-white">
@@ -115,6 +122,13 @@ export default function AdminNav({ user, brandClassName }) {
             })}
           </div>
         ))}
+        {OTHER_ADMIN && sections.length > 0 && (
+          <a href={OTHER_ADMIN} className={`mt-5 flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] no-underline whitespace-nowrap text-muted hover:bg-card2 hover:text-white ${COLOR_EASE}`}>
+            <AdminIcon name="layers" className="w-4 h-4" />
+            <span className="truncate">{PRODUCT_NAMES[OTHER]} admin</span>
+            <span className="ml-auto text-faint" aria-hidden="true">↗</span>
+          </a>
+        )}
       </nav>
 
       <div className="hidden lg:flex items-center gap-2.5 border-t border-line px-4 py-3">

@@ -11,6 +11,7 @@ import { useNameLookup } from '../../components/useNameLookup';
 import { useConfirm } from '../../components/useConfirm';
 import { fmtDay } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
+import { hrefFor } from '../../lib/products';
 
 const STATUS = { paid: ['Paid', 'text-moss'], pending: ['Not paid yet', 'text-ember'], cancelled: ['Cancelled', 'text-muted'] };
 
@@ -50,7 +51,7 @@ function Entries({ rows }) {
       <section className={`${CARD} text-center`}>
         <h2 className={H2}>No entries yet</h2>
         <p className="mx-auto mb-4 max-w-md text-[14px] text-muted">Entries you make while signed in show up here, with their payment status and start times.</p>
-        <Link href="/enter" className={`${BTN_PRIMARY} inline-flex h-11 items-center px-6 no-underline`}>Enter a show</Link>
+        <Link href={hrefFor('/enter')} className={`${BTN_PRIMARY} inline-flex h-11 items-center px-6 no-underline`}>Enter a show</Link>
       </section>
     );
   }
@@ -70,7 +71,7 @@ function Entries({ rows }) {
           {unpaid.map((o) => (
             <li key={o.ref} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
               <p className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold">{o.rider_name}</span> <span className="text-muted">on</span> {o.horse_name}<span className="block text-[13px] text-muted">{o.event_name} · {money(o.total_cents)}</span></p>
-              <Link href={`/enter/order/${o.ref}?t=${encodeURIComponent(o.token)}`} className={`${BTN_PRIMARY} inline-flex h-10 items-center px-4 no-underline`}>{o.payment_method === 'bank' ? 'See bank details' : 'Pay now'}</Link>
+              <Link href={hrefFor(`/enter/order/${o.ref}?t=${encodeURIComponent(o.token)}`)} className={`${BTN_PRIMARY} inline-flex h-10 items-center px-4 no-underline`}>{o.payment_method === 'bank' ? 'See bank details' : 'Pay now'}</Link>
             </li>
           ))}
         </ul>
@@ -100,7 +101,7 @@ function ShowEntries({ s, open }) {
                 {live.length ? live.map((c) => c.name).join(' · ') : 'All classes withdrawn'}
               </p>
               <p className="mt-1 text-[13px]">
-                <Link className="underline decoration-line underline-offset-4" href={`/enter/order/${o.ref}?t=${encodeURIComponent(o.token)}`}>
+                <Link className="underline decoration-line underline-offset-4" href={hrefFor(`/enter/order/${o.ref}?t=${encodeURIComponent(o.token)}`)}>
                   {o.status === 'pending' ? 'Pay or view entry' : 'View entry, start lists and changes'}
                 </Link>
               </p>
@@ -108,7 +109,7 @@ function ShowEntries({ s, open }) {
           );
         })}
       </ul>
-      {open && <p className="mt-3 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={`/enter/${s.id}/new`}>Enter another horse</Link></p>}
+      {open && <p className="mt-3 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={hrefFor(`/enter/${s.id}/new`)}>Enter another horse</Link></p>}
     </section>
   );
 }
@@ -210,7 +211,7 @@ export default function Account() {
       {!entries || !saved ? (!err && <p className="text-[13px] text-muted">Loading…</p>) : (
         <>
           <Entries rows={entries} />
-          {entries.length > 0 && <p className="mb-8 text-[13px]"><Link className="underline decoration-line underline-offset-4" href="/enter">Enter another show</Link></p>}
+          {entries.length > 0 && <p className="mb-8 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={hrefFor('/enter')}>Enter another show</Link></p>}
           <details className="group" open={saved.riders.length + saved.horses.length === 0}>
             <summary className="mb-3 cursor-pointer text-[14px] font-semibold text-white">
               Saved riders and horses <span className="ml-1 tabular-nums text-faint">{saved.riders.length} riders · {saved.horses.length} horses</span>

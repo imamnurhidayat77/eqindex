@@ -14,6 +14,7 @@ import { POLL_MS, SECOND_ROUND, delayText } from '../../../lib/live.mjs';
 import { PlacingsTable, Score } from '../../../components/LiveBits';
 import { FollowStar } from '../../../components/Following';
 import { logoSrc } from '../../../lib/sponsors.mjs';
+import { hrefFor } from '../../../lib/products';
 
 const clock = (v) => (v ? new Date(v).toLocaleTimeString('en-NZ', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 
@@ -73,7 +74,7 @@ export default function LiveClass() {
           {official ? 'OFFICIAL' : c.status === 'live' ? 'LIVE · PROVISIONAL' : `SCHEDULED${c.starts_at ? ` · first rider ${c.starts_at}` : ''}`}
         </b>
         <span className="text-muted">
-          {official ? <>Results signed off by the officials. <Link className="underline decoration-line underline-offset-4" href={`/events/${data.event.slug || data.event.id}`}>Event results</Link></> : 'Placings can change until the class is signed off.'}
+          {official ? <>Results signed off by the officials. <Link className="underline decoration-line underline-offset-4" href={hrefFor(`/events/${data.event.slug || data.event.id}`)}>Event results</Link></> : 'Placings can change until the class is signed off.'}
           {!official && c.starts_at && c.delay_minutes ? ` ${delayText(c.delay_minutes)}.` : ''}
         </span>
         <span className="text-[12px] text-faint tabular-nums sm:ml-auto">

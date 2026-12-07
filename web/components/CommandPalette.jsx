@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { API } from '../lib/api';
 import { nzDay } from '../lib/dates';
-import { ADMIN_ITEMS } from '../lib/admin-nav';
+import { adminNavFor } from '../lib/admin-nav';
+import { currentProduct } from '../lib/products';
 import AdminIcon from './AdminIcon';
 
 // Admin command palette (Ctrl/⌘+K): jump to pages + fuzzy-find
 // horses, riders, events and classes via /admin/lookup.
-const COMMANDS = ADMIN_ITEMS.map((it) => [it.label, it.href, it.icon, it.hint]);
+const COMMANDS = adminNavFor(currentProduct()).flatMap((s) => s.items).map((it) => [it.label, it.href, it.icon, it.hint]);
 
 const LOOKUPS = [
   ['horse', 'Horses', '/horses'],

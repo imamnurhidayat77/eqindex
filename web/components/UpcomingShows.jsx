@@ -9,13 +9,14 @@ import { H1, badge, BADGE } from '../lib/tokens';
 import { fmtRange } from '../lib/dates';
 import { mergeShows, nzDateTime, opensLater } from '../lib/live.mjs';
 import DateTile from './DateTile';
+import { SITE_NAME, hrefFor } from '../lib/products';
 
 const HOME_SHOWS = 6;
 
 const getData = (path) => fetch(`${API}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).then((j) => j.data || []).catch(() => []);
 
 function EntryLine({ s }) {
-  if (s.live) return <Link href="/live" className="text-[13px] font-semibold text-moss no-underline hover:text-white">Follow live scoring →</Link>;
+  if (s.live) return <Link href={hrefFor('/live')} className="text-[13px] font-semibold text-moss no-underline hover:text-white">Follow live scoring →</Link>;
   if (!s.entry) return <span className="text-[13px] text-faint">Online entry not open</span>;
   const soon = opensLater(s);
   return (
@@ -23,14 +24,15 @@ function EntryLine({ s }) {
       <span className="text-[13px] text-muted">
         {soon ? `Entries open ${nzDateTime(s.entry.opens_at)}` : s.entry.closes_at ? `Closes ${nzDateTime(s.entry.closes_at)}` : 'Entries open'}
       </span>
-      <Link href={`/enter/${s.id}`} className="inline-flex h-9 items-center rounded-lg bg-gold px-4 text-[13px] font-semibold text-ink no-underline transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-ink hover:brightness-110 active:scale-[0.97] motion-reduce:active:scale-100">
+      <Link href={hrefFor(`/enter/${s.id}`)} className="inline-flex h-9 items-center rounded-lg bg-gold px-4 text-[13px] font-semibold text-ink no-underline transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-ink hover:brightness-110 active:scale-[0.97] motion-reduce:active:scale-100">
         {soon ? 'See classes' : 'Enter'}
       </Link>
     </span>
   );
 }
 
-export default function UpcomingShows() {
+// showEmpty: EQEvents home, where this list is the whole page.
+export default function UpcomingShows({ showEmpty = false }) {
   const [shows, setShows] = useState(null);
   useEffect(() => {
     Promise.all([getData('/events?upcoming=1&limit=12'), getData('/entries/events'), getData('/live')])
@@ -39,15 +41,23 @@ export default function UpcomingShows() {
       .then(([fixtures, entryShows, live]) => setShows(
         mergeShows(fixtures, entryShows, live, Infinity).filter((s) => s.entry || s.live).slice(0, HOME_SHOWS)));
   }, []);
-  if (!shows?.length) return null;
+  if (!shows?.length) {
+    if (!showEmpty || shows === null) return null;
+    return (
+      <section aria-labelledby="coming-up">
+        <h2 id="coming-up" className={H1}>Enter a show</h2>
+        <p className="text-[14px] text-muted">No shows are taking online entries or running live right now. Check back soon.</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="coming-up">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="coming-up" className={H1}>Enter a show</h2>
-          <p className="text-[14px] text-muted">Shows taking online entries on EQIndex.</p>
+          <p className="text-[14px] text-muted">Shows taking online entries on {SITE_NAME}.</p>
         </div>
-        <Link href="/enter" className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>
+        <Link href={hrefFor('/enter')} className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>
       </div>
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {shows.map((s) => (

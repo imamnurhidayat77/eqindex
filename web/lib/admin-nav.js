@@ -2,6 +2,8 @@
 // section picker and the ⌘K palette all read this list.
 // Item: { href, label, icon, hint, badge? } — badge is a key of the counts
 // AdminNav loads from /admin/overview.
+import { onSite, productOf } from './products.js';
+
 export const ADMIN_NAV = [
   { title: null, items: [
     { href: '/admin', label: 'Overview', icon: 'home', hint: 'Console home' },
@@ -12,7 +14,11 @@ export const ADMIN_NAV = [
     { href: '/admin/import', label: 'CSV import', icon: 'upload', hint: 'Upload organiser results' },
     { href: '/admin/assistant', label: 'Import assistant', icon: 'sparkle', hint: 'Link, PDF or pasted results' },
     { href: '/admin/results/add', label: 'Add result', icon: 'plus', hint: 'Manual single entry' },
+  ]},
+  // EQEvents admin (lib/products.js): the shows organisers run.
+  { title: 'Shows', items: [
     { href: '/admin/live', label: 'Live shows', icon: 'clock', hint: 'Organiser shows: watch, open, hide' },
+    { href: '/admin/organizers', label: 'Organisers', icon: 'badge', hint: 'Approve organisers, link their shows' },
   ]},
   { title: 'Queues', items: [
     { href: '/admin/review', label: 'Naming review', icon: 'type', hint: 'Resolve ambiguous names', badge: 'review' },
@@ -41,7 +47,6 @@ export const ADMIN_NAV = [
   ]},
   { title: 'System', items: [
     { href: '/admin/users', label: 'Users', icon: 'users', hint: 'Roles & sessions' },
-    { href: '/admin/organizers', label: 'Organisers', icon: 'badge', hint: 'Approve organisers, link their shows' },
     { href: '/admin/activity', label: 'Audit log', icon: 'history', hint: 'Every change, who and when' },
     { href: '/admin/data', label: 'Data tools', icon: 'database', hint: 'Backup & maintenance' },
     { href: '/admin/settings', label: 'Settings', icon: 'settings', hint: 'Password, sessions & workspace' },
@@ -49,6 +54,14 @@ export const ADMIN_NAV = [
 ];
 
 export const ADMIN_ITEMS = ADMIN_NAV.flatMap((s) => s.items);
+
+// The sections one site's admin shows: its own pages plus the shared ones
+// (Overview, Users, Audit log, Settings). No product = every page.
+export function adminNavFor(product) {
+  return ADMIN_NAV
+    .map((s) => ({ ...s, items: s.items.filter((it) => onSite(productOf(it.href), product)) }))
+    .filter((s) => s.items.length);
+}
 
 // The nav item a path belongs to: longest matching href wins, so
 // /admin/horses/merge lights up "Merge horses", not "Horses".

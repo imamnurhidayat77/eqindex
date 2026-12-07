@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth';
 import { initials } from '../../lib/event-highlights.mjs';
 import { STATE_LABEL } from '../../lib/organizer.mjs';
+import { BRAND_TAIL } from '../../lib/products';
 
 const ShellCtx = createContext({ setShow: () => {} });
 export const useShell = () => useContext(ShellCtx);
@@ -26,7 +27,7 @@ function Logo() {
   return (
     <Link href="/organizer" className="flex items-center gap-2 whitespace-nowrap text-[17px] font-semibold tracking-[-0.03em] no-underline">
       <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] border-[#FFD700] text-[12px] text-[#FFD700]" aria-hidden="true">✕</span>
-      <span><span className="text-white">EQ</span><span className="text-[#FFD700]">Index</span></span>
+      <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{BRAND_TAIL}</span></span>
     </Link>
   );
 }

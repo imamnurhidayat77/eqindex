@@ -6,6 +6,7 @@ import { API } from '../lib/api';
 import { BOSSMEDIA_URL } from '../lib/bossmedia';
 import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
+import { hrefFor } from '../lib/products';
 
 // One role gets its own name, several roles get the neutral one.
 const TEAM_LINK = { scorer: 'Scoring', verifier: 'Sign-off', entries: 'Entries' };
@@ -63,18 +64,18 @@ export default function UserMenu() {
           <span className="block px-2 py-1.5 text-[13px] font-semibold text-white truncate">{user.name}</span>
           <span className="block px-2 pb-1.5 text-[11px] text-muted">{user.email} · {user.role}</span>
           <Link href="/account" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">My entries</Link>
-          <Link href="/watchlist" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">My Watchlist</Link>
+          <Link href={hrefFor('/watchlist')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">My Watchlist</Link>
           {user.role === 'ADMIN' && (
             <>
               <Link href="/admin" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Admin console</Link>
-              <Link href="/admin/review" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
+              <Link href={hrefFor('/admin/review')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
             </>
           )}
           {teamLink && (
-            <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">{teamLink}</Link>
+            <Link href={hrefFor('/organizer')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">{teamLink}</Link>
           )}
           {user.role === 'ORGANIZER' && (
-            <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Organiser console</Link>
+            <Link href={hrefFor('/organizer')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Organiser console</Link>
           )}
           {user.role === 'PHOTOGRAPHER' && (
             <a href={`${BOSSMEDIA_URL}/studio`} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Media studio ↗</a>

@@ -9,6 +9,7 @@ import { useAdminApi } from '../useAdminApi';
 import { fmtRange } from '../../lib/dates';
 import { StateTag } from '../organizer/bits';
 import Switch from '../Switch';
+import { showsIn } from '../../lib/shows-admin.mjs';
 
 const FILTERS = [['all', 'All'], ['live', 'Running now'], ['upcoming', 'Upcoming'], ['draft', 'Draft'], ['past', 'Past']];
 
@@ -22,14 +23,7 @@ export default function AdminLiveShows() {
   useEffect(() => { load(); }, []);
 
   const today = new Date().toISOString().slice(0, 10);
-  const pick = {
-    all: () => true,
-    live: (s) => s.live_classes > 0,
-    upcoming: (s) => s.date_end >= today && s.state === 'published',
-    draft: (s) => s.state === 'draft',
-    past: (s) => s.date_end < today || s.state === 'closed',
-  };
-  const shown = (shows || []).filter(pick[filter]);
+  const shown = showsIn(shows, filter, today);
 
   // Flips at once, saves behind; back to the old value if the save fails.
   async function flipVisible(s) {
@@ -56,7 +50,7 @@ export default function AdminLiveShows() {
       </p>
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter shows">
         {FILTERS.map(([k, label]) => {
-          const n = (shows || []).filter(pick[k]).length;
+          const n = showsIn(shows, k, today).length;
           return (
             <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}
               className={`h-9 border px-3 text-[13px] transition-colors duration-150 ${filter === k ? 'border-white text-white' : 'border-line text-muted hover:text-white'}`}>

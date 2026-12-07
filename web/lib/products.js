@@ -1,0 +1,77 @@
+// One codebase, two sites (Charles 2026-12-08): EQIndex is performance
+// analysis (results, series, rankings), EQEvents runs shows (entries, live
+// scoring, organiser console). Each Vercel project sets NEXT_PUBLIC_PRODUCT;
+// without it (local dev, old deploys) the app is one combined site.
+
+export const EQINDEX = 'eqindex';
+export const EQEVENTS = 'eqevents';
+export const SHARED = 'shared';
+
+export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents' };
+
+// Sections that belong to EQEvents, every page under them included.
+const EVENTS_PREFIXES = ['/enter', '/live', '/organizer', '/admin/live', '/admin/organizers'];
+
+// Pages both sites serve. '/' and '/admin' are shared paths with a different
+// page per site (show list vs results, show admin vs data admin).
+const SHARED_PATHS = new Set(['/', '/login', '/register', '/forgot', '/account',
+  '/about', '/contact', '/privacy', '/terms', '/admin']);
+const SHARED_PREFIXES = ['/admin/users', '/admin/activity', '/admin/settings'];
+
+const under = (pathname, prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+export function productOf(pathname) {
+  const p = pathname || '/';
+  if (SHARED_PATHS.has(p) || SHARED_PREFIXES.some((x) => under(p, x))) return SHARED;
+  if (EVENTS_PREFIXES.some((x) => under(p, x))) return EQEVENTS;
+  return EQINDEX;
+}
+
+export function currentProduct(value = process.env.NEXT_PUBLIC_PRODUCT) {
+  const v = String(value || '').trim().toLowerCase();
+  return v === EQINDEX || v === EQEVENTS ? v : null;
+}
+
+const cleanBase = (v) => String(v || '').trim().replace(/\/+$/, '');
+
+// NEXT_PUBLIC_* values reach the browser only when written out in full
+// (Next inlines them at build time), so they are spelled here, not looked up.
+export function productUrls(env = {
+  NEXT_PUBLIC_EQINDEX_URL: process.env.NEXT_PUBLIC_EQINDEX_URL,
+  NEXT_PUBLIC_EQEVENTS_URL: process.env.NEXT_PUBLIC_EQEVENTS_URL,
+}) {
+  return {
+    [EQINDEX]: cleanBase(env.NEXT_PUBLIC_EQINDEX_URL),
+    [EQEVENTS]: cleanBase(env.NEXT_PUBLIC_EQEVENTS_URL),
+  };
+}
+
+// Where a path really lives when this site is `product`: null = serve it here.
+// Never redirects when the other site's URL is unset, so a half-configured
+// deploy keeps working instead of bouncing visitors to nowhere.
+export function redirectFor(pathname, search, product, urls) {
+  if (!product) return null;
+  const owner = productOf(pathname);
+  if (owner === SHARED || owner === product) return null;
+  const base = urls[owner];
+  return base ? `${base}${pathname}${search || ''}` : null;
+}
+
+// Link target for an in-app path: relative when this site serves it,
+// absolute (the other site) when it belongs to the other product.
+export function hrefFor(path, product = currentProduct(), urls = productUrls()) {
+  const [pathname] = String(path).split(/[?#]/);
+  const owner = productOf(pathname);
+  if (!product || owner === SHARED || owner === product) return path;
+  return urls[owner] ? `${urls[owner]}${path}` : path;
+}
+
+// Is this item shown on this site? Combined mode (no product) shows everything.
+export const onSite = (itemProduct, product = currentProduct()) =>
+  !product || !itemProduct || itemProduct === SHARED || itemProduct === product;
+
+export const otherProduct = (product) => (product === EQEVENTS ? EQINDEX : product === EQINDEX ? EQEVENTS : null);
+
+// This site's name, for titles and the wordmark ("EQ" + tail).
+export const SITE_NAME = PRODUCT_NAMES[currentProduct()] || PRODUCT_NAMES[EQINDEX];
+export const BRAND_TAIL = SITE_NAME.slice(2);

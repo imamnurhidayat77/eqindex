@@ -6,6 +6,8 @@ import { nzDateTime, timeAgo } from '../../lib/dates';
 import { actionLabel, actorName, isConsoleActivity } from '../../lib/admin-nav';
 import AdminCharts from '../../components/AdminCharts';
 import AdminIcon from '../../components/AdminIcon';
+import ShowsAdminOverview from '../../components/live/ShowsAdminOverview';
+import { EQEVENTS, currentProduct } from '../../lib/products';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +33,8 @@ const TODO = [
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 export default async function AdminOverview() {
+  // EQEvents admin opens on its shows, not the results backlog.
+  if (currentProduct() === EQEVENTS) return <ShowsAdminOverview />;
   const token = (await cookies()).get('eq_session')?.value;
   let d = null;
   // Photographers work in Boss Media studio now (overview APIs stay
