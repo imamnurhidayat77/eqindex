@@ -50,7 +50,6 @@ function Sidebar({ user, show, onNavigate }) {
   const router = useRouter();
   const { logout } = useAuth();
   const tab = search.get('tab') || 'overview';
-  const done = new Set((show?.steps || []).filter((s) => s.done).map((s) => s.tab));
   const doneCount = (show?.steps || []).filter((s) => s.done).length;
   const total = show?.steps?.length || 0;
   async function out() {
@@ -92,9 +91,7 @@ function Sidebar({ user, show, onNavigate }) {
                         onNavigate?.();
                       }}
                       aria-current={on ? 'page' : undefined} className={`${ITEM} ${itemTone(on)}`}>
-                      <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] ${done.has(k) ? 'border-moss bg-moss/15 text-moss' : 'border-line'}`}>{done.has(k) ? '✓' : ''}</span>
                       {label}
-                      {done.has(k) && <span className="sr-only">, done</span>}
                     </Link>
                   </li>
                 );
