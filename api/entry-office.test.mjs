@@ -86,3 +86,14 @@ test('platform fee: percent of the entry total in cents, 0 to 10 with an optiona
   assert.throws(() => PS.cleanFeePct(11), /0 to 10/);
   assert.throws(() => PS.cleanFeePct('abc'), /0 to 10/);
 });
+
+test('schedule lines take the rules article out of the class name, unless the class has its own', () => {
+  const { scheduleParts } = require('./src/lib/entries.js');
+  assert.deepEqual(scheduleParts({ name: 'Open Horse 1.20m, Art. 238.2.1' }), { article: '238.2.1', short_name: 'Open Horse 1.20m' });
+  assert.deepEqual(scheduleParts({ name: 'Grand Prix (Art 273 3.3.1)' }), { article: '273 3.3.1', short_name: 'Grand Prix' });
+  assert.deepEqual(scheduleParts({ name: '1.10m Speed' }), { article: null, short_name: '1.10m Speed' });
+  assert.deepEqual(scheduleParts({ name: '1.20m', article: '238 2.2' }), { article: '238 2.2', short_name: '1.20m' });
+  const L = require('./src/lib/liveScoring.js');
+  assert.deepEqual(L.cleanClass({ article: '  238  2.1 ', note: '' }), { article: '238 2.1', note: null });
+  assert.throws(() => L.cleanClass({ article: 'x'.repeat(41) }), /Article/);
+});

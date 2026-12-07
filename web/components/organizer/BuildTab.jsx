@@ -127,13 +127,13 @@ function Basics({ view, reload }) {
 
 // ---------------- Programme ----------------
 
-const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '', hc_allowed: false, hc_fee: '', sponsor_id: '', prizes: '' };
+const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '', hc_allowed: false, hc_fee: '', sponsor_id: '', prizes: '', article: '', note: '' };
 const formOf = (c) => ({
   name: c.name, class_no: c.class_no ?? '', class_date: c.class_date, ring: c.ring || '', starts_at: c.starts_at || '',
   height_cm: c.height_cm ?? '', format: c.format, interval_seconds: String(c.interval_seconds || DEFAULT_INTERVAL),
   entry_fee: c.entry_fee_cents == null ? '' : String(c.entry_fee_cents / 100), max_entries: c.max_entries ?? '', entries_open: !!c.entries_open, series_key: c.series_key || '',
   hc_allowed: !!c.hc_allowed, hc_fee: c.hc_fee_cents == null ? '' : String(c.hc_fee_cents / 100), sponsor_id: c.sponsor_id || '',
-  prizes: prizesText(c.prize_cents),
+  prizes: prizesText(c.prize_cents), article: c.article || '', note: c.note || '',
 });
 
 function Programme({ view, reload, sponsors }) {
@@ -210,6 +210,7 @@ function Programme({ view, reload, sponsors }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SectionHead step={3} title="Programme" text="Days, rings and classes. Riders see them in this order. Times feed the estimated start times on the day." />
         <div className="mb-4 flex gap-2">
+          <a className={`${BTN} inline-flex h-10 items-center px-4 text-[14px] no-underline`} href={`/enter/${view.show.id}/schedule`} target="_blank" rel="noreferrer">Schedule</a>
           <button className={`${BTN} h-10 px-4 text-[14px]`} onClick={() => setImporting(true)}>Import CSV</button>
           <button className={`${BTN_PRIMARY} h-10 px-5 text-[14px]`} onClick={() => setEditing({ form: { ...EMPTY_CLASS, class_date: days[0] } })}>Add class</button>
         </div>
@@ -340,6 +341,12 @@ function ClassDialog({ show, days, series, sponsors, editing, onClose, onSaved }
       <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
         <FormField label="Class name" required wide>
           <input className={FIELD} value={form.name} onChange={set('name')} maxLength={200} placeholder="1.10m Speed" required />
+        </FormField>
+        <FormField label="Article" optional hint="Rules article, like 238 2.1. Empty = read from the class name.">
+          <input className={FIELD} value={form.article} onChange={set('article')} maxLength={40} placeholder="238 2.1" />
+        </FormField>
+        <FormField label="Note" optional hint="One line under the class on the schedule.">
+          <input className={FIELD} value={form.note} onChange={set('note')} maxLength={200} placeholder="Non ESNZ Series · plus Style Prize" />
         </FormField>
         <FormField label="Day" required>
           <Dropdown block variant="input" value={form.class_date} ariaLabel="Day"

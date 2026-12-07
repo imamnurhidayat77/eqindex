@@ -15,7 +15,7 @@ const { throttled } = require('../lib/ratelimit');
 const { APP_URL } = require('../config');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
-  cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes,
+  cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
@@ -62,7 +62,7 @@ async function cardRoute(db, eventId) {
 async function classesWithPlaces(db, where, param, { exclude = [], lock = false } = {}) {
   const { rows } = await db.query(
     `SELECT id, event_id, name, class_no, class_date::TEXT AS class_date, to_char(starts_at, 'HH24:MI') AS starts_at, ring, height_cm,
-            entry_fee_cents, entries_open, status, max_entries, hc_allowed, hc_fee_cents,
+            entry_fee_cents, entries_open, status, max_entries, hc_allowed, hc_fee_cents, format, prize_cents, article, note,
             (SELECT sp.name FROM show_sponsors sp WHERE sp.id = lc.sponsor_id) AS sponsor_name,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS entered,
             (SELECT COUNT(*)::INT FROM entry_order_classes oc JOIN entry_orders o ON o.id = oc.order_id
@@ -360,7 +360,7 @@ function mountEntryRoutes(app) {
     const window = windowState(settings);
     const taking = window === 'open' || window === 'late';
     const classes = (await showClasses(ev.id)).map(({ event_id, status, holding, max_entries, ...c }) => ({
-      ...c, open: taking && c.entries_open && status === 'scheduled' && c.places_left !== 0,
+      ...c, ...scheduleParts(c), open: taking && c.entries_open && status === 'scheduled' && c.places_left !== 0,
     }));
     res.set('Cache-Control', 'no-store');
     res.json({

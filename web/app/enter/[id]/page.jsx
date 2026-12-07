@@ -122,7 +122,8 @@ export default function EnterShow() {
     <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
       <Link href="/enter" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← All shows</Link>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{data.event.name}</h1>
-      <p className="mb-3 text-[14px] text-muted">{fmtRange(data.event.date_start, data.event.date_end)}{data.event.venue ? ` · ${data.event.venue}` : ''}</p>
+      <p className="mb-3 text-[14px] text-muted">{fmtRange(data.event.date_start, data.event.date_end)}{data.event.venue ? ` · ${data.event.venue}` : ''}
+        {data.classes.length > 0 && <> · <Link href={`/enter/${id}/schedule`} className="text-body underline decoration-line underline-offset-4 hover:decoration-white">Schedule</Link></>}</p>
       {data.preview && (
         <p role="status" className="mb-4 border border-ember/60 px-3 py-2 text-[13px] text-ember">Preview: this show is not published yet. Only you and your show team can see this page.</p>
       )}

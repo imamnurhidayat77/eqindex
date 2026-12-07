@@ -118,6 +118,18 @@ export function dayArenas(classes) {
   return days;
 }
 
+// Schedule prize line like Equipe's: "$1,000, 750, 550" (1st place first).
+const dollars = (cents) => (cents / 100).toLocaleString('en-NZ', { minimumFractionDigits: cents % 100 ? 2 : 0 });
+export const prizeLine = (prizes) => (prizes?.length ? `$${prizes.map(dollars).join(', ')}` : '');
+
+// "8:30am": the time the first class of an arena starts on the schedule.
+export function arenaStart(rows) {
+  const first = rows.map((c) => c.starts_at).filter(Boolean).sort()[0];
+  if (!first) return '';
+  const [h, m] = first.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+}
+
 // Fee of one class on the entry form: the HC fee when riding HC (blank = the
 // normal fee), plus the late entry fee after entries close. The API prices
 // the entry again, this is only what the rider sees.

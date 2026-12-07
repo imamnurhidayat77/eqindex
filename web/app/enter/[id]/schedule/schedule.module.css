@@ -1,0 +1,33 @@
+/* Show schedule: on paper it prints black on white, without the site header
+   and footer, and an arena table is not split across pages. */
+@media print {
+  :global(body):has(.sheet) {
+    --c-ink: 255 255 255;
+    --c-card: 255 255 255;
+    --c-card2: 238 238 238;
+    --c-line: 190 190 190;
+    --c-rowline: 220 220 220;
+    --c-body: 0 0 0;
+    --c-muted: 70 70 70;
+    --c-faint: 90 90 90;
+    background: #fff;
+  }
+  :global(body):has(.sheet) > :global(header),
+  :global(body):has(.sheet) > :global(footer) {
+    display: none !important;
+  }
+  :global(main):has(.sheet) {
+    max-width: none;
+    padding: 0;
+  }
+  .arena {
+    break-inside: avoid;
+  }
+  .dayHead {
+    break-after: avoid;
+  }
+}
+
+@page {
+  margin: 14mm;
+}

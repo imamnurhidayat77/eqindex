@@ -122,3 +122,13 @@ test('cardFee: percent plus fixed, rounded up, nothing on a free entry', async (
   assert.equal(cardFee(0, { card_fee_pct: 3, card_fee_fixed_cents: 30 }), 0);
   assert.equal(cardFee(5000, undefined), 0);
 });
+
+test('schedule: prize line in dollars like Equipe, arena start from its earliest class', async () => {
+  const { prizeLine, arenaStart } = await import('../live.mjs');
+  assert.equal(prizeLine([100000, 75000, 55000]), '$1,000, 750, 550');
+  assert.equal(prizeLine([2050]), '$20.50');
+  assert.equal(prizeLine([]), '');
+  assert.equal(arenaStart([{ starts_at: '10:00' }, { starts_at: '08:30' }, { starts_at: null }]), '8:30am');
+  assert.equal(arenaStart([{ starts_at: '12:05' }]), '12:05pm');
+  assert.equal(arenaStart([{ starts_at: null }]), '');
+});

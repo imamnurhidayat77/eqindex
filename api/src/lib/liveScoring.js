@@ -257,6 +257,9 @@ function cleanClass(body, { create = false } = {}) {
     out.class_date = b.class_date;
   }
   if ('ring' in b) out.ring = text(b.ring, 'Ring', 60, { required: false });
+  // Schedule extras: rules article ("238 2.1") and a short note under the name.
+  if ('article' in b) out.article = text(b.article, 'Article', 40, { required: false });
+  if ('note' in b) out.note = text(b.note, 'Class note', 200, { required: false });
   if ('height_cm' in b) {
     const h = number(b.height_cm, 'Height', { min: 50, max: 200 });
     out.height_cm = h === null ? null : Math.round(h);

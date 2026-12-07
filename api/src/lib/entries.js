@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const { EMAIL_RE } = require('../config');
 const { UUID_RE, LiveInputError, pairKey } = require('./liveScoring');
+const { cleanClassName } = require('./className');
 
 const MAX_CLASSES = 20;
 const MAX_EXTRAS = 20;
@@ -249,9 +250,21 @@ function cleanRefund(body, o) {
   return { amount, note };
 }
 
+// Schedule line of a class, like Equipe's: the rules article in its own
+// column. Organisers who left the article blank usually typed it into the
+// name ("1.20m, Art. 238.2.1"): read it from there and show the name without it.
+const ART_PREFIX = /^\(?\s*Art(?:icle)?s?\.?\s*/i;
+function scheduleParts(c) {
+  if (c.article) return { article: c.article, short_name: c.name };
+  const { rules } = cleanClassName(c.name);
+  if (!rules) return { article: null, short_name: c.name };
+  const shortName = c.name.replace(rules, '').replace(/\(\s*\)/g, '').replace(/[\s,.;:–-]+$/, '').trim();
+  return { article: rules.replace(ART_PREFIX, '').replace(/\)$/, '').trim(), short_name: shortName || c.name };
+}
+
 const cleanHorseName = (v) => name(v, 'Horse name');
 const cleanRiderName = (v) => name(v, 'Rider name');
 
 module.exports = {
-  cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes,
+  cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 };
