@@ -391,7 +391,35 @@ function cleanStartList(body) {
   });
 }
 
+// A scorer reorders or scratches riders who have not gone yet. `order` is
+// [{id, scratched}] covering exactly the riders already in the class; riders who
+// have a score or are on course (`fixedIds`) keep their place and their scratch state.
+// Returns the clean list; nothing here can add, remove or rename a rider.
+function checkReorder(entries, fixedIds, body) {
+  const list = body && Array.isArray(body.order) ? body.order : null;
+  if (!list) throw new LiveInputError('order must be a list');
+  if (list.length !== entries.length) throw new LiveInputError('The start list changed while you were editing. Reload and try again.');
+  const known = new Map(entries.map((e) => [e.id, e]));
+  const seen = new Set();
+  const clean = list.map((e, i) => {
+    const id = String(e && e.id);
+    if (!known.has(id) || seen.has(id)) throw new LiveInputError('The start list changed while you were editing. Reload and try again.');
+    seen.add(id);
+    if (e.scratched !== undefined && typeof e.scratched !== 'boolean') throw new LiveInputError(`Row ${i + 1}: scratched must be true or false`);
+    return { id, scratched: e.scratched === undefined ? known.get(id).scratched : e.scratched };
+  });
+  const before = [...entries].sort((a, b) => a.start_order - b.start_order);
+  for (const [i, e] of before.entries()) {
+    if (!fixedIds.has(e.id)) continue;
+    if (clean[i].id !== e.id || clean[i].scratched !== e.scratched) {
+      throw new LiveInputError(`${e.rider_name} has already gone, so their place cannot change`);
+    }
+  }
+  return clean;
+}
+
 module.exports = {
+  checkReorder,
   FORMATS, ROUNDS, SCORE_STATUSES, VOIDED, UUID_RE, LiveInputError, NOT_SERIES,
   estimatedTimes, delayToMatch, shuffle, spacedDraw, riderKey, MAX_SPACING, currentScores, rankEntries, signOffBlockers, officialRecords,
   cleanScore, cleanClass, cleanStartList, toMinutes, pairKey,

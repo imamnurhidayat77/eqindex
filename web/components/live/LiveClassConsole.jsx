@@ -19,7 +19,7 @@ import { useConfirm } from '../useConfirm';
 import { PlacingsTable, Score, StatusBadge } from '../LiveBits';
 import { fmtDay } from '../../lib/dates';
 import { runImportChunks } from '../../lib/importRun';
-import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, moveTo, parseStartList, toCents } from '../../lib/live.mjs';
+import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, moveAmong, moveTo, parseStartList, toCents } from '../../lib/live.mjs';
 import Switch from '../Switch';
 import { enqueue, isOffline } from '../../lib/score-queue.mjs';
 import { QueueBar, queuedEntries, useScoreQueue } from './ScoreQueue';
@@ -94,9 +94,9 @@ export default function LiveClassConsole() {
       </div>
       {err && <p role="alert" className="mb-3 text-[13px] text-blood">Could not refresh: {err}</p>}
       {tab === 'score' && <ScoreTab data={data} reload={load} />}
-      {tab === 'start' && !data.can?.manage && c.status !== 'official' && (
+      {tab === 'start' && !data.can?.manage && data.can?.score && c.status !== 'official' && (
         <p role="note" className="mb-4 max-w-3xl rounded-md border border-line bg-card px-4 py-3 text-[13px] text-muted">
-          You can shift the times with Delay. The class setup and the start list are changed by the show organiser, so they are read only here.
+          You can shift the times with Delay and move or scratch riders who have not gone yet. Class setup, adding and removing riders are done by the show organiser.
         </p>
       )}
       {tab === 'start' && <StartTab data={data} reload={load} />}
@@ -402,10 +402,15 @@ function StartTab({ data, reload }) {
   const live = useLiveConsole();
   const [confirm, confirmDialog] = useConfirm();
   const c = data.class;
-  // Only the organiser edits the start list; a scorer sees it and shifts times.
+  // The organiser edits the whole start list. A scorer can only move or scratch riders who
+  // have not gone yet (the server checks it too); names, adding and removing stay with the organiser.
   const official = c.status === 'official';
   const locked = official || !data.can?.manage;
+  const orderOnly = !official && !data.can?.manage && !!data.can?.score;
   const scored = useMemo(() => new Set(data.rows.filter((r) => r.r1 || r.r2).map((r) => r.entry_id)), [data.rows]);
+  // Riders a scorer cannot move: they have a score or are on course.
+  const gone = (r) => orderOnly && !!r && (scored.has(r.id) || r.id === data.setup.current_entry_id);
+  const movable = (r) => !locked || (orderOnly && !gone(r));
   const fromServer = () => [...data.rows].sort((a, b) => a.start_order - b.start_order)
     .map((r) => ({ id: r.entry_id, rider_name: r.rider_name, horse_name: r.horse_name, scratched: r.state === 'scratched', est_time: r.est_time }));
   const [list, setList] = useState(fromServer);
@@ -426,7 +431,7 @@ function StartTab({ data, reload }) {
   const drag = useRef({ index: null, list });
   drag.current.list = list;
   function startDrag(e, index) {
-    if (locked || e.button !== 0) return;
+    if (!movable(drag.current.list[index]) || e.button !== 0) return;
     e.preventDefault();
     drag.current.index = index; setDragging(index);
   }
@@ -449,7 +454,8 @@ function StartTab({ data, reload }) {
     const rows = [...listRef.current.children];
     const to = rows.findIndex((el) => { const r = el.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom; });
     if (to === -1 || to === from) return;
-    const next = moveTo(drag.current.list, from, to);
+    const next = orderOnly ? moveAmong(drag.current.list, from, to, gone) : moveTo(drag.current.list, from, to);
+    if (next === drag.current.list) return;
     drag.current = { index: to, list: next };
     edit(next); setDragging(to);
   }
@@ -477,9 +483,13 @@ function StartTab({ data, reload }) {
   async function saveList() {
     setBusy(true); setErr('');
     try {
-      await call(`${live.api}/classes/${c.id}/entries`, {
-        method: 'PUT', body: JSON.stringify({ entries: list.map(({ id, rider_name, horse_name, scratched }) => ({ id, rider_name, horse_name, scratched })) }),
-      });
+      if (orderOnly) {
+        await call(`${live.api}/classes/${c.id}/order`, { method: 'PUT', body: JSON.stringify({ order: list.map(({ id, scratched }) => ({ id, scratched })) }) });
+      } else {
+        await call(`${live.api}/classes/${c.id}/entries`, {
+          method: 'PUT', body: JSON.stringify({ entries: list.map(({ id, rider_name, horse_name, scratched }) => ({ id, rider_name, horse_name, scratched })) }),
+        });
+      }
       setDirty(false); setMsg('Start list saved.');
       await reload();
     } catch (x) { setErr(x.message); }
@@ -495,7 +505,7 @@ function StartTab({ data, reload }) {
           {!dirty && !locked && !scored.size && list.length > 1 && (
             <button className={BTN} onClick={draw} disabled={busy}>{busy === 'draw' ? 'Drawing…' : 'Draw start order'}</button>
           )}
-          {dirty && !locked && (
+          {dirty && (!locked || orderOnly) && (
             <div className="flex gap-2">
               <button className={BTN} onClick={() => { setList(fromServer()); setDirty(false); }} disabled={busy}>Discard</button>
               <button className={BTN_PRIMARY} onClick={saveList} disabled={busy}>{busy === true ? 'Saving…' : 'Save start list'}</button>
@@ -508,9 +518,9 @@ function StartTab({ data, reload }) {
         <ol ref={listRef} className="divide-y divide-rowline">
           {list.map((r, i) => (
             <li key={r.id || `new-${i}`} className={`flex flex-wrap items-center gap-2 py-2 md:flex-nowrap ${r.scratched ? 'opacity-60' : ''} ${dragging === i ? 'bg-card2 shadow-[0_8px_24px_rgba(0,0,0,0.5)]' : ''}`}>
-              {!locked && (
+              {(!locked || orderOnly) && (
                 <button type="button" aria-hidden="true" tabIndex={-1} title="Drag to move"
-                  className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center text-faint hover:text-white active:cursor-grabbing"
+                  className={`flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center text-faint hover:text-white active:cursor-grabbing ${movable(r) ? '' : 'invisible'}`}
                   onPointerDown={(e) => startDrag(e, i)}>⠿</button>
               )}
               <span className="w-7 text-right text-[13px] tabular-nums text-faint">{i + 1}</span>
@@ -522,13 +532,13 @@ function StartTab({ data, reload }) {
                   {clashes[r.id].short}
                 </span>
               )}
-              {!locked && (
-                <span className="flex shrink-0 gap-1">
-                  <button className={`${BTN} px-2.5`} onClick={() => edit(move(list, i, -1))} disabled={i === 0} aria-label={`Move ${r.rider_name} up`}>↑</button>
-                  <button className={`${BTN} px-2.5`} onClick={() => edit(move(list, i, 1))} disabled={i === list.length - 1} aria-label={`Move ${r.rider_name} down`}>↓</button>
+              {(!locked || orderOnly) && (
+                <span className={`flex shrink-0 gap-1 ${movable(r) ? '' : 'invisible'}`}>
+                  <button className={`${BTN} px-2.5`} onClick={() => edit(orderOnly ? moveAmong(list, i, i - 1, gone) : move(list, i, -1))} disabled={i === 0 || gone(list[i - 1])} aria-label={`Move ${r.rider_name} up`}>↑</button>
+                  <button className={`${BTN} px-2.5`} onClick={() => edit(orderOnly ? moveAmong(list, i, i + 1, gone) : move(list, i, 1))} disabled={i === list.length - 1} aria-label={`Move ${r.rider_name} down`}>↓</button>
                   <button className={BTN} onClick={() => update(i, { scratched: !r.scratched })}>{r.scratched ? 'Unscratch' : 'Scratch'}</button>
                   {/* A scored rider can only be scratched: keep the slot so rows line up. */}
-                  <button className={`${BTN} ${scored.has(r.id) ? 'invisible' : ''}`} disabled={scored.has(r.id)} onClick={async () => { if (await confirm({ title: `Remove ${r.rider_name}?`, body: `${r.rider_name} on ${r.horse_name} leaves this start list. To keep them but skip their turn, scratch them instead.`, confirmLabel: 'Remove rider' })) edit(list.filter((_, j) => j !== i)); }} aria-label={`Remove ${r.rider_name}`}>Remove</button>
+                  {!locked && <button className={`${BTN} ${scored.has(r.id) ? 'invisible' : ''}`} disabled={scored.has(r.id)} onClick={async () => { if (await confirm({ title: `Remove ${r.rider_name}?`, body: `${r.rider_name} on ${r.horse_name} leaves this start list. To keep them but skip their turn, scratch them instead.`, confirmLabel: 'Remove rider' })) edit(list.filter((_, j) => j !== i)); }} aria-label={`Remove ${r.rider_name}`}>Remove</button>}
                   {confirmDialog}
                 </span>
               )}

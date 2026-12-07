@@ -54,6 +54,17 @@ export function moveTo(list, from, to) {
   return out;
 }
 
+// Like moveTo, but rows where isFixed(row) never change place: only the other rows trade
+// places among themselves. A move to a fixed row's place is ignored.
+export function moveAmong(list, from, to, isFixed) {
+  if (isFixed(list[from]) || isFixed(list[to])) return list;
+  const slots = list.map((r, i) => i).filter((i) => !isFixed(list[i]));
+  const moved = moveTo(slots.map((i) => list[i]), slots.indexOf(from), slots.indexOf(to));
+  const out = [...list];
+  slots.forEach((i, k) => { out[i] = moved[k]; });
+  return out;
+}
+
 export function move(list, index, by) {
   const to = index + by;
   if (to < 0 || to >= list.length) return list;

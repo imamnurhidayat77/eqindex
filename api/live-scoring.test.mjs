@@ -203,3 +203,16 @@ test('HC starters are scored but take no place and stay out of the official resu
   const recs = L.officialRecords({ name: '1.10m', class_date: '2027-01-22', format: 'none' }, ranked);
   assert.deepEqual(recs.map((r) => [r.rider_name, r.placing]), [[es[2].rider_name, 1], [es[1].rider_name, 2]]);
 });
+
+test('checkReorder: a scorer moves riders still to go, never the ones who went', () => {
+  const list = entries(4);
+  const fixed = new Set(['e1']);
+  const ok = L.checkReorder(list, fixed, { order: [{ id: 'e1' }, { id: 'e3' }, { id: 'e2', scratched: true }, { id: 'e4' }] });
+  assert.deepEqual(ok.map((e) => [e.id, e.scratched]), [['e1', false], ['e3', false], ['e2', true], ['e4', false]]);
+  assert.throws(() => L.checkReorder(list, fixed, { order: [{ id: 'e2' }, { id: 'e1' }, { id: 'e3' }, { id: 'e4' }] }), /already gone/);
+  assert.throws(() => L.checkReorder(list, fixed, { order: [{ id: 'e1', scratched: true }, { id: 'e2' }, { id: 'e3' }, { id: 'e4' }] }), /already gone/);
+  assert.throws(() => L.checkReorder(list, fixed, { order: [{ id: 'e1' }, { id: 'e2' }, { id: 'e3' }] }), /changed while/);
+  assert.throws(() => L.checkReorder(list, fixed, { order: [{ id: 'e1' }, { id: 'e2' }, { id: 'e3' }, { id: 'x9' }] }), /changed while/);
+  assert.throws(() => L.checkReorder(list, fixed, { order: [{ id: 'e1' }, { id: 'e2' }, { id: 'e2' }, { id: 'e4' }] }), /changed while/);
+  assert.throws(() => L.checkReorder(list, fixed, { order: 'nope' }), /must be a list/);
+});

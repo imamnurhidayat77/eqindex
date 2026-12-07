@@ -384,6 +384,25 @@ module.exports = function mountLiveScoringRoutes(app) {
     res.json({ data: { ok: true } });
   }));
 
+  // Scorer: move or scratch riders who have not gone yet (ring changes on the day).
+  // Adding, removing and renaming riders stay with the organiser (PUT above).
+  both(app, 'put', '/classes/:id/order', 'class', asyncH(async (req, res) => {
+    await inTx(async (client) => {
+      const { cls, entries, history } = await loadClass(client, req.params.id, { lock: true });
+      if (cls.status === 'official') throw refuse(409, LOCKED);
+      const fixed = new Set(history.map((s) => s.entry_id));
+      if (cls.current_entry_id) fixed.add(cls.current_entry_id);
+      let order;
+      try { order = L.checkReorder(entries, fixed, req.body); } catch (e) { throw refuse(e.status || 400, e.message); }
+      for (const [i, e] of order.entries()) {
+        await client.query('UPDATE live_entries SET start_order = $2, scratched = $3 WHERE id = $1', [e.id, i + 1, e.scratched]);
+      }
+      await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [cls.id]);
+    });
+    await audit(req, 'live.startlist.order', 'live_class', req.params.id, { by: 'order' });
+    res.json({ data: { ok: true } });
+  }), 'score');
+
   both(app, 'get', '/equipe/meetings/:id', null, asyncH(async (req, res) => {
     if (!EQUIPE_ID_RE.test(req.params.id)) throw refuse(400, 'An Equipe meeting number is digits only (from online.equipe.com/shows/NUMBER)');
     res.json({ data: await equipe(() => equipeMeetingSections(req.params.id)) });
