@@ -7,6 +7,13 @@ import { BOSSMEDIA_URL } from '../lib/bossmedia';
 import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 
+// One role gets its own name, several roles get the neutral one.
+const TEAM_LINK = { scorer: 'Scoring', verifier: 'Sign-off', entries: 'Entries' };
+const teamLabel = (team) => {
+  const roles = new Set(team.map((t) => t.role));
+  return roles.size === 1 ? TEAM_LINK[[...roles][0]] || 'My shows' : 'My shows';
+};
+
 export default function UserMenu() {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
@@ -15,13 +22,13 @@ export default function UserMenu() {
   const [busy, setBusy] = useState(false);
   // Scorers, verifiers and entry staff are added to a show by its organiser and have no
   // organiser role: show them the console link when they are on a show team.
-  const [onTeam, setOnTeam] = useState(false);
+  const [teamLink, setTeamLink] = useState('');
   useEffect(() => {
     if (!user || user.role === 'ADMIN' || user.role === 'ORGANIZER') return undefined;
     let off = false;
     fetch(`${API}/organizer/live/me`, { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (!off && j?.data?.team?.length) setOnTeam(true); })
+      .then((j) => { if (!off && j?.data?.team?.length) setTeamLink(teamLabel(j.data.team)); })
       .catch(() => {});
     return () => { off = true; };
   }, [user?.id, user?.role]);
@@ -63,8 +70,8 @@ export default function UserMenu() {
               <Link href="/admin/review" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
             </>
           )}
-          {onTeam && (
-            <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Show console</Link>
+          {teamLink && (
+            <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">{teamLink}</Link>
           )}
           {user.role === 'ORGANIZER' && (
             <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Organiser console</Link>
