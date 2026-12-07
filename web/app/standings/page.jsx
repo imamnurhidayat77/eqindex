@@ -98,16 +98,9 @@ export default function Standings() {
           <span className="text-gold">{openDiv?.label || 'Division'}</span>
         </div>
       )}
-      {open === null ? (
-        <div className="mb-6 pt-8">
-          <p className="eyebrow">Standings</p>
-          <h1 className="mt-4 font-display text-[38px] font-medium leading-[0.98] text-white [letter-spacing:-0.055em] md:text-[64px]">Division leaders.</h1>
-        </div>
-      ) : (
-        <div className="mb-5 flex flex-wrap items-center gap-3">
-          <h1 className={H1}>{openDiv?.label || 'Division'}</h1>
-        </div>
-      )}
+      <div className="mb-1 flex flex-wrap items-center gap-3">
+        <h1 className={H1}>{open !== null ? (openDiv?.label || 'Division') : 'Standings'}</h1>
+      </div>
       <p className={SUB}>{open === null ? 'Top rider and horse combinations per division, ranked by average round score (minimum 3 rounds together). Open a division for the full list.' : metric === 'clear' ? 'Rider clear rate on each horse — min 3 rounds, rounds column shows sample size.' : 'Average round score per combination — min 3 rounds, rounds column shows sample size.'}</p>
       {open !== null && (
         <div className="flex gap-1 bg-card2 border border-line rounded p-1 overflow-x-auto w-fit mb-4">

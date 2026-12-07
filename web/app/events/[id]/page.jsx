@@ -107,9 +107,9 @@ export default async function EventDetail(props) {
             <Link href="/events" className="text-muted no-underline hover:text-white"><span aria-hidden="true">←</span> Events</Link>
             {e.updated_at && <span className="text-faint">Updated {fmtDay(e.updated_at)}</span>}
           </div>
-          <p className="eyebrow mt-10">{['Event results', ...tags].join(' · ')}</p>
-          <h1 className="mt-4 max-w-[1000px] font-display text-[38px] font-medium leading-[0.98] text-white [letter-spacing:-0.055em] md:text-[64px]">{tidyName(e.name)}</h1>
-          <p className="mt-4 text-[15px] text-muted">{[fmtDate, e.venue, e.region].filter(Boolean).join(' · ')}</p>
+          <p className="eyebrow mt-6">{['Event results', ...tags].join(' · ')}</p>
+          <h1 className={`${H1} mt-2 max-w-[1000px] text-white`}>{tidyName(e.name)}</h1>
+          <p className="mt-1 text-[14px] text-muted">{[fmtDate, e.venue, e.region].filter(Boolean).join(' · ')}</p>
           {(e.series_flags || []).length > 0 && (
             <p className="mt-4 max-w-[900px] text-[13px] text-muted">
               <span className="text-body">Series here: </span>{e.series_flags.map(seriesFlagLabel).join(', ')}

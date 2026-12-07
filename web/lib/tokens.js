@@ -4,7 +4,8 @@
 // Radius: surfaces 8px, controls 6px, pills only for status. One accent (gold)
 // reserved for the primary action and the key figure on a screen.
 export const CARD = 'bg-card border border-line rounded-xl px-5 py-5 mb-6';
-export const H1 = 'font-display text-[20px] md:text-[24px] font-semibold tracking-tight mb-1';
+// Public page title: one size everywhere (Imam 2026-12-07), 30px phone / 40px desktop.
+export const H1 = 'font-display text-[30px] md:text-[40px] font-semibold leading-[1.1] [letter-spacing:-0.04em] mb-2';
 export const SUB = 'text-muted text-sm mb-4';
 export const H2 = 'font-display text-[16px] font-semibold tracking-tight mb-1';
 export const H3 = 'font-display text-[13px] font-semibold';

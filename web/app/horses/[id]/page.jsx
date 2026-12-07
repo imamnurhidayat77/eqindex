@@ -184,7 +184,7 @@ export default async function HorseProfile(props) {
             <Avatar name={h.name} kind="horse" size="xl" />
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Horse</div>
-              <h1 className="mt-1 flex items-center gap-2 font-display text-[26px] leading-tight text-white [overflow-wrap:anywhere] md:text-[32px]"><span className="min-w-0">{h.name}</span><TalentFern level={talentFor(talent, 'horse', h.id)} season={talent?.season} size={22} /></h1>
+              <h1 className="mt-1 flex items-center gap-2 font-display text-[30px] font-semibold leading-[1.1] [letter-spacing:-0.04em] text-white [overflow-wrap:anywhere] md:text-[40px]"><span className="min-w-0">{h.name}</span><TalentFern level={talentFor(talent, 'horse', h.id)} season={talent?.season} size={22} /></h1>
               {(h.sire || h.dam || h.breeder) && (
                 <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
                   {(h.sire || h.dam) && (

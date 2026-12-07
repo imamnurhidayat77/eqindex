@@ -288,7 +288,7 @@ export default async function RiderProfile(props) {
             <Avatar name={r.name} kind="rider" size="xl" />
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Rider</div>
-              <h1 className="mt-1 flex items-center gap-2 font-display text-[26px] leading-tight text-white [overflow-wrap:anywhere] md:text-[32px]"><span className="min-w-0">{r.name}</span><TalentFern level={talentFor(talent, 'rider', r.id)} season={talent?.season} size={22} /></h1>
+              <h1 className="mt-1 flex items-center gap-2 font-display text-[30px] font-semibold leading-[1.1] [letter-spacing:-0.04em] text-white [overflow-wrap:anywhere] md:text-[40px]"><span className="min-w-0">{r.name}</span><TalentFern level={talentFor(talent, 'rider', r.id)} season={talent?.season} size={22} /></h1>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
                   {earnedBadges.map((d) => (
