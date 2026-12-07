@@ -14,6 +14,8 @@ import { classFee, dayArenas, money, nzDateTime } from '../../../lib/live.mjs';
 
 const ENTER = `${BTN_PRIMARY} inline-flex h-12 items-center px-7 text-[15px] no-underline`;
 
+const dayCount = (day) => day.arenas.reduce((n, a) => n + a.rows.length, 0);
+
 export default function ShowDetails() {
   const { id } = useParams();
   const [data, setData] = useState(null);
@@ -78,31 +80,41 @@ export default function ShowDetails() {
       )}
 
       {data.classes.length > 0 && (
-        <section className={CARD}>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
+        <div className="mb-6">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
             <h2 className={`${H2} !mb-0`}>Classes and fees</h2>
             <Link href={`/enter/${id}/schedule`} className="text-[13px] text-body underline decoration-line underline-offset-4 hover:decoration-white">Full schedule</Link>
           </div>
-          {days.map((day) => (
-            <div key={day.date} className="mt-4">
-              <p className="eyebrow mb-1">{fmtDay(day.date)}</p>
-              {day.arenas.map((a) => (
-                <ul key={a.ring} className="divide-y divide-rowline">
-                  {a.rows.map((c) => (
-                    <li key={c.id} className="flex items-baseline justify-between gap-4 py-2 text-[14px]">
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {c.class_no ? <span className="mr-2 tabular-nums text-faint">{c.class_no}</span> : null}{c.name}
-                        {a.ring && day.arenas.length > 1 && <span className="ml-2 text-[12px] text-muted">{a.ring}</span>}
-                      </span>
-                      <span className="shrink-0 tabular-nums text-muted">{money(classFee(c))}</span>
-                    </li>
-                  ))}
-                </ul>
-              ))}
-            </div>
-          ))}
+          <div className="grid gap-4">
+            {days.map((day) => (
+              <details key={day.date} open className="group border border-line bg-card">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3 group-open:border-b group-open:border-line [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[15px] font-semibold">{fmtDay(day.date)}</h3>
+                  <span className="flex items-center gap-3 text-[12px] text-muted">
+                    {dayCount(day)} {dayCount(day) === 1 ? 'class' : 'classes'}
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" className="transition-transform duration-200 group-open:rotate-180"><path d="M3 5l4 4 4-4" /></svg>
+                  </span>
+                </summary>
+                {day.arenas.map((a) => (
+                  <div key={a.ring}>
+                    {a.ring && day.arenas.length > 1 && <p className="eyebrow px-5 pb-1 pt-3">{a.ring}</p>}
+                    <ul className="divide-y divide-rowline px-5">
+                      {a.rows.map((c) => (
+                        <li key={c.id} className="flex items-baseline justify-between gap-4 py-2.5 text-[14px]">
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            {c.class_no ? <span className="mr-2 tabular-nums text-faint">{c.class_no}</span> : null}{c.name}
+                          </span>
+                          <span className="shrink-0 tabular-nums text-muted">{money(classFee(c))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </details>
+            ))}
+          </div>
           {data.extras?.length > 0 && <p className="mt-4 text-[13px] text-muted">Also available when you enter: {data.extras.map((x) => x.name).join(', ')}.</p>}
-        </section>
+        </div>
       )}
 
       {data.documents?.length > 0 && (
