@@ -344,7 +344,9 @@ function StartTab({ data, reload }) {
   const call = useAdminApi();
   const live = useLiveConsole();
   const c = data.class;
-  const locked = c.status === 'official';
+  // Only the organiser edits the start list; a scorer sees it and shifts times.
+  const official = c.status === 'official';
+  const locked = official || !data.can?.manage;
   const scored = useMemo(() => new Set(data.rows.filter((r) => r.r1 || r.r2).map((r) => r.entry_id)), [data.rows]);
   const fromServer = () => [...data.rows].sort((a, b) => a.start_order - b.start_order)
     .map((r) => ({ id: r.entry_id, rider_name: r.rider_name, horse_name: r.horse_name, scratched: r.state === 'scratched', est_time: r.est_time }));
@@ -428,7 +430,7 @@ function StartTab({ data, reload }) {
 
   return (
     <div>
-      <TimingCard data={data} reload={reload} locked={locked} />
+      <TimingCard data={data} reload={reload} locked={official} />
       <section className={CARD}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className={H2}>Start list ({list.filter((r) => !r.scratched).length} riders)</h2>
@@ -625,6 +627,8 @@ function useRiderClashes(eventId, classId, version) {
 }
 
 function TimingCard({ data, reload, locked }) {
+  // A scorer may shift times (Delay) but not change the class set-up.
+  const setupLocked = locked || !data.can?.manage;
   const call = useAdminApi();
   const live = useLiveConsole();
   const c = data.class;
@@ -649,37 +653,37 @@ function TimingCard({ data, reload, locked }) {
         <h2 className={`${H2} mb-3`}>Class setup</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="First rider starts" hint="NZ time">
-            <input type="time" className={FIELD} value={form.starts_at} disabled={locked} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
+            <input type="time" className={FIELD} value={form.starts_at} disabled={setupLocked} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
           </FormField>
           <FormField label="Seconds per rider">
-            <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} disabled={locked} onChange={(e) => setForm({ ...form, interval_seconds: e.target.value })} />
+            <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} disabled={setupLocked} onChange={(e) => setForm({ ...form, interval_seconds: e.target.value })} />
           </FormField>
           <FormField label="Ring" optional>
-            <input className={FIELD} value={form.ring} maxLength={60} disabled={locked} onChange={(e) => setForm({ ...form, ring: e.target.value })} />
+            <input className={FIELD} value={form.ring} maxLength={60} disabled={setupLocked} onChange={(e) => setForm({ ...form, ring: e.target.value })} />
           </FormField>
           <FormField label="Height (cm)" optional>
-            <input type="number" inputMode="numeric" min={50} max={200} className={FIELD} value={form.height_cm} disabled={locked} onChange={(e) => setForm({ ...form, height_cm: e.target.value })} />
+            <input type="number" inputMode="numeric" min={50} max={200} className={FIELD} value={form.height_cm} disabled={setupLocked} onChange={(e) => setForm({ ...form, height_cm: e.target.value })} />
           </FormField>
           <FormField label="Class number" optional>
-            <input type="number" inputMode="numeric" min={1} max={999} className={FIELD} value={form.class_no} disabled={locked} onChange={(e) => setForm({ ...form, class_no: e.target.value })} />
+            <input type="number" inputMode="numeric" min={1} max={999} className={FIELD} value={form.class_no} disabled={setupLocked} onChange={(e) => setForm({ ...form, class_no: e.target.value })} />
           </FormField>
           <FormField label="Place limit" optional hint="Online entry closes when it is reached. Empty = no limit.">
-            <input type="number" inputMode="numeric" min={1} max={500} className={FIELD} value={form.max_entries} disabled={locked} onChange={(e) => setForm({ ...form, max_entries: e.target.value })} />
+            <input type="number" inputMode="numeric" min={1} max={500} className={FIELD} value={form.max_entries} disabled={setupLocked} onChange={(e) => setForm({ ...form, max_entries: e.target.value })} />
           </FormField>
           <FormField label="Entry fee (NZ$)" optional hint="Per horse. Empty = no online entry.">
-            <input inputMode="decimal" className={FIELD} value={form.entry_fee} disabled={locked} onChange={(e) => setForm({ ...form, entry_fee: e.target.value })} placeholder="45" />
+            <input inputMode="decimal" className={FIELD} value={form.entry_fee} disabled={setupLocked} onChange={(e) => setForm({ ...form, entry_fee: e.target.value })} placeholder="45" />
           </FormField>
           <FormField label="Online entries">
             <span className="flex h-9 items-center gap-3 text-[13px] text-muted">
-              <Switch on={form.entries_open} onFlip={() => setForm({ ...form, entries_open: !form.entries_open })} label="Open for online entry" disabled={locked || !form.entry_fee.trim() || c.status !== 'scheduled'} />
+              <Switch on={form.entries_open} onFlip={() => setForm({ ...form, entries_open: !form.entries_open })} label="Open for online entry" disabled={setupLocked || !form.entry_fee.trim() || c.status !== 'scheduled'} />
               {c.status !== 'scheduled' ? 'Closed: the class has started' : form.entries_open && form.entry_fee.trim() ? `Open at ${money(toCents(form.entry_fee))}` : 'Closed'}
             </span>
           </FormField>
           <FormField label="Format" wide>
-            <Dropdown block variant="input" value={form.format} options={FORMAT_OPTIONS} ariaLabel="Format" disabled={locked} onSelect={(o) => setForm({ ...form, format: o.value })} />
+            <Dropdown block variant="input" value={form.format} options={FORMAT_OPTIONS} ariaLabel="Format" disabled={setupLocked} onSelect={(o) => setForm({ ...form, format: o.value })} />
           </FormField>
         </div>
-        <button className={`${BTN_PRIMARY} mt-4`} disabled={busy || locked}
+        <button className={`${BTN_PRIMARY} mt-4`} disabled={busy || setupLocked}
           onClick={() => {
             const fee = toCents(form.entry_fee);
             if (Number.isNaN(fee)) { setErr('Entry fee must be an amount in dollars, like 45'); return; }

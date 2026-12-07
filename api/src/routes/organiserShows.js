@@ -408,5 +408,5 @@ module.exports = function mountOrganiserShowRoutes(app) {
         prizes_cents: prizes.reduce((t, c) => t + c.winners.reduce((s, w) => s + w.cents, 0), 0) },
       gst_number: settings.rows[0]?.gst_number || null,
     } });
-  }), 'entries');
+  }), 'manage');
 };
