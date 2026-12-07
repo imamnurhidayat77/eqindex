@@ -10,6 +10,7 @@ import { CARD, H1, SUB, BTN_PRIMARY, BTN, BTN_DANGER } from '../../../lib/admin-
 import { LABEL } from '../../../components/AdminForm';
 import { useAdminApi } from '../../../components/useAdminApi';
 import Dropdown from '../../../components/Dropdown';
+import { useConfirm } from '../../../components/useConfirm';
 import { fmtRange, nzDay } from '../../../lib/dates';
 import { withRecords, renameClass, setClassSeries } from '../../../lib/importReview';
 import { runImportChunks } from '../../../lib/importRun';
@@ -89,6 +90,7 @@ function freshChat() {
 
 export default function AdminAssistant() {
   const call = useAdminApi();
+  const [confirm, confirmDialog] = useConfirm();
   // Deterministic first render (server == client), then hydrate from
   // storage client-side. Saves are gated on `ready` so the initial empty
   // state can never wipe saved chats.
@@ -161,7 +163,9 @@ export default function AdminAssistant() {
     setTimeout(() => ta.current?.focus(), 50);
   }
   // The self-heal effect above re-points activeId when the active chat goes.
-  function removeChat(id) {
+  async function removeChat(id) {
+    const title = chats.find((c) => c.id === id)?.title || 'this chat';
+    if (!(await confirm({ title: 'Delete this chat?', body: `"${title}" and its analysis are removed from this browser.`, confirmLabel: 'Delete chat' }))) return;
     setChats((prev) => {
       const next = prev.filter((c) => c.id !== id);
       return next.length ? next : [freshChat()];
@@ -396,7 +400,8 @@ export default function AdminAssistant() {
   function deleteRecord(index) {
     setRecords((records) => records.filter((_, i) => i !== index));
   }
-  function removeUngrounded() {
+  async function removeUngrounded() {
+    if (!(await confirm({ title: `Remove ${ungroundedRows.length} rows?`, body: 'These rows have names the AI could not find in the source text. They are dropped from this analysis.', confirmLabel: 'Remove rows' }))) return;
     patchActive((c) => {
       const next = withRecords(c.analysis, c.analysis.records.filter((r) => !r.ungrounded?.length));
       return { ...c, updatedAt: Date.now(), analysis: { ...next, warnings: next.warnings.filter((w) => !w.includes(NAMES_NOT_FOUND)) } };
