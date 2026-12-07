@@ -4,7 +4,7 @@
 // checklist beside every tab so the organiser always sees what is missing
 // and what comes next. Each person sees the tabs their role allows.
 import Link from 'next/link';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { BTN, BTN_PRIMARY, CARD } from '../../lib/admin-tokens';
 import { H1 } from '../../lib/tokens';
@@ -13,6 +13,7 @@ import { useLiveConsole } from '../../lib/live-console';
 import { fmtRange, nzDateTime } from '../../lib/dates';
 import { SHOW_TABS, nextStep, nzd } from '../../lib/organizer.mjs';
 import { Note, Stat, StateTag, SECTION_TITLE } from './bits';
+import { useShell, switchTab } from './Shell';
 import BuildTab from './BuildTab';
 import EntriesTab from './EntriesTab';
 import { CommsTab, FinanceTab, CloseTab } from './OfficeTabs';
@@ -25,29 +26,38 @@ const TAB_BTN = 'whitespace-nowrap border-b-2 px-1 pb-3 pt-1 text-[14px] font-me
 export default function ShowWorkspace() {
   const { id } = useParams();
   const search = useSearchParams();
-  const router = useRouter();
   const call = useAdminApi();
   const live = useLiveConsole();
   const [view, setView] = useState(null);
   const [err, setErr] = useState('');
+  // Tabs opened once stay mounted (hidden), so going back to one is instant.
+  const [seen, setSeen] = useState(() => new Set());
   const load = useCallback(async () => {
     try { setView(await call(`${live.api}/shows/${id}`)); setErr(''); }
     catch (e) { setErr(e.message); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  const { setShow } = useShell();
+  useEffect(() => {
+    if (!view) return undefined;
+    setShow({ id, name: view.show.name, state: view.show.state, steps: view.steps, tabs: SHOW_TABS.filter(([k]) => view.can[TAB_NEEDS[k]]) });
+    return () => setShow(null);
+  }, [view, id, setShow]);
 
-  if (!view) return err ? <Note err={err} /> : <p className="text-[13px] text-muted">Loading…</p>;
+  const wantedTab = search.get('tab') || 'overview';
+  useEffect(() => { setSeen((s) => (s.has(wantedTab) ? s : new Set(s).add(wantedTab))); }, [wantedTab]);
+
+  if (!view) return err ? <Note err={err} /> : <WorkspaceSkeleton />;
   const tabs = SHOW_TABS.filter(([k]) => view.can[TAB_NEEDS[k]]);
-  const wanted = search.get('tab') || 'overview';
+  const wanted = wantedTab;
   const tab = tabs.some(([k]) => k === wanted) ? wanted : tabs[0][0];
-  const setTab = (k) => router.replace(`/organizer/shows/${id}${k === 'overview' ? '' : `?tab=${k}`}`, { scroll: false });
+  const setTab = (k) => switchTab(id, k);
   const { show } = view;
   const props = { view, reload: load, setTab, showId: id };
 
   return (
     <>
-      <Link href="/organizer" className="text-[13px] text-muted no-underline hover:text-white">← Your shows</Link>
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
           <p className="eyebrow flex flex-wrap items-center gap-3">
             <span>{fmtRange(show.date_start, show.date_end)} · {show.venue}</span>
@@ -55,7 +65,7 @@ export default function ShowWorkspace() {
           </p>
           <h1 className={`mt-4 max-w-[1000px] [overflow-wrap:anywhere] ${H1} text-white`}>{show.name}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <a className={`${BTN} no-underline`} href={`/enter/${id}`} target="_blank" rel="noopener noreferrer">
             {show.state === 'draft' ? 'Preview show page ↗' : 'Show page ↗'}
           </a>
@@ -63,27 +73,36 @@ export default function ShowWorkspace() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Show sections" className="mt-10 flex gap-6 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="Show sections" className="mt-8 flex gap-6 overflow-x-auto border-b border-line lg:hidden">
         {tabs.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`${TAB_BTN} ${tab === k ? 'border-white text-white' : 'border-transparent text-muted hover:text-white'}`}>{label}</button>
         ))}
       </div>
 
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className={`mt-8 grid items-start gap-8 lg:mt-10 ${tab === 'overview' ? 'xl:grid-cols-[minmax(0,1fr)_300px]' : ''}`}>
         <div className="min-w-0">
-          {tab === 'overview' && <OverviewTab {...props} />}
-          {tab === 'build' && <BuildTab {...props} />}
-          {tab === 'entries' && <EntriesTab {...props} />}
-          {tab === 'communications' && <CommsTab {...props} />}
-          {tab === 'run' && <RunTab {...props} />}
-          {tab === 'results' && <ResultsTab {...props} />}
-          {tab === 'finance' && <FinanceTab {...props} />}
-          {tab === 'close' && <CloseTab {...props} />}
+          {tabs.filter(([k]) => k === tab || seen.has(k)).map(([k]) => {
+            const Panel = PANELS[k];
+            return <div key={k} hidden={k !== tab}><Panel {...props} /></div>;
+          })}
         </div>
-        <Checklist steps={view.steps} onGo={view.can.manage ? setTab : null} />
+        {tab === 'overview' && <Checklist steps={view.steps} onGo={view.can.manage ? setTab : null} />}
       </div>
     </>
+  );
+}
+
+const PANELS = { overview: OverviewTab, build: BuildTab, entries: EntriesTab, communications: CommsTab, run: RunTab, results: ResultsTab, finance: FinanceTab, close: CloseTab };
+
+function WorkspaceSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading show" className="animate-pulse motion-reduce:animate-none">
+      <div className="h-3 w-48 bg-card2" />
+      <div className="mt-4 h-9 w-96 max-w-full bg-card2" />
+      <div className="mt-10 grid gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-28 border border-line bg-card" />)}</div>
+      <div className="mt-6 h-48 border border-line bg-card" />
+    </div>
   );
 }
 

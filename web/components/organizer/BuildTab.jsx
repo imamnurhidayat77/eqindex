@@ -5,7 +5,7 @@
 // Team and scoring (who scores and who signs off).
 import Link from 'next/link';
 import { useState } from 'react';
-import { AREA, FIELD, FormField } from '../AdminForm';
+import { AREA, FIELD, FILE, FormField } from '../AdminForm';
 import { BTN, BTN_PRIMARY, CARD } from '../../lib/admin-tokens';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
@@ -15,8 +15,9 @@ import Switch from '../Switch';
 import EntrySetup from '../live/EntrySetup';
 import { fmtDay } from '../../lib/dates';
 import { FORMAT_OPTIONS, money, toCents } from '../../lib/live.mjs';
-import { ROLE_LABEL, programme } from '../../lib/organizer.mjs';
-import { Note, SECTION_TITLE } from './bits';
+import { ROLE_LABEL, csvName, programme } from '../../lib/organizer.mjs';
+import { classTemplate, readClassCsv } from '../../lib/class-import.mjs';
+import { Note, SECTION_TITLE, downloadCsv } from './bits';
 
 const SECTIONS = [['basics', 'Basics'], ['programme', 'Programme'], ['money', 'Entries and money'], ['team', 'Team and scoring']];
 const DAY_MS = 86400000;
@@ -129,6 +130,7 @@ function Programme({ view, reload }) {
   const live = useLiveConsole();
   const [editing, setEditing] = useState(null); // { id?, form }
   const [removing, setRemoving] = useState(null);
+  const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const days = showDays(view.show.date_start, view.show.date_end);
@@ -155,7 +157,10 @@ function Programme({ view, reload }) {
     <section id="programme" className="mt-4 scroll-mt-24">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SectionHead step={3} title="Programme" text="Days, rings and classes. Riders see them in this order. Times feed the estimated start times on the day." />
-        <button className={`${BTN_PRIMARY} mb-4 h-10 px-5 text-[14px]`} onClick={() => setEditing({ form: { ...EMPTY_CLASS, class_date: days[0] } })}>Add class</button>
+        <div className="mb-4 flex gap-2">
+          <button className={`${BTN} h-10 px-4 text-[14px]`} onClick={() => setImporting(true)}>Import CSV</button>
+          <button className={`${BTN_PRIMARY} h-10 px-5 text-[14px]`} onClick={() => setEditing({ form: { ...EMPTY_CLASS, class_date: days[0] } })}>Add class</button>
+        </div>
       </div>
       <Note err={err} />
       {!groups.length && <div className={CARD}><p className="py-6 text-center text-muted">No classes yet. Add the first one.</p></div>}
@@ -201,6 +206,7 @@ function Programme({ view, reload }) {
           ))}
         </div>
       ))}
+      {importing && <ImportClasses show={view.show} onClose={() => setImporting(false)} onDone={reload} />}
       {editing && <ClassDialog show={view.show} days={days} editing={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
       {removing && (
         <ConfirmDialog title={`Delete ${removing.name}?`} body={removing.starters ? `${removing.starters} riders are on its start list. Their entries stay, but they lose this class.` : 'Nobody has entered it yet.'}
@@ -286,6 +292,103 @@ function ClassDialog({ show, days, editing, onClose, onSaved }) {
         </FormField>
         <Note err={err} />
       </form>
+    </Modal>
+  );
+}
+
+// Programme from a spreadsheet: download the template, fill it in, check
+// every row here, then add the good rows one by one (the API checks again).
+function ImportClasses({ show, onClose, onDone }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const [file, setFile] = useState('');
+  const [parsed, setParsed] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null); // { added, failed: [{ line, name, error }] }
+  const good = parsed?.rows.filter((r) => !r.errors.length) || [];
+  const bad = parsed?.rows.filter((r) => r.errors.length) || [];
+
+  async function pick(e) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setFile(f.name); setDone(null);
+    if (!/\.(csv|txt)$/i.test(f.name)) { setParsed({ rows: [], error: 'Save the sheet as CSV first (File > Save as > CSV) and pick that file.' }); return; }
+    setParsed(readClassCsv(await f.text(), show));
+  }
+  async function run() {
+    setBusy(true);
+    let added = 0;
+    const failed = [];
+    for (const r of good) {
+      try { await call(`${live.api}/classes`, { method: 'POST', body: JSON.stringify({ ...r.body, event_id: show.id }) }); added += 1; }
+      catch (x) { failed.push({ line: r.line, name: r.name, error: x.message }); }
+    }
+    setDone({ added, failed });
+    setBusy(false);
+    await onDone();
+  }
+
+  return (
+    <Modal wide title="Import classes" sub="One class per row. Start from the template so the columns match." onClose={onClose}
+      footer={done ? <button type="button" className={BTN_PRIMARY} onClick={onClose}>Done</button> : <>
+        <button type="button" className={BTN_OUTLINE} onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className={BTN_PRIMARY} onClick={run} disabled={busy || !good.length}>
+          {busy ? 'Importing…' : good.length ? `Import ${good.length} ${good.length === 1 ? 'class' : 'classes'}` : 'Import'}
+        </button>
+      </>}>
+      <ol className="grid gap-3 text-[13px] md:grid-cols-2">
+        <li className="border border-line p-4">
+          <p className="font-semibold text-white">1. Get the template</p>
+          <p className="mt-1 text-muted">Opens in Excel, Numbers or Google Sheets. Day can be a date or Day 1, Day 2.</p>
+          <button type="button" className={`${BTN} mt-3 h-9 px-3 text-[13px]`} onClick={() => downloadCsv(csvName(show.name, 'classes-template'), classTemplate(show))}>Download template</button>
+        </li>
+        <li className="border border-line p-4">
+          <p className="font-semibold text-white">2. Pick your file</p>
+          <p className="mt-1 text-muted">Saved as CSV. Nothing is added until you press Import.</p>
+          <input type="file" accept=".csv,text/csv" onChange={pick} className={`${FILE} mt-3`} aria-label="Classes CSV file" />
+        </li>
+      </ol>
+
+      {parsed?.error && <p role="alert" className="mt-4 text-[13px] text-blood">{parsed.error}</p>}
+      {done && (
+        <p role="status" className={`mt-4 text-[13px] ${done.failed.length ? 'text-ember' : 'text-moss'}`}>
+          {done.added} {done.added === 1 ? 'class' : 'classes'} added{done.failed.length ? `, ${done.failed.length} refused (see below)` : '.'}
+        </p>
+      )}
+      {parsed?.rows.length > 0 && (
+        <>
+          <p className="mt-5 text-[13px] text-muted">
+            {file}: {good.length} ready{bad.length ? `, ${bad.length} with problems (skipped, fix them and import the file again)` : ''}.
+          </p>
+          <div className="mt-2 max-h-[340px] overflow-auto border border-line">
+            <table className="w-full text-left text-[13px]">
+              <thead className="sticky top-0 bg-card2 text-muted">
+                <tr><th className="px-3 py-2 font-medium">Row</th><th className="px-3 py-2 font-medium">Class</th><th className="px-3 py-2 font-medium">Day</th><th className="px-3 py-2 font-medium">Start</th><th className="px-3 py-2 font-medium">Fee</th><th className="px-3 py-2 font-medium">Check</th></tr>
+              </thead>
+              <tbody>
+                {parsed.rows.map((r) => {
+                  const refused = done?.failed.find((x) => x.line === r.line);
+                  const problems = refused ? [refused.error] : r.errors;
+                  return (
+                    <tr key={r.line} className="border-t border-line align-top">
+                      <td className="px-3 py-2 tabular-nums text-faint">{r.line}</td>
+                      <td className="px-3 py-2 text-white [overflow-wrap:anywhere]">{r.body.class_no ? `${r.body.class_no}. ` : ''}{r.name || '–'}{r.body.ring ? <span className="block text-[12px] text-muted">{r.body.ring}</span> : null}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-body">{r.body.class_date ? fmtDay(r.body.class_date) : '–'}</td>
+                      <td className="px-3 py-2 tabular-nums text-body">{r.body.starts_at || '–'}</td>
+                      <td className="px-3 py-2 tabular-nums text-body">{r.body.entry_fee_cents == null ? '–' : money(r.body.entry_fee_cents)}</td>
+                      <td className="px-3 py-2">
+                        {problems.length
+                          ? <ul className="space-y-0.5 text-[12px] text-blood">{problems.map((t) => <li key={t}>{t}</li>)}</ul>
+                          : <span className="text-[12px] text-moss">{done ? 'Added' : 'OK'}</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </Modal>
   );
 }
