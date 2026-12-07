@@ -12,11 +12,11 @@ import { useAuth } from '../../../components/auth';
 import { BTN, BTN_PRIMARY, CARD, H1, H2 } from '../../../lib/tokens';
 import { FIELD, FormField } from '../../../components/AdminForm';
 import Combobox from '../../../components/Combobox';
+import { useNameLookup } from '../../../components/useNameLookup';
 import { fmtDay, fmtRange } from '../../../lib/dates';
 import { docKind, fileSize } from '../../../lib/documents.mjs';
 import { cardFee, classFee, dayArenas, entryTotal, money, nzDateTime, placesText, refundLines } from '../../../lib/live.mjs';
 
-const LOOKUP_DELAY_MS = 200;
 const MAX_RIDERS = 10; // same as the API's cart limit
 const newEntry = () => ({ key: Math.random().toString(36).slice(2), rider_name: '', horse_name: '', picked: new Set(), hc: new Set(), extras: new Set() });
 const flipIn = (set, key) => { const n = new Set(set); if (n.has(key)) n.delete(key); else n.add(key); return n; };
@@ -24,17 +24,8 @@ const flipIn = (set, key) => { const n = new Set(set); if (n.has(key)) n.delete(
 // Name box that suggests riders or horses EQIndex already knows, so results
 // land on one profile. A name that is not there is typed in as it is.
 function NameField({ type, value, onChange, label, saved = [] }) {
-  const [options, setOptions] = useState([]);
-  useEffect(() => {
-    const q = value.trim();
-    if (q.length < 2) { setOptions([]); return undefined; }
-    const t = setTimeout(async () => {
-      try {
-        const r = await fetch(`${API}/entries/lookup?type=${type}&q=${encodeURIComponent(q)}`, { cache: 'no-store' });
-        if (r.ok) setOptions(((await r.json()).data || []).map((x) => ({ value: x.name, label: x.name, meta: x.meta || undefined })));
-      } catch { /* keep the last list */ }
-    }, LOOKUP_DELAY_MS);
-    return () => clearTimeout(t);
+  const options = useNameLookup(type, value);
+  return () => clearTimeout(t);
   }, [type, value]);
   return (
     <>

@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../lib/api';
 import { BTN, BTN_PRIMARY, CARD, H1, H2 } from '../../lib/tokens';
 import { FIELD } from '../../components/AdminForm';
+import Combobox from '../../components/Combobox';
+import { useNameLookup } from '../../components/useNameLookup';
 import { useConfirm } from '../../components/useConfirm';
 import { fmtDay } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
@@ -123,12 +125,14 @@ function Names({ kind, items, onAdd, onRemove, onRename }) {
     setErr('');
     try { await onRename(editing.id, editing.name); setEditing(null); } catch (x) { setErr(x.message); }
   }
-  async function add(e) {
-    e.preventDefault();
+  const found = useNameLookup(kind, name);
+  async function save(value) {
+    if (busy || String(value).trim().length < 2) return;
     setBusy(true); setErr('');
-    try { await onAdd(name); setName(''); } catch (x) { setErr(x.message); }
+    try { await onAdd(value); setName(''); } catch (x) { setErr(x.message); }
     setBusy(false);
   }
+  const add = (e) => { e.preventDefault(); save(name); };
   return (
     <section className={CARD}>
       <h2 className={H2}>{kind === 'rider' ? 'Riders you enter' : 'Your horses'}</h2>
@@ -159,11 +163,12 @@ function Names({ kind, items, onAdd, onRemove, onRename }) {
         </ul>
       )}
       <form onSubmit={add} className="flex flex-wrap items-start gap-2">
-        <label className="min-w-[12rem] flex-1 text-[13px] text-muted">
-          <span className="sr-only">Add a {noun}</span>
-          <input className={`${FIELD} h-11 text-[16px]`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)}
-            placeholder={kind === 'rider' ? 'Full name, e.g. Ann Lee' : 'Registered name, e.g. Bo Peep'} />
-        </label>
+        <div className="min-w-[12rem] flex-1">
+          <Combobox value={name} onChange={setName} options={found} allowCreate createLabel={`New ${noun}:`}
+            onSelect={(o) => save(o.label)} ariaLabel={`Find or add a ${noun}`} maxLength={120} inputClassName="!h-11 !text-[16px]"
+            placeholder={kind === 'rider' ? 'Search riders on EQIndex, or type a full name' : 'Search horses on EQIndex, or type the registered name'} />
+          <p className="mt-1.5 text-[12px] text-muted">Pick a {noun} from EQIndex so results stay on one profile. Not listed? Type the full name and add it.</p>
+        </div>
         <button className={`${BTN_PRIMARY} h-11 px-5`} disabled={busy || name.trim().length < 2}>{busy ? 'Adding…' : `Add ${noun}`}</button>
       </form>
       {err && <p role="alert" className="mt-2 text-[14px] text-blood">{err}</p>}
