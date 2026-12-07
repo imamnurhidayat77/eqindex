@@ -10,7 +10,7 @@ import { BTN_PRIMARY, CARD, H1, H2 } from '../../../lib/tokens';
 import { FIELD, FormField } from '../../../components/AdminForm';
 import Combobox from '../../../components/Combobox';
 import { fmtDay, fmtRange } from '../../../lib/dates';
-import { money } from '../../../lib/live.mjs';
+import { dayArenas, heightLimit, money, nzDateTime, placesText } from '../../../lib/live.mjs';
 
 const LOOKUP_DELAY_MS = 200;
 
@@ -40,6 +40,7 @@ export default function EnterShow() {
   const [data, setData] = useState(null);
   const [loadErr, setLoadErr] = useState('');
   const [picked, setPicked] = useState(() => new Set());
+  const [pickedExtras, setPickedExtras] = useState(() => new Set());
   const [form, setForm] = useState({ rider_name: '', horse_name: '', email: '', phone: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -49,18 +50,24 @@ export default function EnterShow() {
       .then(setData).catch((e) => setLoadErr(e.message));
   }, [id]);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const days = useMemo(() => {
-    const out = [];
-    for (const c of data?.classes || []) {
-      const last = out[out.length - 1];
-      if (last && last.date === c.class_date) last.rows.push(c); else out.push({ date: c.class_date, rows: [c] });
-    }
-    return out;
-  }, [data]);
-  const total = (data?.classes || []).filter((c) => picked.has(c.id)).reduce((s, c) => s + c.entry_fee_cents, 0);
+  const days = useMemo(() => dayArenas(data?.classes || []), [data]);
+  const extras = data?.extras || [];
+  // A casual start (or any extra with a height limit) rules out higher classes.
+  const maxHeight = heightLimit(extras, pickedExtras);
+  const tooHigh = (c) => maxHeight != null && c.height_cm > maxHeight;
+  const chosenClasses = (data?.classes || []).filter((c) => picked.has(c.id));
+  const chosenExtras = extras.filter((x) => x.required || pickedExtras.has(x.id));
+  const total = chosenClasses.reduce((s, c) => s + c.entry_fee_cents, 0) + (picked.size ? chosenExtras.reduce((s, x) => s + x.price_cents, 0) : 0);
 
-  function toggle(cid) {
-    setPicked((p) => { const n = new Set(p); if (n.has(cid)) n.delete(cid); else n.add(cid); return n; });
+  const flip = (set) => (key) => set((p) => { const n = new Set(p); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const toggle = flip(setPicked);
+  function toggleExtra(x) {
+    const next = new Set(pickedExtras);
+    if (next.has(x.id)) next.delete(x.id); else next.add(x.id);
+    setPickedExtras(next);
+    // Drop classes the new height limit rules out, so the total stays honest.
+    const limit = heightLimit(extras, next);
+    if (limit != null) setPicked((p) => new Set([...p].filter((cid) => !(data.classes.find((c) => c.id === cid)?.height_cm > limit))));
   }
 
   async function submit(e) {
@@ -70,7 +77,7 @@ export default function EnterShow() {
     try {
       const r = await fetch(`${API}/entries`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event_id: id, class_ids: [...picked], ...form }),
+        body: JSON.stringify({ event_id: id, class_ids: [...picked], extra_ids: [...pickedExtras], ...form }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Your entry could not be saved. Try again.');
@@ -83,35 +90,58 @@ export default function EnterShow() {
   }
   if (!data) return <main className="max-w-3xl mx-auto px-4 md:px-7 py-8"><p className="text-[13px] text-muted">Loading…</p></main>;
   const anyOpen = data.classes.some((c) => c.open);
+  const { settings, window: entryWindow } = data;
   return (
     <main className="max-w-3xl mx-auto px-4 md:px-7 py-8">
       <Link href="/enter" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← All shows</Link>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{data.event.name}</h1>
-      <p className="mb-6 text-[14px] text-muted">{fmtRange(data.event.date_start, data.event.date_end)}{data.event.venue ? ` · ${data.event.venue}` : ''}</p>
+      <p className="mb-3 text-[14px] text-muted">{fmtRange(data.event.date_start, data.event.date_end)}{data.event.venue ? ` · ${data.event.venue}` : ''}</p>
+      <p role="status" className={`mb-6 inline-block rounded-md border px-3 py-1.5 text-[13px] ${entryWindow === 'open' ? 'border-moss/40 text-moss' : 'border-line text-muted'}`}>
+        {entryWindow === 'soon' && `Entries open ${nzDateTime(settings.opens_at)}`}
+        {entryWindow === 'closed' && 'Entries are closed'}
+        {entryWindow === 'open' && (settings?.closes_at ? `Entries open until ${nzDateTime(settings.closes_at)}` : 'Entries open')}
+      </p>
+      {(settings?.info || settings?.contact_email) && (
+        <section className={CARD}>
+          <h2 className={`${H2} mb-1`}>From the organiser</h2>
+          {settings.info && <p className="whitespace-pre-line text-[14px] text-muted [overflow-wrap:anywhere]">{settings.info}</p>}
+          {settings.contact_email && <p className="mt-2 text-[14px]"><span className="text-muted">Questions: </span><a className="underline decoration-line underline-offset-4 [overflow-wrap:anywhere]" href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a></p>}
+        </section>
+      )}
       <form onSubmit={submit} noValidate>
         <section className={CARD}>
           <h2 className={`${H2} mb-1`}>1. Classes</h2>
-          <p className="mb-3 text-[13px] text-muted">Fee per horse. Start times are a guide and move on the day.</p>
+          <p className="mb-3 text-[13px] text-muted">Fee per horse. Start times are a guide and move on the day. A class closes when its places are taken.</p>
           {!anyOpen && <p className="text-[14px] text-muted">Entries for this show are closed.</p>}
           {days.map((d) => (
-            <fieldset key={d.date} className="mb-3 last:mb-0">
-              <legend className="mb-1 text-[13px] font-semibold text-muted">{fmtDay(d.date)}</legend>
-              <ul className="divide-y divide-rowline">
-                {d.rows.map((c) => (
-                  <li key={c.id}>
-                    <label className={`flex min-h-12 items-center gap-3 py-2.5 ${c.open ? 'cursor-pointer' : 'opacity-50'}`}>
-                      <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={!c.open} checked={picked.has(c.id)} onChange={() => toggle(c.id)} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold [overflow-wrap:anywhere]">{c.name}</span>
-                        <span className="block text-[13px] text-muted">
-                          {c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'}{c.ring ? ` · ${c.ring}` : ''} · {c.entered} entered{c.open ? '' : ' · closed'}
-                        </span>
-                      </span>
-                      <span className="shrink-0 tabular-nums">{money(c.entry_fee_cents)}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
+            <fieldset key={d.date} className="mb-4 last:mb-0">
+              <legend className="mb-1 text-[14px] font-semibold">{fmtDay(d.date)}</legend>
+              {d.arenas.map((a) => (
+                <div key={a.ring || '-'} className="mb-2 last:mb-0">
+                  {a.ring && <h3 className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-faint [overflow-wrap:anywhere]">{a.ring}</h3>}
+                  <ul className="divide-y divide-rowline">
+                    {a.rows.map((c) => {
+                      const can = c.open && !tooHigh(c);
+                      const why = !c.open ? (c.places_left === 0 ? 'full' : 'closed') : tooHigh(c) ? `not with a casual start (max ${maxHeight}cm)` : placesText(c.places_left);
+                      return (
+                        <li key={c.id}>
+                          <label className={`flex min-h-12 items-center gap-3 py-2.5 ${can ? 'cursor-pointer' : 'opacity-50'}`}>
+                            <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={!can} checked={picked.has(c.id)} onChange={() => toggle(c.id)} />
+                            {c.class_no != null && <span className="w-7 shrink-0 text-right tabular-nums text-muted">{c.class_no}</span>}
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-semibold [overflow-wrap:anywhere]">{c.name}</span>
+                              <span className="block text-[13px] text-muted">
+                                {c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'} · {c.entered} entered{why ? ` · ${why}` : ''}
+                              </span>
+                            </span>
+                            <span className="shrink-0 tabular-nums">{money(c.entry_fee_cents)}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
             </fieldset>
           ))}
         </section>
@@ -133,6 +163,34 @@ export default function EnterShow() {
               </FormField>
             </div>
             <p className="mt-4 text-[12px] text-faint">One horse per entry. Entering a second horse? Send this form again for it.</p>
+          </section>
+        )}
+        {anyOpen && extras.length > 0 && (
+          <section className={CARD}>
+            <h2 className={`${H2} mb-1`}>3. Extras</h2>
+            <p className="mb-3 text-[13px] text-muted">For this horse. Required items are added for you.</p>
+            <ul className="divide-y divide-rowline">
+              {extras.map((x) => (
+                <li key={x.id}>
+                  <label className={`flex min-h-12 items-center gap-3 py-2.5 ${x.required ? '' : 'cursor-pointer'}`}>
+                    <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={x.required}
+                      checked={x.required || pickedExtras.has(x.id)} onChange={() => toggleExtra(x)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold [overflow-wrap:anywhere]">{x.name}{x.required && <span className="ml-2 text-[12px] font-normal text-muted">required</span>}</span>
+                      {(x.note || x.max_height_cm != null) && (
+                        <span className="block text-[13px] text-muted [overflow-wrap:anywhere]">
+                          {[x.note, x.max_height_cm != null && `Classes up to ${x.max_height_cm}cm only`].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{money(x.price_cents)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {settings?.change_fee_cents > 0 && (
+              <p className="mt-3 text-[12px] text-faint">Changes after entries close cost {money(settings.change_fee_cents)} each{settings.contact_email ? `, ask ${settings.contact_email}` : ''}.</p>
+            )}
           </section>
         )}
         {anyOpen && (

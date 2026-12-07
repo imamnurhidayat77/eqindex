@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { API } from '../../lib/api';
 import { CARD, H1, SUB } from '../../lib/tokens';
 import { fmtRange } from '../../lib/dates';
+import { nzDateTime } from '../../lib/live.mjs';
 
 export default function EnterIndex() {
   const [rows, setRows] = useState(null);
@@ -28,7 +29,7 @@ export default function EnterIndex() {
                 <Link href={`/enter/${e.id}`} className="flex items-center justify-between gap-3 py-3 no-underline text-body hover:text-white">
                   <span className="min-w-0">
                     <span className="block font-semibold [overflow-wrap:anywhere]">{e.name}</span>
-                    <span className="block text-[13px] text-muted">{fmtRange(e.date_start, e.date_end)}{e.venue ? ` · ${e.venue}` : ''} · {e.open_classes} classes open</span>
+                    <span className="block text-[13px] text-muted">{fmtRange(e.date_start, e.date_end)}{e.venue ? ` · ${e.venue}` : ''} · {e.open_classes} classes open{e.closes_at ? ` · closes ${nzDateTime(e.closes_at)}` : ''}</span>
                   </span>
                   <span aria-hidden="true" className="text-muted">→</span>
                 </Link>

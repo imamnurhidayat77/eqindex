@@ -282,6 +282,14 @@ function cleanClass(body, { create = false } = {}) {
     out.entry_fee_cents = f === null ? null : Math.round(f);
   }
   if ('entries_open' in b) out.entries_open = b.entries_open === true;
+  if ('class_no' in b) {
+    const n = number(b.class_no, 'Class number', { min: 1, max: 999 });
+    out.class_no = n === null ? null : Math.round(n);
+  }
+  if ('max_entries' in b) {
+    const n = number(b.max_entries, 'Place limit', { min: 1, max: 500 });
+    out.max_entries = n === null ? null : Math.round(n);
+  }
   if (!create && !Object.keys(out).length) throw new LiveInputError('Nothing to change');
   return out;
 }

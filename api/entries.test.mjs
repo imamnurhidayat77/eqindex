@@ -13,7 +13,7 @@ const c2 = '33333333-3333-4333-8333-333333333333';
 const ok = { event_id: ev, class_ids: [c1, c2, c1], rider_name: ' Ann  Lee ', horse_name: 'Bo Peep', email: 'Ann@Example.com ' };
 
 test('cleanEntry: trims, lowercases email, drops duplicate classes', () => {
-  assert.deepEqual(E.cleanEntry(ok), { event_id: ev, class_ids: [c1, c2], email: 'ann@example.com', phone: null, rider_name: 'Ann Lee', horse_name: 'Bo Peep' });
+  assert.deepEqual(E.cleanEntry(ok), { event_id: ev, class_ids: [c1, c2], extra_ids: [], email: 'ann@example.com', phone: null, rider_name: 'Ann Lee', horse_name: 'Bo Peep' });
 });
 
 test('cleanEntry: refuses bad input with readable messages', () => {
@@ -29,12 +29,53 @@ test('cleanEntry: refuses bad input with readable messages', () => {
 
 test('priceEntry: sums the fees, refuses closed classes and classes of another show', () => {
   const open = (id, fee, extra = {}) => ({ id, event_id: ev, name: `Class ${id.slice(0, 2)}`, entry_fee_cents: fee, entries_open: true, status: 'scheduled', ...extra });
-  assert.equal(E.priceEntry(ev, [c1, c2], [open(c1, 4500), open(c2, 3000)]), 7500);
+  assert.equal(E.priceEntry(ev, [c1, c2], [open(c1, 4500), open(c2, 3000)]).total, 7500);
   assert.throws(() => E.priceEntry(ev, [c1], [open(c1, 4500, { entries_open: false })]), /closed/);
   assert.throws(() => E.priceEntry(ev, [c1], [open(c1, 4500, { status: 'live' })]), /closed/);
   assert.throws(() => E.priceEntry(ev, [c1], [open(c1, null)]), /closed/);
   assert.throws(() => E.priceEntry(ev, [c1], [open(c1, 4500, { event_id: c2 })]), /not part of this show/);
   assert.throws(() => E.priceEntry(ev, [c1, c2], [open(c1, 4500)]), /not part of this show/);
+});
+
+test('priceEntry: full classes, extras, required extras, height limit', () => {
+  const x1 = '33333333-3333-4333-8333-333333333333', x2 = '44444444-4444-4444-8444-444444444444', x3 = '55555555-5555-4555-8555-555555555555';
+  const cls = (id, h, extra = {}) => ({ id, event_id: ev, name: `C${h}`, height_cm: h, entry_fee_cents: 3000, entries_open: true, status: 'scheduled', ...extra });
+  const extras = [
+    { id: x1, event_id: ev, name: 'Stabling', price_cents: 15000, required: true, max_height_cm: null },
+    { id: x2, event_id: ev, name: 'Casual start', price_cents: 3600, required: false, max_height_cm: 110 },
+    { id: x3, event_id: ev, name: 'Old', price_cents: 100, required: false, max_height_cm: null, active: false },
+  ];
+  assert.throws(() => E.priceEntry(ev, [c1], [cls(c1, 100, { places_left: 0 })]), /full/);
+  const plain = E.priceEntry(ev, [c1], [cls(c1, 100, { places_left: 3 })], { extras, chosen: [] });
+  assert.deepEqual(plain, { total: 18000, extras: [{ id: x1, name: 'Stabling', price_cents: 15000 }] });
+  assert.equal(E.priceEntry(ev, [c1], [cls(c1, 110)], { extras, chosen: [x2] }).total, 21600);
+  assert.throws(() => E.priceEntry(ev, [c1], [cls(c1, 120)], { extras, chosen: [x2] }), /up to 110cm/);
+  assert.throws(() => E.priceEntry(ev, [c1], [cls(c1, 100)], { extras, chosen: [x3] }), /not offered/);
+  assert.throws(() => E.cleanEntry({ ...ok, extra_ids: ['nope'] }), /Unknown extra/);
+});
+
+test('windowState and placesLeft', () => {
+  const t = Date.parse('2027-01-10T00:00:00Z');
+  assert.equal(E.windowState(null, t), 'open');
+  assert.equal(E.windowState({ opens_at: '2027-01-11T00:00:00Z' }, t), 'soon');
+  assert.equal(E.windowState({ closes_at: '2027-01-10T00:00:00Z' }, t), 'closed');
+  assert.equal(E.windowState({ opens_at: '2027-01-01T00:00:00Z', closes_at: '2027-01-19T04:00:00Z' }, t), 'open');
+  assert.equal(E.placesLeft(null, 9), null);
+  assert.equal(E.placesLeft(10, 4), 6);
+  assert.equal(E.placesLeft(3, 5), 0);
+});
+
+test('cleanSettings and cleanExtra', () => {
+  const s = E.cleanSettings({ opens_at: '2027-01-05T09:00:00+13:00', closes_at: '2027-01-19T17:00:00+13:00', info: ' Stabling compulsory ', contact_email: 'Office@Show.nz', change_fee_cents: 1000 });
+  assert.equal(s.opens_at, '2027-01-04T20:00:00.000Z');
+  assert.equal(s.info, 'Stabling compulsory');
+  assert.equal(s.contact_email, 'office@show.nz');
+  assert.throws(() => E.cleanSettings({ opens_at: '2027-01-05T09:00:00Z', closes_at: '2027-01-04T09:00:00Z' }), /close after/);
+  assert.throws(() => E.cleanSettings({ contact_email: 'nope' }), /contact email/);
+  assert.deepEqual(E.cleanExtra({ name: 'Casual start', price_cents: 3600, max_height_cm: '110' }),
+    { name: 'Casual start', note: null, price_cents: 3600, required: false, max_height_cm: 110 });
+  assert.throws(() => E.cleanExtra({ name: '', price_cents: 1 }), /name/);
+  assert.throws(() => E.cleanExtra({ name: 'X', price_cents: 1.5 }), /cents/);
 });
 
 test('refs and tokens', () => {

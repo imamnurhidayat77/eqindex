@@ -84,6 +84,12 @@ export default function EntryOrder() {
               </span>
             </li>
           ))}
+          {o.extras.map((x) => (
+            <li key={x.id} className="flex items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{x.name}</span>
+              <span className="shrink-0 tabular-nums text-muted">{money(x.price_cents)}</span>
+            </li>
+          ))}
         </ul>
         <p className="mt-3 flex justify-between border-t border-line pt-3 text-[14px]"><span className="text-muted">Total</span><b className="tabular-nums">{money(o.total_cents)}</b></p>
       </section>
@@ -94,7 +100,13 @@ export default function EntryOrder() {
           <button className={`${BTN} h-11`} onClick={check} disabled={!!busy}>{busy === 'check' ? 'Checking…' : 'Already paid? Check payment'}</button>
         </div>
       )}
-      <p className="mt-6 text-[12px] text-faint">Keep this page's link: it is how you get back to your entry.</p>
+      {paid && (o.contact_email || o.change_fee_cents > 0) && (
+        <p className="mt-6 text-[13px] text-muted">
+          Need to scratch or change a class? {o.contact_email ? <>Email <a className="underline decoration-line underline-offset-4" href={`mailto:${o.contact_email}`}>{o.contact_email}</a></> : 'Contact the show office'}
+          {o.change_fee_cents > 0 ? `. Changes after entries close cost ${money(o.change_fee_cents)} each.` : '.'}
+        </p>
+      )}
+      <p className="mt-3 text-[12px] text-faint">Keep this page's link: it is how you get back to your entry.</p>
     </main>
   );
 }

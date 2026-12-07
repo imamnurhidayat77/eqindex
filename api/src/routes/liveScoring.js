@@ -96,7 +96,7 @@ function publicView(data) {
   return {
     class: {
       id: cls.id, name: cls.name, ring: cls.ring, class_date: cls.class_date, height_cm: cls.height_cm, format: cls.format,
-      status: cls.status, starts_at: cls.starts_at, delay_minutes: cls.delay_minutes, signed_off_at: cls.signed_off_at,
+      status: cls.status, starts_at: cls.starts_at, delay_minutes: cls.delay_minutes, signed_off_at: cls.signed_off_at, class_no: cls.class_no,
     },
     event: { id: cls.event_id, name: cls.event_name, slug: cls.event_slug },
     current,
@@ -163,7 +163,7 @@ module.exports = function mountLiveScoringRoutes(app) {
   both(app, 'get', '/classes', null, asyncH(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT lc.id, lc.name, lc.ring, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
-              lc.status, lc.format, lc.published_at, e.id AS event_id, e.name AS event_name,
+              lc.status, lc.format, lc.published_at, lc.class_no, e.id AS event_id, e.name AS event_name,
               (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters
          FROM live_classes lc JOIN events e ON e.id = lc.event_id
         WHERE $1::UUID IS NULL OR e.organizer_id = $1
@@ -192,7 +192,7 @@ module.exports = function mountLiveScoringRoutes(app) {
         setup: {
           interval_seconds: cls.interval_seconds, current_entry_id: cls.current_entry_id, signed_off_by: cls.signed_off_by,
           published_at: cls.published_at, external_section_id: cls.external_section_id,
-          entry_fee_cents: cls.entry_fee_cents, entries_open: cls.entries_open,
+          entry_fee_cents: cls.entry_fee_cents, entries_open: cls.entries_open, max_entries: cls.max_entries,
         },
         history,
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),

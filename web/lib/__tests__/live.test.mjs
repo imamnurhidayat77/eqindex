@@ -39,3 +39,24 @@ test('money and dollar input', async () => {
   assert.equal(toCents(''), null);
   assert.ok(Number.isNaN(toCents('abc')));
 });
+
+test('dayArenas groups by day then arena, heightLimit and placesText', async () => {
+  const { dayArenas, heightLimit, placesText } = await import('../live.mjs');
+  const rows = [
+    { id: 1, class_date: '2027-01-10', ring: 'Main', class_no: 1 },
+    { id: 2, class_date: '2027-01-10', ring: 'Arena 2', class_no: 2 },
+    { id: 3, class_date: '2027-01-10', ring: 'Main', class_no: 3 },
+    { id: 4, class_date: '2027-01-11', ring: null, class_no: 4 },
+  ];
+  const d = dayArenas(rows);
+  assert.equal(d.length, 2);
+  assert.deepEqual(d[0].arenas.map((a) => [a.ring, a.rows.map((r) => r.id)]), [['Main', [1, 3]], ['Arena 2', [2]]]);
+  assert.equal(d[1].arenas[0].ring, '');
+  const extras = [{ id: 'a', max_height_cm: 110 }, { id: 'b', max_height_cm: 100, required: true }, { id: 'c', max_height_cm: null }];
+  assert.equal(heightLimit(extras, new Set()), 100);
+  assert.equal(heightLimit(extras.slice(0, 1), new Set(['a'])), 110);
+  assert.equal(heightLimit(extras.slice(0, 1), new Set()), null);
+  assert.equal(placesText(null), '');
+  assert.equal(placesText(0), 'Full');
+  assert.equal(placesText(1), '1 place left');
+});

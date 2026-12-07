@@ -71,3 +71,31 @@ export function toCents(v) {
   const n = Number(t);
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
 }
+
+// "Tue 19 Jan, 5:00 pm" in NZ time, for entry open/close times.
+export const nzDateTime = (iso) => new Date(iso).toLocaleString('en-NZ', {
+  timeZone: 'Pacific/Auckland', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+});
+
+// Places line for a capped class: "Full", "1 place left", "12 places left", '' when uncapped.
+export const placesText = (left) => (left == null ? '' : left === 0 ? 'Full' : `${left} ${left === 1 ? 'place' : 'places'} left`);
+
+// Classes of a show as days, each with its arenas in class-number order
+// (the rows come sorted by date, then class number).
+export function dayArenas(classes) {
+  const days = [];
+  for (const c of classes) {
+    let day = days[days.length - 1];
+    if (!day || day.date !== c.class_date) { day = { date: c.class_date, arenas: [] }; days.push(day); }
+    const ring = c.ring || '';
+    let arena = day.arenas.find((a) => a.ring === ring);
+    if (!arena) { arena = { ring, rows: [] }; day.arenas.push(arena); }
+    arena.rows.push(c);
+  }
+  return days;
+}
+
+// The lowest height limit among the picked extras (casual start), or null.
+export const heightLimit = (extras, picked) => extras
+  .filter((x) => (x.required || picked.has(x.id)) && x.max_height_cm != null)
+  .reduce((min, x) => (min == null || x.max_height_cm < min ? x.max_height_cm : min), null);

@@ -16,10 +16,11 @@ import { FORMAT_OPTIONS, money, toCents } from '../../lib/live.mjs';
 import Switch from '../Switch';
 import { StatusBadge } from '../LiveBits';
 import { BOSSMEDIA_URL } from '../../lib/bossmedia';
+import EntrySetup from './EntrySetup';
 
 const DEFAULT_INTERVAL = 120;
 const todayNz = () => nzDay(new Date());
-const EMPTY_FORM = { event_id: '', name: '', class_date: '', ring: '', height_cm: '', format: 'none', starts_at: '', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', entries_open: false };
+const EMPTY_FORM = { event_id: '', name: '', class_date: '', ring: '', height_cm: '', format: 'none', starts_at: '', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', entries_open: false, class_no: '', max_entries: '' };
 
 export default function LiveClasses() {
   const call = useAdminApi();
@@ -59,6 +60,7 @@ export default function LiveClasses() {
                 <tr key={r.id}>
                   <td className={`${TD} whitespace-nowrap`}>{fmtDay(r.class_date)}</td>
                   <td className={TD}>
+                    {r.class_no != null && <span className="mr-1.5 tabular-nums text-muted">{r.class_no}</span>}
                     <Link href={`${live.href}/${r.id}`} className="font-semibold text-body underline decoration-line underline-offset-4 hover:decoration-muted [overflow-wrap:anywhere]">{r.name}</Link>
                     {r.ring && <span className="block text-[12px] text-faint">{r.ring}</span>}
                   </td>
@@ -143,7 +145,7 @@ function NewClass({ onCancel }) {
       const fee = toCents(form.entry_fee);
       if (Number.isNaN(fee)) throw new Error('Entry fee must be an amount in dollars, like 45');
       const { entry_fee, ...rest } = form;
-      const body = { ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, height_cm: form.height_cm || null, ring: form.ring || null, starts_at: form.starts_at || null };
+      const body = { ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, height_cm: form.height_cm || null, ring: form.ring || null, starts_at: form.starts_at || null, class_no: form.class_no || null, max_entries: form.max_entries || null };
       const { id } = await call(`${live.api}/classes`, { method: 'POST', body: JSON.stringify(body) });
       if (section) {
         const starts = await call(`${live.api}/equipe/sections/${section.section_id}`).catch(() => null);
@@ -187,6 +189,12 @@ function NewClass({ onCancel }) {
         </FormField>
         <FormField label="Seconds per rider" required hint="120 = a rider every 2 minutes.">
           <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} onChange={set('interval_seconds')} required />
+        </FormField>
+        <FormField label="Class number" optional hint="As printed in the schedule.">
+          <input type="number" inputMode="numeric" min={1} max={999} className={FIELD} value={form.class_no} onChange={set('class_no')} placeholder="5" />
+        </FormField>
+        <FormField label="Place limit" optional hint="Online entry closes when it is reached. Empty = no limit.">
+          <input type="number" inputMode="numeric" min={1} max={500} className={FIELD} value={form.max_entries} onChange={set('max_entries')} placeholder="40" />
         </FormField>
         <FormField label="Entry fee (NZ$)" optional hint="Per horse. Empty = no online entry for this class.">
           <input inputMode="decimal" className={FIELD} value={form.entry_fee} onChange={set('entry_fee')} placeholder="45" />
@@ -238,6 +246,7 @@ function Entries({ rows }) {
         </div>
         {shows.length > 1 && <Dropdown variant="input" value={current} options={shows} ariaLabel="Show" onSelect={(o) => setShow(o.value)} />}
       </div>
+      <EntrySetup eventId={current} />
       {err && <p role="alert" className="mb-2 text-[13px] text-blood">{err}</p>}
       <div className={TABLEWRAP}>
         <table className={TABLE}>

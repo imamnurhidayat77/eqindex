@@ -385,7 +385,7 @@ function TimingCard({ data, reload, locked }) {
   const live = useLiveConsole();
   const c = data.class;
   const fee0 = data.setup.entry_fee_cents;
-  const [form, setForm] = useState({ starts_at: c.starts_at || '', interval_seconds: String(data.setup.interval_seconds), format: c.format, ring: c.ring || '', height_cm: c.height_cm ? String(c.height_cm) : '', entry_fee: fee0 == null ? '' : String(fee0 / 100), entries_open: data.setup.entries_open });
+  const [form, setForm] = useState({ starts_at: c.starts_at || '', interval_seconds: String(data.setup.interval_seconds), format: c.format, ring: c.ring || '', height_cm: c.height_cm ? String(c.height_cm) : '', entry_fee: fee0 == null ? '' : String(fee0 / 100), entries_open: data.setup.entries_open, class_no: c.class_no == null ? '' : String(c.class_no), max_entries: data.setup.max_entries == null ? '' : String(data.setup.max_entries) });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -446,6 +446,12 @@ function TimingCard({ data, reload, locked }) {
           <FormField label="Height (cm)" optional>
             <input type="number" inputMode="numeric" min={50} max={200} className={FIELD} value={form.height_cm} disabled={locked} onChange={(e) => setForm({ ...form, height_cm: e.target.value })} />
           </FormField>
+          <FormField label="Class number" optional>
+            <input type="number" inputMode="numeric" min={1} max={999} className={FIELD} value={form.class_no} disabled={locked} onChange={(e) => setForm({ ...form, class_no: e.target.value })} />
+          </FormField>
+          <FormField label="Place limit" optional hint="Online entry closes when it is reached. Empty = no limit.">
+            <input type="number" inputMode="numeric" min={1} max={500} className={FIELD} value={form.max_entries} disabled={locked} onChange={(e) => setForm({ ...form, max_entries: e.target.value })} />
+          </FormField>
           <FormField label="Entry fee (NZ$)" optional hint="Per horse. Empty = no online entry.">
             <input inputMode="decimal" className={FIELD} value={form.entry_fee} disabled={locked} onChange={(e) => setForm({ ...form, entry_fee: e.target.value })} placeholder="45" />
           </FormField>
@@ -464,7 +470,7 @@ function TimingCard({ data, reload, locked }) {
             const fee = toCents(form.entry_fee);
             if (Number.isNaN(fee)) { setErr('Entry fee must be an amount in dollars, like 45'); return; }
             const { entry_fee, ...rest } = form;
-            patch({ ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, starts_at: form.starts_at || null, ring: form.ring || null, height_cm: form.height_cm || null }, 'Class saved.');
+            patch({ ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, starts_at: form.starts_at || null, ring: form.ring || null, height_cm: form.height_cm || null, class_no: form.class_no || null, max_entries: form.max_entries || null }, 'Class saved.');
           }}>Save setup</button>
         {msg && <p role="status" className="mt-2 text-[13px] text-moss">{msg}</p>}
         {err && <p role="alert" className="mt-2 text-[13px] text-blood">{err}</p>}
