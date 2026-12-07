@@ -108,7 +108,7 @@ function ShowEntries({ s, open }) {
           );
         })}
       </ul>
-      {open && <p className="mt-3 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={`/enter/${s.id}`}>Enter another horse</Link></p>}
+      {open && <p className="mt-3 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={`/enter/${s.id}/new`}>Enter another horse</Link></p>}
     </section>
   );
 }
