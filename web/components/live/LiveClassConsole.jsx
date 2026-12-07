@@ -78,6 +78,8 @@ export default function LiveClassConsole() {
         </div>
         <div className="flex items-center gap-3">
           <StatusBadge status={c.status} published={live.organizer || !!data.setup.published_at} />
+          {live.showHref && <Link className={`${LINK} text-[13px]`} href={`/organizer/live/${c.id}/speaker`}>Speaker</Link>}
+          <a className={`${LINK} text-[13px]`} href={`/live/${c.id}/board`} target="_blank" rel="noopener noreferrer" title="Full screen scoreboard for a TV or LED wall by the ring">Scoreboard ↗</a>
           <a className={`${LINK} text-[13px]`} href={`/live/${c.id}`} target="_blank" rel="noopener noreferrer">Public page ↗</a>
         </div>
       </div>

@@ -158,6 +158,7 @@ async function equipe(fn) {
 }
 
 const MAX_FOLLOW = 20;
+const SPEAKER_NEXT = 4;
 
 module.exports = function mountLiveScoringRoutes(app) {
   // ---------- public ----------
@@ -260,6 +261,39 @@ module.exports = function mountLiveScoringRoutes(app) {
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),
         review: await reviewDraft(pool, cls.id),
         can: abilities(req.liveAccess, req.liveShow),
+      },
+    });
+  }), 'view');
+
+  // Speaker / commentator view: who is on course and next, with what
+  // EQIndex knows about each horse and rider (breeding, rating, rank).
+  // Console only; riders and horses who opted out ('anonymous') get no facts.
+  both(app, 'get', '/classes/:id/speaker', 'class', asyncH(async (req, res) => {
+    const v = publicView(await loadClass(pool, req.params.id));
+    const toGo = v.rows.filter((r) => r.state === 'to_go').sort((a, b) => a.start_order - b.start_order);
+    const cur = v.current;
+    const pick = [cur, ...toGo.filter((r) => r.entry_id !== cur?.entry_id).slice(0, SPEAKER_NEXT)].filter(Boolean);
+    const horses = [...new Set(pick.map((r) => r.normalized_horse))], riders = [...new Set(pick.map((r) => r.normalized_rider))];
+    const [h, rd] = await Promise.all([
+      pool.query(
+        `SELECT DISTINCT ON (h.normalized_name) h.normalized_name, h.name, h.sire, h.dam, h.damsire, h.breeder, h.year_of_birth, h.color, h.gender,
+                hr.rating, hr.starts, hr.wins, hr.clear_pct, rk.rank
+           FROM horses h LEFT JOIN horse_eqindex_rating hr ON hr.horse_id = h.id LEFT JOIN modelb_rank_horse rk ON rk.horse_id = h.id AND rk.eligible
+          WHERE h.normalized_name = ANY($1::TEXT[]) AND COALESCE(h.visibility, 'public') <> 'anonymous'
+          ORDER BY h.normalized_name, hr.starts DESC NULLS LAST`, [horses]),
+      pool.query(
+        `SELECT DISTINCT ON (r.normalized_name) r.normalized_name, r.region, rr.rating, rr.starts, rr.wins, rr.clear_pct, rk.rank
+           FROM riders r LEFT JOIN rider_eqindex_rating rr ON rr.rider_id = r.id LEFT JOIN modelb_rank_rider rk ON rk.rider_id = r.id AND rk.eligible
+          WHERE r.normalized_name = ANY($1::TEXT[]) AND COALESCE(r.visibility, 'public') <> 'anonymous'
+          ORDER BY r.normalized_name, rr.starts DESC NULLS LAST`, [riders]),
+    ]);
+    const hBy = new Map(h.rows.map((x) => [x.normalized_name, x])), rBy = new Map(rd.rows.map((x) => [x.normalized_name, x]));
+    const leader = v.rows.find((r) => r.place === 1) || null;
+    res.set('Cache-Control', 'private, no-store');
+    res.json({
+      data: {
+        class: v.class, event: v.event, leader, left: toGo.length,
+        riders: pick.map((r) => ({ ...r, on_course: r.entry_id === cur?.entry_id, horse: hBy.get(r.normalized_horse) || null, rider: rBy.get(r.normalized_rider) || null })),
       },
     });
   }), 'view');
