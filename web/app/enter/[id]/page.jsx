@@ -13,6 +13,7 @@ import { BTN, BTN_PRIMARY, CARD, H1, H2 } from '../../../lib/tokens';
 import { FIELD, FormField } from '../../../components/AdminForm';
 import Combobox from '../../../components/Combobox';
 import { fmtDay, fmtRange } from '../../../lib/dates';
+import { docKind, fileSize } from '../../../lib/documents.mjs';
 import { cardFee, classFee, dayArenas, entryTotal, money, nzDateTime, placesText, refundLines } from '../../../lib/live.mjs';
 
 const LOOKUP_DELAY_MS = 200;
@@ -145,6 +146,23 @@ export default function EnterShow() {
               {data.event.contact_phone && <a className="underline decoration-line underline-offset-4" href={`tel:${data.event.contact_phone.replace(/\s/g, '')}`}>{data.event.contact_phone}</a>}
             </p>
           )}
+        </section>
+      )}
+      {data.documents?.length > 0 && (
+        <section className={CARD}>
+          <h2 className={`${H2} mb-2`}>Show files</h2>
+          <ul className="divide-y divide-rowline">
+            {data.documents.map((d) => (
+              <li key={d.id}>
+                <a href={`${API}/show-documents/${d.id}`} target="_blank" rel="noreferrer"
+                  className="flex min-h-12 items-center gap-3 py-2.5 no-underline transition-colors duration-150 hover:text-white">
+                  <span className="flex h-9 w-12 shrink-0 items-center justify-center border border-line text-[11px] font-semibold tracking-wide text-muted">{docKind(d.mime)}</span>
+                  <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{d.title}</span>
+                  <span className="shrink-0 text-[13px] text-muted">{fileSize(d.size_bytes)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <SponsorStrip sponsors={data.sponsors} className={`${CARD}`} />

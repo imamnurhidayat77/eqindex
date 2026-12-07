@@ -24,6 +24,7 @@ const mountLiveScoringRoutes = require('./routes/liveScoring');
 const mountEntryRoutes = require('./routes/entries');
 const mountOrganiserShowRoutes = require('./routes/organiserShows');
 const mountShowSponsorRoutes = require('./routes/showSponsors');
+const mountShowDocumentRoutes = require('./routes/showDocuments');
 
 // Mount order mirrors the original index.js registration order.
 // No two route files share a path prefix, so relative order across files
@@ -64,6 +65,7 @@ function createApp() {
   mountEntryRoutes(app);
   mountOrganiserShowRoutes(app);
   mountShowSponsorRoutes(app);
+  mountShowDocumentRoutes(app);
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     console.error('[api]', err.message);

@@ -19,6 +19,7 @@ const {
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
+const { listOf: showDocumentsOf } = require('./showDocuments');
 const PS = require('../lib/platformSettings');
 const { sendEntryConfirmation, sendStartTimes } = require('../lib/entryNotify');
 
@@ -365,6 +366,7 @@ function mountEntryRoutes(app) {
     res.json({
       data: {
         event: ev, classes, window, settings, pay, preview, notices: await showNotices(pool, ev.id), sponsors: await SP.showSponsorsOf(pool, ev.id),
+        documents: (await showDocumentsOf(pool, ev.id)).map(({ filename, ...d }) => d),
         extras: extras.map(({ event_id, active, ...x }) => x),
       },
     });

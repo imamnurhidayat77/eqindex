@@ -19,6 +19,7 @@ import { ROLE_LABEL, csvName, programme, showDays, parsePrizes, prizesText } fro
 import { classTemplate, readClassCsv } from '../../lib/class-import.mjs';
 import { Note, SECTION_TITLE, downloadCsv } from './bits';
 import ShowSponsors from './ShowSponsors';
+import ShowDocuments from './ShowDocuments';
 import { useConfirm } from '../useConfirm';
 
 const SECTIONS = [['basics', 'Basics'], ['programme', 'Programme'], ['money', 'Entries and money'], ['team', 'Team and scoring']];
@@ -32,6 +33,10 @@ export default function BuildTab({ view, reload }) {
   const [sponsors, setSponsors] = useState(null);
   const loadSponsors = async () => setSponsors(await call(`${live.api}/shows/${view.show.id}/sponsors`).catch(() => ({ library: [], show: [] })));
   useEffect(() => { loadSponsors(); }, [view.show.id]);
+  // Files riders open from the entry page.
+  const [docs, setDocs] = useState(null);
+  const loadDocs = async () => setDocs(await call(`${live.api}/shows/${view.show.id}/documents`).catch(() => []));
+  useEffect(() => { loadDocs(); }, [view.show.id]);
   const done = Object.fromEntries(view.steps.map((s) => [s.key, s.done]));
   const stepOf = { basics: 'basics', programme: 'programme', money: 'entries', team: 'team' };
   return (
@@ -45,6 +50,7 @@ export default function BuildTab({ view, reload }) {
       </nav>
       <Basics view={view} reload={reload} />
       <ShowSponsors showId={view.show.id} data={sponsors} reload={loadSponsors} canManage={!!view.can?.manage} />
+      <ShowDocuments showId={view.show.id} docs={docs} reload={loadDocs} canManage={!!view.can?.manage} />
       <Programme view={view} reload={reload} sponsors={sponsors?.library || []} />
       <section id="money" className="scroll-mt-24">
         <SectionHead step={4} title="Entries and money" text="When online entry opens and closes, what riders see, and the extras they can add. Class fees are set per class in the programme." />
