@@ -460,6 +460,12 @@ function StartTab({ data, reload }) {
     edit(next); setDragging(to);
   }
   const endDrag = () => { drag.current.index = null; setDragging(null); };
+  // A scorer's moves save by themselves a moment after the last tap (no Save button to forget).
+  useEffect(() => {
+    if (!orderOnly || !dirty || dragging !== null) return undefined;
+    const t = setTimeout(saveList, 600);
+    return () => clearTimeout(t);
+  }, [orderOnly, dirty, list, dragging]);
   const edit = (next) => { setList(next); setDirty(true); setMsg(''); };
   const update = (i, patch) => edit(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -490,9 +496,12 @@ function StartTab({ data, reload }) {
           method: 'PUT', body: JSON.stringify({ entries: list.map(({ id, rider_name, horse_name, scratched }) => ({ id, rider_name, horse_name, scratched })) }),
         });
       }
-      setDirty(false); setMsg('Start list saved.');
+      setDirty(false); setMsg(orderOnly ? 'Order saved.' : 'Start list saved.');
       await reload();
-    } catch (x) { setErr(x.message); }
+    } catch (x) {
+      setErr(x.message);
+      if (orderOnly) { setList(fromServer()); setDirty(false); } // put the list back as the server has it
+    }
     setBusy(false);
   }
 
@@ -505,13 +514,14 @@ function StartTab({ data, reload }) {
           {!dirty && !locked && !scored.size && list.length > 1 && (
             <button className={BTN} onClick={draw} disabled={busy}>{busy === 'draw' ? 'Drawing…' : 'Draw start order'}</button>
           )}
-          {dirty && (!locked || orderOnly) && (
+          {dirty && !locked && (
             <div className="flex gap-2">
               <button className={BTN} onClick={() => { setList(fromServer()); setDirty(false); }} disabled={busy}>Discard</button>
               <button className={BTN_PRIMARY} onClick={saveList} disabled={busy}>{busy === true ? 'Saving…' : 'Save start list'}</button>
             </div>
           )}
         </div>
+        {orderOnly && dirty && !err && <p role="status" className="mb-2 text-[13px] text-muted">Saving…</p>}
         {msg && <p role="status" className="mb-2 text-[13px] text-moss">{msg}</p>}
         {err && <p role="alert" className="mb-2 text-[13px] text-blood">{err}</p>}
         {!list.length && <p className="py-6 text-center text-[13px] text-muted">No riders yet. Paste the start list below.</p>}
