@@ -11,7 +11,6 @@ import MediaDoorway from '../../../components/MediaDoorway';
 import { bossEventUrl, bossPhotosUrl } from '../../../lib/bossmedia';
 import Fern from '../../../components/Fern';
 import Avatar from '../../../components/Avatar';
-import EventWinners from '../../../components/EventWinners';
 import { heightStats, seriesFlagLabel } from '../../../lib/event-highlights.mjs';
 
 // Line drawing of a show jump (wings and rails) behind the event title.
@@ -151,8 +150,6 @@ export default async function EventDetail(props) {
         </div>
       </header>
 
-      <h2 className={`${H2} mb-3`}>Winners</h2>
-      <EventWinners groups={groups} />
 
       <h2 className={H2}>Class results</h2>
       <p className={SUB}>Top 3 of every class. Open one for all placings, faults and times.</p>
