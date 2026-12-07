@@ -27,6 +27,9 @@ function useLandingHidden() {
 export const NAV = [
   { href: '/', label: 'Home', match: (p) => p === '/' },
   { href: '/events', label: 'Events', match: (p) => p.startsWith('/events') },
+  // Riders enter shows here, spectators follow the ring (both public).
+  { href: '/enter', label: 'Enter', match: (p) => p.startsWith('/enter') },
+  { href: '/live', label: 'Live', match: (p) => p.startsWith('/live') },
   { href: '/series', label: 'Series', match: (p) => p.startsWith('/series') },
   { href: '/standings', label: 'Standings', match: (p) => p.startsWith('/standings') },
   { href: '/riders', label: 'Riders', match: (p) => p.startsWith('/riders') },

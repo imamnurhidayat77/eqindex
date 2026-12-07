@@ -60,3 +60,16 @@ test('dayArenas groups by day then arena, heightLimit and placesText', async () 
   assert.equal(placesText(0), 'Full');
   assert.equal(placesText(1), '1 place left');
 });
+
+test('mergeShows: live first, then soonest; entry status joined by id', async () => {
+  const { mergeShows, opensLater } = await import('../live.mjs');
+  const out = mergeShows(
+    [{ id: 'a', name: 'A', date_start: '2027-01-20' }, { id: 'b', name: 'B', date_start: '2027-01-10' }],
+    [{ id: 'a', name: 'A', date_start: '2027-01-20', opens_at: null, closes_at: '2027-01-15T04:00:00Z' }],
+    [{ event_id: 'c', event_name: 'C', class_date: '2027-01-05', status: 'live' }, { event_id: 'd', event_name: 'D', status: 'official' }],
+  );
+  assert.deepEqual(out.map((s) => s.id), ['c', 'b', 'a']);
+  assert.equal(out[2].entry.closes_at, '2027-01-15T04:00:00Z');
+  assert.equal(opensLater({ entry: { opens_at: '2027-01-01T00:00:00Z' } }, Date.parse('2026-12-01')), true);
+  assert.equal(opensLater({ entry: { opens_at: null } }), false);
+});

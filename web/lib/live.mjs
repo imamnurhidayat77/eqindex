@@ -99,3 +99,23 @@ export function dayArenas(classes) {
 export const heightLimit = (extras, picked) => extras
   .filter((x) => (x.required || picked.has(x.id)) && x.max_height_cm != null)
   .reduce((min, x) => (min == null || x.max_height_cm < min ? x.max_height_cm : min), null);
+
+// Home "Coming up": live shows first, then soonest; entry status and live state joined by event id.
+export function mergeShows(fixtures, entryShows, liveClasses, count = 6) {
+  const byId = new Map();
+  const add = (e, extra) => byId.set(e.id, { ...byId.get(e.id), ...e, ...extra });
+  for (const e of fixtures) add(e, {});
+  for (const e of entryShows) add(e, { entry: { opens_at: e.opens_at, closes_at: e.closes_at } });
+  for (const c of liveClasses) {
+    if (c.status !== 'live') continue;
+    if (byId.has(c.event_id)) add(byId.get(c.event_id), { live: true });
+    else add({ id: c.event_id, name: c.event_name, date_start: c.class_date }, { live: true });
+  }
+  return [...byId.values()]
+    .sort((a, b) => (b.live === true) - (a.live === true) || String(a.date_start || '').localeCompare(String(b.date_start || '')))
+    .slice(0, count);
+}
+
+// Entry window not open yet.
+export const opensLater = (s, now = Date.now()) => !!s.entry?.opens_at && new Date(s.entry.opens_at).getTime() > now;
+

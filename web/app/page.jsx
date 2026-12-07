@@ -1,5 +1,11 @@
 import EventViews from '../components/EventViews';
+import UpcomingShows from '../components/UpcomingShows';
 
 export default function Home() {
-  return <EventViews />;
+  return (
+    <>
+      <UpcomingShows />
+      <EventViews />
+    </>
+  );
 }
