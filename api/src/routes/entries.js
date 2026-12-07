@@ -12,10 +12,9 @@ const { audit } = require('../lib/audit');
 const { needUser } = require('../lib/auth');
 const { both, loadAccess, allowed, showById } = require('../lib/liveAccess');
 const { throttled } = require('../lib/ratelimit');
-const { APP_URL } = require('../config');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
-  cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
+  entryBase, cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
@@ -219,11 +218,11 @@ async function settleOrder(client, o, session, method) {
 
 // A new Checkout session for a pending order (first try, or after the rider
 // went back from Stripe). Stores the session so "Check payment" can find it.
-async function checkoutUrl(lead) {
+async function checkoutUrl(lead, req) {
   // A cart pays once: every pending order of it is on the one session.
   const orders = (await cartOf(pool, lead)).filter((x) => x.status === 'pending');
   const feeCents = lead.stripe_account ? PS.applicationFeeCents(sumTotal(orders), (await cardRoute(pool, lead.event_id)).feePct) : 0;
-  const back = `${APP_URL}/enter/order/${lead.ref}?t=${lead.token}`;
+  const back = `${entryBase(req)}/enter/order/${lead.ref}?t=${lead.token}`;
   // Close the previous session first, so one entry can never be paid twice.
   await expireSession(lead);
   const session = await stripe().checkout.sessions.create({
@@ -516,7 +515,7 @@ function mountEntryRoutes(app) {
       return ids;
     });
     await audit(req, 'entry.create', 'entry_order', orderIds[0], { ref: refs[0], riders: entries.length, total_cents: total, late, pay: bank ? 'bank' : 'card', card_fee_cents: cardFee, account: !!userId });
-    const back = `${APP_URL}/enter/order/${refs[0]}?t=${token}`;
+    const back = `${entryBase(req)}/enter/order/${refs[0]}?t=${token}`;
     if (total === 0) {
       await markEntryPaid(req, refs[0], null);
       return res.status(201).json({ data: { ref: refs[0], token, url: back } });
@@ -524,7 +523,7 @@ function mountEntryRoutes(app) {
     // Bank transfer: the order page shows where to pay. Card: on to Stripe.
     if (bank) return res.status(201).json({ data: { ref: refs[0], token, url: back } });
     const lead = await orderByRef(pool, refs[0]);
-    res.status(201).json({ data: { ref: refs[0], token, url: await checkoutUrl(lead) } });
+    res.status(201).json({ data: { ref: refs[0], token, url: await checkoutUrl(lead, req) } });
   }));
 
   app.get('/entries/orders/:ref', asyncH(async (req, res) => {
@@ -569,7 +568,7 @@ function mountEntryRoutes(app) {
         `UPDATE entry_orders SET payment_method = NULL, stripe_account = $2, created_at = NOW(), card_fee_cents = CASE WHEN id = $1 THEN $3 ELSE 0 END
           WHERE id = $1 OR (group_ref = $4 AND status = 'pending')`, [o.id, account, o.card_fee_cents, o.group_ref || o.ref]);
     }
-    res.json({ data: { url: await checkoutUrl(o) } });
+    res.json({ data: { url: await checkoutUrl(o, req) } });
   }));
 
   // Fallback when the webhook is slow or missing: ask Stripe directly.

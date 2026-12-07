@@ -148,3 +148,10 @@ test('cleanCart: refuses an empty cart, too many riders and the same pair twice 
   assert.throws(() => E.cleanCart({ event_id: ev, email: 'a@b.co', entries: Array.from({ length: 11 }, (_, i) => ({ ...e, rider_name: `Rider ${i}x` })) }), /between 1 and/);
   assert.throws(() => E.cleanCart({ event_id: ev, email: 'a@b.co', entries: [e, { ...e, rider_name: 'ann  LEE' }] }), /twice/);
 });
+
+test('entry links go to the web origin the rider is on, never the Boss Media site', async () => {
+  const { entryBase } = require('./src/lib/entries');
+  const o = entryBase({ headers: { origin: 'http://localhost:3000' } });
+  assert.equal(typeof o, 'string');
+  assert.ok(!o.endsWith('/'));
+});

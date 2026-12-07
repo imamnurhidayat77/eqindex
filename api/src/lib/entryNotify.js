@@ -4,10 +4,10 @@
 const pool = require('../db');
 const { sendMail } = require('./mailer');
 const { orderUpdate } = require('./emailTemplates');
-const { APP_URL } = require('../config');
+const { entryBase } = require('./entries');
 const L = require('./liveScoring');
 
-const orderLink = (o) => `${APP_URL}/enter/order/${o.ref}?t=${o.token}`;
+const orderLink = (o) => `${entryBase()}/enter/order/${o.ref}?t=${o.token}`;
 const nzd = (c) => `NZ$${((Number(c) || 0) / 100).toFixed(2)}`;
 
 // Pure copy, unit tested.
