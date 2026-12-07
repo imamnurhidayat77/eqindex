@@ -31,13 +31,18 @@ export default function AdminLiveShows() {
   };
   const shown = (shows || []).filter(pick[filter]);
 
+  // Flips at once, saves behind; back to the old value if the save fails.
   async function flipVisible(s) {
+    const next = s.is_active === false;
     setBusy(s.id); setMsg({});
+    setShows((list) => list.map((x) => (x.id === s.id ? { ...x, is_active: next } : x)));
     try {
-      await call(`/admin/events/${s.id}`, { method: 'PATCH', body: JSON.stringify({ is_active: s.is_active === false }) });
-      setMsg({ ok: s.is_active === false ? `${s.name} is visible again.` : `${s.name} is hidden from the public site.` });
-      await load();
-    } catch (e) { setMsg({ err: e.message }); }
+      await call(`/admin/events/${s.id}`, { method: 'PATCH', body: JSON.stringify({ is_active: next }) });
+      setMsg({ ok: next ? `${s.name} is visible again.` : `${s.name} is hidden from the public site.` });
+    } catch (e) {
+      setShows((list) => list.map((x) => (x.id === s.id ? { ...x, is_active: !next } : x)));
+      setMsg({ err: e.message });
+    }
     setBusy('');
   }
 
@@ -88,7 +93,7 @@ export default function AdminLiveShows() {
                   <td className={`${TD} text-center`}>
                     {s.state === 'draft'
                       ? <span className="text-[12px] text-faint" title="A draft goes public when its organiser publishes it">Not yet</span>
-                      : <Switch size="sm" on={s.is_active !== false} onFlip={() => flipVisible(s)} disabled={busy === s.id} label={`Show ${s.name} on the public site`} />}
+                      : <Switch size="sm" on={s.is_active !== false} onFlip={() => { if (busy !== s.id) flipVisible(s); }} label={`Show ${s.name} on the public site`} />}
                   </td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
                     <Link href={`/organizer/shows/${s.id}`} className={LINK}>Open console</Link>

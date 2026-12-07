@@ -133,14 +133,19 @@ function Programme({ view, reload }) {
   const days = showDays(view.show.date_start, view.show.date_end);
   const groups = programme(view.classes);
 
+  // Switches flip at once; the save and the show refresh run behind them.
+  const [onlineNow, setOnlineNow] = useState({});
+  const isOnline = (c) => onlineNow[c.id] ?? c.entries_open;
   async function flipOnline(c) {
-    setBusy(c.id); setErr('');
+    setErr('');
+    const next = !isOnline(c);
+    if (next && c.entry_fee_cents == null) { setErr(`Set an entry fee for ${c.name} first (Edit)`); return; }
+    setOnlineNow((m) => ({ ...m, [c.id]: next }));
     try {
-      if (!c.entries_open && c.entry_fee_cents == null) throw new Error(`Set an entry fee for ${c.name} first (Edit)`);
-      await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ entries_open: !c.entries_open }) });
+      await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ entries_open: next }) });
       await reload();
     } catch (e) { setErr(e.message); }
-    setBusy('');
+    setOnlineNow(({ [c.id]: _, ...rest }) => rest);
   }
   async function remove() {
     setBusy(removing.id); setErr('');
@@ -191,7 +196,7 @@ function Programme({ view, reload }) {
                         </td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.entry_fee_cents == null ? <span className="text-faint">—</span> : money(c.entry_fee_cents)}</td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.starters}</td>
-                        <td className="py-2.5 pr-3 text-center"><Switch size="sm" on={c.entries_open} onFlip={() => flipOnline(c)} disabled={busy === c.id || c.status !== 'scheduled'} label={`Online entry for ${c.name}`} /></td>
+                        <td className="py-2.5 pr-3 text-center"><Switch size="sm" on={isOnline(c)} onFlip={() => flipOnline(c)} disabled={c.status !== 'scheduled'} label={`Online entry for ${c.name}`} /></td>
                         <td className="py-2.5 whitespace-nowrap">
                           <button className="px-1.5 text-[13px] text-body hover:text-white cursor-pointer" onClick={() => setEditing({ id: c.id, form: formOf(c), status: c.status })}>Edit</button>
                           <button className="px-1.5 text-[13px] text-muted hover:text-white cursor-pointer" onClick={() => duplicate(c)}>Duplicate</button>
@@ -440,14 +445,24 @@ function Team({ view, reload }) {
     e.preventDefault();
     run('add', async () => { await call(`${base}/team`, { method: 'POST', body: JSON.stringify({ email, role }) }); setEmail(''); }, `Added as ${ROLE_LABEL[role].toLowerCase()}.`);
   };
-  const combined = view.show.combined_roles;
+  // Flips at once, saves behind; back to the saved value if the save fails.
+  const [combinedNow, setCombinedNow] = useState(null);
+  const combined = combinedNow ?? view.show.combined_roles;
+  async function flipCombined() {
+    const next = !combined;
+    setCombinedNow(next); setMsg({});
+    try {
+      await call(base, { method: 'PATCH', body: JSON.stringify({ combined_roles: next }) });
+      await reload();
+    } catch (e) { setMsg({ err: e.message }); }
+    setCombinedNow(null);
+  }
   return (
     <section id="team" className="mt-4 scroll-mt-24">
       <SectionHead step={5} title="Team and scoring" text="Each person signs in with their own EQIndex account, no shared logins. Scorers record faults and times. Verifiers check the class and sign it off as official." />
       <div className={CARD}>
         <div className="flex items-start gap-4">
-          <Switch on={combined} disabled={busy === 'combined'} label="Small show: organiser may score and sign off"
-            onFlip={() => run('combined', () => call(base, { method: 'PATCH', body: JSON.stringify({ combined_roles: !combined }) }), 'Saved.')} />
+          <Switch on={combined} label="Small show: organiser may score and sign off" onFlip={flipCombined} />
           <div>
             <p className="text-[14px] text-white">Small show: I score and sign off myself</p>
             <p className="mt-1 text-[13px] text-muted">
