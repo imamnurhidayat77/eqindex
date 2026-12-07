@@ -425,6 +425,20 @@ function mountEntryRoutes(app) {
     res.status(201).json({ data: rows[0] });
   }));
 
+  app.patch('/me/entrants/:id', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Not found');
+    const row = (await pool.query('SELECT kind FROM saved_entrants WHERE id = $1 AND user_id = $2', [req.params.id, uid])).rows[0];
+    if (!row) throw refuse(404, 'Not found');
+    let n;
+    try { n = row.kind === 'horse' ? cleanHorseName(req.body?.name) : cleanRiderName(req.body?.name); } catch (e) { throw refuse(400, e.message); }
+    const { rowCount } = await pool.query(
+      'UPDATE saved_entrants SET name = $3 WHERE id = $1 AND user_id = $2 AND NOT EXISTS (SELECT 1 FROM saved_entrants o WHERE o.user_id = $2 AND o.kind = $4 AND lower(o.name) = lower($3) AND o.id <> $1)',
+      [req.params.id, uid, n, row.kind]);
+    if (!rowCount) throw refuse(409, `${n} is already saved`);
+    res.json({ data: { id: req.params.id, kind: row.kind, name: n } });
+  }));
+
   app.delete('/me/entrants/:id', asyncH(async (req, res) => {
     const uid = needUser(req, res); if (!uid) return;
     if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Not found');

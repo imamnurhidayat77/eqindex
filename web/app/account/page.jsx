@@ -33,8 +33,17 @@ const byShow = (rows) => {
   return [...shows.values()];
 };
 
+// Shows from today on are upcoming (nearest first), the rest are past (latest first).
+function splitShows(rows, today = new Date().toISOString().slice(0, 10)) {
+  const shows = byShow(rows);
+  return {
+    upcoming: shows.filter((s) => s.date >= today).sort((a, b) => a.date.localeCompare(b.date)),
+    past: shows.filter((s) => s.date < today),
+  };
+}
+
 function Entries({ rows }) {
-  const shows = useMemo(() => byShow(rows), [rows]);
+  const { upcoming, past } = useMemo(() => splitShows(rows), [rows]);
   if (!rows.length) {
     return (
       <section className={CARD}>
@@ -42,10 +51,21 @@ function Entries({ rows }) {
       </section>
     );
   }
-  return shows.map((s) => (
-    <section key={s.id} className={CARD}>
+  const group = (title, shows) => shows.length > 0 && (
+    <div key={title}>
+      <p className="eyebrow mb-3">{title}</p>
+      {shows.map((s) => <ShowEntries key={s.id} s={s} open={title === 'Upcoming'} />)}
+    </div>
+  );
+  return <>{group('Upcoming', upcoming)}{group('Past', past)}</>;
+}
+
+function ShowEntries({ s, open }) {
+  const owing = s.orders.filter((o) => o.status === 'pending').reduce((n, o) => n + o.total_cents, 0);
+  return (
+    <section className={CARD}>
       <h2 className={`${H2} [overflow-wrap:anywhere]`}>{s.name}</h2>
-      <p className="mb-2 text-[13px] text-muted">{fmtDay(s.date)}</p>
+      <p className="mb-2 text-[13px] text-muted">{fmtDay(s.date)}{owing > 0 ? ` · ${money(owing)} to pay` : ''}</p>
       <ul className="divide-y divide-rowline">
         {s.orders.map((o) => {
           const [label, tone] = STATUS[o.status] || [o.status, 'text-muted'];
@@ -68,16 +88,23 @@ function Entries({ rows }) {
           );
         })}
       </ul>
+      {open && <p className="mt-3 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={`/enter/${s.id}`}>Enter another horse</Link></p>}
     </section>
-  ));
+  );
 }
 
 // One list of saved names (riders or horses) with add and remove.
-function Names({ kind, items, onAdd, onRemove }) {
+function Names({ kind, items, onAdd, onRemove, onRename }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const noun = kind === 'rider' ? 'rider' : 'horse';
+  const [editing, setEditing] = useState(null); // { id, name }
+  async function rename(e) {
+    e.preventDefault();
+    setErr('');
+    try { await onRename(editing.id, editing.name); setEditing(null); } catch (x) { setErr(x.message); }
+  }
   async function add(e) {
     e.preventDefault();
     setBusy(true); setErr('');
@@ -95,8 +122,20 @@ function Names({ kind, items, onAdd, onRemove }) {
         <ul className="mb-4 divide-y divide-rowline">
           {items.map((x) => (
             <li key={x.id} className="flex min-h-11 items-center justify-between gap-3 py-2">
-              <span className="min-w-0 [overflow-wrap:anywhere]">{x.name}</span>
+              {editing?.id === x.id ? (
+                <form onSubmit={rename} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <input className={`${FIELD} h-9 min-w-[10rem] flex-1`} value={editing.name} maxLength={120} autoFocus aria-label={`New name for ${x.name}`}
+                    onChange={(e) => setEditing({ id: x.id, name: e.target.value })} />
+                  <button className={BTN} disabled={editing.name.trim().length < 2}>Save</button>
+                  <button type="button" className="text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-white cursor-pointer" onClick={() => setEditing(null)}>Cancel</button>
+                </form>
+              ) : (
+                <>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{x.name}</span>
+              <button type="button" className="shrink-0 text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-white cursor-pointer" onClick={() => setEditing({ id: x.id, name: x.name })}>Rename</button>
               <button type="button" className="shrink-0 text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-white cursor-pointer" onClick={() => onRemove(x)}>Remove</button>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -130,6 +169,10 @@ export default function Account() {
     const row = await api('/me/entrants', { method: 'POST', body: { kind, name } });
     setSaved((s) => ({ ...s, [`${kind}s`]: [...s[`${kind}s`], row].sort((a, b) => a.name.localeCompare(b.name)) }));
   };
+  const rename = (kind) => async (id, name) => {
+    const row = await api(`/me/entrants/${id}`, { method: 'PATCH', body: { name } });
+    setSaved((s) => ({ ...s, [`${kind}s`]: s[`${kind}s`].map((r) => (r.id === id ? row : r)).sort((a, b) => a.name.localeCompare(b.name)) }));
+  };
   const remove = (kind) => async (x) => {
     if (!(await confirm({ title: `Remove ${x.name}?`, body: `${x.name} leaves your saved ${kind}s. Entries already made are not changed.`, confirmLabel: 'Remove' }))) return;
     const keep = saved[`${kind}s`];
@@ -153,8 +196,8 @@ export default function Account() {
       {!entries || !saved ? (!err && <p className="text-[13px] text-muted">Loading…</p>) : (
         <>
           {tab === 'entries' && <><Entries rows={entries} /><p className="text-[13px]"><Link className="underline decoration-line underline-offset-4" href="/enter">Enter another show</Link></p></>}
-          {tab === 'riders' && <Names kind="rider" items={saved.riders} onAdd={add('rider')} onRemove={remove('rider')} />}
-          {tab === 'horses' && <Names kind="horse" items={saved.horses} onAdd={add('horse')} onRemove={remove('horse')} />}
+          {tab === 'riders' && <Names kind="rider" items={saved.riders} onAdd={add('rider')} onRemove={remove('rider')} onRename={rename('rider')} />}
+          {tab === 'horses' && <Names kind="horse" items={saved.horses} onAdd={add('horse')} onRemove={remove('horse')} onRename={rename('horse')} />}
         </>
       )}
       {confirmDialog}
