@@ -447,7 +447,10 @@ module.exports = function mountLiveScoringRoutes(app) {
         const stillToGo = ranked.filter((r) => r.state === 'to_go' && r.entry.id !== entry.id);
         next = (upNext(entries, stillToGo, entry.id, 1)[0] || upNext(entries, stillToGo, null, 1)[0])?.id || null;
       }
-      await client.query(`UPDATE live_classes SET status = 'live', current_entry_id = $2 WHERE id = $1`, [cls.id, next]);
+      // Removing the last score takes the class back to scheduled, so riders can enter it online again.
+      const stillScored = score.status !== L.VOIDED || Object.values(L.currentScores([...history, { entry_id: entry.id, round: score.round, status: L.VOIDED, created_at: new Date() }]))
+        .some((slot) => Object.keys(slot).length);
+      await client.query(`UPDATE live_classes SET status = $3, current_entry_id = $2 WHERE id = $1`, [cls.id, stillScored ? next : null, stillScored ? 'live' : 'scheduled']);
       return { id: rows[0].id, amended: amending };
     });
     if (out.amended) await audit(req, 'live.score.amend', 'live_class', req.params.id, { score_id: out.id, reason: score.reason });
