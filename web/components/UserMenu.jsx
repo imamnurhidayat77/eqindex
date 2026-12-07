@@ -42,6 +42,7 @@ export default function UserMenu() {
         <span className="absolute right-0 top-10 z-30 w-[210px] block rounded border border-line bg-card2 p-2 shadow-xl">
           <span className="block px-2 py-1.5 text-[13px] font-semibold text-white truncate">{user.name}</span>
           <span className="block px-2 pb-1.5 text-[11px] text-muted">{user.email} · {user.role}</span>
+          <Link href="/account" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">My entries</Link>
           <Link href="/watchlist" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">My Watchlist</Link>
           {user.role === 'ADMIN' && (
             <>

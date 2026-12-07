@@ -10,7 +10,6 @@ import { useConfirm } from '../../components/useConfirm';
 import { fmtDay } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
 
-const TABS = [['entries', 'My entries'], ['riders', 'Riders'], ['horses', 'Horses']];
 const STATUS = { paid: ['Paid', 'text-moss'], pending: ['Not paid yet', 'text-ember'], cancelled: ['Cancelled', 'text-muted'] };
 
 async function api(path, opts = {}) {
@@ -46,18 +45,37 @@ function Entries({ rows }) {
   const { upcoming, past } = useMemo(() => splitShows(rows), [rows]);
   if (!rows.length) {
     return (
-      <section className={CARD}>
-        <p className="text-[14px] text-muted">No entries yet. Entries you make while signed in show up here. <Link className="underline decoration-line underline-offset-4" href="/enter">Find a show to enter</Link></p>
+      <section className={`${CARD} text-center`}>
+        <h2 className={H2}>No entries yet</h2>
+        <p className="mx-auto mb-4 max-w-md text-[14px] text-muted">Entries you make while signed in show up here, with their payment status and start times.</p>
+        <Link href="/enter" className={`${BTN_PRIMARY} inline-flex h-11 items-center px-6 no-underline`}>Enter a show</Link>
       </section>
     );
   }
+  const unpaid = rows.filter((o) => o.status === 'pending' && upcoming.some((s) => s.id === o.event_id));
   const group = (title, shows) => shows.length > 0 && (
     <div key={title}>
       <p className="eyebrow mb-3">{title}</p>
       {shows.map((s) => <ShowEntries key={s.id} s={s} open={title === 'Upcoming'} />)}
     </div>
   );
-  return <>{group('Upcoming', upcoming)}{group('Past', past)}</>;
+  return <>
+    {unpaid.length > 0 && (
+      <section className={`${CARD} border-ember`}>
+        <h2 className={H2}>Needs payment</h2>
+        <p className="mb-2 text-[13px] text-muted">These places are held for a limited time. Unpaid entries are released.</p>
+        <ul className="divide-y divide-rowline">
+          {unpaid.map((o) => (
+            <li key={o.ref} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+              <p className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold">{o.rider_name}</span> <span className="text-muted">on</span> {o.horse_name}<span className="block text-[13px] text-muted">{o.event_name} · {money(o.total_cents)}</span></p>
+              <Link href={`/enter/order/${o.ref}?t=${encodeURIComponent(o.token)}`} className={`${BTN_PRIMARY} inline-flex h-10 items-center px-4 no-underline`}>{o.payment_method === 'bank' ? 'See bank details' : 'Pay now'}</Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+    {group('Upcoming', upcoming)}{group('Past', past)}
+  </>;
 }
 
 function ShowEntries({ s, open }) {
@@ -67,7 +85,7 @@ function ShowEntries({ s, open }) {
       <h2 className={`${H2} [overflow-wrap:anywhere]`}>{s.name}</h2>
       <p className="mb-2 text-[13px] text-muted">{fmtDay(s.date)}{owing > 0 ? ` · ${money(owing)} to pay` : ''}</p>
       <ul className="divide-y divide-rowline">
-        {s.orders.map((o) => {
+        {s.orders.filter((o) => !(open && o.status === 'pending')).map((o) => {
           const [label, tone] = STATUS[o.status] || [o.status, 'text-muted'];
           const live = o.classes.filter((c) => !c.scratched);
           return (
@@ -154,7 +172,6 @@ function Names({ kind, items, onAdd, onRemove, onRename }) {
 }
 
 export default function Account() {
-  const [tab, setTab] = useState('entries');
   const [entries, setEntries] = useState(null);
   const [saved, setSaved] = useState(null);
   const [err, setErr] = useState('');
@@ -183,21 +200,19 @@ export default function Account() {
   return (
     <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
       <h1 className={H1}>My entries</h1>
-      <p className="mb-5 text-[14px] text-muted">Your entries, riders and horses in one place. One account can enter any number of riders and horses.</p>
-      <div role="tablist" aria-label="My account" className="mb-5 flex gap-1 border-b border-line">
-        {TABS.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={`-mb-px h-11 cursor-pointer border-b-2 px-4 text-[14px] font-semibold transition-colors duration-150 ${tab === key ? 'border-white text-white' : 'border-transparent text-muted hover:text-white'}`}>
-            {label}{saved && key !== 'entries' ? <span className="ml-1.5 tabular-nums text-faint">{saved[key].length}</span> : null}
-          </button>
-        ))}
-      </div>
+      <p className="mb-5 text-[14px] text-muted">Your entries, with payment status and start times. One account can enter any number of riders and horses.</p>
       {err && <p role="alert" className="mb-4 text-[14px] text-blood">{err}</p>}
       {!entries || !saved ? (!err && <p className="text-[13px] text-muted">Loading…</p>) : (
         <>
-          {tab === 'entries' && <><Entries rows={entries} /><p className="text-[13px]"><Link className="underline decoration-line underline-offset-4" href="/enter">Enter another show</Link></p></>}
-          {tab === 'riders' && <Names kind="rider" items={saved.riders} onAdd={add('rider')} onRemove={remove('rider')} onRename={rename('rider')} />}
-          {tab === 'horses' && <Names kind="horse" items={saved.horses} onAdd={add('horse')} onRemove={remove('horse')} onRename={rename('horse')} />}
+          <Entries rows={entries} />
+          {entries.length > 0 && <p className="mb-8 text-[13px]"><Link className="underline decoration-line underline-offset-4" href="/enter">Enter another show</Link></p>}
+          <details className="group" open={saved.riders.length + saved.horses.length === 0}>
+            <summary className="mb-3 cursor-pointer text-[14px] font-semibold text-white">
+              Saved riders and horses <span className="ml-1 tabular-nums text-faint">{saved.riders.length} riders · {saved.horses.length} horses</span>
+            </summary>
+            <Names kind="rider" items={saved.riders} onAdd={add('rider')} onRemove={remove('rider')} onRename={rename('rider')} />
+            <Names kind="horse" items={saved.horses} onAdd={add('horse')} onRemove={remove('horse')} onRename={rename('horse')} />
+          </details>
         </>
       )}
       {confirmDialog}
