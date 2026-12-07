@@ -45,6 +45,15 @@ export function parseStartList(text) {
 }
 
 // Move one row up (-1) or down (+1); returns a new array.
+// Take the item at `from` out and put it back at `to` (drag and drop).
+export function moveTo(list, from, to) {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const out = [...list];
+  const [item] = out.splice(from, 1);
+  out.splice(to, 0, item);
+  return out;
+}
+
 export function move(list, index, by) {
   const to = index + by;
   if (to < 0 || to >= list.length) return list;

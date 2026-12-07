@@ -11,6 +11,8 @@ const { bustCache } = require('../middleware/cache');
 const { both, organizerGate, ORGANIZER_BASE, abilities, canShow, UUID_RE } = require('../lib/liveAccess');
 const S = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
+const O = require('../lib/showOffice');
+const L = require('../lib/liveScoring');
 const { showNotices } = require('./entries');
 
 const refuse = (status, message) => Object.assign(new Error(message), { status });
@@ -328,6 +330,40 @@ module.exports = function mountOrganiserShowRoutes(app) {
     await audit(req, 'live.ring.shift', 'event', req.params.id, { ...v, classes: moved.length });
     res.json({ data: { classes: moved.length } });
   }), 'score');
+
+  // The day's plan: per class the projected start and end in its ring (from
+  // the real pace where riders have gone), and riders whose starts in
+  // different classes are too close together (Equipe "time between starts").
+  both(app, 'get', '/shows/:id/plan', 'event', asyncH(async (req, res) => {
+    const id = req.params.id;
+    const [classes, entries, firsts] = await Promise.all([
+      showClasses(pool, id),
+      pool.query(`SELECT le.id, le.live_class_id, le.rider_name, le.horse_name, le.start_order, le.scratched
+                    FROM live_entries le JOIN live_classes lc ON lc.id = le.live_class_id WHERE lc.event_id = $1`, [id]),
+      pool.query(`SELECT le.live_class_id, MIN(ls.created_at) AS at FROM live_scores ls JOIN live_entries le ON le.id = ls.entry_id
+                    JOIN live_classes lc ON lc.id = le.live_class_id WHERE lc.event_id = $1 AND ls.round = 'r1' GROUP BY le.id, le.live_class_id`, [id]),
+    ]);
+    const stamps = new Map();
+    for (const r of firsts.rows) {
+      if (!stamps.has(r.live_class_id)) stamps.set(r.live_class_id, []);
+      stamps.get(r.live_class_id).push(r.at);
+    }
+    const nz = new Date().toLocaleString('en-CA', { timeZone: 'Pacific/Auckland', hourCycle: 'h23' });
+    const [today, clock] = [nz.slice(0, 10), nz.slice(12, 17)];
+    const rings = new Map();
+    for (const c of classes) {
+      const k = `${c.class_date}|${(c.ring || '').trim().toLowerCase()}`;
+      if (!rings.has(k)) rings.set(k, []);
+      rings.get(k).push({ ...c, pace_seconds: O.realPace(stamps.get(c.id) || []), done: c.scored });
+    }
+    const plan = {};
+    for (const list of rings.values()) {
+      const nowMinutes = list[0].class_date === today ? L.toMinutes(clock) : null;
+      for (const p of O.ringPlan(list, { nowMinutes })) plan[p.id] = { ...p, pace_seconds: list.find((c) => c.id === p.id).pace_seconds };
+    }
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: { plan, clashes: O.riderClashes(classes, entries.rows), gap_minutes: O.DEFAULT_GAP_MIN } });
+  }), 'view');
 
   // ---------- finance ----------
   // Money in by payment method, still owed, per class and per extra.

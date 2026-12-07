@@ -18,7 +18,7 @@ import { ConfirmDialog } from '../Modal';
 import { PlacingsTable, Score, StatusBadge } from '../LiveBits';
 import { fmtDay } from '../../lib/dates';
 import { runImportChunks } from '../../lib/importRun';
-import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, parseStartList, toCents } from '../../lib/live.mjs';
+import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, moveTo, parseStartList, toCents } from '../../lib/live.mjs';
 import Switch from '../Switch';
 
 const TABS = [['score', 'Score'], ['start', 'Start list & times'], ['signoff', 'Sign off']];
@@ -303,6 +303,44 @@ function StartTab({ data, reload }) {
   const [err, setErr] = useState('');
   // Follow the server while nothing is being edited here.
   useEffect(() => { if (!dirty) setList(fromServer()); }, [data.rows]);
+  const clashes = useRiderClashes(data.event.id, c.id, `${data.last_update}|${c.delay_minutes}`);
+  // Drag to reorder with the grip (pointer). Keyboard users keep the arrows.
+  // https://microinteractions.dev/markdown/drag-reorder.md (simplified: the
+  // list reorders live as the row crosses its neighbours, no gap animation).
+  const listRef = useRef(null);
+  const [dragging, setDragging] = useState(null);
+  // Pointer events can outrun renders: read the latest list and row from refs.
+  const drag = useRef({ index: null, list });
+  drag.current.list = list;
+  function startDrag(e, index) {
+    if (locked || e.button !== 0) return;
+    e.preventDefault();
+    drag.current.index = index; setDragging(index);
+  }
+  // Listen on window: React moves the row in the DOM as it reorders, which
+  // would drop a pointer capture on the grip.
+  useEffect(() => {
+    if (dragging === null) return undefined;
+    window.addEventListener('pointermove', dragMove);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    return () => {
+      window.removeEventListener('pointermove', dragMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    };
+  }, [dragging === null]);
+  function dragMove(e) {
+    const from = drag.current.index;
+    if (from === null || !listRef.current) return;
+    const rows = [...listRef.current.children];
+    const to = rows.findIndex((el) => { const r = el.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom; });
+    if (to === -1 || to === from) return;
+    const next = moveTo(drag.current.list, from, to);
+    drag.current = { index: to, list: next };
+    edit(next); setDragging(to);
+  }
+  const endDrag = () => { drag.current.index = null; setDragging(null); };
   const edit = (next) => { setList(next); setDirty(true); setMsg(''); };
   const update = (i, patch) => edit(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -354,13 +392,23 @@ function StartTab({ data, reload }) {
         {msg && <p role="status" className="mb-2 text-[13px] text-moss">{msg}</p>}
         {err && <p role="alert" className="mb-2 text-[13px] text-blood">{err}</p>}
         {!list.length && <p className="py-6 text-center text-[13px] text-muted">No riders yet. Paste the start list below.</p>}
-        <ol className="divide-y divide-rowline">
+        <ol ref={listRef} className="divide-y divide-rowline">
           {list.map((r, i) => (
-            <li key={r.id || `new-${i}`} className={`flex flex-wrap items-center gap-2 py-2 md:flex-nowrap ${r.scratched ? 'opacity-60' : ''}`}>
+            <li key={r.id || `new-${i}`} className={`flex flex-wrap items-center gap-2 py-2 md:flex-nowrap ${r.scratched ? 'opacity-60' : ''} ${dragging === i ? 'bg-card2 shadow-[0_8px_24px_rgba(0,0,0,0.5)]' : ''}`}>
+              {!locked && (
+                <button type="button" aria-hidden="true" tabIndex={-1} title="Drag to move"
+                  className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center text-faint hover:text-white active:cursor-grabbing"
+                  onPointerDown={(e) => startDrag(e, i)}>⠿</button>
+              )}
               <span className="w-7 text-right text-[13px] tabular-nums text-faint">{i + 1}</span>
               <input className={`${FIELD} min-w-0 flex-1 basis-40`} value={r.rider_name} disabled={locked} onChange={(e) => update(i, { rider_name: e.target.value })} aria-label={`Rider ${i + 1}`} maxLength={120} />
               <input className={`${FIELD} min-w-0 flex-1 basis-40`} value={r.horse_name} disabled={locked} onChange={(e) => update(i, { horse_name: e.target.value })} aria-label={`Horse ${i + 1}`} maxLength={120} />
               <span className="w-12 shrink-0 text-[13px] tabular-nums text-muted">{dirty ? '' : (r.est_time || '')}</span>
+              {!dirty && clashes[r.id] && (
+                <span className="basis-full order-last pl-[60px] text-[12px] text-ember md:order-none md:basis-auto md:pl-0" title={clashes[r.id].full}>
+                  {clashes[r.id].short}
+                </span>
+              )}
               {!locked && (
                 <span className="flex shrink-0 gap-1">
                   <button className={`${BTN} px-2.5`} onClick={() => edit(move(list, i, -1))} disabled={i === 0} aria-label={`Move ${r.rider_name} up`}>↑</button>
@@ -494,6 +542,33 @@ function DelayCard({ data, reload, locked }) {
       {err && <p role="alert" className="mt-3 text-[13px] text-blood">{err}</p>}
     </section>
   );
+}
+
+// Riders in this class who also start in another class within a few minutes
+// (same day, any ring). entry id -> { short, full }.
+function useRiderClashes(eventId, classId, version) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const [out, setOut] = useState({});
+  useEffect(() => {
+    let gone = false;
+    call(`${live.api}/shows/${eventId}/plan`).then((d) => {
+      if (gone) return;
+      const m = {};
+      for (const x of d.clashes) {
+        for (const [me, other] of [[x.first, x.second], [x.second, x.first]]) {
+          if (me.class_id !== classId) continue;
+          m[me.entry_id] = {
+            short: `Also ${other.time} in ${other.class_name}`,
+            full: `${x.rider_name} starts ${other.class_name}${other.ring ? ` (${other.ring})` : ''} at ${other.time}, ${x.gap_minutes} min apart`,
+          };
+        }
+      }
+      setOut(m);
+    }).catch(() => {}); // a missing warning must not break the start list
+    return () => { gone = true; };
+  }, [eventId, classId, version]);
+  return out;
 }
 
 function TimingCard({ data, reload, locked }) {

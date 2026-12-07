@@ -1,7 +1,7 @@
 // Unit: live scoring display helpers (paste parser, score text, reorder).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStartList, faultsText, timeText, move, delayText, shiftTime, delayShort } from '../live.mjs';
+import { parseStartList, faultsText, timeText, move, delayText, shiftTime, delayShort, moveTo } from '../live.mjs';
 
 test('start list paste: slash, dash, tab and comma, start numbers dropped, bad lines reported', () => {
   const { rows, errors } = parseStartList('1. Ann Lee / Bo Peep\n2) Tom Ray - Kahu\nSam\tNZPH Zip\n\nJo Smith, Tui\nOnlyOneName');
@@ -101,4 +101,10 @@ test('delayShort labels', () => {
   assert.equal(delayShort(0), 'On time');
   assert.equal(delayShort(5), '+5 min');
   assert.equal(delayShort(-10), '−10 min');
+});
+
+test('moveTo drags one item to a new place', () => {
+  assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveTo(['a', 'b'], 0, 5), ['a', 'b']);
 });
