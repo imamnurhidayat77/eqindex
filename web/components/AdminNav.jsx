@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { API } from '../lib/api';
 import { activeAdminHref, adminNavFor } from '../lib/admin-nav';
-import { BRAND_TAIL, PRODUCT_NAMES, currentProduct, otherProduct, productUrls } from '../lib/products';
+import { BRAND_TAIL, PRODUCT_NAMES, crossUrl, currentProduct, otherProduct, productUrls } from '../lib/products';
 
 // Split deploy: this admin's own pages, plus a link to the other site's admin.
 const NAV = adminNavFor(currentProduct());
 const OTHER = otherProduct(currentProduct());
-const OTHER_ADMIN = OTHER && productUrls()[OTHER] ? `${productUrls()[OTHER]}/admin` : '';
+const OTHER_ADMIN = OTHER ? crossUrl(productUrls()[OTHER], '/admin') : '';
 import { useAuth } from './auth';
 import AdminIcon from './AdminIcon';
 import CommandPalette, { useCommandPalette } from './CommandPalette';

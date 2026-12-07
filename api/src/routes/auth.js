@@ -9,6 +9,8 @@ const { throttled } = require('../lib/ratelimit');
 const { audit } = require('../lib/audit');
 const { sendMail, emailConfigured } = require('../lib/mailer');
 const totp = require('../lib/totp');
+const handoff = require('../lib/handoff');
+const { allowedOrigins } = require('../middleware/security');
 
 // Reset tokens live 1 hour (enforced in SQL), single-use, sha256 at rest.
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
@@ -224,6 +226,46 @@ module.exports = function mountAuthRoutes(app) {
     }
     clearSessionCookie(req, res);
     res.json({ ok: true });
+  }));
+
+  // ---- One login across EQIndex and EQEvents (lib/handoff.js) ----
+  // Both are called by the sites' own servers (web/proxy.js), which name
+  // their site in Origin. Mint needs a session; redeem needs code + state.
+  app.post('/auth/handoff', asyncH(async (req, res) => {
+    if (!req.authUser) return res.status(401).json({ error: 'login required' });
+    if (await throttled(pool, req.authUser.id, 'handoff-mint', 60)) return res.status(429).json({ error: 'too many attempts, try later' });
+    const fromOrigin = handoff.originOf(req.headers.origin);
+    const r = handoff.cleanMintRequest(req.body, allowedOrigins(), fromOrigin);
+    if (r.error) return res.status(400).json({ error: r.error });
+    const code = handoff.newCode();
+    await pool.query(
+      `INSERT INTO auth_handoffs (user_id, code_hash, state_hash, target_origin, expires_at)
+       VALUES ($1, $2, $3, $4, NOW() + make_interval(secs => $5))`,
+      [req.authUser.id, handoff.sha256(code), handoff.sha256(r.state), r.to, handoff.HANDOFF_SECONDS]);
+    if (Math.random() < 0.05) pool.query(`DELETE FROM auth_handoffs WHERE expires_at < NOW() - INTERVAL '1 day'`).catch(() => {});
+    res.json({ data: { code } });
+  }));
+
+  app.post('/auth/handoff/redeem', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip || 'x', 'handoff-redeem', 600)) return res.status(429).json({ error: 'too many attempts, try later' });
+    const code = String(req.body?.code || '');
+    const state = String(req.body?.state || '');
+    if (!handoff.CODE_RE.test(code) || !handoff.STATE_RE.test(state)) return res.status(400).json({ error: 'link expired, log in again' });
+    // Spend the code first (single use even when the checks below fail).
+    const { rows } = await pool.query(
+      `UPDATE auth_handoffs SET used_at = NOW()
+        WHERE code_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+        RETURNING user_id, state_hash, target_origin`,
+      [handoff.sha256(code)]);
+    const row = rows[0];
+    if (!handoff.redeemable(row, { state, origin: handoff.originOf(req.headers.origin) })) {
+      return res.status(400).json({ error: 'link expired, log in again' });
+    }
+    const u = await pool.query('SELECT id, name, email, role FROM users WHERE id = $1', [row.user_id]);
+    if (!u.rows.length) return res.status(400).json({ error: 'link expired, log in again' });
+    await newSession(res, req, row.user_id);
+    audit(req, 'auth.handoff', 'user', row.user_id, { site: row.target_origin });
+    res.json({ data: u.rows[0] });
   }));
 
   app.get('/auth/me', asyncH(async (req, res) => {

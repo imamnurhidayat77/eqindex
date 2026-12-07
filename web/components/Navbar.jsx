@@ -9,7 +9,7 @@ import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
-import { EQEVENTS, PRODUCT_NAMES, currentProduct, onSite, otherProduct, productOf, productUrls } from '../lib/products';
+import { EQEVENTS, PRODUCT_NAMES, crossUrl, currentProduct, onSite, otherProduct, productOf, productUrls } from '../lib/products';
 
 // Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
 // While /auth/me is still loading, show the app nav when the visitor is
@@ -26,7 +26,7 @@ function useLandingHidden() {
 
 const PRODUCT = currentProduct();
 const OTHER = otherProduct(PRODUCT);
-const OTHER_URL = OTHER ? productUrls()[OTHER] : '';
+const OTHER_URL = OTHER ? crossUrl(productUrls()[OTHER], '/') : '';
 
 // Flat interest-group tabs. On a split deploy each site keeps its own tabs
 // (lib/products.js) and links to the other site at the end.

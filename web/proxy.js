@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { isPublicPath } from './lib/public-paths';
 import { currentProduct, productUrls, redirectFor } from './lib/products';
+import { CONTINUE_PATH, HANDOFF_PATH, continueHere, handOff } from './lib/cross-login';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -14,6 +15,9 @@ function safeNext(v, role) {
 
 export async function proxy(req) {
   const { pathname, search } = req.nextUrl;
+  // One login across EQIndex and EQEvents (lib/cross-login.js).
+  if (pathname === CONTINUE_PATH) return continueHere(req, API);
+  if (pathname === HANDOFF_PATH) return handOff(req, API);
   // Pages of the other product (EQIndex vs EQEvents) live on the other site.
   // 308 keeps old links, QR codes and printed show documents working.
   const elsewhere = redirectFor(pathname, search, currentProduct(), productUrls());

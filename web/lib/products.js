@@ -16,7 +16,8 @@ const EVENTS_PREFIXES = ['/enter', '/live', '/organizer', '/admin/live', '/admin
 // page per site (show list vs results, show admin vs data admin).
 const SHARED_PATHS = new Set(['/', '/login', '/register', '/forgot', '/account',
   '/about', '/contact', '/privacy', '/terms', '/admin']);
-const SHARED_PREFIXES = ['/admin/users', '/admin/activity', '/admin/settings'];
+// /auth/* is the cross-site login handshake (lib/cross-login.js).
+const SHARED_PREFIXES = ['/admin/users', '/admin/activity', '/admin/settings', '/auth'];
 
 const under = (pathname, prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
@@ -53,8 +54,13 @@ export function redirectFor(pathname, search, product, urls) {
   if (!product) return null;
   const owner = productOf(pathname);
   if (owner === SHARED || owner === product) return null;
-  const base = urls[owner];
-  return base ? `${base}${pathname}${search || ''}` : null;
+  return crossUrl(urls[owner], `${pathname}${search || ''}`);
+}
+
+// Entry point on the other site: /auth/continue logs the visitor in there
+// too (when they are logged in here), then lands on `path`.
+export function crossUrl(base, path) {
+  return base ? `${base}/auth/continue?next=${encodeURIComponent(path)}` : null;
 }
 
 // Link target for an in-app path: relative when this site serves it,
@@ -63,7 +69,7 @@ export function hrefFor(path, product = currentProduct(), urls = productUrls()) 
   const [pathname] = String(path).split(/[?#]/);
   const owner = productOf(pathname);
   if (!product || owner === SHARED || owner === product) return path;
-  return urls[owner] ? `${urls[owner]}${path}` : path;
+  return crossUrl(urls[owner], path) || path;
 }
 
 // Is this item shown on this site? Combined mode (no product) shows everything.

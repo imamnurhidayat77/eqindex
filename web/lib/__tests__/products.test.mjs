@@ -13,7 +13,7 @@ test('productOf: show running pages are EQEvents, data pages EQIndex', () => {
   for (const p of ['/events', '/events/7', '/series/gold', '/standings', '/riders/2', '/horses', '/stallions/x', '/breeders', '/watchlist', '/glossary', '/admin/horses', '/admin/results/review/4']) {
     assert.equal(productOf(p), EQINDEX, p);
   }
-  for (const p of ['/', '/login', '/register', '/forgot', '/account', '/privacy', '/admin', '/admin/users', '/admin/activity', '/admin/settings']) {
+  for (const p of ['/auth/continue', '/auth/handoff', '/', '/login', '/register', '/forgot', '/account', '/privacy', '/admin', '/admin/users', '/admin/activity', '/admin/settings']) {
     assert.equal(productOf(p), SHARED, p);
   }
 });
@@ -31,8 +31,8 @@ test('currentProduct: only the two known names, else combined site', () => {
 });
 
 test('redirectFor: other product pages move to the other site, path and query kept', () => {
-  assert.equal(redirectFor('/enter/5', '?t=abc', EQINDEX, URLS), 'https://eqevents.example/enter/5?t=abc');
-  assert.equal(redirectFor('/horses/9', '', EQEVENTS, URLS), 'https://eqindex.example/horses/9');
+  assert.equal(redirectFor('/enter/5', '?t=abc', EQINDEX, URLS), 'https://eqevents.example/auth/continue?next=%2Fenter%2F5%3Ft%3Dabc');
+  assert.equal(redirectFor('/horses/9', '', EQEVENTS, URLS), 'https://eqindex.example/auth/continue?next=%2Fhorses%2F9');
   assert.equal(redirectFor('/enter/5', '', EQEVENTS, URLS), null);
   assert.equal(redirectFor('/login', '?next=/x', EQEVENTS, URLS), null);
 });
@@ -43,7 +43,7 @@ test('redirectFor: never redirects in combined mode or without the other URL', (
 });
 
 test('hrefFor: relative on its own site, absolute across sites', () => {
-  assert.equal(hrefFor('/enter/3?x=1', EQINDEX, URLS), 'https://eqevents.example/enter/3?x=1');
+  assert.equal(hrefFor('/enter/3?x=1', EQINDEX, URLS), 'https://eqevents.example/auth/continue?next=%2Fenter%2F3%3Fx%3D1');
   assert.equal(hrefFor('/enter/3', EQEVENTS, URLS), '/enter/3');
   assert.equal(hrefFor('/account', EQINDEX, URLS), '/account');
   assert.equal(hrefFor('/enter', null, URLS), '/enter');

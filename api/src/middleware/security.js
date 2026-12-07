@@ -90,4 +90,4 @@ function applySecurity(app) {
   app.use(csrfGuard);
 }
 
-module.exports = { applySecurity };
+module.exports = { applySecurity, allowedOrigins };
