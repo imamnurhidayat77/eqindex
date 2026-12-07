@@ -385,7 +385,7 @@ module.exports = function mountOrganiserShowRoutes(app) {
   };
   const paymentsView = (o) => ({
     connected: !!o.stripe_account_id, charges_enabled: !!o.stripe_charges_enabled, payouts_enabled: !!o.stripe_payouts_enabled,
-    organizer_name: o.name, platform_card: process.env.ENTRY_PLATFORM_CARD === '1',
+    organizer_name: o.name,
   });
 
   both(app, 'get', '/shows/:id/payments', 'event', asyncH(async (req, res) => {

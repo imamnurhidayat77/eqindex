@@ -74,3 +74,15 @@ test('payment settings: one way to pay at least, bank details when bank is on', 
   assert.throws(() => E.cleanSettings({ card_fee_pct: 11 }), /0 to 10/);
   assert.throws(() => E.cleanSettings({ bank_hold_days: 30 }), /1 to 14/);
 });
+
+test('platform fee: percent of the entry total in cents, 0 to 10 with an optional override', () => {
+  const PS = require('./src/lib/platformSettings.js');
+  assert.equal(PS.applicationFeeCents(15000, 1), 150);
+  assert.equal(PS.applicationFeeCents(1999, 1.5), 30);
+  assert.equal(PS.applicationFeeCents(15000, 0), 0);
+  assert.equal(PS.cleanFeePct(''), 0);
+  assert.equal(PS.cleanFeePct('', { allowNull: true }), null);
+  assert.equal(PS.cleanFeePct('2.555'), 2.56);
+  assert.throws(() => PS.cleanFeePct(11), /0 to 10/);
+  assert.throws(() => PS.cleanFeePct('abc'), /0 to 10/);
+});

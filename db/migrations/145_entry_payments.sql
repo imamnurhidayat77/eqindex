@@ -21,3 +21,15 @@ ALTER TABLE public.entry_settings ADD CONSTRAINT entry_settings_pay_check
 -- is the account the card was charged on, kept so refunds and checks find it.
 ALTER TABLE public.entry_orders ADD COLUMN IF NOT EXISTS card_fee_cents INT NOT NULL DEFAULT 0;
 ALTER TABLE public.entry_orders ADD COLUMN IF NOT EXISTS stripe_account TEXT;
+
+-- Platform-wide settings set by an admin (not env): the default EQIndex fee on
+-- card entries and whether the platform Stripe account may take cards (demos).
+CREATE TABLE IF NOT EXISTS public.platform_settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- Per organiser override of that fee (percent of the entry total); NULL = the default.
+ALTER TABLE public.organizers ADD COLUMN IF NOT EXISTS application_fee_pct NUMERIC(4,2);
+ALTER TABLE public.organizers DROP CONSTRAINT IF EXISTS organizers_application_fee_check;
+ALTER TABLE public.organizers ADD CONSTRAINT organizers_application_fee_check CHECK (application_fee_pct IS NULL OR application_fee_pct BETWEEN 0 AND 10);

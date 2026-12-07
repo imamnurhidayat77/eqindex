@@ -18,6 +18,7 @@ const {
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
+const PS = require('../lib/platformSettings');
 const { sendEntryConfirmation, sendStartTimes } = require('../lib/entryNotify');
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
@@ -39,17 +40,18 @@ const expireSession = (o) => (o.stripe_session_id
   ? stripe().checkout.sessions.expire(o.stripe_session_id, {}, onAccount(o.stripe_account)).catch(() => {}) : null);
 
 // Where a card payment for this show goes: the organiser's connected Stripe
-// account. Until one is connected, cards are off (ENTRY_PLATFORM_CARD=1 lets
-// the platform account take them, for demos only).
+// account. Until one is connected, cards are off (an admin can let the
+// platform account take them, for demos only). fee_pct = EQIndex's cut: the
+// organiser's own fee, else the admin default.
 async function cardRoute(db, eventId) {
   const org = (await db.query(
-    `SELECT g.stripe_account_id, g.stripe_charges_enabled FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1`, [eventId])).rows[0];
-  if (org?.stripe_account_id && org.stripe_charges_enabled) return { ok: true, account: org.stripe_account_id };
-  if (process.env.ENTRY_PLATFORM_CARD === '1') return { ok: true, account: null };
-  return { ok: false, account: null };
+    `SELECT g.stripe_account_id, g.stripe_charges_enabled, g.application_fee_pct::FLOAT AS application_fee_pct
+       FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1`, [eventId])).rows[0];
+  const feePct = org?.application_fee_pct ?? Number(await PS.getSetting(db, 'entry_application_fee_pct'));
+  if (org?.stripe_account_id && org.stripe_charges_enabled) return { ok: true, account: org.stripe_account_id, feePct };
+  if ((await PS.getSetting(db, 'entry_platform_card')) === true) return { ok: true, account: null, feePct: 0 };
+  return { ok: false, account: null, feePct };
 }
-// Platform's cut of a card payment, in basis points of the entry total (Equipe charges 1%).
-const applicationFee = (total) => Math.round(total * Number(process.env.ENTRY_APPLICATION_FEE_PCT || 0) / 100);
 
 // Entry classes with their places left. `where` picks the classes ($1);
 // `exclude` leaves one order out of the count (it is paying for its own place).
@@ -187,6 +189,7 @@ async function markEntryPaid(req, ref, session, method = 'free') {
 // A new Checkout session for a pending order (first try, or after the rider
 // went back from Stripe). Stores the session so "Check payment" can find it.
 async function checkoutUrl(o) {
+  const feeCents = o.stripe_account ? PS.applicationFeeCents(o.total_cents, (await cardRoute(pool, o.event_id)).feePct) : 0;
   const back = `${APP_URL}/enter/order/${o.ref}?t=${o.token}`;
   // Close the previous session first, so one entry can never be paid twice.
   await expireSession(o);
@@ -212,7 +215,7 @@ async function checkoutUrl(o) {
     payment_intent_data: {
       metadata: { entry_order_ref: o.ref },
       // The organiser's own account takes the money; EQIndex only keeps the application fee.
-      ...(o.stripe_account && applicationFee(o.total_cents) > 0 ? { application_fee_amount: applicationFee(o.total_cents) } : {}),
+      ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
     },
   }, onAccount(o.stripe_account));
   await pool.query('UPDATE entry_orders SET stripe_session_id = $2 WHERE id = $1', [o.id, session.id]);

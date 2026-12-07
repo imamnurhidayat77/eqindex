@@ -9,6 +9,7 @@ import { useAdminApi } from '../../../components/useAdminApi';
 import { useConfirm } from '../../../components/useConfirm';
 import { AdminCardsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
+import Switch from '../../../components/Switch';
 
 const OPEN = ['open', 'in_review'];
 
@@ -24,6 +25,34 @@ export default function AdminOrganizers() {
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  // Entry payments: EQIndex's default fee, a fee per organiser, the demo switch.
+  const [pay, setPay] = useState(null); // { fee, card } as typed
+  const [fees, setFees] = useState({}); // organiser id -> typed override
+  async function loadPay() {
+    try { const d = await call('/admin/entry-payments'); setPay({ fee: String(d.application_fee_pct), card: d.platform_card }); }
+    catch (e) { setErr(e.message); }
+  }
+  async function savePay() {
+    if (busy) return;
+    setBusy('pay'); setErr(''); setMsg('');
+    try {
+      const d = await call('/admin/entry-payments', { method: 'PUT', body: JSON.stringify({ application_fee_pct: pay.fee, platform_card: pay.card }) });
+      setPay({ fee: String(d.application_fee_pct), card: d.platform_card });
+      setMsg('Entry payment settings saved.');
+    } catch (e) { setErr(e.message); }
+    setBusy(null);
+  }
+  async function saveOrgFee(o) {
+    if (busy) return;
+    setBusy(`fee-${o.id}`); setErr(''); setMsg('');
+    try {
+      await call(`/admin/organizers/${o.id}/application-fee`, { method: 'PATCH', body: JSON.stringify({ application_fee_pct: fees[o.id] ?? '' }) });
+      setMsg(`${o.name}: fee saved.`);
+      setFees(({ [o.id]: _, ...rest }) => rest);
+      await loadAll();
+    } catch (e) { setErr(e.message); }
+    setBusy(null);
+  }
 
   async function loadAll() {
     setErr('');
@@ -42,7 +71,7 @@ export default function AdminOrganizers() {
     try { setEvents(await call(`/admin/events${term ? `?q=${encodeURIComponent(term)}` : ''}`)); }
     catch (e) { setErr(e.message); }
   }
-  useEffect(() => { loadAll(); loadEvents(''); }, []);
+  useEffect(() => { loadAll(); loadEvents(''); loadPay(); }, []);
   useEffect(() => {
     const t = setTimeout(() => loadEvents(q.trim()), 250);
     return () => clearTimeout(t);
@@ -113,17 +142,42 @@ export default function AdminOrganizers() {
       </section>
 
       <section className={CARD}>
+        <h2 className={H2}>Entry payments</h2>
+        <p className="text-muted text-[13px] mb-4">Card entries are paid to each organiser's own Stripe account, EQIndex never holds the money. The fee below is EQIndex's cut of each card entry (not of bank transfers). Each organiser can have their own fee in the table below.</p>
+        {!pay ? <AdminCardsSk n={1} /> : (
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+            <label className="flex flex-col gap-2"><span className={LABEL}>Default fee (% of the entry total)</span>
+              <input className={`${FIELD} w-32`} inputMode="decimal" value={pay.fee} onChange={(e) => setPay((p) => ({ ...p, fee: e.target.value }))} placeholder="0" /></label>
+            <div className="flex flex-col gap-2"><span className={LABEL}>Demo: let the EQIndex Stripe account take cards</span>
+              <span className="flex h-9 items-center gap-3 text-[13px] text-muted">
+                <Switch on={pay.card} onFlip={() => setPay((p) => ({ ...p, card: !p.card }))} label="Platform account takes cards for organisers without Stripe" />
+                {pay.card ? 'On: money goes to the EQIndex account. Demos only.' : 'Off: cards only for organisers who connected Stripe.'}
+              </span></div>
+            <button className={BTN_PRIMARY} disabled={busy === 'pay'} onClick={savePay}>{busy === 'pay' ? 'Saving…' : 'Save'}</button>
+          </div>
+        )}
+      </section>
+
+      <section className={CARD}>
         <h2 className={H2}>Organisers</h2>
         {loading ? <AdminCardsSk n={1} /> : !orgs.length ? <p className={EMPTY}>No organisers yet.</p> : (
           <div className={TABLEWRAP}>
             <table className={TABLE}>
-              <thead><tr><th className={TH}>Organiser</th><th className={TH}>Login</th><th className={TH}>Shows</th><th className={TH}>Status</th></tr></thead>
+              <thead><tr><th className={TH}>Organiser</th><th className={TH}>Login</th><th className={TH}>Shows</th><th className={TH}>Stripe</th><th className={TH}>Fee (%)</th><th className={TH}>Status</th></tr></thead>
               <tbody>
                 {orgs.map((o) => (
                   <tr key={o.id}>
                     <td className={`${TD} text-white font-semibold`}>{o.name}</td>
                     <td className={`${TD} [overflow-wrap:anywhere]`}>{o.user_email || o.contact_email || '—'}</td>
                     <td className={`${TD} tabular-nums`}>{o.events}</td>
+                    <td className={TD}><span className={badge(o.stripe_charges_enabled ? BADGE.green : BADGE.gray)}>{o.stripe_charges_enabled ? 'Connected' : o.stripe_account_id ? 'Unfinished' : 'Not connected'}</span></td>
+                    <td className={TD}>
+                      <span className="flex items-center gap-2">
+                        <input className={`${FIELD} w-20`} inputMode="decimal" aria-label={`Fee for ${o.name}`} placeholder={pay ? pay.fee : ''}
+                          value={fees[o.id] ?? (o.application_fee_pct ?? '')} onChange={(e) => setFees((f) => ({ ...f, [o.id]: e.target.value }))} />
+                        {fees[o.id] !== undefined && <button className={BTN} disabled={busy === `fee-${o.id}`} onClick={() => saveOrgFee(o)}>{busy === `fee-${o.id}` ? 'Saving…' : 'Save'}</button>}
+                      </span>
+                    </td>
                     <td className={TD}><span className={badge(o.is_active ? BADGE.green : BADGE.gray)}>{o.is_active ? 'Active' : 'Inactive'}</span></td>
                   </tr>
                 ))}

@@ -2005,6 +2005,37 @@ module.exports = function mountAdminRoutes(app) {
     res.json({ data: rows });
   }));
 
+  // Entry payments, set by an admin: EQIndex's default fee on card entries,
+  // an optional fee per organiser, and the demo switch for the platform Stripe account.
+  app.get('/admin/entry-payments', needRole('ADMIN'), asyncH(async (req, res) => {
+    const PS = require('../lib/platformSettings');
+    res.json({ data: {
+      application_fee_pct: Number(await PS.getSetting(pool, 'entry_application_fee_pct')),
+      platform_card: (await PS.getSetting(pool, 'entry_platform_card')) === true,
+    } });
+  }));
+  app.put('/admin/entry-payments', needRole('ADMIN'), asyncH(async (req, res) => {
+    const PS = require('../lib/platformSettings');
+    let pct;
+    try { pct = PS.cleanFeePct(req.body?.application_fee_pct); } catch (e) { return res.status(400).json({ error: e.message }); }
+    const card = req.body?.platform_card === true;
+    await PS.setSetting(pool, 'entry_application_fee_pct', pct);
+    await PS.setSetting(pool, 'entry_platform_card', card);
+    await audit(req, 'admin.entry_payments', 'platform', null, { application_fee_pct: pct, platform_card: card });
+    res.json({ data: { application_fee_pct: pct, platform_card: card } });
+  }));
+  // One organiser's own fee; {application_fee_pct: null} goes back to the default.
+  app.patch('/admin/organizers/:id/application-fee', needRole('ADMIN'), asyncH(async (req, res) => {
+    const PS = require('../lib/platformSettings');
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'organizer not found' });
+    let pct;
+    try { pct = PS.cleanFeePct(req.body?.application_fee_pct, { allowNull: true }); } catch (e) { return res.status(400).json({ error: e.message }); }
+    const { rowCount } = await pool.query('UPDATE organizers SET application_fee_pct = $2 WHERE id = $1', [req.params.id, pct]);
+    if (!rowCount) return res.status(404).json({ error: 'organizer not found' });
+    await audit(req, 'admin.organizer.fee', 'organizer', req.params.id, { application_fee_pct: pct });
+    res.json({ data: { application_fee_pct: pct } });
+  }));
+
   // Link an event to an organizer (claim), or unlink with {organizer_id: null}.
   // This is how an organizer gets "our" results event without cloning it.
   app.patch('/admin/events/:id/organizer', needRole('ADMIN'), asyncH(async (req, res) => {
