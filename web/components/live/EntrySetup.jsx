@@ -3,8 +3,8 @@
 // closes, fees (office, late, change), the scratch and refund policy, a note
 // and contact for riders, and the extras an entry can add (stabling, ...).
 // HC (non-competing) is set per class in the programme.
-import { useEffect, useState } from 'react';
-import { BTN, BTN_PRIMARY, H2 } from '../../lib/admin-tokens';
+import { useEffect, useRef, useState } from 'react';
+import { BTN, H2 } from '../../lib/admin-tokens';
 import { AREA, FIELD, FormField } from '../AdminForm';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
@@ -13,6 +13,8 @@ import Switch from '../Switch';
 import { useConfirm } from '../useConfirm';
 
 const EMPTY_EXTRA = { name: '', price: '', note: '', required: false };
+// Typing pauses this long before the settings save by themselves.
+const AUTOSAVE_MS = 800;
 const dollars = (c) => (c == null ? '' : String(c / 100));
 
 // ISO time <-> the browser's datetime-local value (the console runs in NZ).
@@ -33,6 +35,7 @@ export default function EntrySetup({ eventId, onSaved }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  const saved = useRef(''); // JSON of the form as the server has it
   const base = `${live.api}/events/${eventId}`;
   // Card payments go to the organiser's own Stripe account.
   const [stripe, setStripe] = useState(null); // { connected, charges_enabled, organizer_name } | { error }
@@ -50,7 +53,7 @@ export default function EntrySetup({ eventId, onSaved }) {
   async function load() {
     const d = await call(`${base}/setup`);
     const s = d.settings || {};
-    setForm({
+    const next = {
       opens_at: toLocalInput(s.opens_at), closes_at: toLocalInput(s.closes_at), info: s.info || '',
       contact_email: s.contact_email || '', change_fee: dollars(s.change_fee_cents), office_fee: dollars(s.office_fee_cents),
       late_entries: !!s.late_entries, late_fee: dollars(s.late_fee_cents),
@@ -58,8 +61,14 @@ export default function EntrySetup({ eventId, onSaved }) {
       gst_number: s.gst_number || '',
       pay_card: s.pay_card !== false, pay_bank: !!s.pay_bank, card_fee_pct: String(s.card_fee_pct ?? 0), card_fee_fixed: dollars(s.card_fee_fixed_cents ?? 0),
       bank_account_name: s.bank_account_name || '', bank_account_number: s.bank_account_number || '', bank_note: s.bank_note || '', bank_hold_days: String(s.bank_hold_days ?? 3),
-    });
+    };
+    saved.current = JSON.stringify(next);
+    setForm(next);
     setExtras(d.extras.filter((x) => x.active));
+  }
+  // Extras change on their own: reloading them must not wipe what is being typed above.
+  async function loadExtras() {
+    setExtras((await call(`${base}/setup`)).extras.filter((x) => x.active));
   }
   useEffect(() => {
     setForm(null); setErr(''); setMsg('');
@@ -68,33 +77,48 @@ export default function EntrySetup({ eventId, onSaved }) {
 
   async function run(step, fn, done) {
     setBusy(step); setErr(''); setMsg('');
-    try { await fn(); setMsg(done); await load(); onSaved?.(); } catch (x) { setErr(x.message); }
+    try { await fn(); setMsg(done); await loadExtras(); onSaved?.(); } catch (x) { setErr(x.message); }
     setBusy('');
   }
 
-  function saveSettings(e) {
-    e.preventDefault();
-    if (!form.opens_at || !form.closes_at) { setErr('Set when entries open and when they close'); return; }
-    const fees = { change_fee_cents: ['Change fee', form.change_fee], office_fee_cents: ['Office fee', form.office_fee], late_fee_cents: ['Late entry fee', form.late_fee] };
+  // Saves the settings as they stand. Returns false (and says why) when something is not valid yet.
+  async function persist(f) {
+    if (!f.opens_at || !f.closes_at) { setErr('Not saved yet: set when entries open and when they close'); return false; }
+    const fees = { change_fee_cents: ['Change fee', f.change_fee], office_fee_cents: ['Office fee', f.office_fee], late_fee_cents: ['Late entry fee', f.late_fee] };
     const cents = {};
-    const fixed = toCents(form.card_fee_fixed);
-    if (Number.isNaN(fixed)) { setErr('Fixed card fee must be an amount in dollars, like 0.30'); return; }
+    const fixed = toCents(f.card_fee_fixed);
+    if (Number.isNaN(fixed)) { setErr('Not saved yet: fixed card fee must be an amount in dollars, like 0.30'); return false; }
     for (const [k, [label, v]] of Object.entries(fees)) {
       cents[k] = toCents(v);
-      if (Number.isNaN(cents[k])) { setErr(`${label} must be an amount in dollars, like 10`); return; }
+      if (Number.isNaN(cents[k])) { setErr(`Not saved yet: ${label} must be an amount in dollars, like 10`); return false; }
     }
-    run('settings', () => call(`${base}/setup`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        opens_at: fromLocalInput(form.opens_at), closes_at: fromLocalInput(form.closes_at),
-        info: form.info, contact_email: form.contact_email, ...cents, late_entries: form.late_entries,
-        refund_before_pct: form.refund_before, refund_after_pct: form.refund_after, refund_note: form.refund_note,
-        gst_number: form.gst_number,
-        pay_card: form.pay_card, pay_bank: form.pay_bank, card_fee_pct: form.card_fee_pct, card_fee_fixed_cents: fixed ?? 0,
-        bank_account_name: form.bank_account_name, bank_account_number: form.bank_account_number, bank_note: form.bank_note, bank_hold_days: form.bank_hold_days,
-      }),
-    }), 'Entry settings saved.');
+    setBusy('settings'); setErr(''); setMsg('');
+    try {
+      await call(`${base}/setup`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          opens_at: fromLocalInput(f.opens_at), closes_at: fromLocalInput(f.closes_at),
+          info: f.info, contact_email: f.contact_email, ...cents, late_entries: f.late_entries,
+          refund_before_pct: f.refund_before, refund_after_pct: f.refund_after, refund_note: f.refund_note,
+          gst_number: f.gst_number,
+          pay_card: f.pay_card, pay_bank: f.pay_bank, card_fee_pct: f.card_fee_pct, card_fee_fixed_cents: fixed ?? 0,
+          bank_account_name: f.bank_account_name, bank_account_number: f.bank_account_number, bank_note: f.bank_note, bank_hold_days: f.bank_hold_days,
+        }),
+      });
+      saved.current = JSON.stringify(f);
+      setMsg('All changes saved.'); onSaved?.();
+    } catch (x) { setErr(x.message); setBusy(''); return false; }
+    setBusy('');
+    return true;
   }
+
+  // Every change saves itself shortly after typing stops, like the switches elsewhere.
+  useEffect(() => {
+    if (!form || JSON.stringify(form) === saved.current) return undefined;
+    setMsg('');
+    const t = setTimeout(() => persist(form), AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [form]);
 
   function addExtra(e) {
     e.preventDefault();
@@ -120,7 +144,7 @@ export default function EntrySetup({ eventId, onSaved }) {
   return (
     <div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">
       {confirmDialog}
-      <form id="entry-settings" onSubmit={saveSettings} className="contents">
+      <form id="entry-settings" onSubmit={(e) => e.preventDefault()} className="contents">
         <section className="min-w-0 order-1">
           <h3 className={`${H2} mb-1`}>Entry window</h3>
         <p className="mb-3 text-[13px] text-muted">Online entry for the whole show opens and closes on its own at these times (your computer's time zone). Each class can still be closed with its own switch.</p>
@@ -237,8 +261,9 @@ export default function EntrySetup({ eventId, onSaved }) {
         </div>
         </section>
         <div className="flex flex-wrap items-center gap-4 order-6 xl:col-span-2">
-          <button className={`${BTN_PRIMARY}`} disabled={!!busy}>{busy === 'settings' ? 'Saving…' : 'Save entry settings'}</button>
-          {(err || msg) && <p role={err ? 'alert' : 'status'} className={`text-[13px] ${err ? 'text-blood' : 'text-moss'}`}>{err || msg}</p>}
+          <p role={err ? 'alert' : 'status'} className={`text-[13px] ${err ? 'text-blood' : busy === 'settings' ? 'text-muted' : 'text-moss'}`}>
+            {err || (busy === 'settings' ? 'Saving…' : msg || 'Changes save by themselves.')}
+          </p>
         </div>
       </form>
       <section className="min-w-0 border-t border-line pt-5 order-4">
