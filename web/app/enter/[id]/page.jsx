@@ -161,7 +161,12 @@ export default function EnterShow() {
         {!anyOpen && <section className={CARD}><p className="text-[14px] text-muted">Entries for this show are closed.</p></section>}
         {anyOpen && (
           <section className={CARD}>
-            <h2 className={`${H2} mb-1`}>1. Riders and horses</h2>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 className={`${H2} !mb-0`}>1. Riders and horses</h2>
+              {entries.length < MAX_RIDERS && (
+                <button type="button" className={`${BTN} whitespace-nowrap`} onClick={() => { setEntries((l) => [...l, newEntry()]); setActive(entries.length); }}>+ Add another rider or horse</button>
+              )}
+            </div>
             <p className="mb-4 text-[13px] text-muted">
               Add each rider and horse you are entering, with their classes. You pay once for all of them.
               {!user && <> <Link className="underline decoration-line underline-offset-4" href="/login">Sign in</Link> to keep your riders and horses for next time.</>}
@@ -263,9 +268,6 @@ export default function EnterShow() {
                 </div>
               );
             })}
-            {entries.length < MAX_RIDERS && (
-              <button type="button" className={`${BTN} mt-4`} onClick={() => { setEntries((l) => [...l, newEntry()]); setActive(entries.length); }}>+ Add another rider or horse</button>
-            )}
           </section>
         )}
         </div>
