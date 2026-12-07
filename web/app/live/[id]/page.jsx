@@ -4,6 +4,7 @@
 // few seconds while the tab is visible. Once the class is signed off the
 // page says Official and stops polling.
 import Link from 'next/link';
+import ShowNotices from '../../../components/ShowNotices';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
@@ -62,6 +63,7 @@ export default function LiveClass() {
       <Link href="/live" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← Live results</Link>
       <p className="text-[13px] text-muted [overflow-wrap:anywhere]">{data.event.name} · {fmtDay(c.class_date)}{c.ring ? ` · ${c.ring}` : ''}</p>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{c.name}</h1>
+      <ShowNotices notices={data.notices} />
 
       <div role="status" className={`mb-6 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-[14px] ${official ? 'border-moss/40 bg-greenbg' : c.status === 'live' ? 'border-blood/40 bg-redbg' : 'border-line bg-card'}`}>
         <b className={official ? 'text-moss' : c.status === 'live' ? 'text-blood' : 'text-body'}>

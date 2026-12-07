@@ -1,5 +1,7 @@
-import { redirect } from 'next/navigation';
+'use client';
+import ShowsHome from '../../components/organizer/ShowsHome';
+import { LiveConsoleProvider, ORGANIZER_CONSOLE } from '../../lib/live-console';
 
 export default function OrganizerHome() {
-  redirect('/organizer/live');
+  return <LiveConsoleProvider value={ORGANIZER_CONSOLE}><ShowsHome /></LiveConsoleProvider>;
 }

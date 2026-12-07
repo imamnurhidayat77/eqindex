@@ -30,6 +30,8 @@ const STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn'];
 const TAB_BTN = 'h-10 rounded-md px-4 text-[14px] font-medium cursor-pointer transition-colors duration-150 ease-out';
 const BIG_BTN = 'h-12 min-w-12 rounded-lg border px-4 text-[16px] font-semibold tabular-nums cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold';
 const pick = (on) => (on ? 'border-gold bg-goldbg text-gold' : 'border-line bg-card2 text-body hover:border-faint/60');
+// A scorer does not see Sign off, a verifier-only does not see Score (spec 10.1).
+const allowedTab = (k, can) => !can || (k === 'score' ? can.score || can.manage : k === 'signoff' ? can.verify : true);
 const newKey = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 export default function LiveClassConsole() {
@@ -40,7 +42,8 @@ export default function LiveClassConsole() {
   const live = useLiveConsole();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
-  const tab = TABS.some(([k]) => k === search.get('tab')) ? search.get('tab') : 'score';
+  const wanted = TABS.some(([k]) => k === search.get('tab')) ? search.get('tab') : 'score';
+  const tab = !data || allowedTab(wanted, data.can) ? wanted : 'start';
   const setTab = (k) => router.replace(`${live.href}/${id}${k === 'score' ? '' : `?tab=${k}`}`, { scroll: false });
 
   const load = useCallback(async () => {
@@ -59,7 +62,9 @@ export default function LiveClassConsole() {
   const c = data.class;
   return (
     <>
-      <Link href={live.href} className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← Live scoring</Link>
+      <Link href={live.showHref ? live.showHref(data.event.id, 'run') : live.href} className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">
+        ← {live.showHref ? data.event.name : 'Live scoring'}
+      </Link>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className={`${H1} [overflow-wrap:anywhere]`}>{c.name}</h1>
@@ -74,7 +79,7 @@ export default function LiveClassConsole() {
         </div>
       </div>
       <div role="tablist" aria-label="Console sections" className="mb-5 inline-flex gap-1 rounded-lg border border-line bg-card p-1">
-        {TABS.map(([k, label]) => (
+        {TABS.filter(([k]) => allowedTab(k, data.can)).map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`${TAB_BTN} ${tab === k ? 'bg-card2 text-white' : 'text-muted hover:text-white'}`}>{label}</button>
         ))}

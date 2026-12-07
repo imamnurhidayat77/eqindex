@@ -1,0 +1,356 @@
+'use client';
+// Build (ESNZ spec 6.1 steps 2 to 5): Basics (each field saves on its own
+// when you leave it, never publishes), Programme (days, rings, classes:
+// add, edit, duplicate, delete), Entries and money (window, fees, extras),
+// Team and scoring (who scores and who signs off).
+import Link from 'next/link';
+import { useState } from 'react';
+import { AREA, FIELD, FormField } from '../AdminForm';
+import { BTN, BTN_PRIMARY, CARD } from '../../lib/admin-tokens';
+import { useAdminApi } from '../useAdminApi';
+import { useLiveConsole } from '../../lib/live-console';
+import Dropdown from '../Dropdown';
+import Modal, { BTN_OUTLINE, ConfirmDialog } from '../Modal';
+import Switch from '../Switch';
+import EntrySetup from '../live/EntrySetup';
+import { fmtDay } from '../../lib/dates';
+import { FORMAT_OPTIONS, money, toCents } from '../../lib/live.mjs';
+import { ROLE_LABEL, programme } from '../../lib/organizer.mjs';
+import { Note, SECTION_TITLE } from './bits';
+
+const SECTIONS = [['basics', 'Basics'], ['programme', 'Programme'], ['money', 'Entries and money'], ['team', 'Team and scoring']];
+const DAY_MS = 86400000;
+const DEFAULT_INTERVAL = 120;
+
+function showDays(start, end) {
+  const out = [];
+  for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end}T00:00:00Z`) && out.length < 15; t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+}
+
+export default function BuildTab({ view, reload }) {
+  const done = Object.fromEntries(view.steps.map((s) => [s.key, s.done]));
+  const stepOf = { basics: 'basics', programme: 'programme', money: 'entries', team: 'team' };
+  return (
+    <>
+      <nav aria-label="Build steps" className="mb-8 flex flex-wrap gap-2">
+        {SECTIONS.map(([k, label], i) => (
+          <a key={k} href={`#${k}`} className="inline-flex items-center gap-2 border border-line px-3 py-1.5 text-[13px] text-body no-underline hover:border-faint/60">
+            <span className={done[stepOf[k]] ? 'text-moss' : 'text-faint'} aria-hidden="true">{done[stepOf[k]] ? '✓' : i + 2}</span>{label}
+          </a>
+        ))}
+      </nav>
+      <Basics view={view} reload={reload} />
+      <Programme view={view} reload={reload} />
+      <section id="money" className="scroll-mt-24">
+        <SectionHead step={4} title="Entries and money" text="When online entry opens and closes, what riders see, and the extras they can add. Class fees are set per class in the programme." />
+        <div className={CARD}><EntrySetup eventId={view.show.id} onSaved={reload} /></div>
+      </section>
+      <Team view={view} reload={reload} />
+    </>
+  );
+}
+
+function SectionHead({ step, title, text }) {
+  return (
+    <div className="mb-4">
+      <p className="eyebrow">Step {step}</p>
+      <h2 className={`${SECTION_TITLE} mt-2`}>{title}</h2>
+      {text && <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted">{text}</p>}
+    </div>
+  );
+}
+
+// ---------------- Basics (autosave per field) ----------------
+
+const BASIC_FIELDS = ['name', 'venue', 'region', 'date_start', 'date_end', 'description', 'contact_name', 'contact_phone'];
+
+function Basics({ view, reload }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const pick = (s) => Object.fromEntries(BASIC_FIELDS.map((k) => [k, s[k] || '']));
+  const [form, setForm] = useState(() => pick(view.show));
+  const [saved, setSaved] = useState(() => pick(view.show));
+  const [state, setState] = useState({});
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function save(k) {
+    if (form[k] === saved[k]) return;
+    setState((s) => ({ ...s, [k]: 'saving' }));
+    try {
+      await call(`${live.api}/shows/${view.show.id}`, { method: 'PATCH', body: JSON.stringify({ [k]: form[k] }) });
+      setSaved((v) => ({ ...v, [k]: form[k] }));
+      setState((s) => ({ ...s, [k]: 'saved' }));
+      reload();
+    } catch (e) { setState((s) => ({ ...s, [k]: e.message })); }
+  }
+  const hint = (k, fallback) => {
+    const st = state[k];
+    if (st === 'saving') return 'Saving…';
+    if (st === 'saved') return 'Saved';
+    return fallback;
+  };
+  const error = (k) => (state[k] && !['saving', 'saved'].includes(state[k]) ? state[k] : undefined);
+  const field = (k, label, props = {}, extra = {}) => (
+    <FormField label={label} required={extra.required} optional={extra.optional} wide={extra.wide} hint={hint(k, extra.hint)} error={error(k)}>
+      {extra.area
+        ? <textarea className={AREA} rows={3} value={form[k]} onChange={set(k)} onBlur={() => save(k)} {...props} />
+        : <input className={FIELD} value={form[k]} onChange={set(k)} onBlur={() => save(k)} {...props} />}
+    </FormField>
+  );
+  return (
+    <section id="basics" className="scroll-mt-24">
+      <SectionHead step={2} title="Basics" text="Each field saves when you leave it. Nothing goes public until you publish." />
+      <div className={`${CARD} grid gap-4 md:grid-cols-2`}>
+        {field('name', 'Show name', { maxLength: 160 }, { required: true, wide: true })}
+        {field('venue', 'Venue', { maxLength: 160 }, { required: true })}
+        {field('region', 'Region', { maxLength: 60 }, { optional: true })}
+        {field('date_start', 'First day', { type: 'date' }, { required: true })}
+        {field('date_end', 'Last day', { type: 'date', min: form.date_start }, { required: true, hint: 'Class dates do not move when you change the show dates.' })}
+        {field('description', 'Public summary', { maxLength: 2000 }, { optional: true, wide: true, area: true, hint: 'A few lines for riders: what the show is, grounds, parking.' })}
+        {field('contact_name', 'Contact name', { maxLength: 120 }, { optional: true })}
+        {field('contact_phone', 'Contact phone', { maxLength: 40, inputMode: 'tel' }, { optional: true, hint: 'The contact email is under Entries and money.' })}
+      </div>
+    </section>
+  );
+}
+
+// ---------------- Programme ----------------
+
+const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false };
+const formOf = (c) => ({
+  name: c.name, class_no: c.class_no ?? '', class_date: c.class_date, ring: c.ring || '', starts_at: c.starts_at || '',
+  height_cm: c.height_cm ?? '', format: c.format, interval_seconds: String(c.interval_seconds || DEFAULT_INTERVAL),
+  entry_fee: c.entry_fee_cents == null ? '' : String(c.entry_fee_cents / 100), max_entries: c.max_entries ?? '', entries_open: !!c.entries_open,
+});
+
+function Programme({ view, reload }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const [editing, setEditing] = useState(null); // { id?, form }
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const days = showDays(view.show.date_start, view.show.date_end);
+  const groups = programme(view.classes);
+
+  async function flipOnline(c) {
+    setBusy(c.id); setErr('');
+    try {
+      if (!c.entries_open && c.entry_fee_cents == null) throw new Error(`Set an entry fee for ${c.name} first (Edit)`);
+      await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ entries_open: !c.entries_open }) });
+      await reload();
+    } catch (e) { setErr(e.message); }
+    setBusy('');
+  }
+  async function remove() {
+    setBusy(removing.id); setErr('');
+    try { await call(`${live.api}/classes/${removing.id}`, { method: 'DELETE' }); setRemoving(null); await reload(); }
+    catch (e) { setErr(e.message); setRemoving(null); }
+    setBusy('');
+  }
+  const duplicate = (c) => setEditing({ form: { ...formOf(c), name: `${c.name} (copy)`, class_no: '' } });
+
+  return (
+    <section id="programme" className="mt-4 scroll-mt-24">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SectionHead step={3} title="Programme" text="Days, rings and classes. Riders see them in this order. Times feed the estimated start times on the day." />
+        <button className={`${BTN_PRIMARY} mb-4 h-10 px-5 text-[14px]`} onClick={() => setEditing({ form: { ...EMPTY_CLASS, class_date: days[0] } })}>Add class</button>
+      </div>
+      <Note err={err} />
+      {!groups.length && <div className={CARD}><p className="py-6 text-center text-muted">No classes yet. Add the first one.</p></div>}
+      {groups.map((d) => (
+        <div key={d.day} className={CARD}>
+          <p className="eyebrow">{fmtDay(d.day)}{(d.day < view.show.date_start || d.day > view.show.date_end) && <span className="ml-2 text-blood">outside the show days</span>}</p>
+          {d.rings.map((r) => (
+            <div key={r.ring} className="mt-4">
+              <p className="mb-1 text-[13px] font-semibold text-white">{r.ring}</p>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-[14px]">
+                  <thead>
+                    <tr className="text-left text-[12px] text-muted">
+                      <th className="py-2 pr-3 font-medium">No.</th><th className="py-2 pr-3 font-medium">Time</th><th className="py-2 pr-3 font-medium">Class</th>
+                      <th className="py-2 pr-3 text-right font-medium">Fee</th><th className="py-2 pr-3 text-right font-medium">Riders</th>
+                      <th className="py-2 pr-3 font-medium">Online entry</th><th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.classes.map((c) => (
+                      <tr key={c.id} className="border-t border-rowline align-middle">
+                        <td className="py-2.5 pr-3 tabular-nums text-muted">{c.class_no ?? '—'}</td>
+                        <td className={`py-2.5 pr-3 tabular-nums ${c.starts_at ? 'text-body' : 'text-blood'}`}>{c.starts_at || 'Set time'}</td>
+                        <td className="py-2.5 pr-3">
+                          <span className="text-white [overflow-wrap:anywhere]">{c.name}</span>
+                          <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, c.max_entries && `max ${c.max_entries}`].filter(Boolean).join(' · ')}</span>
+                        </td>
+                        <td className="py-2.5 pr-3 text-right tabular-nums">{c.entry_fee_cents == null ? <span className="text-faint">—</span> : money(c.entry_fee_cents)}</td>
+                        <td className="py-2.5 pr-3 text-right tabular-nums">{c.starters}</td>
+                        <td className="py-2.5 pr-3"><Switch size="sm" on={c.entries_open} onFlip={() => flipOnline(c)} disabled={busy === c.id || c.status !== 'scheduled'} label={`Online entry for ${c.name}`} /></td>
+                        <td className="py-2.5 text-right whitespace-nowrap">
+                          <button className="px-1.5 text-[13px] text-body hover:text-white cursor-pointer" onClick={() => setEditing({ id: c.id, form: formOf(c), status: c.status })}>Edit</button>
+                          <button className="px-1.5 text-[13px] text-muted hover:text-white cursor-pointer" onClick={() => duplicate(c)}>Duplicate</button>
+                          <Link className="px-1.5 text-[13px] text-muted no-underline hover:text-white" href={`/organizer/live/${c.id}?tab=start`}>Start list</Link>
+                          {c.scored === 0 && <button className="px-1.5 text-[13px] text-muted hover:text-blood cursor-pointer" onClick={() => setRemoving(c)}>Delete</button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+      {editing && <ClassDialog show={view.show} days={days} editing={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
+      {removing && (
+        <ConfirmDialog title={`Delete ${removing.name}?`} body={removing.starters ? `${removing.starters} riders are on its start list. Their entries stay, but they lose this class.` : 'Nobody has entered it yet.'}
+          confirmLabel="Delete class" busy={busy === removing.id} onCancel={() => setRemoving(null)} onConfirm={remove} />
+      )}
+    </section>
+  );
+}
+
+function ClassDialog({ show, days, editing, onClose, onSaved }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const [form, setForm] = useState(editing.form);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const running = editing.status && editing.status !== 'scheduled';
+
+  async function save(e) {
+    e?.preventDefault();
+    setBusy(true); setErr('');
+    try {
+      const fee = toCents(form.entry_fee);
+      if (Number.isNaN(fee)) throw new Error('Entry fee must be an amount in dollars, like 45');
+      const { entry_fee, ...rest } = form;
+      const body = {
+        ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open,
+        height_cm: form.height_cm || null, ring: form.ring || null, starts_at: form.starts_at || null, class_no: form.class_no || null, max_entries: form.max_entries || null,
+      };
+      // A running class keeps its scoring set-up (spec 6.1: no accidental disruption).
+      if (running) delete body.format;
+      if (editing.id) await call(`${live.api}/classes/${editing.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      else await call(`${live.api}/classes`, { method: 'POST', body: JSON.stringify({ ...body, event_id: show.id }) });
+      await onSaved();
+    } catch (x) { setErr(x.message); setBusy(false); }
+  }
+
+  return (
+    <Modal wide title={editing.id ? `Edit ${editing.form.name}` : 'Add class'} sub={running ? 'This class is running: its format is locked.' : undefined} onClose={onClose}
+      footer={<>
+        <button type="button" className={BTN_OUTLINE} onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className={BTN_PRIMARY} onClick={save} disabled={busy}>{busy ? 'Saving…' : editing.id ? 'Save class' : 'Add class'}</button>
+      </>}>
+      <form onSubmit={save} className="grid gap-4 md:grid-cols-2">
+        <FormField label="Class name" required wide>
+          <input className={FIELD} value={form.name} onChange={set('name')} maxLength={200} placeholder="1.10m Speed" required />
+        </FormField>
+        <FormField label="Day" required>
+          <Dropdown block variant="input" value={form.class_date} ariaLabel="Day"
+            options={[...new Set([...days, form.class_date].filter(Boolean))].sort().map((d) => ({ value: d, label: fmtDay(d) }))}
+            onSelect={(o) => setForm((f) => ({ ...f, class_date: o.value }))} />
+        </FormField>
+        <FormField label="Ring" optional hint="Empty = Main arena.">
+          <input className={FIELD} value={form.ring} onChange={set('ring')} maxLength={60} placeholder="Main arena" />
+        </FormField>
+        <FormField label="Class number" optional>
+          <input type="number" inputMode="numeric" min={1} max={999} className={FIELD} value={form.class_no} onChange={set('class_no')} />
+        </FormField>
+        <FormField label="First rider starts" required hint="NZ time.">
+          <input type="time" className={FIELD} value={form.starts_at} onChange={set('starts_at')} />
+        </FormField>
+        <FormField label="Height (cm)" optional>
+          <input type="number" inputMode="numeric" min={50} max={200} className={FIELD} value={form.height_cm} onChange={set('height_cm')} />
+        </FormField>
+        <FormField label="Format" required>
+          <Dropdown block variant="input" value={form.format} options={FORMAT_OPTIONS} ariaLabel="Format" disabled={running}
+            onSelect={(o) => setForm((f) => ({ ...f, format: o.value }))} />
+        </FormField>
+        <FormField label="Seconds per rider" required hint="120 = a rider every 2 minutes.">
+          <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} onChange={set('interval_seconds')} />
+        </FormField>
+        <FormField label="Entry fee (NZ$)" optional hint="Per horse. Empty = no online entry.">
+          <input inputMode="decimal" className={FIELD} value={form.entry_fee} onChange={set('entry_fee')} placeholder="45" />
+        </FormField>
+        <FormField label="Place limit" optional hint="Online entry stops when it is reached.">
+          <input type="number" inputMode="numeric" min={1} max={500} className={FIELD} value={form.max_entries} onChange={set('max_entries')} />
+        </FormField>
+        <FormField label="Online entries" wide>
+          <span className="flex h-9 items-center gap-3 text-[13px] text-muted">
+            <Switch on={form.entries_open} onFlip={() => setForm((f) => ({ ...f, entries_open: !f.entries_open }))} label="Open for online entry" disabled={!String(form.entry_fee).trim()} />
+            {form.entries_open && String(form.entry_fee).trim() ? 'Open: riders can enter and pay' : 'Closed'}
+          </span>
+        </FormField>
+        <Note err={err} />
+      </form>
+    </Modal>
+  );
+}
+
+// ---------------- Team and scoring ----------------
+
+function Team({ view, reload }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('scorer');
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState({});
+  const base = `${live.api}/shows/${view.show.id}`;
+
+  async function run(key, fn, ok) {
+    setBusy(key); setMsg({});
+    try { await fn(); setMsg({ ok }); await reload(); }
+    catch (e) { setMsg({ err: e.message }); }
+    setBusy('');
+  }
+  const add = (e) => {
+    e.preventDefault();
+    run('add', async () => { await call(`${base}/team`, { method: 'POST', body: JSON.stringify({ email, role }) }); setEmail(''); }, `Added as ${ROLE_LABEL[role].toLowerCase()}.`);
+  };
+  const combined = view.show.combined_roles;
+  return (
+    <section id="team" className="mt-4 scroll-mt-24">
+      <SectionHead step={5} title="Team and scoring" text="Each person signs in with their own EQIndex account, no shared logins. Scorers record faults and times. Verifiers check the class and sign it off as official." />
+      <div className={CARD}>
+        <div className="flex items-start gap-4">
+          <Switch on={combined} disabled={busy === 'combined'} label="Small show: organiser may score and sign off"
+            onFlip={() => run('combined', () => call(base, { method: 'PATCH', body: JSON.stringify({ combined_roles: !combined }) }), 'Saved.')} />
+          <div>
+            <p className="text-[14px] text-white">Small show: I score and sign off myself</p>
+            <p className="mt-1 text-[13px] text-muted">
+              {combined ? 'On. You can score and sign off. Every action still records who did it and in which role.'
+                : 'Off. Only the scorers and verifiers below can score and sign off.'}
+            </p>
+          </div>
+        </div>
+        <ul className="mt-6 divide-y divide-line border-y border-line">
+          {view.team.length === 0 && <li className="py-4 text-[14px] text-muted">Nobody on the team yet.</li>}
+          {view.team.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <span className="min-w-0"><span className="text-white">{m.name}</span><span className="ml-2 text-[13px] text-muted [overflow-wrap:anywhere]">{m.email}</span></span>
+              <span className="flex items-center gap-3">
+                <span className="eyebrow">{ROLE_LABEL[m.role]}</span>
+                <button className="text-[13px] text-muted hover:text-blood cursor-pointer" disabled={busy === m.id}
+                  onClick={() => run(m.id, () => call(`${base}/team/${m.id}`, { method: 'DELETE' }), `${m.name} removed.`)}>Remove</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={add} className="mt-5 flex flex-wrap items-end gap-3">
+          <FormField label="Their EQIndex email" className="min-w-[240px] flex-1">
+            <input type="email" className={FIELD} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="scorer@example.com" required />
+          </FormField>
+          <FormField label="Role">
+            <Dropdown variant="input" value={role} ariaLabel="Role" options={Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))} onSelect={(o) => setRole(o.value)} />
+          </FormField>
+          <button className={BTN} disabled={busy === 'add'}>{busy === 'add' ? 'Adding…' : 'Add to team'}</button>
+        </form>
+        <div className="mt-3"><Note ok={msg.ok} err={msg.err} /></div>
+      </div>
+    </section>
+  );
+}

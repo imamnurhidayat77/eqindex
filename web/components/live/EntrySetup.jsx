@@ -19,7 +19,7 @@ const toLocalInput = (iso) => {
 };
 const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
 
-export default function EntrySetup({ eventId }) {
+export default function EntrySetup({ eventId, onSaved }) {
   const call = useAdminApi();
   const live = useLiveConsole();
   const [form, setForm] = useState(null);
@@ -46,7 +46,7 @@ export default function EntrySetup({ eventId }) {
 
   async function run(step, fn, done) {
     setBusy(step); setErr(''); setMsg('');
-    try { await fn(); setMsg(done); await load(); } catch (x) { setErr(x.message); }
+    try { await fn(); setMsg(done); await load(); onSaved?.(); } catch (x) { setErr(x.message); }
     setBusy('');
   }
 

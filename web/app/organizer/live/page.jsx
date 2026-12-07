@@ -1,7 +1,6 @@
-'use client';
-import LiveClasses from '../../../components/live/LiveClasses';
-import { LiveConsoleProvider, ORGANIZER_CONSOLE } from '../../../lib/live-console';
+import { redirect } from 'next/navigation';
 
-export default function OrganizerLive() {
-  return <LiveConsoleProvider value={ORGANIZER_CONSOLE}><LiveClasses /></LiveConsoleProvider>;
+// The organiser console starts at the show list (one workspace per show).
+export default function OrganizerLiveIndex() {
+  redirect('/organizer');
 }
