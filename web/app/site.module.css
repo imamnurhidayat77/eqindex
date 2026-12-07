@@ -3,8 +3,7 @@
    tracking, square panels with hairline borders. Champagne gold is the one
    accent and only marks 1st place, rank 1 and wins.
    Values are RGB channels for the themeable colours in tailwind.config.js.
-   The admin and organiser consoles (.console) set their own copy in
-   app/admin/admin.module.css and keep their rounded shadcn look. */
+   The admin console copies these values in app/admin/admin.module.css. */
 .theme {
   font-family: 'Manrope', 'Inter', system-ui, sans-serif;
   --c-ink: 8 8 8;           /* page #080808 (Boss Media header) */

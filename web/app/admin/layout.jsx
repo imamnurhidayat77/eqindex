@@ -43,7 +43,7 @@ export default async function AdminLayout({ children }) {
     );
   }
   return (
-    <div className={`${styles.theme} console min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]`}>
+    <div className={`${styles.theme} min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]`}>
       <AdminNav user={user} brandClassName={styles.brand} />
       <div className="min-w-0">
         <AdminTopbar />
