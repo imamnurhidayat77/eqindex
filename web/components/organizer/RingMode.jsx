@@ -4,8 +4,8 @@
 // for that ring (running late, start now, real pace). Scores and fixes go
 // through the same class endpoints as the class console.
 import Link from 'next/link';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import { fmtDay } from '../../lib/dates';
@@ -26,12 +26,14 @@ const nzToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Pacifi
 export default function RingMode() {
   const { id } = useParams();
   const search = useSearchParams();
-  const router = useRouter();
   const call = useAdminApi();
   const live = useLiveConsole();
   const { setShow } = useShell();
   const [view, setView] = useState(null);
-  const [data, setData] = useState(null);
+  // Class data by id: switching class shows what we have at once and
+  // refreshes behind, so the phone never waits on a tap.
+  const [cache, setCache] = useState({});
+  const inFlight = useRef(new Set());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [selected, setSelected] = useState(null);
@@ -57,14 +59,25 @@ export default function RingMode() {
   const go = (patch) => {
     const q = new URLSearchParams({ day, ...(ring ? { ring } : {}), ...(cls ? { class: cls.id } : {}), ...patch });
     for (const [k, v] of [...q]) if (!v) q.delete(k);
-    router.replace(`/organizer/shows/${id}/ring?${q}`, { scroll: false });
+    // URL only (no server round trip): useSearchParams follows replaceState.
+    window.history.replaceState(null, '', `/organizer/shows/${id}/ring?${q}`);
   };
 
-  const loadClass = useCallback(async () => {
-    if (!cls) { setData(null); return; }
-    try { setData(await call(`${live.api}/classes/${cls.id}`)); setErr(''); } catch (e) { setErr(e.message); }
-  }, [cls?.id]);
+  const fetchClass = useCallback(async (classId) => {
+    if (inFlight.current.has(classId)) return;
+    inFlight.current.add(classId);
+    try { const d = await call(`${live.api}/classes/${classId}`); setCache((m) => ({ ...m, [classId]: d })); setErr(''); }
+    catch (e) { setErr(e.message); }
+    finally { inFlight.current.delete(classId); }
+  }, []);
+  const loadClass = useCallback(async () => { if (cls) await fetchClass(cls.id); }, [cls?.id, fetchClass]);
+  const data = cls ? cache[cls.id] || null : null;
   useEffect(() => { setSelected(null); setLast(null); loadClass(); }, [loadClass]);
+  // Warm the other classes of this day (every ring) so ring and class chips
+  // switch instantly.
+  const dayList = view ? view.classes.filter((c) => c.class_date === day && c.status !== 'official') : [];
+  const dayIds = dayList.map((c) => c.id).join(',');
+  useEffect(() => { for (const c of dayList) if (!cache[c.id]) fetchClass(c.id); }, [dayIds]);
   // Another scorer or the office may change the class too: keep it fresh.
   useEffect(() => {
     const t = setInterval(() => { if (document.visibilityState === 'visible') loadClass(); }, REFRESH_MS);
@@ -79,6 +92,17 @@ export default function RingMode() {
   const shift = (minutes, includeFrom = true) => call(`${live.api}/shows/${id}/shift`, {
     method: 'POST', body: JSON.stringify({ from_class_id: cls.id, minutes, include_from: includeFrom }),
   });
+  // Ring delay buttons: move the times here at once, save behind, and
+  // reload (which puts the real times back) whatever happens.
+  function shiftNow(minutes) {
+    const at = list.findIndex((c) => c.id === cls.id);
+    const moved = new Set(list.slice(at).filter((c) => c.status !== 'official').map((c) => c.id));
+    const bump = (c) => (moved.has(c.id) ? { ...c, delay_minutes: Number(c.delay_minutes || 0) + minutes } : c);
+    setView((v) => ({ ...v, classes: v.classes.map(bump) }));
+    setCache((m) => Object.fromEntries(Object.entries(m).map(([k, d]) => [k, moved.has(k) ? { ...d, class: bump(d.class) } : d])));
+    setErr('');
+    shift(minutes).catch((e) => setErr(e.message)).finally(() => Promise.all([loadShow(), loadClass()]));
+  }
 
   if (!view) return err ? <Note err={err} /> : <p className="text-[13px] text-muted">Loading…</p>;
   if (!view.can.score) return <Note err="Only the show's scorers can use Ring mode." />;
@@ -105,7 +129,7 @@ export default function RingMode() {
       {cls && (
         <>
           <ClassBar cls={cls} list={list} data={data} busy={busy} onPick={(c) => go({ class: c.id })}
-            onShift={(m) => act(`shift${m}`, () => shift(m))}
+            onShift={shiftNow}
             onStartNow={(entryId) => act('now', async () => {
               const before = Number(data.class.delay_minutes || 0);
               const { delay_minutes: after } = await call(`${live.api}/classes/${cls.id}/sync-delay`, { method: 'POST', body: JSON.stringify({ entry_id: entryId }) });
@@ -113,6 +137,7 @@ export default function RingMode() {
             })}
             onPace={(sec) => act('pace', () => call(`${live.api}/classes/${cls.id}`, { method: 'PATCH', body: JSON.stringify({ interval_seconds: sec }) }))} />
           <Note err={err} />
+          {!data && <p className="mt-4 border border-line bg-card p-5 text-[14px] text-muted" aria-busy="true">Loading riders…</p>}
           {data && data.class.id === cls.id && (
             <Scoring data={data} selected={selected} last={last}
               onSelect={async (r) => {
