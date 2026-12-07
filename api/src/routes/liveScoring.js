@@ -77,7 +77,7 @@ async function loadClass(db, id, { lock = false } = {}) {
        FROM live_classes lc JOIN events e ON e.id = lc.event_id WHERE lc.id = $1 ${lock ? 'FOR UPDATE OF lc' : ''}`, [id])).rows[0];
   if (!cls) throw notFound();
   const entries = (await db.query(
-    'SELECT id, start_order, rider_name, horse_name, scratched FROM live_entries WHERE live_class_id = $1 ORDER BY start_order', [id])).rows;
+    'SELECT id, start_order, rider_name, horse_name, scratched, hc FROM live_entries WHERE live_class_id = $1 ORDER BY start_order', [id])).rows;
   const history = (await db.query(
     `SELECT s.id, s.entry_id, s.round, s.faults::FLOAT AS faults, s.time_faults::FLOAT AS time_faults,
             s.time_seconds::FLOAT AS time_seconds, s.status, s.reason, s.actor, s.created_at
@@ -109,7 +109,7 @@ function publicRow(r, times, amended) {
   return {
     entry_id: e.id, start_order: e.start_order, rider_name: e.rider_name, horse_name: e.horse_name,
     normalized_rider: normName(e.rider_name), normalized_horse: normName(e.horse_name),
-    est_time: times[e.id] || null, state: r.state, place: r.place, r1: scoreOut(r.r1), r2: scoreOut(r.r2),
+    est_time: times[e.id] || null, state: r.state, place: r.place, hc: !!e.hc, r1: scoreOut(r.r1), r2: scoreOut(r.r2),
     second_round_due: r.second_round_due, amended: amended.has(e.id),
   };
 }
@@ -217,7 +217,7 @@ module.exports = function mountLiveScoringRoutes(app) {
           interval_seconds: cls.interval_seconds, current_entry_id: cls.current_entry_id, signed_off_by: cls.signed_off_by,
           published_at: cls.published_at, external_section_id: cls.external_section_id,
           entry_fee_cents: cls.entry_fee_cents, entries_open: cls.entries_open, max_entries: cls.max_entries,
-          series_key: cls.series_key,
+          series_key: cls.series_key, hc_allowed: cls.hc_allowed, hc_fee_cents: cls.hc_fee_cents,
         },
         history,
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),

@@ -112,11 +112,12 @@ function Basics({ view, reload }) {
 
 // ---------------- Programme ----------------
 
-const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '' };
+const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '', hc_allowed: false, hc_fee: '' };
 const formOf = (c) => ({
   name: c.name, class_no: c.class_no ?? '', class_date: c.class_date, ring: c.ring || '', starts_at: c.starts_at || '',
   height_cm: c.height_cm ?? '', format: c.format, interval_seconds: String(c.interval_seconds || DEFAULT_INTERVAL),
   entry_fee: c.entry_fee_cents == null ? '' : String(c.entry_fee_cents / 100), max_entries: c.max_entries ?? '', entries_open: !!c.entries_open, series_key: c.series_key || '',
+  hc_allowed: !!c.hc_allowed, hc_fee: c.hc_fee_cents == null ? '' : String(c.hc_fee_cents / 100),
 });
 
 function Programme({ view, reload }) {
@@ -186,7 +187,7 @@ function Programme({ view, reload }) {
                         <td className={`py-2.5 pr-3 tabular-nums ${c.starts_at ? 'text-body' : 'text-blood'}`}>{c.starts_at || 'Set time'}</td>
                         <td className="py-2.5 pr-3">
                           <span className="text-white [overflow-wrap:anywhere]">{c.name}</span>
-                          <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, seriesLabel(c.series_key, series), c.max_entries && `max ${c.max_entries}`].filter(Boolean).join(' · ')}</span>
+                          <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, seriesLabel(c.series_key, series), c.max_entries && `max ${c.max_entries}`, c.hc_allowed && 'HC'].filter(Boolean).join(' · ')}</span>
                         </td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.entry_fee_cents == null ? <span className="text-faint">—</span> : money(c.entry_fee_cents)}</td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.starters}</td>
@@ -231,9 +232,11 @@ function ClassDialog({ show, days, series, editing, onClose, onSaved }) {
     try {
       const fee = toCents(form.entry_fee);
       if (Number.isNaN(fee)) throw new Error('Entry fee must be an amount in dollars, like 45');
-      const { entry_fee, ...rest } = form;
+      const hcFee = form.hc_allowed ? toCents(form.hc_fee) : null;
+      if (Number.isNaN(hcFee)) throw new Error('HC fee must be an amount in dollars, like 45, or empty');
+      const { entry_fee, hc_fee, ...rest } = form;
       const body = {
-        ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open,
+        ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, hc_fee_cents: hcFee,
         height_cm: form.height_cm || null, ring: form.ring || null, starts_at: form.starts_at || null, class_no: form.class_no || null, max_entries: form.max_entries || null,
       };
       // A running class keeps its scoring set-up (spec 6.1: no accidental disruption).
@@ -295,6 +298,17 @@ function ClassDialog({ show, days, series, editing, onClose, onSaved }) {
             {form.entries_open && String(form.entry_fee).trim() ? 'Open: riders can enter and pay' : 'Closed'}
           </span>
         </FormField>
+        <FormField label="HC (non-competing)" hint="Riders may ride HC: scored, but no placing and not in the official results.">
+          <span className="flex h-9 items-center gap-3 text-[13px] text-muted">
+            <Switch on={form.hc_allowed} onFlip={() => setForm((f) => ({ ...f, hc_allowed: !f.hc_allowed }))} label="Allow HC entries" />
+            {form.hc_allowed ? 'HC allowed' : 'No HC'}
+          </span>
+        </FormField>
+        {form.hc_allowed && (
+          <FormField label="HC fee (NZ$)" optional hint="Empty = the normal entry fee.">
+            <input inputMode="decimal" className={FIELD} value={form.hc_fee} onChange={set('hc_fee')} placeholder={form.entry_fee || '45'} />
+          </FormField>
+        )}
         <Note err={err} />
       </form>
     </Modal>

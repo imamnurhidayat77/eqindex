@@ -55,7 +55,8 @@ export default function EntriesTab({ view, reload }) {
     const csv = toCsv([
       ['ref', 'Entry'], ['status', 'Status'], [(o) => METHOD_LABEL[o.payment_method] || '', 'Paid by'], ['source', 'Source'],
       ['rider_name', 'Rider'], ['horse_name', 'Horse'], ['email', 'Email'], ['phone', 'Phone'],
-      [(o) => o.classes.map((c) => `${c.class_no ? `${c.class_no} ` : ''}${c.name}${c.scratched ? ' (scratched)' : ''}`).join('; '), 'Classes'],
+      [(o) => o.classes.map((c) => `${c.class_no ? `${c.class_no} ` : ''}${c.name}${c.hc ? ' (HC)' : ''}${c.late ? ' (late)' : ''}${c.scratched ? ' (scratched)' : ''}`).join('; '), 'Classes'],
+      [(o) => ((o.classes.reduce((sum, c) => sum + (c.scratched ? c.refund_due_cents || 0 : 0), 0)) / 100).toFixed(2), 'Credit due NZD'],
       [(o) => o.extras.map((x) => x.name).join('; '), 'Extras'], [(o) => (o.total_cents / 100).toFixed(2), 'Total NZD'],
       [(o) => (o.paid_at ? nzDateTime(o.paid_at) : ''), 'Paid at'], ['note', 'Note'],
     ], shown);
@@ -103,13 +104,14 @@ export default function EntriesTab({ view, reload }) {
               </div>
               <ul className="mt-3 flex flex-wrap gap-2">
                 {o.classes.map((c) => (
-                  <li key={c.id} className={`flex items-center gap-2 border px-2.5 py-1 text-[13px] ${c.scratched ? 'border-line text-faint line-through' : 'border-line text-body'}`}>
-                    <span>{c.class_no ? `${c.class_no}. ` : ''}{c.name}{c.start_order && !c.scratched ? <span className="ml-1 text-faint no-underline">#{c.start_order}</span> : null}</span>
+                  <li key={c.id} className={`flex items-center gap-2 border px-2.5 py-1 text-[13px] ${c.scratched ? 'border-line text-faint' : 'border-line text-body'}`}>
+                    <span className={c.scratched ? 'line-through' : ''}>{c.class_no ? `${c.class_no}. ` : ''}{c.name}{c.hc ? ' (HC)' : ''}{c.late ? <span className="ml-1 text-ember">late</span> : null}{c.start_order && !c.scratched ? <span className="ml-1 text-faint no-underline">#{c.start_order}</span> : null}</span>
+                    {c.scratched && c.refund_due_cents != null && <span className="text-[12px] text-ember">credit {money(c.refund_due_cents)}</span>}
                     {o.status !== 'cancelled' && !c.scored && (
                       <span className="flex gap-2 no-underline [text-decoration:none]">
                         {o.status === 'paid' && (
                           <button className="text-[12px] text-muted hover:text-white cursor-pointer" disabled={!!busy}
-                            onClick={() => act(`${o.ref}${c.id}`, `${o.ref}/scratch`, { class_id: c.id, scratched: !c.scratched }, c.scratched ? 'Back on the start list.' : `Scratched from ${c.name}.`)}>
+                            onClick={() => act(`${o.ref}${c.id}`, `${o.ref}/scratch`, { class_id: c.id, scratched: !c.scratched }, c.scratched ? 'Back on the start list.' : `Scratched from ${c.name}. Credit due under your refund policy is shown on the class.`)}>
                             {c.scratched ? 'Restore' : 'Scratch'}
                           </button>
                         )}
@@ -197,22 +199,28 @@ function OfficeEntry({ view, onClose, onSaved }) {
   const [classIds, setClassIds] = useState([]);
   const [extras, setExtras] = useState([]);
   const [extraIds, setExtraIds] = useState([]);
+  const [hcIds, setHcIds] = useState([]);
+  const [officeFee, setOfficeFee] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
-    call(`${live.api}/events/${view.show.id}/setup`).then((d) => setExtras(d.extras.filter((x) => x.active))).catch(() => setExtras([]));
+    call(`${live.api}/events/${view.show.id}/setup`).then((d) => {
+      setExtras(d.extras.filter((x) => x.active));
+      setOfficeFee(d.settings?.office_fee_cents || 0);
+    }).catch(() => setExtras([]));
   }, []);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const toggle = (list, setList, id) => setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const open = view.classes.filter((c) => c.status !== 'official');
-  const total = open.filter((c) => classIds.includes(c.id)).reduce((s, c) => s + (c.entry_fee_cents || 0), 0)
-    + extras.filter((x) => x.required || extraIds.includes(x.id)).reduce((s, x) => s + x.price_cents, 0);
+  const fee = (c) => (hcIds.includes(c.id) && c.hc_fee_cents != null ? c.hc_fee_cents : c.entry_fee_cents || 0);
+  const total = classIds.length ? open.filter((c) => classIds.includes(c.id)).reduce((s, c) => s + fee(c), 0)
+    + extras.filter((x) => x.required || extraIds.includes(x.id)).reduce((s, x) => s + x.price_cents, 0) + officeFee : 0;
 
   async function save() {
     setBusy(true); setErr('');
     try {
       const { ref } = await call(`${live.api}/events/${view.show.id}/office-entries`, {
-        method: 'POST', body: JSON.stringify({ ...form, class_ids: classIds, extra_ids: extraIds }),
+        method: 'POST', body: JSON.stringify({ ...form, class_ids: classIds, extra_ids: extraIds, hc_class_ids: hcIds.filter((id) => classIds.includes(id)) }),
       });
       await onSaved(ref);
     } catch (e) { setErr(e.message); setBusy(false); }
@@ -221,7 +229,7 @@ function OfficeEntry({ view, onClose, onSaved }) {
   return (
     <Modal wide title="Add entry" sub="Late, phone or on-the-day entry. Goes on the start lists as soon as it is paid. Place limits do not apply." onClose={onClose}
       footer={<>
-        <span className="mr-auto self-center text-[14px] tabular-nums text-white">Total {money(total)}</span>
+        <span className="mr-auto self-center text-[14px] tabular-nums text-white">Total {money(total)}{officeFee > 0 && classIds.length ? <span className="ml-2 text-[12px] text-muted">incl. office fee {money(officeFee)}</span> : null}</span>
         <button type="button" className={BTN_OUTLINE} onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className={BTN_PRIMARY} onClick={save} disabled={busy || !classIds.length}>{busy ? 'Saving…' : 'Add entry'}</button>
       </>}>
@@ -248,7 +256,14 @@ function OfficeEntry({ view, onClose, onSaved }) {
                   <input type="checkbox" checked={classIds.includes(c.id)} onChange={() => toggle(classIds, setClassIds, c.id)} className="accent-white" />
                   {c.class_no ? `${c.class_no}. ` : ''}{c.name}<span className="text-[12px] text-muted">{c.ring || ''}</span>
                 </span>
-                <span className="tabular-nums text-muted">{c.entry_fee_cents == null ? 'No fee' : money(c.entry_fee_cents)}</span>
+                <span className="flex items-center gap-3">
+                  {c.hc_allowed && classIds.includes(c.id) && (
+                    <span role="presentation" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 text-[12px] text-muted">
+                      <input type="checkbox" aria-label={`Ride ${c.name} HC`} checked={hcIds.includes(c.id)} onChange={() => toggle(hcIds, setHcIds, c.id)} className="accent-white" />HC
+                    </span>
+                  )}
+                  <span className="tabular-nums text-muted">{c.entry_fee_cents == null ? 'No fee' : money(fee(c))}</span>
+                </span>
               </label>
             ))}
           </div>

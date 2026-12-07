@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { API } from '../../../../lib/api';
 import { BTN, BTN_PRIMARY, CARD, H1 } from '../../../../lib/tokens';
 import { fmtDay } from '../../../../lib/dates';
-import { money } from '../../../../lib/live.mjs';
+import { money, refundLines } from '../../../../lib/live.mjs';
 
 // Right after Stripe sends the rider back, the webhook may still be on its way.
 const CHECK_AFTER_RETURN_MS = 2500;
@@ -75,7 +75,7 @@ export default function EntryOrder() {
           {o.classes.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
               <span className="min-w-0">
-                <span className="block [overflow-wrap:anywhere]">{c.name}</span>
+                <span className="block [overflow-wrap:anywhere]">{c.name}{c.hc ? ' (HC)' : ''}{c.late ? ' · late entry' : ''}</span>
                 <span className="block text-[13px] text-muted">{fmtDay(c.class_date)}{c.starts_at ? ` · starts ${c.starts_at}` : ''}</span>
               </span>
               <span className="flex shrink-0 items-center gap-3">
@@ -90,6 +90,12 @@ export default function EntryOrder() {
               <span className="shrink-0 tabular-nums text-muted">{money(x.price_cents)}</span>
             </li>
           ))}
+          {o.office_fee_cents > 0 && (
+            <li className="flex items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0">Office fee</span>
+              <span className="shrink-0 tabular-nums text-muted">{money(o.office_fee_cents)}</span>
+            </li>
+          )}
         </ul>
         <p className="mt-3 flex justify-between border-t border-line pt-3 text-[14px]"><span className="text-muted">Total</span><b className="tabular-nums">{money(o.total_cents)}</b></p>
       </section>
@@ -100,11 +106,14 @@ export default function EntryOrder() {
           <button className={`${BTN} h-11`} onClick={check} disabled={!!busy}>{busy === 'check' ? 'Checking…' : 'Already paid? Check payment'}</button>
         </div>
       )}
-      {paid && (o.contact_email || o.change_fee_cents > 0) && (
-        <p className="mt-6 text-[13px] text-muted">
-          Need to scratch or change a class? {o.contact_email ? <>Email <a className="underline decoration-line underline-offset-4" href={`mailto:${o.contact_email}`}>{o.contact_email}</a></> : 'Contact the show office'}
-          {o.change_fee_cents > 0 ? `. Changes after entries close cost ${money(o.change_fee_cents)} each.` : '.'}
-        </p>
+      {paid && (
+        <div className="mt-6 text-[13px] text-muted">
+          <p>
+            Need to scratch or change a class? {o.contact_email ? <>Email <a className="underline decoration-line underline-offset-4" href={`mailto:${o.contact_email}`}>{o.contact_email}</a></> : 'Contact the show office'}
+            {o.change_fee_cents > 0 ? `. Changes after entries close cost ${money(o.change_fee_cents)} each.` : '.'}
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">{refundLines(o.refund, o.office_fee_cents).map((t) => <li key={t}>{t}</li>)}</ul>
+        </div>
       )}
       <p className="mt-3 text-[12px] text-faint">Keep this page's link: it is how you get back to your entry.</p>
     </main>

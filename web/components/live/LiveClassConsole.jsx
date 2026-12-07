@@ -138,7 +138,7 @@ function ScoreTab({ data, reload }) {
                   className={`flex w-full min-h-12 items-center gap-3 rounded-md px-2 py-2 text-left cursor-pointer transition-colors duration-150 ease-out ${on ? 'bg-card2' : 'hover:bg-white/[0.03]'} ${r.state === 'scratched' ? 'opacity-50' : ''}`}>
                   <span className="w-7 shrink-0 text-right text-[13px] tabular-nums text-faint">{r.start_order}</span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-[14px] font-semibold [overflow-wrap:anywhere] ${r.state === 'scratched' ? 'line-through' : ''}`}>{r.rider_name}</span>
+                    <span className={`block text-[14px] font-semibold [overflow-wrap:anywhere] ${r.state === 'scratched' ? 'line-through' : ''}`}>{r.rider_name}{r.hc && <span className="ml-1.5 text-[11px] font-medium text-muted">HC</span>}</span>
                     <span className="block text-[12px] text-muted [overflow-wrap:anywhere]">{r.horse_name}</span>
                   </span>
                   <span className="shrink-0 text-right text-[12px]">

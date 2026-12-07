@@ -215,7 +215,7 @@ function Scoring({ data, selected, last, onSelect, onSaved, onNextClass }) {
                 className={`flex w-full items-center gap-3 px-4 py-3 text-left cursor-pointer ${r.entry_id === selId ? 'bg-card2' : 'hover:bg-card2/60'}`}>
                 <span className="w-6 text-[13px] tabular-nums text-faint">{r.start_order}</span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-[14px] ${r.state === 'scratched' ? 'text-faint line-through' : 'text-white'}`}>{r.rider_name}</span>
+                  <span className={`block truncate text-[14px] ${r.state === 'scratched' ? 'text-faint line-through' : 'text-white'}`}>{r.rider_name}{r.hc && <span className="ml-1.5 text-[11px] text-muted">HC</span>}</span>
                   <span className="block truncate text-[12px] text-muted">{r.horse_name}</span>
                 </span>
                 <span className="text-right text-[12px] tabular-nums text-muted">{scoreShort(r) || r.est_time || ''}</span>

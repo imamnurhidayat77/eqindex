@@ -42,7 +42,7 @@ async function loadShow(db, id) {
             e.is_active, e.organizer_id, o.name AS organizer_name,
             s.event_id IS NOT NULL AS has_state, s.cloned_from, s.published_at, s.published_by, s.closed_at, s.closed_by, s.close_note,
             COALESCE(s.combined_roles, true) AS combined_roles, s.contact_name, s.contact_phone,
-            es.opens_at, es.closes_at, es.contact_email, es.info
+            es.opens_at, es.closes_at, es.contact_email, es.info, es.office_fee_cents, es.late_entries, es.late_fee_cents
        FROM events e LEFT JOIN organizers o ON o.id = e.organizer_id
        LEFT JOIN show_state s ON s.event_id = e.id LEFT JOIN entry_settings es ON es.event_id = e.id
       WHERE e.id = $1`, [id]);
@@ -56,7 +56,7 @@ async function loadShow(db, id) {
 async function showClasses(db, id) {
   const { rows } = await db.query(
     `SELECT lc.id, lc.name, lc.class_no, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at, lc.ring,
-            lc.height_cm, lc.format, lc.series_key, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.interval_seconds, lc.delay_minutes,
+            lc.height_cm, lc.format, lc.series_key, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.hc_allowed, lc.hc_fee_cents, lc.interval_seconds, lc.delay_minutes,
             lc.current_entry_id, lc.signed_off_at, lc.published_at,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND le.scratched) AS scratched,
@@ -101,21 +101,23 @@ async function fullView(req, id) {
 async function cloneInto(client, fromId, toId, toStart) {
   const from = (await client.query('SELECT date_start::TEXT AS d FROM events WHERE id = $1', [fromId])).rows[0];
   const classes = (await client.query(
-    `SELECT name, class_date::TEXT AS class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key
+    `SELECT name, class_date::TEXT AS class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key, hc_allowed, hc_fee_cents
        FROM live_classes WHERE event_id = $1`, [fromId])).rows;
   for (const c of classes) {
     await client.query(
-      `INSERT INTO live_classes (event_id, name, class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      `INSERT INTO live_classes (event_id, name, class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key, hc_allowed, hc_fee_cents)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [toId, c.name, S.shiftDate(c.class_date, from.d, toStart), c.ring, c.height_cm, c.format, c.starts_at, c.interval_seconds,
-        c.entry_fee_cents, c.class_no, c.max_entries, c.series_key]);
+        c.entry_fee_cents, c.class_no, c.max_entries, c.series_key, c.hc_allowed, c.hc_fee_cents]);
   }
   await client.query(
     `INSERT INTO entry_extras (event_id, name, note, price_cents, required, max_height_cm, sort)
      SELECT $2, name, note, price_cents, required, max_height_cm, sort FROM entry_extras WHERE event_id = $1 AND active`, [fromId, toId]);
   await client.query(
-    `INSERT INTO entry_settings (event_id, info, contact_email, change_fee_cents)
-     SELECT $2, info, contact_email, change_fee_cents FROM entry_settings WHERE event_id = $1`, [fromId, toId]);
+    `INSERT INTO entry_settings (event_id, info, contact_email, change_fee_cents, office_fee_cents, late_entries, late_fee_cents,
+                                 refund_before_pct, refund_after_pct, refund_note)
+     SELECT $2, info, contact_email, change_fee_cents, office_fee_cents, late_entries, late_fee_cents,
+            refund_before_pct, refund_after_pct, refund_note FROM entry_settings WHERE event_id = $1`, [fromId, toId]);
   await client.query(
     `UPDATE show_state t SET combined_roles = f.combined_roles, contact_name = f.contact_name, contact_phone = f.contact_phone
        FROM show_state f WHERE f.event_id = $1 AND t.event_id = $2`, [fromId, toId]);

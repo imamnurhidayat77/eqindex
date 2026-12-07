@@ -47,7 +47,7 @@ function startListCsv(show, d) {
 function resultsCsv(show, d) {
   const two = d.class.format !== 'none';
   downloadCsv(csvName(show.name, 'results', d.class.name), toCsv([
-    [(r) => r.place ?? '', 'Place'], ['rider_name', 'Rider'], ['horse_name', 'Horse'],
+    [(r) => (r.hc ? 'HC' : r.place ?? ''), 'Place'], ['rider_name', 'Rider'], ['horse_name', 'Horse'],
     [(r) => faultsText(r.r1), 'Faults'], [(r) => timeText(r.r1), 'Time'],
     ...(two ? [[(r) => faultsText(r.r2), 'Faults 2'], [(r) => timeText(r.r2), 'Time 2']] : []),
     [(r) => (d.class.status === 'official' ? 'Official' : 'Provisional'), 'Status'],

@@ -33,59 +33,79 @@ function cleanEntry(body, { office = false } = {}) {
   if ((email || !office) && (!EMAIL_RE.test(email) || email.length > 200)) throw new LiveInputError('Enter a valid email address');
   const phone = String(b.phone || '').trim();
   if (phone && !/^[+\d][\d\s()-]{5,39}$/.test(phone)) throw new LiveInputError('Enter a valid phone number, or leave it empty');
+  // HC (hors concours, non-competing) for some of the picked classes.
+  const hcIds = Array.isArray(b.hc_class_ids) ? [...new Set(b.hc_class_ids.map(String))] : [];
+  if (!hcIds.every((id) => ids.includes(id))) throw new LiveInputError('HC can only be picked for a class you enter');
   const extraIds = Array.isArray(b.extra_ids) ? [...new Set(b.extra_ids.map(String))] : [];
   if (extraIds.length > MAX_EXTRAS || !extraIds.every((id) => UUID_RE.test(id))) throw new LiveInputError('Unknown extra');
   return {
-    event_id: b.event_id, class_ids: ids, extra_ids: extraIds, email, phone: phone || null,
+    event_id: b.event_id, class_ids: ids, hc_class_ids: hcIds, extra_ids: extraIds, email, phone: phone || null,
     rider_name: name(b.rider_name, 'Rider name'), horse_name: name(b.horse_name, 'Horse name'),
   };
 }
 
-// The show's entry window at `now` (ms): 'soon' before it opens, 'closed'
-// after it closes, else 'open'. No settings row = open.
+// The show's entry window at `now` (ms): 'soon' before it opens, 'late'
+// after it closes when late entries are allowed (with the late fee), 'closed'
+// after it closes otherwise, else 'open'. A show cannot be published without
+// both dates; no settings row (shows from before the console) = open.
 function windowState(settings, now = Date.now()) {
   const at = (v) => (v ? new Date(v).getTime() : null);
   const opens = at(settings?.opens_at), closes = at(settings?.closes_at);
   if (opens !== null && now < opens) return 'soon';
-  if (closes !== null && now >= closes) return 'closed';
+  if (closes !== null && now >= closes) return settings?.late_entries ? 'late' : 'closed';
   return 'open';
+}
+
+// Credit due when a paid class is scratched: the class fee (late fee
+// included) times the refund % for before or after entries close. The office
+// fee is never refunded. Returns whole cents.
+function refundDue(feeCents, settings, at = Date.now()) {
+  const closes = settings?.closes_at ? new Date(settings.closes_at).getTime() : null;
+  const before = closes === null || at < closes;
+  const pct = before ? (settings?.refund_before_pct ?? 100) : (settings?.refund_after_pct ?? 0);
+  return Math.round(((feeCents || 0) * pct) / 100);
 }
 
 // Places a capped class still has: cap minus starters and entries being paid. null = no cap.
 const placesLeft = (max, taken) => (max == null ? null : Math.max(0, max - taken));
 
 // Refuses classes that are not open for entry in this show, full classes,
-// unknown extras, and classes above an extra's height limit. Required extras
-// are always added. Returns { total, extras } (extras = the lines to store).
+// HC where the class does not offer it, and unknown extras. Required extras
+// are always added, the office fee once per entry (one horse).
+// Returns { total, classes: [{ id, fee_cents, hc, late }], extras, office_fee_cents }.
+// late: the window is past closing and late entries are on: each class adds the late fee.
 // office: an entry taken by the show office (late or on the day) may go into
-// any class that is not signed off, over the place limit, fee 0 if none set.
-function priceEntry(eventId, wanted, classes, { extras = [], chosen = [], office = false } = {}) {
+// any class that is not signed off, over the place limit, fee 0 if none set, no late fee.
+function priceEntry(eventId, wanted, classes, { extras = [], chosen = [], office = false, hc = [], late = false, settings = null } = {}) {
   const byId = new Map(classes.map((c) => [c.id, c]));
-  let total = 0;
+  const lateFee = !office && late ? (settings?.late_fee_cents || 0) : 0;
+  const lines = [];
   for (const id of wanted) {
     const c = byId.get(id);
     if (!c || c.event_id !== eventId) throw new LiveInputError('One of the classes is not part of this show');
+    const isHc = hc.includes(id);
+    if (isHc && !c.hc_allowed) throw new LiveInputError(`${c.name} does not take HC (non-competing) entries`);
+    const fee = isHc && c.hc_fee_cents != null ? c.hc_fee_cents : c.entry_fee_cents;
     if (office) {
       if (c.status === 'official') throw new LiveInputError(`${c.name} is signed off`);
-      total += c.entry_fee_cents || 0;
+      lines.push({ id, fee_cents: fee || 0, hc: isHc, late: false });
       continue;
     }
     if (!c.entries_open || c.entry_fee_cents === null || c.status !== 'scheduled') {
       throw new LiveInputError(`Entries for ${c.name} are closed`);
     }
     if (c.places_left === 0) throw new LiveInputError(`${c.name} is full`);
-    total += c.entry_fee_cents;
+    lines.push({ id, fee_cents: fee + lateFee, hc: isHc, late: lateFee > 0 });
   }
   const offered = new Map(extras.filter((x) => x.event_id === eventId && x.active !== false).map((x) => [x.id, x]));
   for (const id of chosen) if (!offered.has(id)) throw new LiveInputError('One of the extras is not offered at this show');
-  const lines = [...offered.values()].filter((x) => x.required || chosen.includes(x.id));
-  for (const x of lines) {
-    if (x.max_height_cm == null) continue;
-    const tooHigh = wanted.map((cid) => byId.get(cid)).find((c) => c.height_cm > x.max_height_cm);
-    if (tooHigh) throw new LiveInputError(`${x.name} is for classes up to ${x.max_height_cm}cm, so ${tooHigh.name} is not possible`);
-  }
-  total += lines.reduce((sum, x) => sum + x.price_cents, 0);
-  return { total, extras: lines.map((x) => ({ id: x.id, name: x.name, price_cents: x.price_cents })) };
+  const bought = [...offered.values()].filter((x) => x.required || chosen.includes(x.id));
+  const officeFee = settings?.office_fee_cents || 0;
+  const total = lines.reduce((sum, l) => sum + l.fee_cents, 0) + bought.reduce((sum, x) => sum + x.price_cents, 0) + officeFee;
+  return {
+    total, classes: lines, office_fee_cents: officeFee,
+    extras: bought.map((x) => ({ id: x.id, name: x.name, price_cents: x.price_cents })),
+  };
 }
 
 const money = (v, label, max) => {
@@ -106,7 +126,14 @@ const optionalTime = (v, label) => {
   return d.toISOString();
 };
 
-// Show entry settings (window, info, contact, change fee) from the console.
+const percent = (v, label, fallback) => {
+  if (v === null || v === undefined || String(v).trim() === '') return fallback;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 100) throw new LiveInputError(`${label} must be a whole percent from 0 to 100`);
+  return n;
+};
+
+// Show entry settings (window, info, contact, fees, late entries, refund policy) from the console.
 function cleanSettings(body) {
   const b = body && typeof body === 'object' ? body : {};
   const out = {
@@ -115,25 +142,27 @@ function cleanSettings(body) {
     info: optionalText(b.info, 'Show information', 2000),
     contact_email: optionalText(b.contact_email, 'Contact email', 200)?.toLowerCase() ?? null,
     change_fee_cents: money(b.change_fee_cents, 'Change fee', 100000),
+    office_fee_cents: money(b.office_fee_cents, 'Office fee', 100000),
+    late_entries: b.late_entries === true,
+    late_fee_cents: money(b.late_fee_cents, 'Late entry fee', 100000),
+    refund_before_pct: percent(b.refund_before_pct, 'Refund before entries close', 100),
+    refund_after_pct: percent(b.refund_after_pct, 'Refund after entries close', 0),
+    refund_note: optionalText(b.refund_note, 'Refund note', 500),
   };
   if (out.contact_email && !EMAIL_RE.test(out.contact_email)) throw new LiveInputError('Enter a valid contact email, or leave it empty');
   if (out.opens_at && out.closes_at && out.closes_at <= out.opens_at) throw new LiveInputError('Entries must close after they open');
   return out;
 }
 
-// One extra (stabling, casual start, ...) from the console.
+// One extra (stabling, ground fee, ...) from the console. HC / casual starts are
+// per class now (migration 142), so extras no longer carry a height limit.
 function cleanExtra(body) {
   const b = body && typeof body === 'object' ? body : {};
   const name = optionalText(b.name, 'Extra name', 80);
   if (!name) throw new LiveInputError('Give the extra a name');
   const price = money(b.price_cents, 'Price', 1000000);
   if (price === null) throw new LiveInputError('Give the extra a price (0 for free)');
-  let maxHeight = null;
-  if (b.max_height_cm !== null && b.max_height_cm !== undefined && String(b.max_height_cm).trim() !== '') {
-    maxHeight = Number(b.max_height_cm);
-    if (!Number.isInteger(maxHeight) || maxHeight < 50 || maxHeight > 200) throw new LiveInputError('Height limit must be 50 to 200 cm');
-  }
-  return { name, note: optionalText(b.note, 'Extra note', 200), price_cents: price, required: b.required === true, max_height_cm: maxHeight };
+  return { name, note: optionalText(b.note, 'Extra note', 200), price_cents: price, required: b.required === true };
 }
 
 const newRef = () => `EN-${Array.from(crypto.randomBytes(REF_LEN), (x) => REF_CHARS[x % REF_CHARS.length]).join('')}`;
@@ -146,5 +175,5 @@ function tokenMatches(given, stored) {
 }
 
 module.exports = {
-  cleanEntry, priceEntry, windowState, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES,
+  cleanEntry, priceEntry, windowState, refundDue, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES,
 };

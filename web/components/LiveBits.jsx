@@ -59,7 +59,7 @@ export function PlacingsTable({ rows, format, secondLabel, compact = false }) {
         <tbody>
           {shown.map((r) => (
             <tr key={r.entry_id}>
-              <td className={`${cell} tabular-nums font-semibold ${r.place === 1 ? 'text-gold' : ''}`}>{r.place ?? '—'}</td>
+              <td className={`${cell} tabular-nums font-semibold ${r.place === 1 ? 'text-gold' : ''}`}>{r.hc ? 'HC' : r.place ?? '—'}</td>
               <td className={`${cell} `}>
                 <span className="block font-semibold [overflow-wrap:anywhere]">{r.rider_name}</span>
                 <span className="block text-muted [overflow-wrap:anywhere]">{r.horse_name}</span>

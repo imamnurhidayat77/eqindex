@@ -95,10 +95,35 @@ export function dayArenas(classes) {
   return days;
 }
 
-// The lowest height limit among the picked extras (casual start), or null.
-export const heightLimit = (extras, picked) => extras
-  .filter((x) => (x.required || picked.has(x.id)) && x.max_height_cm != null)
-  .reduce((min, x) => (min == null || x.max_height_cm < min ? x.max_height_cm : min), null);
+// Fee of one class on the entry form: the HC fee when riding HC (blank = the
+// normal fee), plus the late entry fee after entries close. The API prices
+// the entry again, this is only what the rider sees.
+export const classFee = (c, { hc = false, lateFee = 0 } = {}) =>
+  (hc && c.hc_fee_cents != null ? c.hc_fee_cents : c.entry_fee_cents) + lateFee;
+
+// The entry form total: classes, extras (required ones always), office fee once.
+export function entryTotal({ classes, picked, hc, extras, pickedExtras, settings, late }) {
+  const lateFee = late ? settings?.late_fee_cents || 0 : 0;
+  const chosen = classes.filter((c) => picked.has(c.id));
+  if (!chosen.length) return { classes: 0, late: 0, extras: 0, office: 0, total: 0 };
+  const cls = chosen.reduce((sum, c) => sum + classFee(c, { hc: hc.has(c.id) }), 0);
+  const ext = extras.filter((x) => x.required || pickedExtras.has(x.id)).reduce((sum, x) => sum + x.price_cents, 0);
+  const office = settings?.office_fee_cents || 0;
+  const lateTotal = lateFee * chosen.length;
+  return { classes: cls, late: lateTotal, extras: ext, office, total: cls + lateTotal + ext + office };
+}
+
+// The scratch and refund policy as short sentences for riders.
+export function refundLines(policy, officeFeeCents = 0) {
+  if (!policy) return [];
+  const say = (pct, when) => (pct >= 100 ? `Full refund of class fees if you scratch ${when}.`
+    : pct <= 0 ? `No refund if you scratch ${when}.` : `${pct}% of class fees back if you scratch ${when}.`);
+  const out = [say(policy.before_pct ?? 100, 'before entries close')];
+  if (policy.closes_at) out.push(say(policy.after_pct ?? 0, 'after entries close'));
+  if (officeFeeCents > 0) out.push('The office fee is not refunded.');
+  if (policy.note) out.push(policy.note);
+  return out;
+}
 
 // Home "Coming up": live shows first, then soonest; entry status and live state joined by event id.
 export function mergeShows(fixtures, entryShows, liveClasses, count = 6) {

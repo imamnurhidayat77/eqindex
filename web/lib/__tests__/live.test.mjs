@@ -40,8 +40,8 @@ test('money and dollar input', async () => {
   assert.ok(Number.isNaN(toCents('abc')));
 });
 
-test('dayArenas groups by day then arena, heightLimit and placesText', async () => {
-  const { dayArenas, heightLimit, placesText } = await import('../live.mjs');
+test('dayArenas groups by day then arena, and placesText', async () => {
+  const { dayArenas, placesText } = await import('../live.mjs');
   const rows = [
     { id: 1, class_date: '2027-01-10', ring: 'Main', class_no: 1 },
     { id: 2, class_date: '2027-01-10', ring: 'Arena 2', class_no: 2 },
@@ -52,10 +52,6 @@ test('dayArenas groups by day then arena, heightLimit and placesText', async () 
   assert.equal(d.length, 2);
   assert.deepEqual(d[0].arenas.map((a) => [a.ring, a.rows.map((r) => r.id)]), [['Main', [1, 3]], ['Arena 2', [2]]]);
   assert.equal(d[1].arenas[0].ring, '');
-  const extras = [{ id: 'a', max_height_cm: 110 }, { id: 'b', max_height_cm: 100, required: true }, { id: 'c', max_height_cm: null }];
-  assert.equal(heightLimit(extras, new Set()), 100);
-  assert.equal(heightLimit(extras.slice(0, 1), new Set(['a'])), 110);
-  assert.equal(heightLimit(extras.slice(0, 1), new Set()), null);
   assert.equal(placesText(null), '');
   assert.equal(placesText(0), 'Full');
   assert.equal(placesText(1), '1 place left');
@@ -72,4 +68,24 @@ test('mergeShows: live first, then soonest; entry status joined by id', async ()
   assert.equal(out[2].entry.closes_at, '2027-01-15T04:00:00Z');
   assert.equal(opensLater({ entry: { opens_at: '2027-01-01T00:00:00Z' } }, Date.parse('2026-12-01')), true);
   assert.equal(opensLater({ entry: { opens_at: null } }), false);
+});
+
+test('entryTotal: HC fee, late fee per class, extras and the office fee once', async () => {
+  const { entryTotal, classFee } = await import('../live.mjs');
+  const classes = [{ id: 'a', entry_fee_cents: 4000, hc_fee_cents: 6000 }, { id: 'b', entry_fee_cents: 3000, hc_fee_cents: null }];
+  const extras = [{ id: 'x', price_cents: 15000, required: true }, { id: 'y', price_cents: 500 }];
+  const base = { classes, extras, pickedExtras: new Set(), settings: { office_fee_cents: 1500, late_fee_cents: 2000 } };
+  assert.equal(entryTotal({ ...base, picked: new Set(), hc: new Set(), late: false }).total, 0);
+  assert.equal(entryTotal({ ...base, picked: new Set(['a', 'b']), hc: new Set(), late: false }).total, 4000 + 3000 + 15000 + 1500);
+  assert.equal(entryTotal({ ...base, picked: new Set(['a']), hc: new Set(['a']), late: true }).total, 6000 + 2000 + 15000 + 1500);
+  assert.equal(classFee(classes[1], { hc: true }), 3000);
+});
+
+test('refundLines: plain sentences for the policy', async () => {
+  const { refundLines } = await import('../live.mjs');
+  assert.deepEqual(refundLines({ closes_at: 'x', before_pct: 100, after_pct: 50, note: 'Vet certificate = full refund.' }, 1500), [
+    'Full refund of class fees if you scratch before entries close.', '50% of class fees back if you scratch after entries close.',
+    'The office fee is not refunded.', 'Vet certificate = full refund.',
+  ]);
+  assert.deepEqual(refundLines({ closes_at: 'x', before_pct: 0, after_pct: 0 }), ['No refund if you scratch before entries close.', 'No refund if you scratch after entries close.']);
 });

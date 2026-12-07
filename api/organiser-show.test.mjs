@@ -8,7 +8,7 @@ const S = require('./src/lib/organiserShow.js');
 
 const show = (over = {}) => ({
   name: 'Takapoto', venue: 'Takapoto Estate', date_start: '2027-01-22', date_end: '2027-01-24', contact_email: 'a@b.nz',
-  closes_at: '2027-01-15T00:00:00Z', combined_roles: true, published_at: null, closed_at: null, ...over,
+  opens_at: '2026-12-01T00:00:00Z', closes_at: '2027-01-15T00:00:00Z', combined_roles: true, published_at: null, closed_at: null, ...over,
 });
 const cls = (over = {}) => ({ name: '1.10m', class_date: '2027-01-22', starts_at: '09:00', entries_open: true, entry_fee_cents: 4500, status: 'scheduled', starters: 0, ...over });
 const now = Date.parse('2027-01-01T00:00:00Z');

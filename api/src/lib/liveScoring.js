@@ -126,10 +126,11 @@ const compareKeys = (a, b) => {
   return 0;
 };
 
-// Provisional placings. entries: { id, start_order, scratched }, scores as
+// Provisional placings. entries: { id, start_order, scratched, hc }, scores as
 // currentScores() returns them. Every entry comes back once, in this order:
 // placed (finished round 1), then not placed (E/R/W in round 1), then still
-// to go, then scratched. Equal keys share a place.
+// to go, then scratched. Equal keys share a place. An HC (hors concours)
+// starter keeps its state but takes no place and moves no one down.
 function rankEntries(format, entries, scores) {
   const rows = entries.map((e) => {
     const s = scores[e.id] || {};
@@ -144,10 +145,11 @@ function rankEntries(format, entries, scores) {
       key: state === 'placed' ? rankKey(format, r1, r2) : null,
     };
   });
-  const placed = rows.filter((r) => r.state === 'placed').sort((a, b) => compareKeys(a.key, b.key) || a.entry.start_order - b.entry.start_order);
+  const placed = rows.filter((r) => r.state === 'placed' && !r.entry.hc).sort((a, b) => compareKeys(a.key, b.key) || a.entry.start_order - b.entry.start_order);
   placed.forEach((r, i) => { r.place = i > 0 && compareKeys(r.key, placed[i - 1].key) === 0 ? placed[i - 1].place : i + 1; });
   const byOrder = (state) => rows.filter((r) => r.state === state).sort((a, b) => a.entry.start_order - b.entry.start_order);
-  return [...placed, ...byOrder('not_placed'), ...byOrder('to_go'), ...byOrder('scratched')]
+  const hcRode = rows.filter((r) => r.state === 'placed' && r.entry.hc).sort((a, b) => compareKeys(a.key, b.key) || a.entry.start_order - b.entry.start_order);
+  return [...placed, ...hcRode, ...byOrder('not_placed'), ...byOrder('to_go'), ...byOrder('scratched')]
     .map(({ key, ...r }) => r);
 }
 
@@ -171,6 +173,7 @@ function officialRecords(cls, ranked) {
   const out = [];
   for (const r of ranked) {
     if (r.state !== 'placed' && r.state !== 'not_placed') continue;
+    if (r.entry.hc) continue; // HC: not a competitor, never in the official results
     const rec = {
       class_name: cls.name, class_date: String(cls.class_date).slice(0, 10),
       rider_name: r.entry.rider_name, horse_name: r.entry.horse_name,
@@ -285,6 +288,12 @@ function cleanClass(body, { create = false } = {}) {
     out.entry_fee_cents = f === null ? null : Math.round(f);
   }
   if ('entries_open' in b) out.entries_open = b.entries_open === true;
+  // HC (hors concours): rides and is scored, no placing. Fee blank = the normal fee.
+  if ('hc_allowed' in b) out.hc_allowed = b.hc_allowed === true;
+  if ('hc_fee_cents' in b) {
+    const f = number(b.hc_fee_cents, 'HC fee', { max: 100000 });
+    out.hc_fee_cents = f === null ? null : Math.round(f);
+  }
   if ('class_no' in b) {
     const n = number(b.class_no, 'Class number', { min: 1, max: 999 });
     out.class_no = n === null ? null : Math.round(n);

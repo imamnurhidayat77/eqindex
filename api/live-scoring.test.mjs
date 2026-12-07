@@ -184,3 +184,12 @@ test('spacedDraw shrinks the gap for a small class and handles one horse each', 
   assert.equal(solo.spacing, null);
   assert.deepEqual(L.spacedDraw([]).order, []);
 });
+
+test('HC starters are scored but take no place and stay out of the official results', () => {
+  const es = entries(3);
+  es[0].hc = true;
+  const ranked = L.rankEntries('none', es, L.currentScores([s('e1', 'r1', 0, 60), s('e2', 'r1', 4, 70), s('e3', 'r1', 0, 75)]));
+  assert.deepEqual(places(ranked), [['e3', 1, 'placed'], ['e2', 2, 'placed'], ['e1', null, 'placed']]);
+  const recs = L.officialRecords({ name: '1.10m', class_date: '2027-01-22', format: 'none' }, ranked);
+  assert.deepEqual(recs.map((r) => [r.rider_name, r.placing]), [[es[2].rider_name, 1], [es[1].rider_name, 2]]);
+});

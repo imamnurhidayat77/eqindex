@@ -87,6 +87,7 @@ function checklist({ show, classes, team, pendingOrders = 0, now = Date.now() })
   }
   const open = classes.filter((c) => c.entries_open && c.entry_fee_cents != null);
   if (!open.length) issues.entries.push('Open at least one class for online entry (fee + Online entries on)');
+  if (!show.opens_at) issues.entries.push('Set when entries open');
   if (!show.closes_at) issues.entries.push('Set when entries close');
   if (show.closes_at && new Date(show.closes_at).getTime() <= now && !show.published_at) issues.entries.push('Entries close in the past, move the closing time');
   const roles = new Set(team.map((t) => t.role));
