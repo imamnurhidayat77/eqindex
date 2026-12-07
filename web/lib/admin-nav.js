@@ -41,6 +41,7 @@ export const ADMIN_NAV = [
   ]},
   { title: 'System', items: [
     { href: '/admin/users', label: 'Users', icon: 'users', hint: 'Roles & sessions' },
+    { href: '/admin/organizers', label: 'Organisers', icon: 'badge', hint: 'Approve organisers, link their shows' },
     { href: '/admin/activity', label: 'Audit log', icon: 'history', hint: 'Every change, who and when' },
     { href: '/admin/data', label: 'Data tools', icon: 'database', hint: 'Backup & maintenance' },
     { href: '/admin/settings', label: 'Settings', icon: 'settings', hint: 'Password, sessions & workspace' },
