@@ -15,6 +15,7 @@ import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import Dropdown from '../Dropdown';
 import { ConfirmDialog } from '../Modal';
+import { useConfirm } from '../useConfirm';
 import { PlacingsTable, Score, StatusBadge } from '../LiveBits';
 import { fmtDay } from '../../lib/dates';
 import { runImportChunks } from '../../lib/importRun';
@@ -348,6 +349,7 @@ export const nextToGo = (order, row, queued) => order.slice(order.findIndex((r) 
 function StartTab({ data, reload }) {
   const call = useAdminApi();
   const live = useLiveConsole();
+  const [confirm, confirmDialog] = useConfirm();
   const c = data.class;
   // Only the organiser edits the start list; a scorer sees it and shifts times.
   const official = c.status === 'official';
@@ -475,7 +477,8 @@ function StartTab({ data, reload }) {
                   <button className={`${BTN} px-2.5`} onClick={() => edit(move(list, i, 1))} disabled={i === list.length - 1} aria-label={`Move ${r.rider_name} down`}>↓</button>
                   <button className={BTN} onClick={() => update(i, { scratched: !r.scratched })}>{r.scratched ? 'Unscratch' : 'Scratch'}</button>
                   {/* A scored rider can only be scratched: keep the slot so rows line up. */}
-                  <button className={`${BTN} ${scored.has(r.id) ? 'invisible' : ''}`} disabled={scored.has(r.id)} onClick={() => edit(list.filter((_, j) => j !== i))} aria-label={`Remove ${r.rider_name}`}>Remove</button>
+                  <button className={`${BTN} ${scored.has(r.id) ? 'invisible' : ''}`} disabled={scored.has(r.id)} onClick={async () => { if (await confirm({ title: `Remove ${r.rider_name}?`, body: `${r.rider_name} on ${r.horse_name} leaves this start list. To keep them but skip their turn, scratch them instead.`, confirmLabel: 'Remove rider' })) edit(list.filter((_, j) => j !== i)); }} aria-label={`Remove ${r.rider_name}`}>Remove</button>
+                  {confirmDialog}
                 </span>
               )}
             </li>

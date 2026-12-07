@@ -9,6 +9,7 @@ import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import Dropdown from '../Dropdown';
 import Modal, { BTN_OUTLINE, ConfirmDialog } from '../Modal';
+import { useConfirm } from '../useConfirm';
 import { TIERS, logoSrc, orderSponsors } from '../../lib/sponsors.mjs';
 import { Note } from './bits';
 
@@ -29,6 +30,7 @@ export default function ShowSponsors({ showId, data, reload, canManage }) {
   const live = useLiveConsole();
   const [editing, setEditing] = useState(null); // {} = new, sponsor = edit
   const [removing, setRemoving] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [msg, setMsg] = useState({});
   const [listNow, setListNow] = useState(null);
   const base = `${live.api}/shows/${showId}`;
@@ -81,7 +83,7 @@ export default function ShowSponsors({ showId, data, reload, canManage }) {
                   <span className="w-44"><Dropdown block variant="input" value={x.tier} options={TIER_OPTIONS} ariaLabel={`Level for ${s.name}`}
                     onSelect={(o) => saveList(list.map((y) => (y.sponsor_id === x.sponsor_id ? { ...y, tier: o.value } : y)))} /></span>
                   <button type="button" className={ACTION} onClick={() => setEditing(s)}>Edit</button>
-                  <button type="button" className={ACTION} onClick={() => saveList(list.filter((y) => y.sponsor_id !== x.sponsor_id))}>Take off show</button>
+                  <button type="button" className={ACTION} onClick={async () => { if (await confirm({ title: `Take ${s.name} off this show?`, body: 'Their logo stays in your library and you can add it back.', confirmLabel: 'Take off show' })) saveList(list.filter((y) => y.sponsor_id !== x.sponsor_id)); }}>Take off show</button>
                 </>
               ) : <span className="text-[13px] text-muted">{TIERS.find(([k]) => k === x.tier)?.[1]}</span>}
             </li>
@@ -108,6 +110,7 @@ export default function ShowSponsors({ showId, data, reload, canManage }) {
           </ul>
         </>
       )}
+      {confirmDialog}
       <div className="mt-3"><Note {...msg} /></div>
       {editing && <SponsorDialog base={base} sponsor={editing.id ? editing : null} onClose={() => setEditing(null)}
         onSaved={async (text) => { setEditing(null); await reload(); setMsg({ ok: text }); }} />}

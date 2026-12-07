@@ -10,6 +10,7 @@ import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import { money, refundLines, toCents } from '../../lib/live.mjs';
 import Switch from '../Switch';
+import { useConfirm } from '../useConfirm';
 
 const EMPTY_EXTRA = { name: '', price: '', note: '', required: false };
 const dollars = (c) => (c == null ? '' : String(c / 100));
@@ -25,6 +26,7 @@ const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
 export default function EntrySetup({ eventId, onSaved }) {
   const call = useAdminApi();
   const live = useLiveConsole();
+  const [confirm, confirmDialog] = useConfirm();
   const [form, setForm] = useState(null);
   const [extras, setExtras] = useState([]);
   const [extra, setExtra] = useState(EMPTY_EXTRA);
@@ -107,13 +109,17 @@ export default function EntrySetup({ eventId, onSaved }) {
     }, 'Extra added.');
   }
 
-  const removeExtra = (x) => run(`rm-${x.id}`, () => call(`${base}/extras/${x.id}`, { method: 'DELETE' }), `${x.name} removed.`);
+  async function removeExtra(x) {
+    if (!(await confirm({ title: `Remove ${x.name}?`, body: `Riders can no longer add it to an entry (${money(x.price_cents)}). Entries that already have it keep it.`, confirmLabel: 'Remove extra' }))) return;
+    run(`rm-${x.id}`, () => call(`${base}/extras/${x.id}`, { method: 'DELETE' }), `${x.name} removed.`);
+  }
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const setX = (k) => (e) => setExtra((f) => ({ ...f, [k]: e.target.value }));
 
   if (!form) return err ? <p role="alert" className="mb-4 text-[13px] text-blood">{err}</p> : <p className="mb-4 text-[13px] text-muted">Loading entry settings…</p>;
   return (
     <div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">
+      {confirmDialog}
       <form id="entry-settings" onSubmit={saveSettings} className="contents">
         <section className="min-w-0 order-1">
           <h3 className={`${H2} mb-1`}>Entry window</h3>

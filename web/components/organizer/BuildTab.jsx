@@ -19,6 +19,7 @@ import { ROLE_LABEL, csvName, programme, showDays, parsePrizes, prizesText } fro
 import { classTemplate, readClassCsv } from '../../lib/class-import.mjs';
 import { Note, SECTION_TITLE, downloadCsv } from './bits';
 import ShowSponsors from './ShowSponsors';
+import { useConfirm } from '../useConfirm';
 
 const SECTIONS = [['basics', 'Basics'], ['programme', 'Programme'], ['money', 'Entries and money'], ['team', 'Team and scoring']];
 const DEFAULT_INTERVAL = 120;
@@ -513,6 +514,7 @@ function Team({ view, reload }) {
   const [role, setRole] = useState('scorer');
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState({});
+  const [confirm, confirmDialog] = useConfirm();
   const base = `${live.api}/shows/${view.show.id}`;
 
   async function run(key, fn, ok) {
@@ -541,6 +543,7 @@ function Team({ view, reload }) {
     <section id="team" className="mt-4 scroll-mt-24">
       <SectionHead step={5} title="Team and scoring" text="Each person signs in with their own EQIndex account, no shared logins. Scorers record faults and times. Verifiers check the class and sign it off as official." />
       <div className={CARD}>
+        {confirmDialog}
         <div className="flex items-start gap-4">
           <Switch on={combined} label="Small show: organiser may score and sign off" onFlip={flipCombined} />
           <div>
@@ -559,7 +562,7 @@ function Team({ view, reload }) {
               <span className="flex items-center gap-3">
                 <span className="eyebrow">{ROLE_LABEL[m.role]}</span>
                 <button className="text-[13px] text-muted hover:text-blood cursor-pointer" disabled={busy === m.id}
-                  onClick={() => run(m.id, () => call(`${base}/team/${m.id}`, { method: 'DELETE' }), `${m.name} removed.`)}>{busy === m.id ? 'Removing…' : 'Remove'}</button>
+                  onClick={async () => { if (await confirm({ title: `Remove ${m.name}?`, body: `They can no longer ${m.role === 'entries' ? 'manage entries' : m.role === 'verifier' ? 'verify and sign off classes' : 'score classes'} for this show.`, confirmLabel: 'Remove from team' })) run(m.id, () => call(`${base}/team/${m.id}`, { method: 'DELETE' }), `${m.name} removed.`); }}>{busy === m.id ? 'Removing…' : 'Remove'}</button>
               </span>
             </li>
           ))}

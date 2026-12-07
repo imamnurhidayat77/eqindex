@@ -9,6 +9,7 @@ import { BTN, BTN_PRIMARY, CARD } from '../../lib/admin-tokens';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import Switch from '../Switch';
+import { useConfirm } from '../useConfirm';
 import { fmtDay, nzDateTime } from '../../lib/dates';
 import { METHOD_LABEL, csvName, nzd, toCsv } from '../../lib/organizer.mjs';
 import { ordinal } from '../../lib/profile-season.mjs';
@@ -23,6 +24,7 @@ export function CommsTab({ view, reload }) {
   const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState({});
+  const [confirm, confirmDialog] = useConfirm();
   const base = `${live.api}/shows/${view.show.id}/notices`;
   async function run(key, fn, ok) {
     setBusy(key); setMsg({});
@@ -65,6 +67,7 @@ export function CommsTab({ view, reload }) {
         <div className="mt-3"><Note ok={msg.ok} err={msg.err} /></div>
       </form>
       <div className={CARD}>
+        {confirmDialog}
         <p className="eyebrow">Live notices</p>
         {!view.notices.length && <p className="py-6 text-center text-muted">No notices.</p>}
         <ul className="mt-3 divide-y divide-line">
@@ -75,7 +78,7 @@ export function CommsTab({ view, reload }) {
                 <p className="mt-1 text-[12px] text-faint">{nzDateTime(n.created_at)}</p>
               </div>
               <button className="text-[13px] text-muted hover:text-blood cursor-pointer" disabled={busy === n.id}
-                onClick={() => run(n.id, () => call(`${base}/${n.id}`, { method: 'DELETE' }), 'Notice taken down.')}>{busy === n.id ? 'Taking down…' : 'Take down'}</button>
+                onClick={async () => { if (await confirm({ title: 'Take down this notice?', body: 'Riders and spectators stop seeing it at once.', confirmLabel: 'Take down' })) run(n.id, () => call(`${base}/${n.id}`, { method: 'DELETE' }), 'Notice taken down.'); }}>{busy === n.id ? 'Taking down…' : 'Take down'}</button>
             </li>
           ))}
         </ul>
