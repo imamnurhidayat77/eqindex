@@ -17,6 +17,7 @@ const {
   cleanEntry, priceEntry, windowState, refundDue, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
+const SP = require('../lib/showSponsors');
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
 const REF_RE = /^EN-[A-Z0-9]{6}$/;
@@ -39,6 +40,7 @@ async function classesWithPlaces(db, where, param, { exclude = null, lock = fals
   const { rows } = await db.query(
     `SELECT id, event_id, name, class_no, class_date::TEXT AS class_date, to_char(starts_at, 'HH24:MI') AS starts_at, ring, height_cm,
             entry_fee_cents, entries_open, status, max_entries, hc_allowed, hc_fee_cents,
+            (SELECT sp.name FROM show_sponsors sp WHERE sp.id = lc.sponsor_id) AS sponsor_name,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS entered,
             (SELECT COUNT(*)::INT FROM entry_order_classes oc JOIN entry_orders o ON o.id = oc.order_id
               WHERE oc.live_class_id = lc.id AND o.status = 'pending' AND o.id IS DISTINCT FROM $2::UUID
@@ -248,7 +250,7 @@ function mountEntryRoutes(app) {
     res.set('Cache-Control', 'no-store');
     res.json({
       data: {
-        event: ev, classes, window, settings, preview, notices: await showNotices(pool, ev.id),
+        event: ev, classes, window, settings, preview, notices: await showNotices(pool, ev.id), sponsors: await SP.showSponsorsOf(pool, ev.id),
         extras: extras.map(({ event_id, active, ...x }) => x),
       },
     });

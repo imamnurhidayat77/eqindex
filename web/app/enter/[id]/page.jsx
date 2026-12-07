@@ -4,6 +4,7 @@
 // here); on payment the rider joins each class's start list.
 import Link from 'next/link';
 import ShowNotices from '../../../components/ShowNotices';
+import SponsorStrip from '../../../components/SponsorStrip';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../../lib/api';
@@ -117,6 +118,7 @@ export default function EnterShow() {
           )}
         </section>
       )}
+      <SponsorStrip sponsors={data.sponsors} className={`${CARD}`} />
       <form onSubmit={submit} noValidate>
         <section className={CARD}>
           <h2 className={`${H2} mb-1`}>1. Classes</h2>
@@ -140,6 +142,7 @@ export default function EnterShow() {
                             {c.class_no != null && <span className="w-7 shrink-0 text-right tabular-nums text-muted">{c.class_no}</span>}
                             <span className="min-w-0 flex-1">
                               <span className="block font-semibold [overflow-wrap:anywhere]">{c.name}</span>
+                              {c.sponsor_name && <span className="block text-[12px] text-muted">presented by {c.sponsor_name}</span>}
                               <span className="block text-[13px] text-muted">
                                 {c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'} · {c.entered} entered{why ? ` · ${why}` : ''}{c.hc_allowed ? ' · HC possible' : ''}
                               </span>

@@ -37,6 +37,7 @@ export default function LiveIndex() {
                 <Link href={`/live/${r.id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 no-underline text-body hover:text-white">
                   <span className="min-w-0">
                     <span className="block font-semibold [overflow-wrap:anywhere]">{r.name}</span>
+                    {r.sponsor_name && <span className="block text-[12px] text-muted">presented by {r.sponsor_name}</span>}
                     <span className="block text-[13px] text-muted [overflow-wrap:anywhere]">
                       {r.event_name}{r.ring ? ` · ${r.ring}` : ''}{r.starts_at ? ` · ${r.starts_at}` : ''} · {r.starters} riders
                       {r.status !== 'official' && r.starts_at && r.delay_minutes ? ` · ${delayText(r.delay_minutes).toLowerCase()}` : ''}

@@ -7,6 +7,7 @@ export const CLASS_COLUMNS = [
   ['day', 'Day'], ['ring', 'Ring'], ['class_no', 'Class no'], ['name', 'Class name'], ['height_cm', 'Height cm'],
   ['format', 'Format'], ['starts_at', 'Start time'], ['interval_seconds', 'Seconds per rider'],
   ['entry_fee', 'Entry fee NZD'], ['max_entries', 'Place limit'], ['online', 'Online entry'], ['series', 'Series'],
+  ['sponsor', 'Sponsor'],
 ];
 export const MAX_IMPORT_ROWS = 300;
 const DEFAULT_INTERVAL = 120;
@@ -95,7 +96,8 @@ export function readSeries(value, series = []) {
 }
 
 // -> { rows: [{ line, name, body, errors }], error } where body is ready for POST /classes (minus event_id).
-export function readClassCsv(text, show, series = []) {
+// sponsors: the show's sponsor library; a Sponsor cell must name one of them.
+export function readClassCsv(text, show, series = [], sponsors = []) {
   const table = parseCsv(text);
   if (table.length < 2) return { rows: [], error: 'The file has no classes. Keep the header row and add one class per row.' };
   const idx = columnIndex(table[0]);
@@ -126,6 +128,10 @@ export function readClassCsv(text, show, series = []) {
     if (online && !['yes', 'no', 'y', 'n', 'true', 'false'].includes(online)) errors.push('Online entry must be Yes or No');
     const seriesCell = readSeries(get('series'), series);
     if (seriesCell.error) errors.push(seriesCell.error);
+    const sponsorName = get('sponsor');
+    const key = sponsorName.toLowerCase().replace(/\s+/g, ' ');
+    const sponsor = key ? sponsors.find((x) => x.name.toLowerCase().replace(/\s+/g, ' ') === key) : null;
+    if (key && !sponsor) errors.push(`Unknown sponsor "${sponsorName.slice(0, 40)}". Add it under Sponsors first, or leave it empty`);
     const ring = get('ring');
     if (ring.length > 60) errors.push('Ring is longer than 60 characters');
     const feeCents = fee === null || Number.isNaN(fee) ? null : Math.round(fee * 100);
@@ -138,6 +144,7 @@ export function readClassCsv(text, show, series = []) {
         starts_at: startsAt, interval_seconds: interval.value ?? DEFAULT_INTERVAL, entry_fee_cents: feeCents,
         max_entries: limit.value, entries_open: feeCents !== null && !['no', 'n', 'false'].includes(online),
         series_key: seriesCell.key ?? '',
+        sponsor_id: sponsor ? sponsor.id : null,
       },
     };
   });
@@ -145,16 +152,17 @@ export function readClassCsv(text, show, series = []) {
 }
 
 // The downloadable template: the header plus example rows on the show's days.
-export function classTemplate(show, series = []) {
+export function classTemplate(show, series = [], sponsors = []) {
+  const sponsor = sponsors[0]?.name || '';
   const gp = series.find((x) => x.key === 'grand-prix-series')?.name || '';
   const d1 = show?.date_start || '2027-01-22';
   const d2 = show?.date_end && show.date_end !== d1 ? addDays(d1, 1) : d1;
   const examples = [
-    [d1, 'Main arena', 1, '80cm Training', 80, 'One round', '08:30', 90, 35, '', 'Yes', 'No'],
-    [d1, 'Main arena', 2, '1.05m Two-phase', 105, 'Two-phase', '10:00', 100, 45, 40, 'Yes', 'No'],
-    [d1, 'Ring 2', 3, 'Pony 90cm', 90, 'Jump-off', '09:00', 90, 40, '', 'Yes', ''],
-    [d2, 'Main arena', 10, '1.30m Grand Prix', 130, 'Jump-off', '13:00', 120, 120, 30, 'Yes', gp],
-    [d2, 'Main arena', 11, 'Invitation class', 120, 'One round', '15:30', 120, '', '', 'No', 'No'],
+    [d1, 'Main arena', 1, '80cm Training', 80, 'One round', '08:30', 90, 35, '', 'Yes', 'No', ''],
+    [d1, 'Main arena', 2, '1.05m Two-phase', 105, 'Two-phase', '10:00', 100, 45, 40, 'Yes', 'No', ''],
+    [d1, 'Ring 2', 3, 'Pony 90cm', 90, 'Jump-off', '09:00', 90, 40, '', 'Yes', '', ''],
+    [d2, 'Main arena', 10, '1.30m Grand Prix', 130, 'Jump-off', '13:00', 120, 120, 30, 'Yes', gp, sponsor],
+    [d2, 'Main arena', 11, 'Invitation class', 120, 'One round', '15:30', 120, '', '', 'No', 'No', ''],
   ];
   const cell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   return [CLASS_COLUMNS.map(([, label]) => label), ...examples].map((r) => r.map(cell).join(',')).join('\r\n');

@@ -181,6 +181,7 @@ function officialRecords(cls, ranked) {
     };
     if (cls.height_cm) rec.height_cm = cls.height_cm;
     if (cls.series_key && cls.series_key !== NOT_SERIES) rec.series_key = cls.series_key;
+    if (cls.sponsor_name) rec.class_sponsor = cls.sponsor_name;
     if (r.state === 'not_placed') {
       Object.assign(rec, { faults: 0, time_faults: 0, status: STATUS_LETTER[r.r1.status] });
       out.push(rec);
@@ -290,6 +291,11 @@ function cleanClass(body, { create = false } = {}) {
   if ('entries_open' in b) out.entries_open = b.entries_open === true;
   // HC (hors concours): rides and is scored, no placing. Fee blank = the normal fee.
   if ('hc_allowed' in b) out.hc_allowed = b.hc_allowed === true;
+  // Class sponsor from the show's sponsor library (the route checks it belongs).
+  if ('sponsor_id' in b) {
+    if (!blank(b.sponsor_id) && !UUID_RE.test(String(b.sponsor_id))) throw new LiveInputError('Unknown sponsor');
+    out.sponsor_id = blank(b.sponsor_id) ? null : String(b.sponsor_id);
+  }
   if ('hc_fee_cents' in b) {
     const f = number(b.hc_fee_cents, 'HC fee', { max: 100000 });
     out.hc_fee_cents = f === null ? null : Math.round(f);

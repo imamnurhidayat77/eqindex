@@ -15,6 +15,7 @@ const { normName, loadSeriesKeys } = require('../lib/assist');
 const { suggestSeriesKey } = require('../lib/seriesKeys');
 const { equipeMeetingSections, equipeStartList } = require('../lib/equipe');
 const L = require('../lib/liveScoring');
+const SP = require('../lib/showSponsors');
 
 const notFound = () => Object.assign(new Error('Live class not found'), { status: 404 });
 const refuse = (status, message) => Object.assign(new Error(message), { status });
@@ -73,8 +74,9 @@ async function loadClass(db, id, { lock = false } = {}) {
   checkId(id);
   const cls = (await db.query(
     `SELECT lc.*, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
-            e.name AS event_name, e.slug AS event_slug, e.is_active AS event_active
-       FROM live_classes lc JOIN events e ON e.id = lc.event_id WHERE lc.id = $1 ${lock ? 'FOR UPDATE OF lc' : ''}`, [id])).rows[0];
+            e.name AS event_name, e.slug AS event_slug, e.is_active AS event_active, sp.name AS sponsor_name
+       FROM live_classes lc JOIN events e ON e.id = lc.event_id LEFT JOIN show_sponsors sp ON sp.id = lc.sponsor_id
+      WHERE lc.id = $1 ${lock ? 'FOR UPDATE OF lc' : ''}`, [id])).rows[0];
   if (!cls) throw notFound();
   const entries = (await db.query(
     'SELECT id, start_order, rider_name, horse_name, scratched, hc FROM live_entries WHERE live_class_id = $1 ORDER BY start_order', [id])).rows;
@@ -161,6 +163,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     const { rows } = await pool.query(
       `SELECT lc.id, lc.name, lc.ring, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
               lc.delay_minutes, lc.status, e.id AS event_id, e.name AS event_name,
+              (SELECT sp.name FROM show_sponsors sp WHERE sp.id = lc.sponsor_id) AS sponsor_name,
               (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters
          FROM live_classes lc JOIN events e ON e.id = lc.event_id
         WHERE e.is_active IS NOT FALSE
@@ -178,7 +181,7 @@ module.exports = function mountLiveScoringRoutes(app) {
       `SELECT id, message, urgent, created_at FROM show_notices WHERE event_id = $1 AND removed_at IS NULL
         ORDER BY urgent DESC, created_at DESC LIMIT 5`, [data.cls.event_id]);
     res.set('Cache-Control', 'no-store');
-    res.json({ data: { ...publicView(data), notices } });
+    res.json({ data: { ...publicView(data), notices, sponsor: await SP.classSponsorOf(pool, data.cls.sponsor_id) } });
   }));
 
   // ---------- admin: classes ----------
@@ -198,6 +201,7 @@ module.exports = function mountLiveScoringRoutes(app) {
   both(app, 'post', '/classes', null, asyncH(async (req, res) => {
     const v = L.cleanClass(req.body, { create: true });
     if (!(await canShow(req, v.event_id, 'manage'))) throw refuse(400, 'That event does not exist');
+    if (v.sponsor_id && !(await SP.inLibrary(pool, v.event_id, v.sponsor_id))) throw refuse(400, 'That sponsor is not in this show\'s sponsor list');
     v.series_key = await resolveSeries(v.series_key, v.name);
     const cols = Object.keys(v);
     const { rows } = await pool.query(
@@ -217,7 +221,7 @@ module.exports = function mountLiveScoringRoutes(app) {
           interval_seconds: cls.interval_seconds, current_entry_id: cls.current_entry_id, signed_off_by: cls.signed_off_by,
           published_at: cls.published_at, external_section_id: cls.external_section_id,
           entry_fee_cents: cls.entry_fee_cents, entries_open: cls.entries_open, max_entries: cls.max_entries,
-          series_key: cls.series_key, hc_allowed: cls.hc_allowed, hc_fee_cents: cls.hc_fee_cents,
+          series_key: cls.series_key, hc_allowed: cls.hc_allowed, hc_fee_cents: cls.hc_fee_cents, sponsor_id: cls.sponsor_id,
         },
         history,
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),
@@ -240,6 +244,7 @@ module.exports = function mountLiveScoringRoutes(app) {
       }
       if (v.current_entry_id && !entries.some((e) => e.id === v.current_entry_id)) throw refuse(400, 'That rider is not in this class');
       if ('series_key' in v) v.series_key = await resolveSeries(v.series_key, v.name || cls.name);
+      if (v.sponsor_id && !(await SP.inLibrary(client, cls.event_id, v.sponsor_id))) throw refuse(400, 'That sponsor is not in this show\'s sponsor list');
       const cols = Object.keys(v);
       await client.query(`UPDATE live_classes SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
         [cls.id, ...cols.map((c) => v[c])]);

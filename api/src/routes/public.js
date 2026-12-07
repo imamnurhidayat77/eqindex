@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { showSponsorsOf } = require('../lib/showSponsors');
 const privacy = require('../privacy');
 const { asyncH } = require('../lib/async');
 const { paging, numOrNull } = require('../lib/http');
@@ -1419,7 +1420,7 @@ module.exports = function mountPublicRoutes(app) {
     // Hidden classes (switched off) are excluded from rounds; class_stats (view)
     // already hides them. The counts below drive the transparency note in the UI.
     const vis = await visSql();
-    const [classes, rounds, weather, hidden] = await Promise.all([
+    const [classes, rounds, weather, hidden, sponsors] = await Promise.all([
       pool.query(
         'SELECT * FROM class_stats WHERE class_id IN (SELECT id FROM classes WHERE event_id = $1)',
         [e.id]
@@ -1451,10 +1452,11 @@ module.exports = function mountPublicRoutes(app) {
         FROM classes c WHERE c.event_id = $1 AND NOT (${vis})`,
         [e.id]
       ),
+      showSponsorsOf(pool, e.id),
     ]);
     res.json({
       event: e, classes: classes.rows, rounds: rounds.rows,
-      weather: weather.rows, hidden: hidden.rows[0],
+      weather: weather.rows, hidden: hidden.rows[0], sponsors,
     });
   }));
 

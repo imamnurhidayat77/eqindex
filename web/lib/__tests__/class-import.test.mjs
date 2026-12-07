@@ -45,7 +45,7 @@ test('bad rows say what is wrong, columns can be in any order', () => {
 test('missing required columns are reported up front', () => {
   assert.match(readClassCsv('Ring,Class name\nX,Y', show).error, /Missing columns: Day, Start time/);
   assert.match(readClassCsv('', show).error, /no classes/);
-  assert.equal(CLASS_COLUMNS.length, 12);
+  assert.equal(CLASS_COLUMNS.length, 13);
 });
 
 test('series cell: blank guesses, No opts out, names and keys match the list', () => {
@@ -59,4 +59,14 @@ test('series cell: blank guesses, No opts out, names and keys match the list', (
   assert.equal(rows.find((r) => r.name === '1.30m Grand Prix').body.series_key, 'grand-prix-series');
   assert.equal(rows.find((r) => r.name === 'Invitation class').body.series_key, 'none');
   assert.deepEqual(rows.flatMap((r) => r.errors), []);
+});
+
+test('sponsor cell: must name a sponsor from the show list, blank = none', () => {
+  const sponsors = [{ id: 's1', name: 'Farmlands' }];
+  const head = CLASS_COLUMNS.map(([, l]) => l).join(',');
+  const row = (sp) => `2027-01-22,Main arena,1,1.10m,110,One round,09:00,90,45,,Yes,No,${sp}`;
+  const { rows } = readClassCsv(`${head}\n${row('farmlands')}\n${row('')}\n${row('Nope Ltd')}`, { date_start: '2027-01-22', date_end: '2027-01-23' }, [], sponsors);
+  assert.equal(rows[0].body.sponsor_id, 's1');
+  assert.equal(rows[1].body.sponsor_id, null);
+  assert.match(rows[2].errors.join(' '), /Unknown sponsor/);
 });

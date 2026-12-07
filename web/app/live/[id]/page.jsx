@@ -12,6 +12,7 @@ import { CARD, H1, H2 } from '../../../lib/tokens';
 import { fmtDay } from '../../../lib/dates';
 import { POLL_MS, SECOND_ROUND, delayText } from '../../../lib/live.mjs';
 import { PlacingsTable, Score } from '../../../components/LiveBits';
+import { logoSrc } from '../../../lib/sponsors.mjs';
 
 const clock = (v) => (v ? new Date(v).toLocaleTimeString('en-NZ', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 
@@ -63,6 +64,7 @@ export default function LiveClass() {
       <Link href="/live" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← Live results</Link>
       <p className="text-[13px] text-muted [overflow-wrap:anywhere]">{data.event.name} · {fmtDay(c.class_date)}{c.ring ? ` · ${c.ring}` : ''}</p>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{c.name}</h1>
+      {data.sponsor && <ClassSponsorLine s={data.sponsor} />}
       <ShowNotices notices={data.notices} />
 
       <div role="status" className={`mb-6 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-[14px] ${official ? 'border-moss/40 bg-greenbg' : c.status === 'live' ? 'border-blood/40 bg-redbg' : 'border-line bg-card'}`}>
@@ -129,4 +131,16 @@ export default function LiveClass() {
       {scratched.length > 0 && <p className="text-[13px] text-faint">Scratched: {scratched.map((r) => r.rider_name).join(', ')}</p>}
     </main>
   );
+}
+
+// "presented by" line with the sponsor's logo, under the class name.
+function ClassSponsorLine({ s }) {
+  const src = logoSrc(s.logo_url);
+  const body = (
+    <span className="inline-flex items-center gap-3 text-[13px] text-muted">
+      {src && <span className="flex h-9 w-20 items-center justify-center bg-white p-1"><img src={src} alt="" className="h-full w-full object-contain" /></span>}
+      <span>presented by <span className="text-body">{s.name}</span></span>
+    </span>
+  );
+  return <p className="mb-3 mt-1">{s.link_url ? <a href={s.link_url} target="_blank" rel="noopener noreferrer sponsored" className="no-underline hover:text-white">{body}</a> : body}</p>;
 }

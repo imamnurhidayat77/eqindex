@@ -10,6 +10,7 @@ import PhotoStrip from '../../../components/PhotoStrip';
 import MediaDoorway from '../../../components/MediaDoorway';
 import { bossEventUrl, bossPhotosUrl } from '../../../lib/bossmedia';
 import Fern from '../../../components/Fern';
+import SponsorStrip from '../../../components/SponsorStrip';
 import { heightStats, seriesFlagLabel, tidyName } from '../../../lib/event-highlights.mjs';
 
 export const revalidate = 30;
@@ -130,6 +131,7 @@ export default async function EventDetail(props) {
           )}
         </div>
       </header>
+      <SponsorStrip sponsors={a.sponsors} className="mb-10" />
 
 
       <h2 className={H2}>Class results</h2>
