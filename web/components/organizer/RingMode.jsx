@@ -11,7 +11,8 @@ import { useLiveConsole } from '../../lib/live-console';
 import { fmtDay } from '../../lib/dates';
 import { SECOND_ROUND, delayText } from '../../lib/live.mjs';
 import { actualPace, classNow, dayToOpen, paceText, ringClasses, ringsOn, showDays } from '../../lib/organizer.mjs';
-import { ScorePad } from '../live/LiveClassConsole';
+import { ScorePad, nextToGo } from '../live/LiveClassConsole';
+import { QueueBar, queuedEntries, useScoreQueue } from '../live/ScoreQueue';
 import { useShell } from './Shell';
 import { shellShow } from './ShowWorkspace';
 import { Note } from './bits';
@@ -146,7 +147,8 @@ export default function RingMode() {
                   await call(`${live.api}/classes/${cls.id}`, { method: 'PATCH', body: JSON.stringify({ current_entry_id: r.entry_id }) }).catch(() => {});
                 }
               }}
-              onSaved={(row, next) => { setLast({ entry_id: row.entry_id, rider: row.rider_name }); setSelected(next); act('', async () => {}); }}
+              reload={loadClass}
+              onSaved={(row, next, info) => { setLast({ entry_id: row.entry_id, rider: row.rider_name, queued: !!info?.queued }); setSelected(next); if (!info?.queued) act('', async () => {}); }}
               onNextClass={() => { const i = list.findIndex((c) => c.id === cls.id); const n = list.slice(i + 1).find((c) => c.status !== 'official'); if (n) go({ class: n.id }); }} />
           )}
         </>
@@ -200,9 +202,11 @@ function ClassBar({ cls, list, data, busy, onPick, onShift, onStartNow, onPace }
 }
 
 // Rider on course, the pad, and the order to tap another rider.
-function Scoring({ data, selected, last, onSelect, onSaved, onNextClass }) {
+function Scoring({ data, selected, last, onSelect, onSaved, onNextClass, reload }) {
   const c = data.class;
   const order = useMemo(() => [...data.rows].sort((a, b) => a.start_order - b.start_order), [data.rows]);
+  const queue = useScoreQueue(reload);
+  const queued = queuedEntries(queue.items, c.id);
   const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id || null;
   const row = order.find((r) => r.entry_id === selId) || null;
   const left = order.filter((r) => r.state === 'to_go').length;
@@ -213,14 +217,16 @@ function Scoring({ data, selected, last, onSelect, onSaved, onNextClass }) {
   }
   return (
     <div className="mt-4 space-y-4">
+      <QueueBar queue={queue} classId={c.id} />
       {last && (
         <div role="status" className="flex items-center justify-between gap-3 border border-line bg-card px-4 py-3 text-[13px]">
-          <span className="text-muted">Saved {last.rider}.</span>
+          <span className="text-muted">{last.queued ? `Saved ${last.rider} on this device, sends when online.` : `Saved ${last.rider}.`}</span>
           <button type="button" className="font-medium text-white underline cursor-pointer" onClick={() => onSelect({ entry_id: last.entry_id })}>Fix it</button>
         </div>
       )}
       {row
-        ? <ScorePad key={row.entry_id} cls={c} row={row} second={second} onSaved={(next) => onSaved(row, next)} />
+        ? <ScorePad key={row.entry_id} cls={c} row={row} second={second}
+            onSaved={(next, info) => onSaved(row, info?.queued && !next ? nextToGo(order, row, new Set([...queued, row.entry_id])) : next, info)} />
         : <p className="border border-line bg-card p-5 text-[14px] text-muted">No riders in this class yet.</p>}
       {!left && order.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-moss/40 bg-card px-4 py-3 text-[14px]">
@@ -243,7 +249,7 @@ function Scoring({ data, selected, last, onSelect, onSaved, onNextClass }) {
                   <span className={`block truncate text-[14px] ${r.state === 'scratched' ? 'text-faint line-through' : 'text-white'}`}>{r.rider_name}{r.hc && <span className="ml-1.5 text-[11px] text-muted">HC</span>}</span>
                   <span className="block truncate text-[12px] text-muted">{r.horse_name}</span>
                 </span>
-                <span className="text-right text-[12px] tabular-nums text-muted">{scoreShort(r) || r.est_time || ''}</span>
+                <span className="text-right text-[12px] tabular-nums text-muted">{queued.has(r.entry_id) ? <span className="text-ember">Waiting to send</span> : scoreShort(r) || r.est_time || ''}</span>
               </button>
             </li>
           ))}

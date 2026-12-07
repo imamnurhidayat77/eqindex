@@ -20,6 +20,9 @@ import { fmtDay } from '../../lib/dates';
 import { runImportChunks } from '../../lib/importRun';
 import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, moveTo, parseStartList, toCents } from '../../lib/live.mjs';
 import Switch from '../Switch';
+import { enqueue, isOffline } from '../../lib/score-queue.mjs';
+import { QueueBar, queuedEntries, useScoreQueue } from './ScoreQueue';
+import { connectTimer, timerSupported, useTimer } from './TimerLink';
 
 const TABS = [['score', 'Score'], ['start', 'Start list & times'], ['signoff', 'Sign off']];
 // Other devices (a second scorer, the verifier) see changes this often.
@@ -104,6 +107,8 @@ function ScoreTab({ data, reload }) {
   const [selected, setSelected] = useState(null);
   const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id || null;
   const row = order.find((r) => r.entry_id === selId) || null;
+  const queue = useScoreQueue(reload);
+  const queued = queuedEntries(queue.items, c.id);
 
   async function choose(r) {
     setSelected(r.entry_id);
@@ -116,10 +121,12 @@ function ScoreTab({ data, reload }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0">
+        <QueueBar queue={queue} classId={c.id} />
         {locked
           ? <p className={`${CARD} text-[14px] text-muted`}>This class is signed off. Reopen it on the Sign off tab to correct a score.</p>
           : row
-            ? <ScorePad key={`${row.entry_id}`} cls={c} row={row} second={second} onSaved={(next) => { setSelected(next); reload(); }} />
+            ? <ScorePad key={`${row.entry_id}`} cls={c} row={row} second={second}
+                onSaved={(next, info) => { setSelected(info?.queued && !next ? nextToGo(order, row, new Set([...queued, row.entry_id])) : next); if (!info?.queued) reload(); }} />
             : <p className={`${CARD} text-[14px] text-muted`}>Add riders on the Start list tab first.</p>}
         <section className={CARD}>
           <h2 className={`${H2} mb-3`}>Provisional placings</h2>
@@ -142,6 +149,7 @@ function ScoreTab({ data, reload }) {
                     <span className="block text-[12px] text-muted [overflow-wrap:anywhere]">{r.horse_name}</span>
                   </span>
                   <span className="shrink-0 text-right text-[12px]">
+                    {queued.has(r.entry_id) && <span className="block text-ember">Waiting to send</span>}
                     {isCurrent && c.status !== 'official' && <span className="block font-semibold text-gold">On course</span>}
                     {r.state === 'to_go' && !isCurrent && <span className="block tabular-nums text-faint">{r.est_time || ''}</span>}
                     {r.state === 'scratched' && <span className="block text-faint">Scratched</span>}
@@ -194,20 +202,28 @@ export function ScorePad({ cls, row, second, onSaved }) {
     if (status === 'finished' && faults === '') { setErr('Enter the faults (0 for a clear round)'); return; }
     if (amending && reason.trim().length < 3) { setErr('This is a correction: give a short reason'); return; }
     setBusy(true);
-    try {
-      await call(`${live.api}/classes/${cls.id}/scores`, {
-        method: 'POST',
-        body: JSON.stringify({
-          entry_id: row.entry_id, round, status, faults: status === 'finished' ? faults : null,
-          time_faults: timeFaults || 0, time_seconds: time || null, reason: amending ? reason : null, client_key: keyRef.current,
-        }),
-      });
-      // After a new first-round score the API moves "on course" on; follow it.
-      // Staying on this rider (correction, second round): the pad stays mounted, so reset it.
-      const stay = amending || round === 'r2';
+    const path = `${live.api}/classes/${cls.id}/scores`;
+    const body = {
+      entry_id: row.entry_id, round, status, faults: status === 'finished' ? faults : null,
+      time_faults: timeFaults || 0, time_seconds: time || null, reason: amending ? reason : null, client_key: keyRef.current,
+    };
+    // After a new first-round score the API moves "on course" on; follow it.
+    // Staying on this rider (correction, second round): the pad stays mounted, so reset it.
+    const stay = amending || round === 'r2';
+    const done = (info) => {
       if (stay) { setBusy(false); setReason(''); keyRef.current = newKey(); }
-      onSaved(stay ? row.entry_id : null);
+      onSaved(stay ? row.entry_id : null, info);
+    };
+    try {
+      await call(path, { method: 'POST', body: JSON.stringify(body) });
+      done();
     } catch (x) {
+      if (isOffline(x)) {
+        // No connection at the ring: keep it on this device, send it later.
+        enqueue({ key: keyRef.current, path, body, class_id: cls.id, entry_id: row.entry_id, rider_name: row.rider_name, round, at: Date.now() });
+        done({ queued: true });
+        return;
+      }
       setErr(x.message);
       setBusy(false);
     }
@@ -264,6 +280,7 @@ export function ScorePad({ cls, row, second, onSaved }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Time (seconds)">
               <input ref={timeRef} className={`${FIELD} h-12 text-[18px] tabular-nums`} inputMode="decimal" value={time} onChange={(e) => setTime(e.target.value)} placeholder="72.45" />
+              <TimerLine onTime={(t) => setTime(String(t))} empty={!time} />
             </FormField>
             <FormField label="Time faults" optional>
               <input className={`${FIELD} h-12 text-[18px] tabular-nums`} inputMode="decimal" value={timeFaults} onChange={(e) => setTimeFaults(e.target.value)} placeholder="0" />
@@ -284,6 +301,35 @@ export function ScorePad({ cls, row, second, onSaved }) {
     </form>
   );
 }
+
+// The timer's last time under the Time field. A time that arrives while
+// the pad is open fills an empty field by itself.
+function TimerLine({ onTime, empty }) {
+  const timer = useTimer();
+  const [opened] = useState(() => Date.now());
+  const fresh = timer.last && timer.last.at > opened;
+  useEffect(() => { if (fresh && empty) onTime(timer.last.secs); }, [timer.last?.at]);
+  if (!timerSupported()) return null;
+  if (!timer.port) {
+    return (
+      <span className="mt-1.5 flex flex-wrap gap-x-2 text-[12px] text-faint">
+        <button type="button" className="underline hover:text-white cursor-pointer" onClick={connectTimer}>Connect timer (beta)</button>
+        {timer.error && <span className="text-blood">{timer.error}</span>}
+      </span>
+    );
+  }
+  return (
+    <span className="mt-1.5 flex items-center gap-2 text-[12px] text-muted">
+      <span className="inline-block size-1.5 rounded-full bg-moss" aria-hidden="true" />
+      Timer {timer.last ? <b className="tabular-nums text-white">{timer.last.secs.toFixed(2)}s</b> : 'connected, waiting'}
+      {timer.last && <button type="button" className="underline hover:text-white cursor-pointer" onClick={() => onTime(timer.last.secs)}>Use</button>}
+    </span>
+  );
+}
+
+// Next rider to score after `row`, skipping ones already waiting to send.
+export const nextToGo = (order, row, queued) => order.slice(order.findIndex((r) => r.entry_id === row?.entry_id) + 1)
+  .find((r) => r.state === 'to_go' && !queued.has(r.entry_id))?.entry_id || null;
 
 // ---------------- Start list & times ----------------
 
