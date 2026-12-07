@@ -39,8 +39,8 @@ function roleUsed(req) {
   if (a.team.get(req.liveShow.id)?.has('verifier')) return 'verifier';
   return 'organiser (combined roles)';
 }
-// Fields a scorer may change during the class; anything else is setup.
-const RUNNING_FIELDS = new Set(['current_entry_id', 'delay_minutes']);
+// What a scorer may change while a class runs: who is on course, the delay, and the pace.
+const RUNNING_FIELDS = new Set(['current_entry_id', 'delay_minutes', 'interval_seconds']);
 
 function checkId(id) {
   if (!L.UUID_RE.test(String(id))) throw notFound();

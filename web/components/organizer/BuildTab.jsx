@@ -15,19 +15,13 @@ import Switch from '../Switch';
 import EntrySetup from '../live/EntrySetup';
 import { fmtDay } from '../../lib/dates';
 import { FORMAT_OPTIONS, money, toCents } from '../../lib/live.mjs';
-import { ROLE_LABEL, csvName, programme } from '../../lib/organizer.mjs';
+import { ROLE_LABEL, csvName, programme, showDays } from '../../lib/organizer.mjs';
 import { classTemplate, readClassCsv } from '../../lib/class-import.mjs';
 import { Note, SECTION_TITLE, downloadCsv } from './bits';
 
 const SECTIONS = [['basics', 'Basics'], ['programme', 'Programme'], ['money', 'Entries and money'], ['team', 'Team and scoring']];
-const DAY_MS = 86400000;
 const DEFAULT_INTERVAL = 120;
 
-function showDays(start, end) {
-  const out = [];
-  for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end}T00:00:00Z`) && out.length < 15; t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
-  return out;
-}
 
 export default function BuildTab({ view, reload }) {
   const done = Object.fromEntries(view.steps.map((s) => [s.key, s.done]));

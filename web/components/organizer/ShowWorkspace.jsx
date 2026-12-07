@@ -21,6 +21,8 @@ import { RunTab, ResultsTab } from './RunTabs';
 
 // Which tabs each ability opens. view = everyone on the show.
 const TAB_NEEDS = { overview: 'view', build: 'manage', entries: 'entries', communications: 'manage', run: 'view', results: 'view', finance: 'entries', close: 'manage' };
+// What the sidebar shows for the open show.
+export const shellShow = (view, id) => ({ id, name: view.show.name, state: view.show.state, steps: view.steps, tabs: SHOW_TABS.filter(([k]) => view.can[TAB_NEEDS[k]]) });
 const TAB_BTN = 'whitespace-nowrap border-b-2 px-1 pb-3 pt-1 text-[14px] font-medium cursor-pointer transition-colors duration-150 ease-out';
 
 export default function ShowWorkspace() {
@@ -40,7 +42,7 @@ export default function ShowWorkspace() {
   const { setShow } = useShell();
   useEffect(() => {
     if (!view) return undefined;
-    setShow({ id, name: view.show.name, state: view.show.state, steps: view.steps, tabs: SHOW_TABS.filter(([k]) => view.can[TAB_NEEDS[k]]) });
+    setShow(shellShow(view, id));
     return () => setShow(null);
   }, [view, id, setShow]);
 

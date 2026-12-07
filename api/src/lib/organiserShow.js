@@ -142,7 +142,32 @@ function cleanNotice(body) {
   return { message, urgent: b.urgent === true };
 }
 
+// Running late in one ring: the classes on that day and ring from the given
+// class on (or after it) that are not official yet, in programme order.
+// An empty ring is the main arena, as on the programme.
+const MAX_SHIFT = 600; // "Start now" can move a ring by hours when a class starts much later
+const MAX_DELAY = 600;
+const ringOf = (c) => String(c.ring || '').trim().toLowerCase() || 'main arena';
+function cleanShift(b) {
+  const x = b && typeof b === 'object' ? b : {};
+  const minutes = Number(x.minutes);
+  if (!Number.isInteger(minutes) || minutes === 0 || Math.abs(minutes) > MAX_SHIFT) throw new LiveInputError(`Shift by a whole number of minutes, up to ${MAX_SHIFT}`);
+  if (!/^[0-9a-f-]{36}$/i.test(String(x.from_class_id || ''))) throw new LiveInputError('Pick the class to shift from');
+  return { minutes, from_class_id: x.from_class_id, include_from: x.include_from !== false };
+}
+function shiftTargets(classes, { from_class_id: fromId, include_from: include }) {
+  const from = classes.find((c) => c.id === fromId);
+  if (!from) return null;
+  const sameRing = classes
+    .filter((c) => c.class_date === from.class_date && ringOf(c) === ringOf(from))
+    .sort((a, b) => String(a.starts_at || '99:99').localeCompare(String(b.starts_at || '99:99')) || (a.class_no ?? 999) - (b.class_no ?? 999));
+  const at = sameRing.findIndex((c) => c.id === fromId);
+  return sameRing.slice(include ? at : at + 1).filter((c) => c.status !== 'official');
+}
+const clampDelay = (d) => Math.max(-MAX_DELAY, Math.min(MAX_DELAY, d));
+
 module.exports = {
+  cleanShift, shiftTargets, clampDelay, MAX_SHIFT,
   cleanShow, checkDates, cleanPayment, lifecycle, checklist, publishBlockers, closeBlockers,
   shiftDate, seasonOf, cleanMember, cleanNotice, daysBetween, PAYMENT_METHODS,
 };

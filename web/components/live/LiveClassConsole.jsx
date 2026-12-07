@@ -160,7 +160,8 @@ function ScoreTab({ data, reload }) {
 }
 
 // Entry pad for one rider. Remounts per rider (key), so nothing carries over.
-function ScorePad({ cls, row, second, onSaved }) {
+// Also used by the organiser's Ring mode.
+export function ScorePad({ cls, row, second, onSaved }) {
   const call = useAdminApi();
   const live = useLiveConsole();
   const canSecond = !!second && row.state === 'placed' && row.r1?.status === 'finished' && (Number(row.r1.faults || 0) + Number(row.r1.time_faults || 0)) === 0;

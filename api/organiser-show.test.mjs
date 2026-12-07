@@ -68,3 +68,24 @@ test('show input: partial edit, dates, phone, season', () => {
   assert.throws(() => S.cleanPayment('card'), /Payment/);
   assert.throws(() => S.cleanMember({ email: 'x@y.nz', role: 'owner' }), /role/);
 });
+
+test('running late in a ring moves this class and the later ones, not other rings or official classes', () => {
+  const id = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+  const classes = [
+    { id: id(1), class_date: '2027-01-22', ring: null, starts_at: '08:00', status: 'official' },
+    { id: id(2), class_date: '2027-01-22', ring: 'main arena', starts_at: '10:00', status: 'live' },
+    { id: id(3), class_date: '2027-01-22', ring: 'Main arena', starts_at: '13:00', status: 'scheduled' },
+    { id: id(4), class_date: '2027-01-22', ring: 'Ring 2', starts_at: '13:00', status: 'scheduled' },
+    { id: id(5), class_date: '2027-01-23', ring: 'Main arena', starts_at: '09:00', status: 'scheduled' },
+    { id: id(6), class_date: '2027-01-22', ring: 'Main arena', starts_at: '09:00', status: 'scheduled' },
+  ];
+  const ids = (v) => S.shiftTargets(classes, S.cleanShift(v)).map((c) => c.id);
+  assert.deepEqual(ids({ minutes: 10, from_class_id: id(2) }), [id(2), id(3)]);
+  assert.deepEqual(ids({ minutes: -5, from_class_id: id(2), include_from: false }), [id(3)]);
+  assert.deepEqual(ids({ minutes: 5, from_class_id: id(1) }), [id(6), id(2), id(3)]);
+  assert.equal(S.shiftTargets(classes, { from_class_id: id(9), include_from: true }), null);
+  assert.throws(() => S.cleanShift({ minutes: 0, from_class_id: id(2) }), /whole number/);
+  assert.throws(() => S.cleanShift({ minutes: 700, from_class_id: id(2) }), /up to 600/);
+  assert.throws(() => S.cleanShift({ minutes: 5 }), /Pick the class/);
+  assert.equal(S.clampDelay(700), 600);
+});

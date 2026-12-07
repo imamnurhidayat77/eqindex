@@ -70,3 +70,53 @@ export function toCsv(columns, rows) {
 export const nzd = (cents) => `NZ$${((Number(cents) || 0) / 100).toFixed(2)}`;
 
 export const csvName =(...parts) => `${parts.filter(Boolean).join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.csv`;
+
+// ---------- Ring mode (on the day) ----------
+const ringKey = (c) => String(c.ring || '').trim().toLowerCase() || 'main arena';
+export const ringName = (c) => String(c.ring || '').trim() || 'Main arena';
+const bySchedule = (a, b) => String(a.starts_at || '99:99').localeCompare(String(b.starts_at || '99:99')) || (a.class_no ?? 999) - (b.class_no ?? 999);
+
+// Rings in use on a day, in the order of their first class.
+export function ringsOn(classes, day) {
+  const seen = new Map();
+  for (const c of [...(classes || [])].filter((x) => x.class_date === day).sort(bySchedule)) if (!seen.has(ringKey(c))) seen.set(ringKey(c), ringName(c));
+  return [...seen].map(([key, name]) => ({ key, name }));
+}
+
+// The classes in one ring on one day, in running order.
+export const ringClasses = (classes, day, key) => (classes || []).filter((c) => c.class_date === day && ringKey(c) === key).sort(bySchedule);
+
+// The class to score now: the one running, else the next one not official.
+export function classNow(list) {
+  return list.find((c) => c.status === 'live') || list.find((c) => c.status !== 'official') || null;
+}
+
+// Show day to open: today (NZ) when the show runs today, else the first day.
+export function dayToOpen(days, today) {
+  return days.includes(today) ? today : days.find((d) => d >= today) || days[0];
+}
+
+// Real pace of a class from when first-round scores came in: the median gap
+// between riders, leaving out breaks over 15 minutes. Null until there are
+// at least three gaps to go on.
+const BREAK_SECONDS = 900;
+export function actualPace(history) {
+  const firsts = new Map();
+  for (const h of history || []) if (h.round === 'r1' && !firsts.has(h.entry_id)) firsts.set(h.entry_id, Date.parse(h.created_at));
+  const t = [...firsts.values()].filter(Number.isFinite).sort((a, b) => a - b);
+  const gaps = t.slice(1).map((x, i) => (x - t[i]) / 1000).filter((g) => g > 0 && g <= BREAK_SECONDS).sort((a, b) => a - b);
+  if (gaps.length < 3) return null;
+  const mid = Math.floor(gaps.length / 2);
+  return Math.round(gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2);
+}
+
+// "1:45" for 105 seconds.
+export const paceText = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+// Every day of the show as YYYY-MM-DD (at most 15).
+const DAY_MS = 86400000;
+export function showDays(start, end) {
+  const out = [];
+  for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end || start}T00:00:00Z`) && out.length < 15; t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+}

@@ -292,6 +292,27 @@ module.exports = function mountOrganiserShowRoutes(app) {
     res.json({ data: { ok: true } });
   }));
 
+  // ---------- on the day ----------
+  // Running late (or early) in one ring: move the delay of this class and the
+  // later classes in the same ring on the same day, so every rider's
+  // estimated time moves with it.
+  both(app, 'post', '/shows/:id/shift', 'event', asyncH(async (req, res) => {
+    const v = S.cleanShift(req.body);
+    const moved = await inTx(async (client) => {
+      const classes = (await client.query(
+        `SELECT id, class_date::TEXT AS class_date, ring, to_char(starts_at, 'HH24:MI') AS starts_at, class_no, status, delay_minutes
+           FROM live_classes WHERE event_id = $1 FOR UPDATE`, [req.params.id])).rows;
+      const targets = S.shiftTargets(classes, v);
+      if (!targets) throw refuse(404, 'That class is not in this show');
+      for (const c of targets) {
+        await client.query('UPDATE live_classes SET delay_minutes = $2 WHERE id = $1', [c.id, S.clampDelay(Number(c.delay_minutes || 0) + v.minutes)]);
+      }
+      return targets.map((c) => c.id);
+    });
+    await audit(req, 'live.ring.shift', 'event', req.params.id, { ...v, classes: moved.length });
+    res.json({ data: { classes: moved.length } });
+  }), 'score');
+
   // ---------- finance ----------
   // Money in by payment method, still owed, per class and per extra.
   both(app, 'get', '/shows/:id/finance', 'event', asyncH(async (req, res) => {

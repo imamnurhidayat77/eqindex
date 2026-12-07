@@ -126,7 +126,10 @@ function Crumbs({ show }) {
   const items = [{ label: 'Shows', href: '/organizer' }];
   if (path === '/organizer/new') items.push({ label: 'New show' });
   else if (path.startsWith('/organizer/live/')) items.push({ label: 'Class console' });
-  else if (show && path.startsWith('/organizer/shows/')) {
+  else if (show && path.endsWith('/ring')) {
+    items.push({ label: show.name, href: `/organizer/shows/${show.id}` });
+    items.push({ label: 'Ring mode' });
+  } else if (show && path.startsWith('/organizer/shows/')) {
     const k = search.get('tab') || 'overview';
     items.push({ label: show.name, href: `/organizer/shows/${show.id}` });
     items.push({ label: show.tabs.find(([t]) => t === k)?.[1] || 'Overview' });

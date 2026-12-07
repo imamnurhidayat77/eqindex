@@ -12,7 +12,7 @@ import { useLiveConsole } from '../../lib/live-console';
 import { fmtDay } from '../../lib/dates';
 import { FORMAT_OPTIONS, delayText, faultsText, timeText } from '../../lib/live.mjs';
 import { csvName, programme, toCsv } from '../../lib/organizer.mjs';
-import { Note, downloadCsv } from './bits';
+import { Note, PRIMARY_LINK, downloadCsv } from './bits';
 
 const CLASS_STATE = {
   scheduled: ['Scheduled', 'text-muted'],
@@ -65,6 +65,15 @@ export function RunTab({ view }) {
         Paid entries are already on the start lists. Open a class to draw the order, call riders and score them: the public
         {' '}<a className="text-body" href="/live" target="_blank" rel="noopener noreferrer">live page</a> updates as you go. Scoring: {who}.
       </p>
+      {view.can.score && groups.length > 0 && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-line bg-card p-5">
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold text-white">Ring mode</p>
+            <p className="mt-1 text-[13px] text-muted">For the phone at the ring: the rider on course, big score buttons, and running late or early for the whole ring.</p>
+          </div>
+          <Link href={`/organizer/shows/${view.show.id}/ring`} className={PRIMARY_LINK}>Open Ring mode</Link>
+        </div>
+      )}
       <Note err={ex.err} />
       {!groups.length && <div className={CARD}><p className="py-6 text-center text-muted">No classes yet. Add them under Build.</p></div>}
       {groups.map((d) => (

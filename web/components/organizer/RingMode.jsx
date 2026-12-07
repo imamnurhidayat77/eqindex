@@ -1,0 +1,237 @@
+'use client';
+// Ring mode: the scorer's phone at the ring. One ring, the class running in
+// it, the rider on course with the big score pad, and the day's schedule
+// for that ring (running late, start now, real pace). Scores and fixes go
+// through the same class endpoints as the class console.
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAdminApi } from '../useAdminApi';
+import { useLiveConsole } from '../../lib/live-console';
+import { fmtDay } from '../../lib/dates';
+import { SECOND_ROUND, delayText } from '../../lib/live.mjs';
+import { actualPace, classNow, dayToOpen, paceText, ringClasses, ringsOn, showDays } from '../../lib/organizer.mjs';
+import { ScorePad } from '../live/LiveClassConsole';
+import { useShell } from './Shell';
+import { shellShow } from './ShowWorkspace';
+import { Note } from './bits';
+
+const REFRESH_MS = 20000;
+const PACE_GAP = 0.15; // offer the real pace when it is 15% off the plan
+const CHIP = 'h-9 shrink-0 whitespace-nowrap border px-3 text-[13px] cursor-pointer transition-colors duration-150 ease-out';
+const chipTone = (on) => (on ? 'border-white bg-card2 text-white' : 'border-line text-muted hover:text-white');
+const SHIFT_BTN = 'h-11 border border-line bg-card2 text-[14px] font-medium tabular-nums text-body cursor-pointer transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 hover:border-faint/60 disabled:cursor-not-allowed disabled:opacity-50';
+const nzToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
+
+export default function RingMode() {
+  const { id } = useParams();
+  const search = useSearchParams();
+  const router = useRouter();
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const { setShow } = useShell();
+  const [view, setView] = useState(null);
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [last, setLast] = useState(null); // { entry_id, rider } of the last save, for Fix
+
+  const loadShow = useCallback(async () => {
+    try { setView(await call(`${live.api}/shows/${id}`)); } catch (e) { setErr(e.message); }
+  }, [id]);
+  useEffect(() => { loadShow(); }, [loadShow]);
+  useEffect(() => {
+    if (!view) return undefined;
+    setShow(shellShow(view, id));
+    return () => setShow(null);
+  }, [view, id, setShow]);
+
+  const days = view ? showDays(view.show.date_start, view.show.date_end) : [];
+  const day = search.get('day') || (days.length ? dayToOpen(days, nzToday()) : '');
+  const rings = view ? ringsOn(view.classes, day) : [];
+  const ring = rings.find((r) => r.key === search.get('ring')) ? search.get('ring') : rings[0]?.key;
+  const list = view ? ringClasses(view.classes, day, ring) : [];
+  const chosenId = search.get('class');
+  const cls = list.find((c) => c.id === chosenId) || classNow(list);
+  const go = (patch) => {
+    const q = new URLSearchParams({ day, ...(ring ? { ring } : {}), ...(cls ? { class: cls.id } : {}), ...patch });
+    for (const [k, v] of [...q]) if (!v) q.delete(k);
+    router.replace(`/organizer/shows/${id}/ring?${q}`, { scroll: false });
+  };
+
+  const loadClass = useCallback(async () => {
+    if (!cls) { setData(null); return; }
+    try { setData(await call(`${live.api}/classes/${cls.id}`)); setErr(''); } catch (e) { setErr(e.message); }
+  }, [cls?.id]);
+  useEffect(() => { setSelected(null); setLast(null); loadClass(); }, [loadClass]);
+  // Another scorer or the office may change the class too: keep it fresh.
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadClass(); }, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [loadClass]);
+
+  async function act(label, fn) {
+    setBusy(label); setErr('');
+    try { await fn(); await Promise.all([loadShow(), loadClass()]); } catch (e) { setErr(e.message); }
+    setBusy('');
+  }
+  const shift = (minutes, includeFrom = true) => call(`${live.api}/shows/${id}/shift`, {
+    method: 'POST', body: JSON.stringify({ from_class_id: cls.id, minutes, include_from: includeFrom }),
+  });
+
+  if (!view) return err ? <Note err={err} /> : <p className="text-[13px] text-muted">Loading…</p>;
+  if (!view.can.score) return <Note err="Only the show's scorers can use Ring mode." />;
+
+  return (
+    <div className="mx-auto max-w-[720px]">
+      <div className="flex items-center justify-between gap-3">
+        <p className="eyebrow">Ring mode</p>
+        <Link href={`/organizer/shows/${id}?tab=run`} className="text-[13px] text-muted no-underline hover:text-white">All classes</Link>
+      </div>
+
+      {days.length > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Day">
+          {days.map((d) => <button key={d} type="button" aria-pressed={d === day} className={`${CHIP} ${chipTone(d === day)}`} onClick={() => go({ day: d, ring: '', class: '' })}>{fmtDay(d)}</button>)}
+        </div>
+      )}
+      {rings.length > 1 && (
+        <div className="mt-2 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Ring">
+          {rings.map((r) => <button key={r.key} type="button" aria-pressed={r.key === ring} className={`${CHIP} ${chipTone(r.key === ring)}`} onClick={() => go({ ring: r.key, class: '' })}>{r.name}</button>)}
+        </div>
+      )}
+
+      {!cls && <p className="mt-6 border border-line bg-card p-5 text-[14px] text-muted">{list.length ? 'Every class in this ring is official.' : 'No classes in this ring on this day.'}</p>}
+      {cls && (
+        <>
+          <ClassBar cls={cls} list={list} data={data} busy={busy} onPick={(c) => go({ class: c.id })}
+            onShift={(m) => act(`shift${m}`, () => shift(m))}
+            onStartNow={(entryId) => act('now', async () => {
+              const before = Number(data.class.delay_minutes || 0);
+              const { delay_minutes: after } = await call(`${live.api}/classes/${cls.id}/sync-delay`, { method: 'POST', body: JSON.stringify({ entry_id: entryId }) });
+              if (after !== before) await shift(after - before, false);
+            })}
+            onPace={(sec) => act('pace', () => call(`${live.api}/classes/${cls.id}`, { method: 'PATCH', body: JSON.stringify({ interval_seconds: sec }) }))} />
+          <Note err={err} />
+          {data && data.class.id === cls.id && (
+            <Scoring data={data} selected={selected} last={last}
+              onSelect={async (r) => {
+                setSelected(r.entry_id);
+                if (data.class.status !== 'official' && r.state !== 'scratched') {
+                  await call(`${live.api}/classes/${cls.id}`, { method: 'PATCH', body: JSON.stringify({ current_entry_id: r.entry_id }) }).catch(() => {});
+                }
+              }}
+              onSaved={(row, next) => { setLast({ entry_id: row.entry_id, rider: row.rider_name }); setSelected(next); act('', async () => {}); }}
+              onNextClass={() => { const i = list.findIndex((c) => c.id === cls.id); const n = list.slice(i + 1).find((c) => c.status !== 'official'); if (n) go({ class: n.id }); }} />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// The class running in the ring: which one, how late, the pace, and the
+// buttons to move the ring's schedule.
+function ClassBar({ cls, list, data, busy, onPick, onShift, onStartNow, onPace }) {
+  const pace = useMemo(() => (data?.class.id === cls.id ? actualPace(data.history) : null), [data, cls.id]);
+  const planned = data?.setup.interval_seconds;
+  const offPlan = pace && planned && Math.abs(pace - planned) / planned > PACE_GAP;
+  const onCourse = data?.current || data?.rows.find((r) => r.state === 'to_go') || null;
+  const official = cls.status === 'official';
+  return (
+    <section className="mt-4 border border-line bg-card p-4" aria-label="Class and schedule">
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Class in this ring">
+        {list.map((c) => (
+          <button key={c.id} type="button" aria-pressed={c.id === cls.id} onClick={() => onPick(c)} className={`${CHIP} ${chipTone(c.id === cls.id)}`}>
+            {c.starts_at || '–'} {c.class_no ? `${c.class_no}. ` : ''}{c.name}{c.status === 'official' ? ' ✓' : c.status === 'live' ? ' ●' : ''}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-[18px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{cls.name}</p>
+      <p className="mt-0.5 text-[13px] text-muted">
+        Starts {cls.starts_at || 'time not set'} · {delayText(cls.delay_minutes) || 'on time'}
+        {planned ? ` · ${paceText(planned)} per rider planned` : ''}
+      </p>
+      {offPlan && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 border border-ember/40 bg-emberbg px-3 py-2 text-[13px] text-body">
+          <span>Riders are going every {paceText(pace)}, not {paceText(planned)}.</span>
+          <button type="button" className="text-[13px] font-medium text-white underline cursor-pointer disabled:opacity-50" disabled={!!busy} onClick={() => onPace(pace)}>
+            {busy === 'pace' ? 'Updating…' : 'Use the real pace'}
+          </button>
+        </div>
+      )}
+      {!official && (
+        <div className="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="Move this ring's schedule">
+          <button type="button" className={SHIFT_BTN} disabled={!!busy} onClick={() => onShift(-5)} aria-label="5 minutes earlier">−5</button>
+          <button type="button" className={SHIFT_BTN} disabled={!!busy} onClick={() => onShift(5)} aria-label="5 minutes later">+5</button>
+          <button type="button" className={SHIFT_BTN} disabled={!!busy} onClick={() => onShift(10)} aria-label="10 minutes later">+10</button>
+          <button type="button" className={SHIFT_BTN} disabled={!!busy || !onCourse} onClick={() => onStartNow(onCourse.entry_id)}
+            title={onCourse ? `Set ${onCourse.rider_name}'s time to now` : undefined}>{busy === 'now' ? '…' : 'Start now'}</button>
+        </div>
+      )}
+      {!official && <p className="mt-2 text-[12px] text-faint">Moves this class and the later classes in this ring. Riders see the new times on the live page.</p>}
+    </section>
+  );
+}
+
+// Rider on course, the pad, and the order to tap another rider.
+function Scoring({ data, selected, last, onSelect, onSaved, onNextClass }) {
+  const c = data.class;
+  const order = useMemo(() => [...data.rows].sort((a, b) => a.start_order - b.start_order), [data.rows]);
+  const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id || null;
+  const row = order.find((r) => r.entry_id === selId) || null;
+  const left = order.filter((r) => r.state === 'to_go').length;
+  const second = SECOND_ROUND[c.format];
+
+  if (c.status === 'official') {
+    return <p className="mt-4 border border-line bg-card p-5 text-[14px] text-muted">This class is signed off. Pick the next class above.</p>;
+  }
+  return (
+    <div className="mt-4 space-y-4">
+      {last && (
+        <div role="status" className="flex items-center justify-between gap-3 border border-line bg-card px-4 py-3 text-[13px]">
+          <span className="text-muted">Saved {last.rider}.</span>
+          <button type="button" className="font-medium text-white underline cursor-pointer" onClick={() => onSelect({ entry_id: last.entry_id })}>Fix it</button>
+        </div>
+      )}
+      {row
+        ? <ScorePad key={row.entry_id} cls={c} row={row} second={second} onSaved={(next) => onSaved(row, next)} />
+        : <p className="border border-line bg-card p-5 text-[14px] text-muted">No riders in this class yet.</p>}
+      {!left && order.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-moss/40 bg-card px-4 py-3 text-[14px]">
+          <span className="text-body">Everyone has jumped. Sign off from the class console.</span>
+          <span className="flex gap-3">
+            <Link href={`/organizer/live/${c.id}?tab=signoff`} className="text-white underline">Sign off</Link>
+            <button type="button" className="text-white underline cursor-pointer" onClick={onNextClass}>Next class</button>
+          </span>
+        </div>
+      )}
+      <section className="border border-line bg-card" aria-label="Start order">
+        <p className="eyebrow px-4 pt-4">Start order · {left} to go</p>
+        <ol className="mt-2 divide-y divide-line">
+          {order.map((r) => (
+            <li key={r.entry_id}>
+              <button type="button" onClick={() => onSelect(r)} aria-current={r.entry_id === selId ? 'true' : undefined}
+                className={`flex w-full items-center gap-3 px-4 py-3 text-left cursor-pointer ${r.entry_id === selId ? 'bg-card2' : 'hover:bg-card2/60'}`}>
+                <span className="w-6 text-[13px] tabular-nums text-faint">{r.start_order}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-[14px] ${r.state === 'scratched' ? 'text-faint line-through' : 'text-white'}`}>{r.rider_name}</span>
+                  <span className="block truncate text-[12px] text-muted">{r.horse_name}</span>
+                </span>
+                <span className="text-right text-[12px] tabular-nums text-muted">{scoreShort(r) || r.est_time || ''}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+function scoreShort(r) {
+  const s = r.r2 || r.r1;
+  if (!s) return '';
+  if (s.status !== 'finished') return s.status.charAt(0).toUpperCase();
+  const f = Number(s.faults || 0) + Number(s.time_faults || 0);
+  return `${f}${s.time_seconds != null ? ` · ${s.time_seconds}s` : ''}`;
+}
