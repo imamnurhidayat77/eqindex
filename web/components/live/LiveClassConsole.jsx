@@ -94,6 +94,11 @@ export default function LiveClassConsole() {
       </div>
       {err && <p role="alert" className="mb-3 text-[13px] text-blood">Could not refresh: {err}</p>}
       {tab === 'score' && <ScoreTab data={data} reload={load} />}
+      {tab === 'start' && !data.can?.manage && c.status !== 'official' && (
+        <p role="note" className="mb-4 max-w-3xl rounded-md border border-line bg-card px-4 py-3 text-[13px] text-muted">
+          You can shift the times with Delay. The class setup and the start list are changed by the show organiser, so they are read only here.
+        </p>
+      )}
       {tab === 'start' && <StartTab data={data} reload={load} />}
       {tab === 'signoff' && <SignOffTab data={data} reload={load} />}
     </>
