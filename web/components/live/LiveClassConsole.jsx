@@ -537,7 +537,8 @@ function SignOffTab({ data, reload }) {
       const d = step === 'signoff'
         ? await call(`${live.api}/classes/${c.id}/sign-off`, { method: 'POST' })
         : await call(`${live.api}/classes/${c.id}/records`);
-      if (!live.organizer) await publish(d.records, seriesAck);
+      // "Not a series class" chosen in the programme is the organiser's answer to the series check.
+      if (!live.organizer) await publish(d.records, seriesAck || data.setup.series_key === 'none');
     } catch (x) {
       if (/series tag/.test(x.message)) setSeriesWarn(x.message);
       else setErr(x.message);

@@ -65,8 +65,8 @@ export default function ShowWorkspace() {
           </p>
           <h1 className={`mt-4 max-w-[1000px] [overflow-wrap:anywhere] ${H1} text-white`}>{show.name}</h1>
         </div>
-        <div className="flex flex-wrap items-start gap-2">
-          <a className={`${BTN} no-underline`} href={`/enter/${id}`} target="_blank" rel="noopener noreferrer">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <a className={`${BTN} inline-flex h-10 items-center px-4 text-[14px] no-underline`} href={`/enter/${id}`} target="_blank" rel="noopener noreferrer">
             {show.state === 'draft' ? 'Preview show page ↗' : 'Show page ↗'}
           </a>
           {show.state === 'draft' && view.can.manage && <PublishButton view={view} reload={load} />}
@@ -150,12 +150,12 @@ function PublishButton({ view, reload }) {
     setBusy(false);
   }
   return (
-    <span className="flex flex-col items-end gap-1">
-      <button className={`${BTN_PRIMARY} h-10 px-5 text-[14px]`} onClick={publish} disabled={busy || blocked > 0}
-        title={blocked ? 'Finish the build steps first' : undefined}>{busy ? 'Publishing…' : 'Publish show'}</button>
-      {blocked > 0 && <span className="text-[12px] text-muted">{blocked} build {blocked === 1 ? 'step' : 'steps'} to finish</span>}
-      <Note err={err} />
-    </span>
+    <>
+      <button className={`${BTN_PRIMARY} inline-flex h-10 items-center px-5 text-[14px]`} onClick={publish} disabled={busy || blocked > 0}
+        aria-describedby={blocked ? 'publish-hint' : undefined}>{busy ? 'Publishing…' : 'Publish show'}</button>
+      {blocked > 0 && <span id="publish-hint" className="basis-full text-right text-[12px] text-muted">{blocked} build {blocked === 1 ? 'step' : 'steps'} to finish before publishing</span>}
+      {err && <span className="basis-full text-right"><Note err={err} /></span>}
+    </>
   );
 }
 

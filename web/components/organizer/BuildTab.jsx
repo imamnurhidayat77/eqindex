@@ -4,7 +4,7 @@
 // add, edit, duplicate, delete), Entries and money (window, fees, extras),
 // Team and scoring (who scores and who signs off).
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AREA, FIELD, FILE, FormField } from '../AdminForm';
 import { BTN, BTN_PRIMARY, CARD } from '../../lib/admin-tokens';
 import { useAdminApi } from '../useAdminApi';
@@ -118,11 +118,11 @@ function Basics({ view, reload }) {
 
 // ---------------- Programme ----------------
 
-const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false };
+const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '' };
 const formOf = (c) => ({
   name: c.name, class_no: c.class_no ?? '', class_date: c.class_date, ring: c.ring || '', starts_at: c.starts_at || '',
   height_cm: c.height_cm ?? '', format: c.format, interval_seconds: String(c.interval_seconds || DEFAULT_INTERVAL),
-  entry_fee: c.entry_fee_cents == null ? '' : String(c.entry_fee_cents / 100), max_entries: c.max_entries ?? '', entries_open: !!c.entries_open,
+  entry_fee: c.entry_fee_cents == null ? '' : String(c.entry_fee_cents / 100), max_entries: c.max_entries ?? '', entries_open: !!c.entries_open, series_key: c.series_key || '',
 });
 
 function Programme({ view, reload }) {
@@ -131,6 +131,8 @@ function Programme({ view, reload }) {
   const [editing, setEditing] = useState(null); // { id?, form }
   const [removing, setRemoving] = useState(null);
   const [importing, setImporting] = useState(false);
+  const [series, setSeries] = useState([]);
+  useEffect(() => { call(`${live.api}/series`).then(setSeries).catch(() => setSeries([])); }, []);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const days = showDays(view.show.date_start, view.show.date_end);
@@ -186,7 +188,7 @@ function Programme({ view, reload }) {
                         <td className={`py-2.5 pr-3 tabular-nums ${c.starts_at ? 'text-body' : 'text-blood'}`}>{c.starts_at || 'Set time'}</td>
                         <td className="py-2.5 pr-3">
                           <span className="text-white [overflow-wrap:anywhere]">{c.name}</span>
-                          <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, c.max_entries && `max ${c.max_entries}`].filter(Boolean).join(' · ')}</span>
+                          <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, seriesLabel(c.series_key, series), c.max_entries && `max ${c.max_entries}`].filter(Boolean).join(' · ')}</span>
                         </td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.entry_fee_cents == null ? <span className="text-faint">—</span> : money(c.entry_fee_cents)}</td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.starters}</td>
@@ -206,8 +208,8 @@ function Programme({ view, reload }) {
           ))}
         </div>
       ))}
-      {importing && <ImportClasses show={view.show} onClose={() => setImporting(false)} onDone={reload} />}
-      {editing && <ClassDialog show={view.show} days={days} editing={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
+      {importing && <ImportClasses show={view.show} series={series} onClose={() => setImporting(false)} onDone={reload} />}
+      {editing && <ClassDialog show={view.show} days={days} series={series} editing={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
       {removing && (
         <ConfirmDialog title={`Delete ${removing.name}?`} body={removing.starters ? `${removing.starters} riders are on its start list. Their entries stay, but they lose this class.` : 'Nobody has entered it yet.'}
           confirmLabel="Delete class" busy={busy === removing.id} onCancel={() => setRemoving(null)} onConfirm={remove} />
@@ -216,7 +218,7 @@ function Programme({ view, reload }) {
   );
 }
 
-function ClassDialog({ show, days, editing, onClose, onSaved }) {
+function ClassDialog({ show, days, series, editing, onClose, onSaved }) {
   const call = useAdminApi();
   const live = useLiveConsole();
   const [form, setForm] = useState(editing.form);
@@ -275,6 +277,11 @@ function ClassDialog({ show, days, editing, onClose, onSaved }) {
           <Dropdown block variant="input" value={form.format} options={FORMAT_OPTIONS} ariaLabel="Format" disabled={running}
             onSelect={(o) => setForm((f) => ({ ...f, format: o.value }))} />
         </FormField>
+        <FormField label="Series" hint="Points go to this series when results are official." wide>
+          <Dropdown block searchable variant="input" value={form.series_key} ariaLabel="Series"
+            options={[{ value: '', label: 'Detect from the class name' }, { value: 'none', label: 'Not a series class' }, ...series.map((x) => ({ value: x.key, label: x.name }))]}
+            onSelect={(o) => setForm((f) => ({ ...f, series_key: o.value }))} />
+        </FormField>
         <FormField label="Seconds per rider" required hint="120 = a rider every 2 minutes.">
           <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} onChange={set('interval_seconds')} />
         </FormField>
@@ -298,7 +305,7 @@ function ClassDialog({ show, days, editing, onClose, onSaved }) {
 
 // Programme from a spreadsheet: download the template, fill it in, check
 // every row here, then add the good rows one by one (the API checks again).
-function ImportClasses({ show, onClose, onDone }) {
+function ImportClasses({ show, series, onClose, onDone }) {
   const call = useAdminApi();
   const live = useLiveConsole();
   const [file, setFile] = useState('');
@@ -313,7 +320,7 @@ function ImportClasses({ show, onClose, onDone }) {
     if (!f) return;
     setFile(f.name); setDone(null);
     if (!/\.(csv|txt)$/i.test(f.name)) { setParsed({ rows: [], error: 'Save the sheet as CSV first (File > Save as > CSV) and pick that file.' }); return; }
-    setParsed(readClassCsv(await f.text(), show));
+    setParsed(readClassCsv(await f.text(), show, series));
   }
   async function run() {
     setBusy(true);
@@ -340,7 +347,7 @@ function ImportClasses({ show, onClose, onDone }) {
         <li className="border border-line p-4">
           <p className="font-semibold text-white">1. Get the template</p>
           <p className="mt-1 text-muted">Opens in Excel, Numbers or Google Sheets. Day can be a date or Day 1, Day 2.</p>
-          <button type="button" className={`${BTN} mt-3 h-9 px-3 text-[13px]`} onClick={() => downloadCsv(csvName(show.name, 'classes-template'), classTemplate(show))}>Download template</button>
+          <button type="button" className={`${BTN} mt-3 h-9 px-3 text-[13px]`} onClick={() => downloadCsv(csvName(show.name, 'classes-template'), classTemplate(show, series))}>Download template</button>
         </li>
         <li className="border border-line p-4">
           <p className="font-semibold text-white">2. Pick your file</p>
@@ -391,6 +398,13 @@ function ImportClasses({ show, onClose, onDone }) {
       )}
     </Modal>
   );
+}
+
+// "Grand Prix Series" for a key, "Not series" for none, nothing while unset.
+function seriesLabel(key, series) {
+  if (!key) return '';
+  if (key === 'none') return 'Not series';
+  return series.find((x) => x.key === key)?.name || key;
 }
 
 // ---------------- Team and scoring ----------------

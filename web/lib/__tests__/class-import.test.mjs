@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsv, readClassCsv, readDay, classTemplate, CLASS_COLUMNS } from '../class-import.mjs';
+import { parseCsv, readClassCsv, readDay, readSeries, classTemplate, CLASS_COLUMNS } from '../class-import.mjs';
 
 const show = { date_start: '2027-01-22', date_end: '2027-01-24' };
 
@@ -45,5 +45,18 @@ test('bad rows say what is wrong, columns can be in any order', () => {
 test('missing required columns are reported up front', () => {
   assert.match(readClassCsv('Ring,Class name\nX,Y', show).error, /Missing columns: Day, Start time/);
   assert.match(readClassCsv('', show).error, /no classes/);
-  assert.equal(CLASS_COLUMNS.length, 11);
+  assert.equal(CLASS_COLUMNS.length, 12);
+});
+
+test('series cell: blank guesses, No opts out, names and keys match the list', () => {
+  const list = [{ key: 'grand-prix-series', name: 'Grand Prix Series' }];
+  assert.deepEqual(readSeries('', list), { key: '' });
+  assert.deepEqual(readSeries('No', list), { key: 'none' });
+  assert.deepEqual(readSeries('grand prix series', list), { key: 'grand-prix-series' });
+  assert.deepEqual(readSeries('grand-prix-series', list), { key: 'grand-prix-series' });
+  assert.match(readSeries('Mystery Cup', list).error, /Unknown series/);
+  const { rows } = readClassCsv(classTemplate(show, list), show, list);
+  assert.equal(rows.find((r) => r.name === '1.30m Grand Prix').body.series_key, 'grand-prix-series');
+  assert.equal(rows.find((r) => r.name === 'Invitation class').body.series_key, 'none');
+  assert.deepEqual(rows.flatMap((r) => r.errors), []);
 });

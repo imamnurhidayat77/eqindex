@@ -6,7 +6,7 @@
 export const CLASS_COLUMNS = [
   ['day', 'Day'], ['ring', 'Ring'], ['class_no', 'Class no'], ['name', 'Class name'], ['height_cm', 'Height cm'],
   ['format', 'Format'], ['starts_at', 'Start time'], ['interval_seconds', 'Seconds per rider'],
-  ['entry_fee', 'Entry fee NZD'], ['max_entries', 'Place limit'], ['online', 'Online entry'],
+  ['entry_fee', 'Entry fee NZD'], ['max_entries', 'Place limit'], ['online', 'Online entry'], ['series', 'Series'],
 ];
 export const MAX_IMPORT_ROWS = 300;
 const DEFAULT_INTERVAL = 120;
@@ -83,8 +83,19 @@ function columnIndex(header) {
   return idx;
 }
 
+// Series cell: blank = guess from the class name, No/None = not a series
+// class, else a series name or key from the list.
+export function readSeries(value, series = []) {
+  const t = String(value || '').trim();
+  if (!t) return { key: '' };
+  if (/^(no|none|not series|n)$/i.test(t)) return { key: 'none' };
+  const low = t.toLowerCase();
+  const hit = series.find((x) => x.key === low || x.name.toLowerCase() === low);
+  return hit ? { key: hit.key } : { error: `Unknown series "${t.slice(0, 40)}". Use a series name from EQIndex, No, or leave it empty` };
+}
+
 // -> { rows: [{ line, name, body, errors }], error } where body is ready for POST /classes (minus event_id).
-export function readClassCsv(text, show) {
+export function readClassCsv(text, show, series = []) {
   const table = parseCsv(text);
   if (table.length < 2) return { rows: [], error: 'The file has no classes. Keep the header row and add one class per row.' };
   const idx = columnIndex(table[0]);
@@ -113,6 +124,8 @@ export function readClassCsv(text, show) {
     if (feeText && !(Number.isFinite(fee) && fee >= 0)) errors.push('Entry fee must be an amount like 45');
     const online = get('online').toLowerCase();
     if (online && !['yes', 'no', 'y', 'n', 'true', 'false'].includes(online)) errors.push('Online entry must be Yes or No');
+    const seriesCell = readSeries(get('series'), series);
+    if (seriesCell.error) errors.push(seriesCell.error);
     const ring = get('ring');
     if (ring.length > 60) errors.push('Ring is longer than 60 characters');
     const feeCents = fee === null || Number.isNaN(fee) ? null : Math.round(fee * 100);
@@ -124,6 +137,7 @@ export function readClassCsv(text, show) {
         name, class_date: day, ring: ring || null, class_no: classNo.value, height_cm: height.value, format,
         starts_at: startsAt, interval_seconds: interval.value ?? DEFAULT_INTERVAL, entry_fee_cents: feeCents,
         max_entries: limit.value, entries_open: feeCents !== null && !['no', 'n', 'false'].includes(online),
+        series_key: seriesCell.key ?? '',
       },
     };
   });
@@ -131,15 +145,16 @@ export function readClassCsv(text, show) {
 }
 
 // The downloadable template: the header plus example rows on the show's days.
-export function classTemplate(show) {
+export function classTemplate(show, series = []) {
+  const gp = series.find((x) => x.key === 'grand-prix-series')?.name || '';
   const d1 = show?.date_start || '2027-01-22';
   const d2 = show?.date_end && show.date_end !== d1 ? addDays(d1, 1) : d1;
   const examples = [
-    [d1, 'Main arena', 1, '80cm Training', 80, 'One round', '08:30', 90, 35, '', 'Yes'],
-    [d1, 'Main arena', 2, '1.05m Two-phase', 105, 'Two-phase', '10:00', 100, 45, 40, 'Yes'],
-    [d1, 'Ring 2', 3, 'Pony 90cm', 90, 'Jump-off', '09:00', 90, 40, '', 'Yes'],
-    [d2, 'Main arena', 10, '1.30m Grand Prix', 130, 'Jump-off', '13:00', 120, 120, 30, 'Yes'],
-    [d2, 'Main arena', 11, 'Invitation class', 120, 'One round', '15:30', 120, '', '', 'No'],
+    [d1, 'Main arena', 1, '80cm Training', 80, 'One round', '08:30', 90, 35, '', 'Yes', 'No'],
+    [d1, 'Main arena', 2, '1.05m Two-phase', 105, 'Two-phase', '10:00', 100, 45, 40, 'Yes', 'No'],
+    [d1, 'Ring 2', 3, 'Pony 90cm', 90, 'Jump-off', '09:00', 90, 40, '', 'Yes', ''],
+    [d2, 'Main arena', 10, '1.30m Grand Prix', 130, 'Jump-off', '13:00', 120, 120, 30, 'Yes', gp],
+    [d2, 'Main arena', 11, 'Invitation class', 120, 'One round', '15:30', 120, '', '', 'No', 'No'],
   ];
   const cell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   return [CLASS_COLUMNS.map(([, label]) => label), ...examples].map((r) => r.map(cell).join(',')).join('\r\n');
