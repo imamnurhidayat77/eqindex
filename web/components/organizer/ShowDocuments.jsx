@@ -56,7 +56,7 @@ export default function ShowDocuments({ showId, docs, reload, canManage }) {
   return (
     <div className={CARD} id="files">
       <h3 className="text-[16px] font-semibold text-white">Files</h3>
-      <p className="mt-1 max-w-2xl text-[13px] text-muted">Prize list, schedule, map, rules. Riders open them from the entry page. PDF, image, Word or Excel, up to 5 MB each.</p>
+      <p className="mt-1 max-w-2xl text-[13px] text-muted">Prize list, schedule, map, rules. Riders open them from the entry page. PDF, image, Word or Excel, up to 4 MB each.</p>
       {canManage && (
         <div
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}

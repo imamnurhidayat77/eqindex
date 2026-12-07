@@ -11,7 +11,7 @@ const D = require('../lib/showDocuments');
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: D.MAX_BYTES, files: 1 } });
 const readFile = (req, res) => new Promise((ok, no) => upload.single('file')(req, res, (e) => {
-  if (e?.code === 'LIMIT_FILE_SIZE') return no(refuse(400, 'File is too big, keep it under 5 MB'));
+  if (e?.code === 'LIMIT_FILE_SIZE') return no(refuse(400, 'File is too big, keep it under 4 MB'));
   return e ? no(e) : ok();
 }));
 

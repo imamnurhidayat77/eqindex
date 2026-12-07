@@ -1,5 +1,5 @@
 -- Files an organiser attaches to a show (prize list, schedule, map, rules),
--- shown to riders on the entry page. Bytes live in the row (<= 5 MB each).
+-- shown to riders on the entry page. Bytes live in the row (<= 4 MB each).
 CREATE TABLE IF NOT EXISTS show_documents (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   event_id   UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,

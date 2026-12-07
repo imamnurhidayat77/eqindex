@@ -2,7 +2,7 @@
 // console and the public download. Routes in routes/showDocuments.js.
 const { LiveInputError } = require('./liveScoring');
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_PER_SHOW = 20;
 const MAX_TITLE = 120;
 // What riders open in the browser; the rest (Word, Excel) downloads.
@@ -23,7 +23,7 @@ function cleanTitle(value, filename) {
 // Detected type of an upload (never the client's word), or a refusal.
 async function checkFile(file) {
   if (!file?.buffer?.length) throw new LiveInputError('Choose a file to upload');
-  if (file.buffer.length > MAX_BYTES) throw new LiveInputError('File is too big, keep it under 5 MB');
+  if (file.buffer.length > MAX_BYTES) throw new LiveInputError('File is too big, keep it under 4 MB');
   const { fileTypeFromBuffer } = await import('file-type');
   const t = await fileTypeFromBuffer(file.buffer).catch(() => null);
   if (!t || !ALLOWED.includes(t.mime)) throw new LiveInputError('Upload a PDF, image (PNG, JPEG, WebP), Word or Excel file');
