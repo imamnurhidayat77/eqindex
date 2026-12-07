@@ -11,7 +11,8 @@ const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
 const { both, isOrganizerRoute, allowed, abilities, canShow } = require('../lib/liveAccess');
 const { cleanRecords } = require('../lib/resultDrafts');
-const { normName } = require('../lib/assist');
+const { normName, loadSeriesKeys } = require('../lib/assist');
+const { suggestSeriesKey } = require('../lib/seriesKeys');
 const { equipeMeetingSections, equipeStartList } = require('../lib/equipe');
 const L = require('../lib/liveScoring');
 
@@ -56,6 +57,18 @@ async function reviewDraft(db, id) {
 }
 
 // Everything about one class: rows, current scores, history, placings.
+// Series for a class: a known key, 'none', or (blank) the guess from its name.
+async function resolveSeries(key, className) {
+  const known = await loadSeriesKeys();
+  if (key === L.NOT_SERIES) return key;
+  if (key) {
+    if (known && !known.has(key)) throw refuse(400, 'Unknown series');
+    return key;
+  }
+  const guess = suggestSeriesKey(className);
+  return guess && (!known || known.has(guess)) ? guess : null;
+}
+
 async function loadClass(db, id, { lock = false } = {}) {
   checkId(id);
   const cls = (await db.query(
@@ -185,6 +198,7 @@ module.exports = function mountLiveScoringRoutes(app) {
   both(app, 'post', '/classes', null, asyncH(async (req, res) => {
     const v = L.cleanClass(req.body, { create: true });
     if (!(await canShow(req, v.event_id, 'manage'))) throw refuse(400, 'That event does not exist');
+    v.series_key = await resolveSeries(v.series_key, v.name);
     const cols = Object.keys(v);
     const { rows } = await pool.query(
       `INSERT INTO live_classes (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
@@ -203,6 +217,7 @@ module.exports = function mountLiveScoringRoutes(app) {
           interval_seconds: cls.interval_seconds, current_entry_id: cls.current_entry_id, signed_off_by: cls.signed_off_by,
           published_at: cls.published_at, external_section_id: cls.external_section_id,
           entry_fee_cents: cls.entry_fee_cents, entries_open: cls.entries_open, max_entries: cls.max_entries,
+          series_key: cls.series_key,
         },
         history,
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),
@@ -224,6 +239,7 @@ module.exports = function mountLiveScoringRoutes(app) {
         if (r2.rows.length) throw refuse(409, 'Second-round scores exist, so the format can no longer change');
       }
       if (v.current_entry_id && !entries.some((e) => e.id === v.current_entry_id)) throw refuse(400, 'That rider is not in this class');
+      if ('series_key' in v) v.series_key = await resolveSeries(v.series_key, v.name || cls.name);
       const cols = Object.keys(v);
       await client.query(`UPDATE live_classes SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
         [cls.id, ...cols.map((c) => v[c])]);

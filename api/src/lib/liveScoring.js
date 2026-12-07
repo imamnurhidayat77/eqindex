@@ -11,6 +11,8 @@
 const crypto = require('crypto');
 
 const FORMATS = ['none', 'jump_off', 'two_phase'];
+const SERIES_KEY_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const NOT_SERIES = 'none';
 const ROUNDS = ['r1', 'r2'];
 const SCORE_STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn'];
 // POST /admin/import status letters.
@@ -175,6 +177,7 @@ function officialRecords(cls, ranked) {
       start_order: r.entry.start_order,
     };
     if (cls.height_cm) rec.height_cm = cls.height_cm;
+    if (cls.series_key && cls.series_key !== NOT_SERIES) rec.series_key = cls.series_key;
     if (r.state === 'not_placed') {
       Object.assign(rec, { faults: 0, time_faults: 0, status: STATUS_LETTER[r.r1.status] });
       out.push(rec);
@@ -290,6 +293,12 @@ function cleanClass(body, { create = false } = {}) {
     const n = number(b.max_entries, 'Place limit', { min: 1, max: 500 });
     out.max_entries = n === null ? null : Math.round(n);
   }
+  if ('series_key' in b) {
+    // A series_info key, 'none' (not a series class), or blank = guess from the class name.
+    const k = blank(b.series_key) ? '' : String(b.series_key).trim();
+    if (k && !SERIES_KEY_RE.test(k)) throw new LiveInputError('Unknown series');
+    out.series_key = k || null;
+  }
   if (!create && !Object.keys(out).length) throw new LiveInputError('Nothing to change');
   return out;
 }
@@ -359,7 +368,7 @@ function cleanStartList(body) {
 }
 
 module.exports = {
-  FORMATS, ROUNDS, SCORE_STATUSES, UUID_RE, LiveInputError,
+  FORMATS, ROUNDS, SCORE_STATUSES, UUID_RE, LiveInputError, NOT_SERIES,
   estimatedTimes, delayToMatch, shuffle, spacedDraw, riderKey, MAX_SPACING, currentScores, rankEntries, signOffBlockers, officialRecords,
   cleanScore, cleanClass, cleanStartList, toMinutes, pairKey,
 };

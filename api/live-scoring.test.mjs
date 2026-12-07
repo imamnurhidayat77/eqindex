@@ -118,6 +118,16 @@ test('official records match the import columns', () => {
   assert.equal(recs[1].placing, 2);
   assert.equal(recs[2].status, 'E');
   assert.equal(recs[2].placing, undefined);
+  // The organiser's series choice travels with every row; 'none' adds nothing.
+  assert.ok(L.officialRecords({ ...cls, series_key: 'grand-prix-series' }, r).every((x) => x.series_key === 'grand-prix-series'));
+  assert.ok(L.officialRecords({ ...cls, series_key: 'none' }, r).every((x) => !('series_key' in x)));
+});
+
+test('series choice on a class: key, none or blank', () => {
+  assert.deepEqual(L.cleanClass({ series_key: 'pro-am-series' }), { series_key: 'pro-am-series' });
+  assert.deepEqual(L.cleanClass({ series_key: 'none' }), { series_key: 'none' });
+  assert.deepEqual(L.cleanClass({ series_key: '' }), { series_key: null });
+  assert.throws(() => L.cleanClass({ series_key: 'Grand Prix; drop' }), /Unknown series/);
 });
 
 test('input checks refuse bad values with readable messages', () => {

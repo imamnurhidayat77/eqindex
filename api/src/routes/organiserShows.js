@@ -56,7 +56,7 @@ async function loadShow(db, id) {
 async function showClasses(db, id) {
   const { rows } = await db.query(
     `SELECT lc.id, lc.name, lc.class_no, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at, lc.ring,
-            lc.height_cm, lc.format, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.interval_seconds, lc.delay_minutes,
+            lc.height_cm, lc.format, lc.series_key, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.interval_seconds, lc.delay_minutes,
             lc.current_entry_id, lc.signed_off_at, lc.published_at,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND le.scratched) AS scratched,
@@ -101,14 +101,14 @@ async function fullView(req, id) {
 async function cloneInto(client, fromId, toId, toStart) {
   const from = (await client.query('SELECT date_start::TEXT AS d FROM events WHERE id = $1', [fromId])).rows[0];
   const classes = (await client.query(
-    `SELECT name, class_date::TEXT AS class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries
+    `SELECT name, class_date::TEXT AS class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key
        FROM live_classes WHERE event_id = $1`, [fromId])).rows;
   for (const c of classes) {
     await client.query(
-      `INSERT INTO live_classes (event_id, name, class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      `INSERT INTO live_classes (event_id, name, class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
       [toId, c.name, S.shiftDate(c.class_date, from.d, toStart), c.ring, c.height_cm, c.format, c.starts_at, c.interval_seconds,
-        c.entry_fee_cents, c.class_no, c.max_entries]);
+        c.entry_fee_cents, c.class_no, c.max_entries, c.series_key]);
   }
   await client.query(
     `INSERT INTO entry_extras (event_id, name, note, price_cents, required, max_height_cm, sort)
@@ -133,6 +133,15 @@ module.exports = function mountOrganiserShowRoutes(app) {
     res.set('Cache-Control', 'private, no-store');
     res.json({ data: { admin: a.admin, organizer: org || null, team: team.map((t) => ({ ...t, role_label: ROLE_LABEL[t.role] })) } });
   }));
+
+  // Series a class can count toward (the registry the importer checks against).
+  both(app, 'get', '/series', null, asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT series_key AS key, COALESCE(NULLIF(display_name, ''), INITCAP(REPLACE(series_key, '-', ' '))) AS name
+         FROM series_info ORDER BY 2`);
+    res.set('Cache-Control', 'private, max-age=300');
+    res.json({ data: rows });
+  }), 'view');
 
   // The shows this person works on (admin: shows with console activity or recent).
   both(app, 'get', '/shows', null, asyncH(async (req, res) => {
