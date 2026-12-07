@@ -113,7 +113,7 @@ export default function EntriesTab({ view, reload }) {
                         {o.status === 'paid' && (
                           <button className="text-[12px] text-muted hover:text-white cursor-pointer" disabled={!!busy}
                             onClick={() => act(`${o.ref}${c.id}`, `${o.ref}/scratch`, { class_id: c.id, scratched: !c.scratched }, c.scratched ? 'Back on the start list.' : `Scratched from ${c.name}. Credit due under your refund policy is shown on the class.`)}>
-                            {c.scratched ? 'Restore' : 'Scratch'}
+                            {busy === `${o.ref}${c.id}` ? (c.scratched ? 'Restoring…' : 'Scratching…') : c.scratched ? 'Restore' : 'Scratch'}
                           </button>
                         )}
                         {!c.scratched && <button className="text-[12px] text-muted hover:text-white cursor-pointer" onClick={() => setMoving({ o, from: c })}>Move</button>}

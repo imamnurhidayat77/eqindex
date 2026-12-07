@@ -75,7 +75,7 @@ export function CommsTab({ view, reload }) {
                 <p className="mt-1 text-[12px] text-faint">{nzDateTime(n.created_at)}</p>
               </div>
               <button className="text-[13px] text-muted hover:text-blood cursor-pointer" disabled={busy === n.id}
-                onClick={() => run(n.id, () => call(`${base}/${n.id}`, { method: 'DELETE' }), 'Notice taken down.')}>Take down</button>
+                onClick={() => run(n.id, () => call(`${base}/${n.id}`, { method: 'DELETE' }), 'Notice taken down.')}>{busy === n.id ? 'Taking down…' : 'Take down'}</button>
             </li>
           ))}
         </ul>

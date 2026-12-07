@@ -52,7 +52,9 @@ function Sidebar({ user, show, onNavigate }) {
   const tab = search.get('tab') || 'overview';
   const doneCount = (show?.steps || []).filter((s) => s.done).length;
   const total = show?.steps?.length || 0;
+  const [leaving, setLeaving] = useState(false);
   async function out() {
+    setLeaving(true);
     await logout();
     router.push('/login');
   }
@@ -111,7 +113,7 @@ function Sidebar({ user, show, onNavigate }) {
         </div>
         <div className="mt-1 grid grid-cols-2 gap-1">
           <Link href="/" className={`${ITEM} ${itemTone(false)} h-8 text-[13px]`}><NavIcon d={ICON.back} />Site</Link>
-          <button type="button" onClick={out} className={`${ITEM} ${itemTone(false)} h-8 cursor-pointer text-[13px]`}><NavIcon d={ICON.out} />Log out</button>
+          <button type="button" onClick={out} className={`${ITEM} ${itemTone(false)} h-8 cursor-pointer text-[13px]`}><NavIcon d={ICON.out} />{leaving ? 'Logging out…' : 'Log out'}</button>
         </div>
       </div>
     </nav>

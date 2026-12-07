@@ -21,14 +21,15 @@ export default function Scoreboard() {
   const { id } = useParams();
   const [d, setD] = useState(null);
   const [stale, setStale] = useState(false);
+  const [missing, setMissing] = useState(false);
   useEffect(() => {
     let stop = false, timer = null;
     async function tick() {
       try {
         const r = await fetch(`${API}/live/classes/${id}`, { cache: 'no-store' });
-        if (!r.ok) throw new Error(String(r.status));
-        const j = (await r.json()).data;
-        if (!stop) { setD(j); setStale(false); }
+        if (r.status === 404) { if (!stop) setMissing(true); }
+        else if (!r.ok) throw new Error(String(r.status));
+        else { const j = (await r.json()).data; if (!stop) { setD(j); setStale(false); setMissing(false); } }
       } catch { if (!stop) setStale(true); }
       if (!stop) timer = setTimeout(tick, POLL_MS);
     }
@@ -37,6 +38,14 @@ export default function Scoreboard() {
   }, [id]);
 
   const shell = 'fixed inset-0 z-[100] flex flex-col overflow-hidden bg-black text-white';
+  if (!d && missing) {
+    return (
+      <div className={`${shell} items-center justify-center gap-[1vw] px-[6vw] text-center`}>
+        <p className="text-[3vw]">This class is not public yet.</p>
+        <p className="text-[1.6vw] text-neutral-400">The scoreboard shows once the show is published. It refreshes by itself.</p>
+      </div>
+    );
+  }
   if (!d) return <div className={`${shell} items-center justify-center text-[3vw] text-neutral-500`}>{stale ? 'Connecting…' : 'Loading…'}</div>;
 
   const c = d.class;

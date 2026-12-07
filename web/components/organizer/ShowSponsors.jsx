@@ -50,7 +50,7 @@ export default function ShowSponsors({ showId, data, reload, canManage }) {
     setListNow(null);
   }
   async function remove() {
-    const s = removing; setRemoving(null); setMsg({});
+    const s = removing; setRemoving(null); setMsg({ ok: `Removing ${s.name}…` });
     try { await call(`${base}/sponsors/${s.id}`, { method: 'DELETE' }); await reload(); setMsg({ ok: `${s.name} removed from your logos.` }); }
     catch (e) { setMsg({ err: e.message }); }
   }

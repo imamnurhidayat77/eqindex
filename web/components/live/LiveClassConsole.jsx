@@ -7,7 +7,7 @@
 //   Sign off    what still blocks sign-off, then lock the class and save it
 //               into the normal results (POST /admin/import, undo works).
 import Link from 'next/link';
-import { useParams, useSearchParams, useRouter } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BTN, BTN_PRIMARY, CARD, H1, H2, LINK } from '../../lib/admin-tokens';
 import { AREA, FIELD, FormField } from '../AdminForm';
@@ -40,14 +40,15 @@ const newKey = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${D
 export default function LiveClassConsole() {
   const { id } = useParams();
   const search = useSearchParams();
-  const router = useRouter();
   const call = useAdminApi();
   const live = useLiveConsole();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const wanted = TABS.some(([k]) => k === search.get('tab')) ? search.get('tab') : 'score';
   const tab = !data || allowedTab(wanted, data.can) ? wanted : 'start';
-  const setTab = (k) => router.replace(`${live.href}/${id}${k === 'score' ? '' : `?tab=${k}`}`, { scroll: false });
+  // Tabs switch on the client only: a router.replace would re-run the console
+  // layout on the server (two API calls) before the tab changes.
+  const setTab = (k) => window.history.replaceState(null, '', `${live.href}/${id}${k === 'score' ? '' : `?tab=${k}`}`);
 
   const load = useCallback(async () => {
     try { setData(await call(`${live.api}/classes/${id}`)); setErr(''); }
@@ -107,6 +108,7 @@ function ScoreTab({ data, reload }) {
   const second = SECOND_ROUND[c.format];
   const order = useMemo(() => [...data.rows].sort((a, b) => a.start_order - b.start_order), [data.rows]);
   const [selected, setSelected] = useState(null);
+  const [courseNow, setCourseNow] = useState(null); // on course before the server confirms
   const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id || null;
   const row = order.find((r) => r.entry_id === selId) || null;
   const queue = useScoreQueue(reload);
@@ -116,8 +118,11 @@ function ScoreTab({ data, reload }) {
     setSelected(r.entry_id);
     if (locked || r.state === 'scratched') return;
     // Tell the public page who is on course (no audit entry, see API).
+    // The console marks the rider at once and saves behind.
+    setCourseNow(r.entry_id);
     await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ current_entry_id: r.entry_id }) }).catch(() => {});
-    reload();
+    await reload();
+    setCourseNow(null);
   }
 
   return (
@@ -140,7 +145,7 @@ function ScoreTab({ data, reload }) {
         <ol className="-mx-2 max-h-[70vh] overflow-y-auto">
           {order.map((r) => {
             const on = r.entry_id === selId;
-            const isCurrent = r.entry_id === data.setup.current_entry_id;
+            const isCurrent = r.entry_id === (courseNow || data.setup.current_entry_id);
             return (
               <li key={r.entry_id}>
                 <button onClick={() => choose(r)} aria-current={isCurrent ? 'true' : undefined}
@@ -401,7 +406,7 @@ function StartTab({ data, reload }) {
   }
 
   async function draw() {
-    setBusy(true); setErr(''); setMsg('');
+    setBusy('draw'); setErr(''); setMsg('');
     try {
       await call(`${live.api}/classes/${c.id}/draw`, { method: 'POST' });
       setMsg('Start order drawn.'); await reload();
@@ -428,12 +433,12 @@ function StartTab({ data, reload }) {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className={H2}>Start list ({list.filter((r) => !r.scratched).length} riders)</h2>
           {!dirty && !locked && !scored.size && list.length > 1 && (
-            <button className={BTN} onClick={draw} disabled={busy}>Draw start order</button>
+            <button className={BTN} onClick={draw} disabled={busy}>{busy === 'draw' ? 'Drawing…' : 'Draw start order'}</button>
           )}
           {dirty && !locked && (
             <div className="flex gap-2">
               <button className={BTN} onClick={() => { setList(fromServer()); setDirty(false); }} disabled={busy}>Discard</button>
-              <button className={BTN_PRIMARY} onClick={saveList} disabled={busy}>{busy ? 'Saving…' : 'Save start list'}</button>
+              <button className={BTN_PRIMARY} onClick={saveList} disabled={busy}>{busy === true ? 'Saving…' : 'Save start list'}</button>
             </div>
           )}
         </div>
@@ -775,7 +780,7 @@ function SignOffTab({ data, reload }) {
             <div role="alert" className="mb-3 rounded-md border border-ember/40 bg-emberbg px-3 py-2 text-[13px]">
               <p>{seriesWarn}.</p>
               <p className="mt-1 text-muted">Tag the series later in Events, Edit results, or publish now without one.</p>
-              <button className={`${BTN} mt-2`} disabled={!!busy} onClick={() => run('publish', true)}>Publish without series</button>
+              <button className={`${BTN} mt-2`} disabled={!!busy} onClick={() => run('publish', true)}>{busy === 'publish' ? 'Publishing…' : 'Publish without series'}</button>
             </div>
           )}
           {!official && data.blockers.length > 0 && (

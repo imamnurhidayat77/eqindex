@@ -498,7 +498,7 @@ function Team({ view, reload }) {
               <span className="flex items-center gap-3">
                 <span className="eyebrow">{ROLE_LABEL[m.role]}</span>
                 <button className="text-[13px] text-muted hover:text-blood cursor-pointer" disabled={busy === m.id}
-                  onClick={() => run(m.id, () => call(`${base}/team/${m.id}`, { method: 'DELETE' }), `${m.name} removed.`)}>Remove</button>
+                  onClick={() => run(m.id, () => call(`${base}/team/${m.id}`, { method: 'DELETE' }), `${m.name} removed.`)}>{busy === m.id ? 'Removing…' : 'Remove'}</button>
               </span>
             </li>
           ))}
