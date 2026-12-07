@@ -14,7 +14,7 @@ const SP = require('../lib/showSponsors');
 const O = require('../lib/showOffice');
 const L = require('../lib/liveScoring');
 const { showNotices } = require('./entries');
-const { APP_URL } = require('../config');
+const { entryBase } = require('../lib/entries');
 
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const actorOf = (req) => `${req.authUser.name} <${req.authUser.id}>`.slice(0, 200);
@@ -418,7 +418,7 @@ module.exports = function mountOrganiserShowRoutes(app) {
         'UPDATE organizers SET stripe_account_id = COALESCE(stripe_account_id, $2) WHERE id = $1 RETURNING stripe_account_id', [o.id, made.id])).rows[0].stripe_account_id;
       await audit(req, 'organizer.stripe.connect', 'organizer', o.id, { account });
     }
-    const back = `${APP_URL}/organizer/shows/${req.params.id}?tab=build#money`;
+    const back = `${entryBase(req)}/organizer/shows/${req.params.id}?tab=build#money`;
     const link = await api.accountLinks.create({ account, type: 'account_onboarding', refresh_url: back, return_url: back });
     res.json({ data: { url: link.url } });
   }), 'manage');
