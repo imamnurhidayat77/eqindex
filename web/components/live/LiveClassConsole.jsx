@@ -22,7 +22,8 @@ import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shif
 import Switch from '../Switch';
 import { enqueue, isOffline } from '../../lib/score-queue.mjs';
 import { QueueBar, queuedEntries, useScoreQueue } from './ScoreQueue';
-import { connectTimer, timerSupported, useTimer } from './TimerLink';
+import { chooseTimer, connectTimer, timerSupported, useTimer } from './TimerLink';
+import { TIMERS } from '../../lib/timers.mjs';
 
 const TABS = [['score', 'Score'], ['start', 'Start list & times'], ['signoff', 'Sign off']];
 // Other devices (a second scorer, the verifier) see changes this often.
@@ -320,6 +321,10 @@ function TimerLine({ onTime, empty }) {
   if (!timer.port) {
     return (
       <span className="mt-1.5 flex flex-wrap gap-x-2 text-[12px] text-faint">
+        <select aria-label="Timer type" value={timer.kind} onChange={(e) => chooseTimer(e.target.value)}
+          className="max-w-[16rem] border border-line bg-card2 px-1.5 py-0.5 text-[16px] text-body sm:text-[12px]">
+          {Object.entries(TIMERS).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
+        </select>
         <button type="button" className="underline hover:text-white cursor-pointer" onClick={connectTimer}>Connect timer (beta)</button>
         {timer.error && <span className="text-blood">{timer.error}</span>}
       </span>

@@ -3,13 +3,14 @@
 // Chrome and Edge on a laptop), e.g. an ALGE Timy set to send run times.
 // One connection for the page; every score pad sees the last time.
 import { useEffect, useState } from 'react';
-import { parseTimerLine } from '../../lib/score-queue.mjs';
+import { TIMERS, DEFAULT_TIMER, timerKey, makeLineParser } from '../../lib/timers.mjs';
 
-const BAUD = 9600;
-const state = { port: null, last: null, listeners: new Set(), error: '' };
+const CHOICE_KEY = 'eq-timer-kind';
+const state = { port: null, last: null, listeners: new Set(), error: '', kind: DEFAULT_TIMER };
+if (typeof localStorage !== 'undefined') state.kind = timerKey(localStorage.getItem(CHOICE_KEY));
 const emit = () => state.listeners.forEach((fn) => fn({ ...state }));
 
-async function readLines(port) {
+async function readLines(port, parse) {
   const decoder = new TextDecoderStream();
   port.readable.pipeTo(decoder.writable).catch(() => {});
   const reader = decoder.readable.getReader();
@@ -22,7 +23,7 @@ async function readLines(port) {
       const lines = buf.split(/\r?\n|\r/);
       buf = lines.pop();
       for (const l of lines) {
-        const secs = parseTimerLine(l);
+        const secs = parse(l);
         if (secs !== null) { state.last = { secs, at: Date.now() }; emit(); }
       }
     }
@@ -32,14 +33,21 @@ async function readLines(port) {
 
 export const timerSupported = () => typeof navigator !== 'undefined' && 'serial' in navigator;
 
+export function chooseTimer(kind) {
+  state.kind = timerKey(kind);
+  try { localStorage.setItem(CHOICE_KEY, state.kind); } catch { /* private mode */ }
+  emit();
+}
+
 export async function connectTimer() {
+  const { baud } = TIMERS[state.kind];
   try {
     const port = await navigator.serial.requestPort();
-    await port.open({ baudRate: BAUD });
+    await port.open({ baudRate: baud });
     state.port = port; state.error = ''; emit();
-    readLines(port);
+    readLines(port, makeLineParser(state.kind));
   } catch (e) {
-    if (e?.name !== 'NotFoundError') { state.error = 'Could not open the timer. Check the cable and the baud rate (9600).'; emit(); }
+    if (e?.name !== 'NotFoundError') { state.error = `Could not open the timer. Check the cable and that the unit sends at ${baud} baud.`; emit(); }
   }
 }
 
