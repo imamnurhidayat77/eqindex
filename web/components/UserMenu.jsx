@@ -18,8 +18,8 @@ export default function UserMenu() {
   if (!user) {
     return (
       <span className="flex items-center gap-2">
-        <Link href="/login" className="text-muted text-[13px] no-underline hover:text-white hidden sm:inline whitespace-nowrap">Log in</Link>
-        <Link href="/register" className="bg-gold text-black font-semibold rounded-md px-3 py-1.5 text-[13px] no-underline">Join</Link>
+        <Link href="/login" className="inline-flex h-10 items-center border border-line px-3 sm:px-4 text-[14px] font-semibold text-white no-underline whitespace-nowrap transition-colors duration-150 hover:bg-card2">Log in</Link>
+        <Link href="/register" className="inline-flex h-10 items-center bg-gold px-3 sm:px-4 text-[14px] font-semibold text-black no-underline whitespace-nowrap transition-[filter] duration-150 hover:brightness-110 active:brightness-95"><span className="sm:hidden">Join</span><span className="hidden sm:inline">Create account</span></Link>
       </span>
     );
   }

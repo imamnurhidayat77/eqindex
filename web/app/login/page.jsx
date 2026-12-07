@@ -2,131 +2,161 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuth } from '../../components/auth';
-import { H1, INP, BTN_PRIMARY, LINK } from '../../lib/tokens';
+import { useAuth, safeNext } from '../../components/auth';
+import AuthShell, { FIELD, INPUT_H, SUBMIT, ERROR_BOX } from '../../components/AuthShell';
+import { H1, INP, BTN, BTN_PRIMARY, LINK } from '../../lib/tokens';
 
 // An explicit ?next= wins. Without one, admins land on the admin dashboard,
 // show organisers on their organiser console, everyone else on the home page.
-function safeNext(v) {
-  return v && v.startsWith('/') && !v.startsWith('//') && v !== '/login' && v !== '/register'
-    ? v : null;
-}
 const HOME_BY_ROLE = { ADMIN: '/admin', ORGANIZER: '/organizer' };
 const homeFor = (u) => HOME_BY_ROLE[u?.role] || '/';
 
+function Spinner() {
+  return <span className="spinner" aria-hidden="true" />;
+}
+
 function LoginForm() {
-  const { user, loading, login, logout } = useAuth();
+  const { user, loading, login, verifyMfa, logout } = useAuth();
   const router = useRouter();
   const asked = safeNext(useSearchParams().get('next'));
   const next = asked || homeFor(user);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
+  const [challenge, setChallenge] = useState('');
+  const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [busyOut, setBusyOut] = useState(false);
-  // Login just succeeded via the form below: navigation is in flight.
-  // Render a loading screen (never the "Already logged in" card) until
-  // the destination commits and this page unmounts.
+  // Login just succeeded: navigation is in flight. Show a loading screen
+  // (never the "Already logged in" card) until the destination commits.
   const [done, setDone] = useState(false);
-  // NOTE: no router.prefetch here — while logged out the proxy would
-  // just prefetch the login redirect, wasting the warmup.
-  // Already authenticated (landed here via back button / stale link):
-  // forward instead of stranding on a dead-end card.
-  // NOTE: all hooks must stay above every early return (React #300).
+  // Already authenticated (back button / stale link): forward instead of
+  // stranding on a dead-end card. All hooks stay above every early return.
   useEffect(() => {
     if (!done && !loading && user) router.replace(next);
   }, [done, loading, user, next, router]);
+
+  // Full page load (not router.push) so the destination's SSR streams in
+  // with its own skeleton.
+  function land(me) {
+    setDone(true);
+    window.location.assign(asked || homeFor(me));
+  }
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
     setErr(''); setBusy(true);
     try {
       const me = await login(email.trim(), password);
-      setDone(true);
-      // Full page load (not router.push) so the destination's SSR streams
-      // progressively with its own skeleton — perceived as faster than
-      // staring at this card waiting for an SPA transition to commit.
-      window.location.assign(asked || homeFor(me));
-    }
+      if (me?.mfa_required) { setChallenge(me.challenge); setBusy(false); return; }
+      land(me);
+    } catch (ex) { setErr(ex.message); setBusy(false); }
+  }
+  async function submitCode(e) {
+    e.preventDefault();
+    if (busy) return;
+    const token = code.replace(/\s/g, '');
+    if (!/^\d{6}$/.test(token)) { setErr('Enter the 6-digit code from your authenticator app.'); return; }
+    setErr(''); setBusy(true);
+    try { land(await verifyMfa(challenge, token)); }
     catch (ex) { setErr(ex.message); setBusy(false); }
   }
+
   if (done) {
     return (
-      <div className="mx-auto w-full max-w-[520px] rounded border border-line bg-card p-6 sm:p-8 text-center">
-        <h1 className="font-display text-[24px] font-semibold tracking-tight">Signing you in…</h1>
-        <p className="text-muted text-sm mt-2 mb-5 flex items-center justify-center gap-2">
-          <span className="spinner spinner-gold" aria-hidden="true" />
-          Taking you to your workspace…
+      <AuthShell>
+        <h1 className={H1}>Signing you in</h1>
+        <p className="mt-3 flex items-center gap-2 text-sm text-muted" role="status">
+          <span className="spinner spinner-gold" aria-hidden="true" /> Taking you to your page…
         </p>
-      </div>
+      </AuthShell>
     );
   }
-  // Already forwarded by the effect above (back-button / stale-link visits).
   if (!loading && user) {
     return (
-      <div className="mx-auto w-full max-w-[520px] rounded border border-line bg-card p-6 sm:p-8 text-center">
-        <h1 className="font-display text-[24px] font-semibold tracking-tight">Already logged in</h1>
-        <p className="text-muted text-sm mt-2 mb-5">
-          You are logged in as <b className="text-body">{user.name}</b> ({user.email}).
-          Taking you to your workspace…
+      <AuthShell>
+        <h1 className={H1}>Already logged in</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          You are logged in as <b className="text-body">{user.name}</b> ({user.email}). Taking you to your page…
         </p>
-        <p className="mb-5"><Link className={LINK} href={next}>Continue →</Link></p>
-        <button
-          onClick={async () => { if (busyOut) return; setBusyOut(true); try { await logout(); } finally { setBusyOut(false); router.refresh(); } }}
-          disabled={busyOut}
-          className="inline-flex items-center gap-2 border border-blood/60 text-blood rounded-md px-5 py-2.5 text-sm font-semibold hover:bg-redbg/40 disabled:opacity-60 disabled:cursor-wait"
-        >
-          {busyOut && <span className="spinner" aria-hidden="true" />}
-          {busyOut ? 'Logging out…' : `Switch accounts (log out ${user.name.split(' ')[0]})`}
+        <div className="mt-6 flex flex-col gap-3">
+          <Link href={next} className={`${BTN_PRIMARY} ${SUBMIT} no-underline`}>Continue</Link>
+          <button
+            onClick={async () => { if (busyOut) return; setBusyOut(true); try { await logout(); } finally { setBusyOut(false); router.refresh(); } }}
+            disabled={busyOut}
+            className={`${BTN} ${SUBMIT} disabled:cursor-wait disabled:opacity-60`}
+          >
+            {busyOut && <Spinner />}
+            {busyOut ? 'Logging out…' : `Log out ${user.name.split(' ')[0]} and switch account`}
+          </button>
+        </div>
+      </AuthShell>
+    );
+  }
+  if (challenge) {
+    return (
+      <AuthShell>
+        <p className="eyebrow">Two-step check</p>
+        <h1 className={`${H1} mt-3`}>Enter your code</h1>
+        <p className="mb-7 text-sm leading-relaxed text-muted">Open your authenticator app and type the 6-digit code for EQIndex.</p>
+        <form onSubmit={submitCode} className="flex flex-col gap-5">
+          <label className={FIELD}>Authenticator code
+            <input className={`${INP} ${INPUT_H} tracking-[0.3em] tabular-nums`} required autoFocus inputMode="numeric"
+              autoComplete="one-time-code" maxLength={7} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} />
+          </label>
+          {err && <p role="alert" className={ERROR_BOX}>{err}</p>}
+          <button className={`${BTN_PRIMARY} ${SUBMIT}`} disabled={busy}>
+            {busy && <Spinner />}{busy ? 'Checking…' : 'Verify and log in'}
+          </button>
+        </form>
+        <button type="button" onClick={() => { setChallenge(''); setCode(''); setPassword(''); setErr(''); }}
+          className="mt-5 text-sm text-muted underline decoration-line underline-offset-4 hover:text-white">
+          Use a different account
         </button>
-      </div>
+      </AuthShell>
     );
   }
   return (
-    <div className="mx-auto w-full max-w-[880px] grid md:grid-cols-2 overflow-hidden rounded-lg border border-line bg-card">
-      {/* brand panel */}
-      <div className="hidden md:flex flex-col justify-between bg-gold p-8 text-black">
-        <div>
-          <div className="font-display text-[22px] font-semibold tracking-tight">EQIndex</div>
-          <p className="mt-1 text-[13px] opacity-70">New Zealand show jumping rankings</p>
+    <AuthShell>
+      <h1 className={H1}>Log in</h1>
+      <p className="mb-7 text-sm leading-relaxed text-muted">Welcome back. Use the email you signed up with.</p>
+      <form onSubmit={submit} className="flex flex-col gap-5">
+        <label className={FIELD}>Email address
+          <input className={`${INP} ${INPUT_H}`} type="email" required autoComplete="email" autoFocus
+            placeholder="you@example.co.nz" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <div className={FIELD}>
+          <span className="flex items-center justify-between">
+            <label htmlFor="login-password">Password</label>
+            <Link href="/forgot" className="text-[13px] font-normal text-muted underline decoration-line underline-offset-4 hover:text-white">Forgot password?</Link>
+          </span>
+          <span className="relative block">
+            <input id="login-password" className={`${INP} ${INPUT_H} pr-16`} type={show ? 'text' : 'password'} required
+              autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show}
+              aria-label={show ? 'Hide password' : 'Show password'}
+              className="absolute right-1 top-1/2 h-9 -translate-y-1/2 px-3 text-[13px] text-muted hover:text-white">
+              {show ? 'Hide' : 'Show'}
+            </button>
+          </span>
         </div>
-        <div className="space-y-2.5 text-[13px] font-semibold leading-snug">
-          <div className="border-l-2 border-black/70 pl-3">Placing-based points from every round</div>
-          <div className="border-l-2 border-black/40 pl-3">Horse, rider & combination intelligence</div>
-          <div className="border-l-2 border-black/40 pl-3">Watchlists & forecasts</div>
-        </div>
-        <p className="text-[11px] opacity-60">© 2026 EQIndex Platforms Ltd.</p>
-      </div>
-      {/* form panel */}
-      <div className="p-6 sm:p-8">
-        <h1 className={H1}>Welcome back</h1>
-        <p className="text-muted text-sm mt-1 mb-5">Log in to your stable intelligence.</p>
-        <form onSubmit={submit} className="flex flex-col gap-3.5">
-          <label className="text-xs text-muted flex flex-col gap-1.5">Email address
-            <input className={`${INP} py-2.5`} type="email" required autoComplete="email"
-              placeholder="you@stable.co.nz" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="text-xs text-muted flex flex-col gap-1.5">
-            <span className="flex items-center justify-between">Password
-              <Link href="/forgot" className="text-[12px] text-body underline decoration-line underline-offset-4 hover:decoration-muted">Forgot password?</Link></span>
-            <span className="relative block">
-              <input className={`${INP} py-2.5 w-full pr-14`} type={show ? 'text' : 'password'} required
-                autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" onClick={() => setShow((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-faint hover:text-white bg-none border-0 cursor-pointer">
-                {show ? 'Hide' : 'Show'}</button>
-            </span></label>
-          {err && <p className="rounded-md border border-blood/40 bg-redbg/40 px-3 py-2 text-blood text-[13px]">{err}</p>}
-          <button className={`${BTN_PRIMARY} py-2.5 mt-1`} disabled={busy}>{busy ? 'Logging in…' : 'Log in →'}</button>
-        </form>
-        <p className="text-muted text-sm mt-4 text-center">New to EQIndex? <Link className={LINK} href="/register">Create an account →</Link></p>
-      </div>
-    </div>
+        {err && <p role="alert" className={ERROR_BOX}>{err}</p>}
+        <button className={`${BTN_PRIMARY} ${SUBMIT} mt-1`} disabled={busy}>
+          {busy && <Spinner />}{busy ? 'Logging in…' : 'Log in'}
+        </button>
+      </form>
+      <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
+        New to EQIndex?{' '}
+        <Link className={LINK} href={asked ? `/register?next=${encodeURIComponent(asked)}` : '/register'}>Create an account</Link>
+      </p>
+    </AuthShell>
   );
 }
 
 export default function Login() {
   return (
-    <div className="py-6 md:py-10">
+    <div className="md:py-6">
       <Suspense>
         <LoginForm />
       </Suspense>

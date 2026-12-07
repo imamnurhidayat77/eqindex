@@ -1,0 +1,41 @@
+// Frame for the log in / create account / reset pages: a quiet side panel
+// that says what the account is for, and the form. Square, hairlines,
+// no gold here (gold stays on the form's primary button).
+const POINTS = [
+  ['Enter shows', 'Pick classes, pay online and keep your riders and horses for next time.'],
+  ['My entries', 'Every entry, payment and start time in one list.'],
+  ['Follow the ring', 'Live scoring, results and series points as they land.'],
+];
+
+export default function AuthShell({ children }) {
+  return (
+    <div className="mx-auto grid w-full max-w-[1040px] border border-line bg-card md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:min-h-[600px]">
+      <aside className="hidden flex-col border-r border-line bg-ink p-10 md:flex">
+        <div>
+          <p className="eyebrow">EQIndex account</p>
+          <p className="mt-4 font-display text-[28px] font-semibold leading-[1.15] text-white [letter-spacing:-0.035em]">
+            New Zealand show jumping, from entry to result.
+          </p>
+        </div>
+        <ul className="mt-10 divide-y divide-line border-y border-line">
+          {POINTS.map(([title, text]) => (
+            <li key={title} className="py-4">
+              <p className="text-[14px] font-semibold text-white">{title}</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted">{text}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-auto pt-10 text-[12px] text-faint">One login for EQIndex and Boss Media.</p>
+      </aside>
+      <section className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
+        <div className="mx-auto w-full max-w-[400px]">{children}</div>
+      </section>
+    </div>
+  );
+}
+
+// Shared bits so the three auth pages read the same.
+export const FIELD = 'flex flex-col gap-1.5 text-[13px] font-medium text-body';
+export const INPUT_H = 'h-11 w-full text-[15px]';
+export const SUBMIT = 'inline-flex h-11 w-full items-center justify-center gap-2 text-[14px]';
+export const ERROR_BOX = 'border border-blood/40 bg-redbg/40 px-3 py-2.5 text-[13px] text-blood';

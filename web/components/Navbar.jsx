@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 
-// Minimal header for logged-out visitors: logo + Join only.
+// Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
 // While /auth/me is still loading, show the app nav when the visitor is
 // almost certainly signed in, so it doesn't pop in on every page load:
 //  - gated pages: proxy already turned away anyone without a session
@@ -41,27 +41,33 @@ export const NAV = [
   { href: '/watchlist', label: 'Watchlist', match: (p) => p.startsWith('/watchlist') || p.startsWith('/dashboard') },
 ];
 
+// Tabs a visitor without an account can open (everything else asks to log in).
+export const PUBLIC_NAV = NAV.filter((item) => isPublicPath(item.href));
+
 export default function Navbar() {
   const pathname = usePathname() || '/';
-  const hidden = useLandingHidden();
+  const visitor = useLandingHidden();
   const [open, setOpen] = useState(false);
   const menuRef = useDismiss(open, () => setOpen(false));
-  if (hidden) return null;
+  const items = visitor ? PUBLIC_NAV : NAV;
+  // Three public tabs fit from tablet width, the full set needs 1440px.
+  const wide = visitor ? 'hidden md:flex' : 'hidden min-[1440px]:flex';
+  const narrow = visitor ? 'md:hidden' : 'min-[1440px]:hidden';
   const linkCls = (active) =>
     `no-underline whitespace-nowrap text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
       active ? 'text-white underline decoration-1 underline-offset-[10px]' : 'text-white/60'
     }`;
   return (
     <span ref={menuRef} className="contents">
-      <nav aria-label="Main" className="hidden min-[1440px]:flex gap-1">
-        {NAV.map((item) => (
+      <nav aria-label="Main" className={`${wide} gap-1`}>
+        {items.map((item) => (
           <Link key={item.href} href={item.href} className={linkCls(item.match(pathname))}>
             {item.label}
           </Link>
         ))}
       </nav>
       <button
-        className="min-[1440px]:hidden inline-flex items-center justify-center bg-card border border-line rounded-lg text-body w-10 h-10"
+        className={`${narrow} inline-flex items-center justify-center bg-card border border-line rounded-lg text-body w-10 h-10`}
         onClick={() => setOpen((o) => !o)}
         aria-label="Menu"
         aria-expanded={open}
@@ -69,11 +75,13 @@ export default function Navbar() {
         <AdminIcon name="menu" className="w-4 h-4" />
       </button>
       {open && (
-        <div className="absolute top-[72px] left-0 right-0 min-[1440px]:hidden bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto">
-          <div className="py-2 border-b border-line/50">
-            <NavSearch mobile onGo={() => setOpen(false)} />
-          </div>
-          {NAV.map((item) => {
+        <div className={`absolute top-[72px] left-0 right-0 ${narrow} bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto`}>
+          {!visitor && (
+            <div className="py-2 border-b border-line/50">
+              <NavSearch mobile onGo={() => setOpen(false)} />
+            </div>
+          )}
+          {items.map((item) => {
             const active = item.match(pathname);
             return (
               <Link
