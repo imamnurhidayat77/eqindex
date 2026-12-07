@@ -49,7 +49,7 @@ export default function Navbar() {
   const menuRef = useDismiss(open, () => setOpen(false));
   if (hidden) return null;
   const linkCls = (active) =>
-    `no-underline text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
+    `no-underline whitespace-nowrap text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
       active ? 'text-white underline decoration-1 underline-offset-[10px]' : 'text-white/60'
     }`;
   return (

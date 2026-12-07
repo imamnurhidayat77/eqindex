@@ -111,15 +111,15 @@ export default function EnterShow() {
   }
 
   if (loadErr) {
-    return <main className="max-w-shell mx-auto px-4 md:px-7 py-8"><section className={CARD}><p className="text-[14px] text-muted">{loadErr}. <Link className="underline" href="/enter">See all shows</Link></p></section></main>;
+    return <div className="pb-4"><section className={CARD}><p className="text-[14px] text-muted">{loadErr}. <Link className="underline" href="/enter">See all shows</Link></p></section></div>;
   }
-  if (!data) return <main className="max-w-shell mx-auto px-4 md:px-7 py-8"><p className="text-[13px] text-muted">Loading…</p></main>;
+  if (!data) return <div className="pb-4"><p className="text-[13px] text-muted">Loading…</p></div>;
   const anyOpen = data.classes.some((c) => c.open);
   const { settings, window: entryWindow } = data;
   const policy = refundLines({ closes_at: settings?.closes_at, before_pct: settings?.refund_before_pct, after_pct: settings?.refund_after_pct, note: settings?.refund_note },
     settings?.office_fee_cents || 0);
   return (
-    <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
+    <div className="pb-4">
       <Link href="/enter" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← All shows</Link>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{data.event.name}</h1>
       <p className="mb-3 text-[14px] text-muted">{fmtRange(data.event.date_start, data.event.date_end)}{data.event.venue ? ` · ${data.event.venue}` : ''}
@@ -224,10 +224,10 @@ export default function EnterShow() {
                                         <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={!can} checked={en.picked.has(c.id)} onChange={() => patch(i, (e) => ({ picked: flipIn(e.picked, c.id) }))} />
                                         {c.class_no != null && <span className="w-7 shrink-0 text-right tabular-nums text-muted">{c.class_no}</span>}
                                         <span className="min-w-0 flex-1">
-                                          <span className="block font-semibold [overflow-wrap:anywhere]">{c.name}</span>
+                                          <span className="block font-semibold [overflow-wrap:anywhere]">{c.short_name || c.name}</span>
                                           {c.sponsor_name && <span className="block text-[12px] text-muted">presented by {c.sponsor_name}</span>}
                                           <span className="block text-[13px] text-muted">
-                                            {c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'} · {c.entered} entered{why ? ` · ${why}` : ''}{c.hc_allowed ? ' · HC possible' : ''}
+                                            {c.article ? `Art. ${c.article} · ` : ''}{c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'} · {c.entered} entered{why ? ` · ${why}` : ''}{c.hc_allowed ? ' · HC possible' : ''}
                                           </span>
                                         </span>
                                         <span className="shrink-0 tabular-nums">{money(classFee(c, { hc: isHc && en.picked.has(c.id) }))}</span>
@@ -315,7 +315,7 @@ export default function EnterShow() {
           <section className={CARD}>
             <h2 className={`${H2} mb-2`}>How do you want to pay?</h2>
             {payNothing && <p className="text-[14px] text-muted">This show cannot take payments online yet. Contact the organiser{settings?.contact_email ? ` at ${settings.contact_email}` : ''}.</p>}
-            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
+            <div className="grid gap-2" role="radiogroup" aria-label="Payment method">
               {[
                 canCard && ['card', 'Card', cardFee(total, settings) > 0 ? `Pay now. Adds a card fee of ${money(cardFee(total, settings))}.` : 'Pay now, no extra fee.'],
                 canBank && ['bank', 'Bank transfer', `No extra fee. You get the account details next and your places are held for ${settings?.bank_hold_days || 3} days.`],
@@ -329,7 +329,21 @@ export default function EnterShow() {
           </section>
         )}
         {anyOpen && (
-          <section className={CARD}>
+          <div className="sticky bottom-0 -mx-4 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:rounded-xl md:border md:bg-card md:px-5">
+            {err && <p role="alert" className="mb-2 text-[14px] text-blood">{err}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-col lg:items-stretch">
+              <p className="text-[14px] lg:flex lg:justify-between">
+                <span className="text-muted">{entries.length > 1 ? `${entries.length} riders · ` : ''}{classCount} {classCount === 1 ? 'class' : 'classes'}<span className="lg:hidden"> · </span></span>
+                <b className="tabular-nums">{money(total + cardExtra)}</b>
+              </p>
+              <button className={`${BTN_PRIMARY} h-11 whitespace-nowrap px-5 text-[15px] max-sm:w-full lg:w-full`} disabled={busy || !classCount || payNothing}>
+                {busy ? 'One moment…' : !total ? 'Enter' : pay === 'bank' ? 'Enter and pay by bank transfer' : 'Pay and enter'}
+              </button>
+            </div>
+          </div>
+        )}
+        {anyOpen && (
+          <section className={`${CARD} mt-6`}>
             <h2 className={`${H2} mb-2`}>Scratching and refunds</h2>
             <ul className="list-disc space-y-1 pl-5 text-[14px] text-muted [overflow-wrap:anywhere]">
               {policy.map((t) => <li key={t}>{t}</li>)}
@@ -338,22 +352,8 @@ export default function EnterShow() {
             {settings?.contact_email && <p className="mt-2 text-[13px] text-faint">To scratch, email {settings.contact_email} with your entry number.</p>}
           </section>
         )}
-        {anyOpen && (
-          <div className="sticky bottom-0 -mx-4 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:rounded-xl md:border md:bg-card md:px-5">
-            {err && <p role="alert" className="mb-2 text-[14px] text-blood">{err}</p>}
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[14px]">
-                <span className="text-muted">{entries.length > 1 ? `${entries.length} riders · ` : ''}{classCount} {classCount === 1 ? 'class' : 'classes'} · </span>
-                <b className="tabular-nums">{money(total + cardExtra)}</b>
-              </p>
-              <button className={`${BTN_PRIMARY} h-11 px-5 text-[15px]`} disabled={busy || !classCount || payNothing}>
-                {busy ? 'One moment…' : !total ? 'Enter' : pay === 'bank' ? 'Enter and pay by bank transfer' : 'Pay and enter'}
-              </button>
-            </div>
-          </div>
-        )}
         </aside>
       </form>
-    </main>
+    </div>
   );
 }
