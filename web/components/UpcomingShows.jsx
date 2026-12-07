@@ -8,21 +8,22 @@ import { API } from '../lib/api';
 import { H1, badge, BADGE } from '../lib/tokens';
 import { fmtRange } from '../lib/dates';
 import { mergeShows, nzDateTime, opensLater } from '../lib/live.mjs';
+import { closesIn } from '../lib/events-home.mjs';
 import DateTile from './DateTile';
 import { SITE_NAME, hrefFor } from '../lib/products';
 
 const HOME_SHOWS = 6;
 
-const getData = (path) => fetch(`${API}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).then((j) => j.data || []).catch(() => []);
+export const getData = (path) => fetch(`${API}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).then((j) => j.data || []).catch(() => []);
 
-function EntryLine({ s }) {
+export function EntryLine({ s }) {
   if (s.live) return <Link href={hrefFor('/live')} className="text-[13px] font-semibold text-moss no-underline hover:text-white">Follow live scoring →</Link>;
   if (!s.entry) return <span className="text-[13px] text-faint">Online entry not open</span>;
   const soon = opensLater(s);
   return (
     <span className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-[13px] text-muted">
-        {soon ? `Entries open ${nzDateTime(s.entry.opens_at)}` : s.entry.closes_at ? `Closes ${nzDateTime(s.entry.closes_at)}` : 'Entries open'}
+        {soon ? `Entries open ${nzDateTime(s.entry.opens_at)}` : s.entry.closes_at ? `${closesIn(s.entry.closes_at) || 'Closes'} · ${nzDateTime(s.entry.closes_at)}` : 'Entries open'}
       </span>
       <Link href={hrefFor(`/enter/${s.id}`)} className="inline-flex h-9 items-center rounded-lg bg-gold px-4 text-[13px] font-semibold text-ink no-underline transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-ink hover:brightness-110 active:scale-[0.97] motion-reduce:active:scale-100">
         {soon ? 'See classes' : 'Enter'}
@@ -31,30 +32,12 @@ function EntryLine({ s }) {
   );
 }
 
-// showEmpty: EQEvents home, where this list is the whole page.
-export default function UpcomingShows({ showEmpty = false }) {
-  const [shows, setShows] = useState(null);
-  useEffect(() => {
-    Promise.all([getData('/events?upcoming=1&limit=12'), getData('/entries/events'), getData('/live')])
-      // Imam 2026-12-07: Home lists only shows riders can enter here (or
-      // that are live now), not every fixture.
-      .then(([fixtures, entryShows, live]) => setShows(
-        mergeShows(fixtures, entryShows, live, Infinity).filter((s) => s.entry || s.live).slice(0, HOME_SHOWS)));
-  }, []);
-  if (!shows?.length) {
-    if (!showEmpty || shows === null) return null;
-    return (
-      <section aria-labelledby="coming-up">
-        <h2 id="coming-up" className={H1}>Enter a show</h2>
-        <p className="text-[14px] text-muted">No shows are taking online entries or running live right now. Check back soon.</p>
-      </section>
-    );
-  }
+export function ShowCards({ shows, headingClass = H1, title = 'Enter a show' }) {
   return (
     <section aria-labelledby="coming-up">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="coming-up" className={H1}>Enter a show</h2>
+          <h2 id="coming-up" className={headingClass}>{title}</h2>
           <p className="text-[14px] text-muted">Shows taking online entries on {SITE_NAME}.</p>
         </div>
         <Link href={hrefFor('/enter')} className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>
@@ -71,6 +54,11 @@ export default function UpcomingShows({ showEmpty = false }) {
                 </span>
                 <span className="mt-1 block text-[16px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{s.name}</span>
                 {(s.venue || s.region) && <span className="block truncate text-[13px] text-muted">{[s.venue, s.region].filter(Boolean).join(' · ')}</span>}
+                {s.entry?.open_classes > 0 && (
+                  <span className="mt-1 block text-[13px] text-muted">
+                    {s.entry.open_classes} classes · <Link href={hrefFor(`/enter/${s.id}/schedule`)} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">Schedule</Link>
+                  </span>
+                )}
               </div>
             </div>
             <div className="mt-auto border-t border-rowline pt-4"><EntryLine s={s} /></div>
@@ -79,4 +67,17 @@ export default function UpcomingShows({ showEmpty = false }) {
       </ul>
     </section>
   );
+}
+
+export default function UpcomingShows() {
+  const [shows, setShows] = useState(null);
+  useEffect(() => {
+    Promise.all([getData('/events?upcoming=1&limit=12'), getData('/entries/events'), getData('/live')])
+      // Imam 2026-12-07: Home lists only shows riders can enter here (or
+      // that are live now), not every fixture.
+      .then(([fixtures, entryShows, live]) => setShows(
+        mergeShows(fixtures, entryShows, live, Infinity).filter((s) => s.entry || s.live).slice(0, HOME_SHOWS)));
+  }, []);
+  if (!shows?.length) return null;
+  return <ShowCards shows={shows} />;
 }
