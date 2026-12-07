@@ -17,6 +17,11 @@ const { cleanEntry, priceEntry, newRef, newToken, tokenMatches } = require('../l
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
 const REF_RE = /^EN-[A-Z0-9]{6}$/;
+const LOOKUP_MIN = 2;
+const LOOKUP_MAX = 60;
+const LOOKUP_ROWS = 8;
+// Typing fires a search per pause: allow a busy show office on one IP.
+const LOOKUP_PER_10_MIN = 600;
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 
 const stripe = () => {
@@ -131,6 +136,26 @@ function mountEntryRoutes(app) {
     const classes = (await openClasses(ev.id)).map(({ event_id, status, ...c }) => ({ ...c, open: c.entries_open && status === 'scheduled' }));
     res.set('Cache-Control', 'no-store');
     res.json({ data: { event: ev, classes } });
+  }));
+
+  // Name suggestions on the entry form, so riders pick the name EQIndex
+  // already has (their results then join one profile). Names only, opted-out
+  // (anonymous) riders and horses never show. A name not found is typed in.
+  app.get('/entries/lookup', asyncH(async (req, res) => {
+    const type = req.query.type;
+    const q = String(req.query.q || '').trim();
+    res.set('Cache-Control', 'no-store');
+    if (!['rider', 'horse'].includes(type) || q.length < LOOKUP_MIN || q.length > LOOKUP_MAX) return res.json({ data: [] });
+    if (await throttled(pool, req.ip || 'x', 'entry-lookup', LOOKUP_PER_10_MIN)) throw refuse(429, 'Too many searches, wait a few minutes');
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const sql = type === 'rider'
+      ? `SELECT name, region AS meta FROM riders WHERE name ILIKE $1 AND COALESCE(visibility, 'public') <> 'anonymous'
+          ORDER BY (lower(name) LIKE lower($2) || '%') DESC, name LIMIT ${LOOKUP_ROWS}`
+      : `SELECT name, NULLIF(concat_ws(' · ', year_of_birth::TEXT, CASE WHEN sire IS NOT NULL THEN 'by ' || sire END), '') AS meta
+           FROM horses WHERE name ILIKE $1 AND COALESCE(visibility, 'public') <> 'anonymous'
+          ORDER BY (lower(name) LIKE lower($2) || '%') DESC, name LIMIT ${LOOKUP_ROWS}`;
+    const { rows } = await pool.query(sql, [like, q]);
+    res.json({ data: rows });
   }));
 
   // Shows with at least one class open for entry (the /enter index).

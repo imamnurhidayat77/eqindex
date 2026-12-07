@@ -8,8 +8,32 @@ import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../../lib/api';
 import { BTN_PRIMARY, CARD, H1, H2 } from '../../../lib/tokens';
 import { FIELD, FormField } from '../../../components/AdminForm';
+import Combobox from '../../../components/Combobox';
 import { fmtDay, fmtRange } from '../../../lib/dates';
 import { money } from '../../../lib/live.mjs';
+
+const LOOKUP_DELAY_MS = 200;
+
+// Name box that suggests riders or horses EQIndex already knows, so results
+// land on one profile. A name that is not there is typed in as it is.
+function NameField({ type, value, onChange, label }) {
+  const [options, setOptions] = useState([]);
+  useEffect(() => {
+    const q = value.trim();
+    if (q.length < 2) { setOptions([]); return undefined; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`${API}/entries/lookup?type=${type}&q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+        if (r.ok) setOptions(((await r.json()).data || []).map((x) => ({ value: x.name, label: x.name, meta: x.meta || undefined })));
+      } catch { /* keep the last list */ }
+    }, LOOKUP_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [type, value]);
+  return (
+    <Combobox value={value} onChange={onChange} options={options} allowCreate createLabel={type === 'horse' ? 'New horse:' : 'New rider:'}
+      ariaLabel={label} maxLength={120} inputClassName="!h-11 !text-[16px]" />
+  );
+}
 
 export default function EnterShow() {
   const { id } = useParams();
@@ -95,11 +119,11 @@ export default function EnterShow() {
           <section className={CARD}>
             <h2 className={`${H2} mb-4`}>2. Rider and horse</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Rider name" required>
-                <input className={`${FIELD} h-11 text-[16px]`} value={form.rider_name} onChange={set('rider_name')} maxLength={120} autoComplete="name" required />
+              <FormField label="Rider name" required hint="Pick your name if it shows, so your results stay on one profile.">
+                <NameField type="rider" label="Rider name" value={form.rider_name} onChange={(v) => setForm((f) => ({ ...f, rider_name: v }))} />
               </FormField>
-              <FormField label="Horse name" required>
-                <input className={`${FIELD} h-11 text-[16px]`} value={form.horse_name} onChange={set('horse_name')} maxLength={120} required />
+              <FormField label="Horse name" required hint="Not in the list? Type the full registered name.">
+                <NameField type="horse" label="Horse name" value={form.horse_name} onChange={(v) => setForm((f) => ({ ...f, horse_name: v }))} />
               </FormField>
               <FormField label="Email" required hint="For your payment receipt.">
                 <input type="email" className={`${FIELD} h-11 text-[16px]`} value={form.email} onChange={set('email')} maxLength={200} autoComplete="email" inputMode="email" required />

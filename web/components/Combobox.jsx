@@ -16,6 +16,7 @@ import { rankOptions, highlightParts, isNewValue } from '../lib/combobox.mjs';
 //   (e.g. the suggested breeder); each option may carry a `hint` line.
 // allowCreate: offer “Create …” when the text matches no option.
 // onSelect(option): after a row is picked; a created value has { created: true }.
+// inputClassName: extra classes for the text box (e.g. a taller touch size).
 const MAX_ROWS = 50;
 const EDGE = 8;
 const GAP = 4;
@@ -24,7 +25,7 @@ const MIN_WIDTH = 240;
 
 export default function Combobox({
   value, onChange, options = [], pinned, allowCreate = false, onSelect,
-  placeholder, ariaLabel, disabled = false, maxLength, className = '', createLabel = 'Create',
+  placeholder, ariaLabel, disabled = false, maxLength, className = '', inputClassName = '', createLabel = 'Create',
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -112,7 +113,7 @@ export default function Combobox({
         ref={inputRef} type="text" role="combobox" aria-label={ariaLabel} aria-autocomplete="list"
         aria-expanded={Boolean(showMenu)} aria-controls={listId}
         aria-activedescendant={showMenu && active >= 0 ? optionId(active) : undefined}
-        className={`${FIELD} w-full pr-9`} value={query} placeholder={placeholder} maxLength={maxLength}
+        className={`${FIELD} w-full pr-9 ${inputClassName}`} value={query} placeholder={placeholder} maxLength={maxLength}
         autoComplete="off" spellCheck={false} disabled={disabled}
         onChange={(e) => { onChange(e.target.value); show(); setActive(e.target.value.trim() ? 0 : -1); }}
         onFocus={show} onClick={show} onKeyDown={onKeyDown}
