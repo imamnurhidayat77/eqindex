@@ -66,6 +66,12 @@ export default function ScorerHome({ me }) {
       {show && <button type="button" onClick={() => pick('')} className="mt-4 text-[13px] text-muted hover:text-white">← All shows</button>}
       <h1 className={`mt-4 ${H1} text-white [overflow-wrap:anywhere]`}>{show ? show.name : 'Your shows.'}</h1>
       <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{show ? 'Pick a class to score riders and jump-offs. Live classes are on top.' : 'Pick the show you are working at.'}</p>
+      {show && rolesAt(show.id).has('scorer') && (
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href={`/organizer/shows/${show.id}/ring`} className={GO}>Open Ring mode</Link>
+          <span className="text-[13px] text-muted">One screen for the ring: who is on course, big score buttons, running late or early.</span>
+        </div>
+      )}
       {err && <p role="alert" className="mt-6 text-[13px] text-blood">{err}</p>}
       {classes === null && <div className={`${CARD} mt-8`}><p className={EMPTY}>Loading…</p></div>}
       {classes && shows.length === 0 && <div className={`${CARD} mt-8`}><p className={EMPTY}>No classes to score yet.</p></div>}

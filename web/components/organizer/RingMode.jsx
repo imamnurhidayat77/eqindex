@@ -165,16 +165,24 @@ function ClassBar({ cls, list, data, busy, onPick, onShift, onStartNow, onPace }
   const offPlan = pace && planned && Math.abs(pace - planned) / planned > PACE_GAP;
   const onCourse = data?.current || data?.rows.find((r) => r.state === 'to_go') || null;
   const official = cls.status === 'official';
+  const toGo = data ? data.rows.filter((r) => r.state === 'to_go').sort((a, b) => a.start_order - b.start_order) : [];
+  const nextUp = onCourse ? toGo.find((r) => r.entry_id !== onCourse.entry_id) || null : null;
   return (
     <section className="mt-4 border border-line bg-card p-4" aria-label="Class and schedule">
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Class in this ring">
         {list.map((c) => (
-          <button key={c.id} type="button" aria-pressed={c.id === cls.id} onClick={() => onPick(c)} className={`${CHIP} ${chipTone(c.id === cls.id)}`}>
+          <button key={c.id} type="button" aria-pressed={c.id === cls.id} onClick={() => onPick(c)} title={c.name} className={`${CHIP} max-w-[240px] truncate ${chipTone(c.id === cls.id)}`}>
             {c.starts_at || '–'} {c.class_no ? `${c.class_no}. ` : ''}{c.name}{c.status === 'official' ? ' ✓' : c.status === 'live' ? ' ●' : ''}
           </button>
         ))}
       </div>
       <p className="mt-3 text-[18px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{cls.name}</p>
+      {!official && onCourse && (
+        <p className="mt-2 text-[14px] text-body">
+          <span className="text-muted">On course: </span><span className="font-semibold text-white">{onCourse.rider_name}</span>
+          {nextUp && <><span className="text-muted"> · Next: </span>{nextUp.rider_name}</>}
+        </p>
+      )}
       <p className="mt-0.5 text-[13px] text-muted">
         Starts {cls.starts_at || 'time not set'} · {delayText(cls.delay_minutes) || 'on time'}
         {planned ? ` · ${paceText(planned)} per rider planned` : ''}
@@ -188,15 +196,17 @@ function ClassBar({ cls, list, data, busy, onPick, onShift, onStartNow, onPace }
         </div>
       )}
       {!official && (
-        <div className="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="Move this ring's schedule">
+        <>
+        <p className="mt-4 mb-2 text-[12px] text-faint">Running late or early? This class and the later ones in this ring move together.</p>
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Move this ring's schedule">
           <button type="button" className={SHIFT_BTN} disabled={!!busy} onClick={() => onShift(-5)} aria-label="5 minutes earlier">−5</button>
           <button type="button" className={SHIFT_BTN} disabled={!!busy} onClick={() => onShift(5)} aria-label="5 minutes later">+5</button>
           <button type="button" className={SHIFT_BTN} disabled={!!busy} onClick={() => onShift(10)} aria-label="10 minutes later">+10</button>
           <button type="button" className={SHIFT_BTN} disabled={!!busy || !onCourse} onClick={() => onStartNow(onCourse.entry_id)}
             title={onCourse ? `Set ${onCourse.rider_name}'s time to now` : undefined}>{busy === 'now' ? '…' : 'Start now'}</button>
         </div>
+        </>
       )}
-      {!official && <p className="mt-2 text-[12px] text-faint">Moves this class and the later classes in this ring. Riders see the new times on the live page.</p>}
     </section>
   );
 }
