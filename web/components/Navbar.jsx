@@ -48,12 +48,12 @@ export default function Navbar() {
   const menuRef = useDismiss(open, () => setOpen(false));
   if (hidden) return null;
   const linkCls = (active) =>
-    `no-underline text-sm font-medium rounded-lg px-2.5 py-2 transition-colors hover:text-white ${
+    `no-underline text-[15px] font-medium rounded-lg px-3.5 py-2 transition-colors hover:text-white ${
       active ? 'text-white bg-card2' : 'text-muted'
     }`;
   return (
     <span ref={menuRef} className="contents">
-      <nav aria-label="Main" className="hidden xl:flex gap-0.5">
+      <nav aria-label="Main" className="hidden min-[1440px]:flex gap-1">
         {NAV.map((item) => (
           <Link key={item.href} href={item.href} className={linkCls(item.match(pathname))}>
             {item.label}
@@ -61,7 +61,7 @@ export default function Navbar() {
         ))}
       </nav>
       <button
-        className="xl:hidden inline-flex items-center justify-center bg-card border border-line rounded-md text-body w-8 h-8"
+        className="min-[1440px]:hidden inline-flex items-center justify-center bg-card border border-line rounded-lg text-body w-10 h-10"
         onClick={() => setOpen((o) => !o)}
         aria-label="Menu"
         aria-expanded={open}
@@ -69,7 +69,7 @@ export default function Navbar() {
         <AdminIcon name="menu" className="w-4 h-4" />
       </button>
       {open && (
-        <div className="absolute top-16 left-0 right-0 xl:hidden bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto">
+        <div className="absolute top-[72px] left-0 right-0 min-[1440px]:hidden bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto">
           <div className="py-2 border-b border-line/50">
             <NavSearch mobile onGo={() => setOpen(false)} />
           </div>
@@ -80,7 +80,7 @@ export default function Navbar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className={`no-underline text-sm py-2.5 border-b border-line/50 last:border-0 ${
+                className={`no-underline text-[15px] py-3 border-b border-line/50 last:border-0 ${
                   active ? 'text-gold font-semibold' : 'text-muted'
                 }`}
               >
@@ -145,7 +145,7 @@ export function NavSearch({ mobile = false, onGo = null }) {
 
   return (
     hidden ? null :
-    <div className={`relative ${mobile ? 'block xl:hidden' : 'hidden xl:block'}`} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className={`relative ${mobile ? 'block min-[1440px]:hidden' : 'hidden min-[1440px]:block'}`} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       <input
         value={q}
         onChange={(e) => onType(e.target.value)}
@@ -157,9 +157,9 @@ export function NavSearch({ mobile = false, onGo = null }) {
           else if (e.key === 'Escape') setOpen(false);
         }}
         autoFocus={mobile}
-        placeholder="Search riders, horses…"
+        placeholder="Search…"
         aria-label="Search horses, riders and events"
-        className={`bg-card border border-line rounded-lg text-body px-3 h-9 text-[13px] placeholder:text-faint transition-[border-color] duration-150 focus:border-muted focus:outline-none ${mobile ? 'w-full' : 'w-[200px] 2xl:w-[240px]'}`}
+        className={`bg-card border border-line rounded-lg text-body px-3 h-10 text-[14px] placeholder:text-faint transition-[border-color] duration-150 focus:border-muted focus:outline-none ${mobile ? 'w-full' : 'w-[180px] min-[1680px]:w-[260px]'}`}
       />
       {open && !!hits.length && (
         <div className={`absolute z-20 mt-1 overflow-hidden rounded-lg border border-line bg-card2 shadow-xl ${mobile ? 'left-0 right-0' : 'right-0 w-[260px]'}`}>

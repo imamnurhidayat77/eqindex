@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Avatar from '../../../components/Avatar';
 import { notFound } from 'next/navigation';
 import { getJSON, getEntityJSON } from '../../../lib/api';
 import { LINK, statusBadge } from '../../../lib/tokens';
@@ -177,11 +178,13 @@ export default async function HorseProfile(props) {
       </div>
       {/* hero */}
       <div className="mb-6">
-        <section className="rounded-lg border border-line bg-card p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <section className="rounded-2xl border border-line bg-card p-6 md:p-7">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 gap-5">
+            <Avatar name={h.name} kind="horse" size="xl" />
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Horse</div>
-              <div className="mt-1 flex items-center gap-2 text-[24px] font-semibold tracking-tight leading-none break-words"><span className="min-w-0">{h.name}</span><TalentFern level={talentFor(talent, 'horse', h.id)} season={talent?.season} size={22} /></div>
+              <h1 className="mt-1 flex items-center gap-2 font-display text-[26px] leading-tight text-white [overflow-wrap:anywhere] md:text-[32px]"><span className="min-w-0">{h.name}</span><TalentFern level={talentFor(talent, 'horse', h.id)} season={talent?.season} size={22} /></h1>
               {(h.sire || h.dam || h.breeder) && (
                 <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
                   {(h.sire || h.dam) && (
@@ -212,6 +215,7 @@ export default async function HorseProfile(props) {
                   ))}
                 </div>
               )}
+            </div>
             </div>
             <div className="flex shrink-0 flex-row items-center justify-between gap-2.5 sm:flex-col sm:items-end">
               <RatingBreakdown kind="horse" id={h.id} rating={horseRating} rank={boardRank} eligible={formEligible}

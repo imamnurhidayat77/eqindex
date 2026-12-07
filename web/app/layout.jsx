@@ -31,9 +31,9 @@ export default function RootLayout({ children }) {
         <AuthProvider>
         <PublicChrome>
         <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
-          <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-6 h-16">
-            <Link href="/" aria-label="EQIndex home" className="flex items-center gap-2 no-underline font-semibold text-[17px] whitespace-nowrap">
-              <span className="text-[#FFD700] border-[1.5px] border-[#FFD700] rounded-full w-[22px] h-[22px] inline-flex items-center justify-center text-[12px]" aria-hidden="true">✕</span>
+          <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-8 h-[72px]">
+            <Link href="/" aria-label="EQIndex home" className="flex items-center gap-2 no-underline font-semibold text-[18px] whitespace-nowrap">
+              <span className="text-[#FFD700] border-[1.5px] border-[#FFD700] rounded-full w-[24px] h-[24px] inline-flex items-center justify-center text-[13px]" aria-hidden="true">✕</span>
               <span><span className="text-white">EQ</span><span className="text-[#FFD700]">Index</span></span>
             </Link>
             <Navbar />

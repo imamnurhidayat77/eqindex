@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Avatar from '../../../components/Avatar';
 import SeasonTimeline from '../../../components/SeasonTimeline';
 import { notFound } from 'next/navigation';
 import { getJSON, getEntityJSON } from '../../../lib/api';
@@ -281,11 +282,13 @@ export default async function RiderProfile(props) {
       </div>
       {/* hero */}
       <div className="mb-6">
-        <section className="rounded-lg border border-line bg-card p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <section className="rounded-2xl border border-line bg-card p-6 md:p-7">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 gap-5">
+            <Avatar name={r.name} kind="rider" size="xl" />
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">Rider</div>
-              <div className="mt-1 flex items-center gap-2 text-[24px] font-semibold tracking-tight leading-none break-words"><span className="min-w-0">{r.name}</span><TalentFern level={talentFor(talent, 'rider', r.id)} season={talent?.season} size={22} /></div>
+              <h1 className="mt-1 flex items-center gap-2 font-display text-[26px] leading-tight text-white [overflow-wrap:anywhere] md:text-[32px]"><span className="min-w-0">{r.name}</span><TalentFern level={talentFor(talent, 'rider', r.id)} season={talent?.season} size={22} /></h1>
               {!!earnedBadges.length && (
                 <div className="mt-2.5 flex flex-wrap gap-2" role="img" aria-label={`Division medals: ${earnedBadges.map((d) => d.label).join(', ')}`}>
                   {earnedBadges.map((d) => (
@@ -297,6 +300,7 @@ export default async function RiderProfile(props) {
                 </div>
               )}
               <div className="mt-2"><WatchButton entityType="rider" entityId={params.id} /></div>
+            </div>
             </div>
             <RatingBreakdown kind="rider" id={r.id} rating={riderRating} rank={boardRank} eligible={formEligible}
               roundsNeeded={roundsNeeded} minRounds={formMin} listName="Riders" />

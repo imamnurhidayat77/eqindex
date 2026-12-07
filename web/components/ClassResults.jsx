@@ -6,6 +6,7 @@ import { ordinal } from '../lib/eq';
 import { Pagination } from './list-controls';
 import { EmptyState, TableEmpty } from './EmptyState';
 import Fern from './Fern';
+import Avatar from './Avatar';
 
 const fmt1 = (v) => (v === null || v === undefined ? '–' : Number(v).toFixed(1));
 
@@ -58,6 +59,25 @@ function placeCell(r) {
   if (r.status === 'disqualified') return <span className={badge(BADGE.red)}>DQ</span>;
   if (r.finish_place === 1) return <span className={badge(BADGE.goldfill)}>{ordinal(r.finish_place)}</span>;
   return <span className="text-muted">{ordinal(r.finish_place)}</span>;
+}
+
+// Top 3 under a closed class, so placings show without opening it.
+const PODIUM_DOT = { 1: 'bg-gold text-ink', 2: 'bg-[#B9BEC2] text-ink', 3: 'bg-[#B88160] text-ink' };
+function Podium({ rounds }) {
+  const top = rounds.filter((r) => r.finish_place >= 1 && r.finish_place <= 3)
+    .sort((a, b) => a.finish_place - b.finish_place);
+  if (!top.length) return null;
+  return (
+    <ol className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5 pl-7 text-[13px]">
+      {top.map((r) => (
+        <li key={r.id} className="flex min-w-0 items-center gap-2">
+          <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${PODIUM_DOT[r.finish_place]}`}>{r.finish_place}</span>
+          <Avatar name={r.horse} kind="horse" size="xs" />
+          <span className="min-w-0 truncate"><span className="font-medium text-white">{r.horse}</span><span className="text-muted"> · {r.rider}</span></span>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export default function ClassResults({ groups }) {
@@ -164,6 +184,7 @@ export default function ClassResults({ groups }) {
               <span className="flex-1" />
               <span className="text-[12px] text-muted">{g.rounds.length} rounds · {g.clears} clear</span>
             </button>
+            {!isOpen && <Podium rounds={g.rounds} />}
             {isOpen && (() => {
               const s = cq.trim().toLowerCase();
               const filtered = s

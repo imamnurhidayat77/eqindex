@@ -6,11 +6,26 @@ import { CARD, H1, H2, LINK, NUM, SUB, TABLE, TABLEWRAP, TD, TH } from '../../..
 import { fmtRange, fmtDay } from '../../../lib/dates';
 import ClassResults from '../../../components/ClassResults';
 import { EventDifficultyTable } from '../../../components/EventTables';
-import { StatCard, StatGrid } from '../../../components/StatCard';
 import PhotoStrip from '../../../components/PhotoStrip';
 import MediaDoorway from '../../../components/MediaDoorway';
 import { bossEventUrl, bossPhotosUrl } from '../../../lib/bossmedia';
 import Fern from '../../../components/Fern';
+import Avatar from '../../../components/Avatar';
+import EventWinners from '../../../components/EventWinners';
+import { heightStats, seriesFlagLabel } from '../../../lib/event-highlights.mjs';
+
+// Line drawing of a show jump (wings and rails) behind the event title.
+function JumpArt() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 320 160" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+      className="pointer-events-none absolute -right-6 top-6 hidden h-[180px] w-[360px] text-white/[0.06] md:block">
+      <path d="M30 150V40l14-14v124M276 150V40l14-14v124" />
+      <path d="M44 62h232M44 86h232M44 110h232" strokeWidth="6" />
+      <path d="M44 62h46M136 62h46M228 62h48M90 86h46M182 86h46M44 110h46M136 110h46M228 110h48" stroke="rgb(216 181 94 / 0.5)" strokeWidth="6" />
+      <path d="M10 150h300" />
+    </svg>
+  );
+}
 
 export const revalidate = 30;
 
@@ -38,19 +53,15 @@ export default async function EventDetail(props) {
   const clearPct = n ? 100 * clears / n : 0;
   const avgF = n ? rounds.reduce((s, r) => s + Number(r.total_faults), 0) / n : 0;
   // Event toughness from raw clear rate (lower clear = tougher track).
-  const strength = clearPct >= 50 ? 'Open field' : clearPct >= 35 ? 'Competitive field' : 'Elite field';
   const grade = maxH >= 140 ? 'A-Grade Event' : maxH >= 130 ? 'B-Grade Event' : 'Club Event';
   const horsesN = new Set(rounds.map((r) => r.horse)).size;
   const ridersN = new Set(rounds.map((r) => r.rider)).size;
 
   const fmtDate = fmtRange(e.date_start, e.date_end);
 
-  // height + fault distributions
-  const buckets = [[100, 110], [110, 120], [120, 130], [130, 140], [140, 999]];
-  const hb = buckets.map(([lo, hi]) => {
-    const rs = rounds.filter((r) => Number(r.height_cm) >= lo && Number(r.height_cm) < hi);
-    return { label: hi >= 999 ? '1.40m and up' : `1.${String(lo).slice(1)}0 to 1.${String(hi).slice(1)}0m`, n: rs.length, p: rs.length ? 100 * rs.filter((r) => r.clear_round).length / rs.length : 0 };
-  }).filter((b) => b.n > 0);
+  // Charts: rounds and clear rate per height, faults spread.
+  const byHeight = heightStats(rounds);
+  const maxRounds = Math.max(1, ...byHeight.map((b) => b.rounds));
   const fb = [
     ['Clear', rounds.filter((r) => Number(r.total_faults) === 0).length],
     ['1 to 4 faults', rounds.filter((r) => Number(r.total_faults) >= 1 && Number(r.total_faults) <= 4).length],
@@ -97,68 +108,54 @@ export default async function EventDetail(props) {
     return { ...g, rounds: rs, clears: rs.filter((r) => r.clear_round).length };
   }).sort((x, y) => (classOrder[x.class_id] ?? 999) - (classOrder[y.class_id] ?? 999));
 
+  const stats = [
+    ['Classes', a.classes.length], ['Rounds', n], ['Horses', horsesN], ['Riders', ridersN],
+    ['Clear rate', `${clearPct.toFixed(0)}%`], ['Avg faults', avgF.toFixed(1)],
+  ];
+  const tags = [e.tier && e.tier !== 'No Series' ? `${e.tier} tier` : null, grade].filter(Boolean);
+
   return (
     <>
-      <div className="flex items-start justify-between gap-4 mb-3.5">
-        <div>
-          <div className="mb-1 text-[12px] text-faint">
-            <Link href="/events" className="text-muted hover:text-white">Events</Link>
+      <header className="relative mb-8 overflow-hidden rounded-2xl border border-line bg-card px-6 pb-6 pt-5 md:px-8 md:pb-7 md:pt-6">
+        <JumpArt />
+        <div className="relative">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+            <Link href="/events" className="text-muted no-underline hover:text-white"><span aria-hidden="true">←</span> Events</Link>
+            {e.updated_at && <span className="text-faint">Updated {fmtDay(e.updated_at)}</span>}
           </div>
-          <h1 className={H1}>{e.name}</h1>
-          <p className={SUB}>{fmtDate}{e.venue ? ` · ${e.venue}` : ''}</p>
-        </div>
-        <div className="flex gap-2.5 items-center shrink-0 pt-1.5">
-          {e.updated_at && <span className="text-muted text-xs">Updated {fmtDay(e.updated_at)}</span>}
-        </div>
-      </div>
-
-      <section className={CARD}>
-        <div className="flex items-center gap-2 mb-3">
-          <h2 className={H2}>Details</h2>
-          <div className="flex-1" />
-          <span className="text-[13px] text-muted">{grade}</span>
-        </div>
-        <div className="flex gap-5 items-center">
-          <div>
-            <div className="text-muted text-xs">
-              {e.region && <>Region: <b className="text-body">{e.region}, NZ</b>&nbsp;&nbsp;</>}
-              {e.arena_type && <>Arena: <b className="text-body">{e.arena_type}</b>&nbsp;&nbsp;</>}
-              {e.tier && <>Tier: <b className="text-body">{e.tier}</b></>}
-            </div>
-            {(e.series_flags || []).length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {e.series_flags.map((f) => (
-                  <span key={f} className="text-[11px] font-medium border border-line text-muted rounded-md px-2 py-0.5">{f}</span>
-                ))}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {tags.map((t, i) => (
+              <span key={t} className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${i === 0 && e.tier && e.tier !== 'No Series' ? 'bg-goldbg text-gold' : 'bg-card2 text-body'}`}>{t}</span>
+            ))}
+          </div>
+          <h1 className="mt-3 max-w-[900px] font-display text-[30px] leading-[1.1] text-white md:text-[44px]">{e.name}</h1>
+          <p className="mt-2 text-[15px] text-muted">{[fmtDate, e.venue, e.region].filter(Boolean).join(' · ')}</p>
+          {(e.series_flags || []).length > 0 && (
+            <p className="mt-4 max-w-[900px] text-[13px] text-muted">
+              <span className="text-body">Series here: </span>{e.series_flags.map(seriesFlagLabel).join(', ')}
+            </p>
+          )}
+          <dl className="mt-6 grid grid-cols-3 gap-y-4 border-t border-line pt-5 sm:grid-cols-6">
+            {stats.map(([lbl, v]) => (
+              <div key={lbl} className="min-w-0">
+                <dt className="text-[12px] text-muted">{lbl}</dt>
+                <dd className="mt-0.5 font-display text-[22px] tabular-nums text-white">{v}</dd>
               </div>
-            )}
-          </div>
+            ))}
+          </dl>
+          {(a.hidden?.hidden_classes > 0) && (
+            <p className="mt-3 text-[12px] text-faint">
+              {a.hidden.hidden_classes} class{a.hidden.hidden_classes === 1 ? '' : 'es'} ({a.hidden.hidden_rounds} rounds) left out of these numbers by an admin.
+            </p>
+          )}
         </div>
-      </section>
+      </header>
 
-      <h2 className={H2}>At a glance</h2>
-      {(a.hidden?.hidden_classes > 0) && (
-        <p className="text-[12px] text-faint -mt-3 mb-6">
-          {a.hidden.hidden_classes} class{a.hidden.hidden_classes === 1 ? '' : 'es'} ({a.hidden.hidden_rounds} rounds)
-          left out of these numbers by an admin.
-        </p>
-      )}
-      <StatGrid cols={7} className="mt-3">
-        {[
-          ['Classes', null, a.classes.length],
-          ['Rounds', null, n],
-          ['Horses', null, horsesN],
-          ['Riders', null, ridersN],
-          ['Clear rate', null, `${clearPct.toFixed(0)}%`],
-          ['Avg faults', null, avgF.toFixed(1)],
-          ['Clear rounds', null, clears],
-        ].map(([lbl, delta, big]) => (
-          <StatCard key={lbl} label={lbl} delta={delta} value={big} />
-        ))}
-      </StatGrid>
+      <h2 className={`${H2} mb-3`}>Winners</h2>
+      <EventWinners groups={groups} />
 
       <h2 className={H2}>Class results</h2>
-      <p className={SUB}>Open a class to see placings, faults and times.</p>
+      <p className={SUB}>Top 3 of every class. Open one for all placings, faults and times.</p>
       <ClassResults groups={groups} />
 
       <h2 className={H2}>Class difficulty</h2>
@@ -169,13 +166,19 @@ export default async function EventDetail(props) {
 
       <h2 className={H2}>Charts</h2>
       <p className={SUB}>Clear rates and faults across rounds.</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 items-start md:grid-cols-2 gap-6">
         <section className={CARD}>
-          <h2 className={H2}>Clear rounds by height</h2>
-          {hb.map((b) => (
-            <div className="my-3" key={b.label}>
-              <div className="flex justify-between text-[13px] mb-1"><span className="text-muted">{b.label}</span><span className="font-medium tabular-nums">{b.p.toFixed(0)}%</span></div>
-              <div className="bg-line rounded h-2"><div className="h-2 rounded bg-muted" style={{ width: `${b.p}%` }} /></div>
+          <h2 className={H2}>Rounds and clears by height</h2>
+          <p className="mb-3 text-[13px] text-muted">Bar length is rounds jumped, gold is the share that went clear.</p>
+          {byHeight.map((b) => (
+            <div key={b.height_cm} className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 py-1.5 text-[13px] tabular-nums">
+              <span className="text-muted">{(b.height_cm / 100).toFixed(2)}m</span>
+              <span className="relative h-2.5 rounded-full bg-line" aria-hidden="true">
+                <span className="absolute inset-y-0 left-0 rounded-full bg-muted/50" style={{ width: `${(100 * b.rounds) / maxRounds}%` }}>
+                  <span className="absolute inset-y-0 left-0 rounded-full bg-gold" style={{ width: `${b.clear_pct}%` }} />
+                </span>
+              </span>
+              <span className="whitespace-nowrap text-right"><span className="text-white">{b.rounds}</span><span className="text-muted"> · {b.clear_pct.toFixed(0)}% clear</span></span>
             </div>
           ))}
         </section>
@@ -200,7 +203,7 @@ export default async function EventDetail(props) {
             {topHorses.map((h, i) => (
               <tr key={h.horse_id}>
                 <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
-                <td className={TD}><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link><Fern kind="horse" id={h.horse_id} /></td>
+                <td className={TD}><span className="inline-flex items-center gap-2.5"><Avatar name={h.horse} kind="horse" size="sm" /><Link href={`/horses/${h.horse_slug || h.horse_id}`} className="text-white font-semibold">{h.horse}</Link></span><Fern kind="horse" id={h.horse_id} /></td>
                 <td className={TD}>{h.rider_slug || h.rider_id ? <><Link className={LINK} href={`/riders/${h.rider_slug || h.rider_id}`}>{h.rider}</Link><Fern kind="rider" id={h.rider_id} /></> : h.rider}</td>
                 <td className={TD}>{h.height_cm ? `${(Number(h.height_cm) / 100).toFixed(2)}m` : '–'}</td>
                 <td className={`${TD} ${NUM} ${Number(h.jump_faults) === 0 ? '' : 'text-blood'}`}>{h.jump_faults}</td>
@@ -223,7 +226,7 @@ export default async function EventDetail(props) {
             {topRiders.map((r, i) => (
               <tr key={r.rider_id}>
                 <td className={`${TD} tabular-nums ${i === 0 ? 'text-gold font-semibold' : 'text-muted'}`}>{i + 1}</td>
-                <td className={TD}><Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-white font-semibold">{r.rider}</Link><Fern kind="rider" id={r.rider_id} /></td>
+                <td className={TD}><span className="inline-flex items-center gap-2.5"><Avatar name={r.rider} size="sm" /><Link href={`/riders/${r.rider_slug || r.rider_id}`} className="text-white font-semibold">{r.rider}</Link></span><Fern kind="rider" id={r.rider_id} /></td>
                 <td className={`${TD} ${NUM}`}>{r.horses_ridden}</td>
                 <td className={`${TD} ${NUM}`}>{r.starts}</td>
                 <td className={`${TD} ${NUM}`}>{pct1(r.clear_pct)}</td>
