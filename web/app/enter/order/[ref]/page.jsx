@@ -15,6 +15,7 @@ import { FIELD } from '../../../../components/AdminForm';
 
 // Right after Stripe sends the rider back, the webhook may still be on its way.
 const CHECK_AFTER_RETURN_MS = 2500;
+const fmtWhen = (iso) => new Date(iso).toLocaleString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export default function EntryOrder() {
   const { ref } = useParams();
@@ -86,7 +87,7 @@ export default function EntryOrder() {
         {paid
           ? <><b className="text-moss">You're entered.</b> <span className="text-muted">{o.total_cents ? `Paid ${money(o.total_cents + cardFeeNow)}. ` : ''}Your name is on the start list of each class below.</span></>
           : byBank
-            ? <><b className="text-ember">Waiting for your bank transfer.</b> <span className="text-muted">Your places are held until {new Date(o.bank.pay_by).toLocaleString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. You are on the start list once the show office sees your payment.</span></>
+            ? <><b className="text-ember">Waiting for your bank transfer.</b> <span className="text-muted">Your places are held until {fmtWhen(o.bank.pay_by)}. You are on the start list once the show office sees your payment.</span></>
             : <><b className="text-ember">Not paid yet.</b> <span className="text-muted">{justPaid ? 'Checking your payment…' : 'Your entry counts once it is paid.'}</span></>}
       </div>
       {byBank && (
@@ -99,6 +100,12 @@ export default function EntryOrder() {
           </dl>
           {o.bank.note && <p className="mt-2 text-[13px] text-muted [overflow-wrap:anywhere]">{o.bank.note}</p>}
           <p className="mt-2 text-[13px] text-faint">Use the reference so the office can match your payment. Keep this page's link to come back.</p>
+          {o.rider_paid_at
+            ? <p role="status" className="mt-4 border-t border-line pt-3 text-[14px] text-muted"><b className="text-body">You told the show office you paid</b> on {fmtWhen(o.rider_paid_at)}. They check their account and confirm your entry.</p>
+            : <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4">
+                <button type="button" className={BTN} disabled={busy === 'sent'} onClick={() => change('sent', 'rider-paid')}>{busy === 'sent' ? 'One moment…' : "I've paid"}</button>
+                <span className="text-[13px] text-muted">Tell the show office you sent the transfer.</span>
+              </div>}
         </section>
       )}
       {o.cart && (

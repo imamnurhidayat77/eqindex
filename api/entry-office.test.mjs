@@ -39,6 +39,13 @@ test('entry emails name the classes and start times', () => {
   assert.match(t.body, /2027-01-22 09:12 · 1\.10m \(Main\) · no\. 7/);
 });
 
+test('rider-paid email to the office names the rider, amount and cart reference', () => {
+  const c = N.riderPaidCopy({ rider_name: 'Ann Lee', horse_name: 'Bob', ref: 'EN-B', group_ref: 'EN-A' }, 'Takapoto', 19000);
+  assert.match(c.title, /Ann Lee says they paid: Takapoto/);
+  assert.match(c.body, /NZ\$190\.00 by bank transfer, reference EN-A/);
+  assert.match(c.body, /Nothing changes until you do/);
+});
+
 test('settings keep a tidy GST number, classes a prize list', async () => {
   const { cleanSettings } = require('./src/lib/entries.js');
   const L = require('./src/lib/liveScoring.js');

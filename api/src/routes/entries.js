@@ -20,7 +20,7 @@ const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
 const { listOf: showDocumentsOf } = require('./showDocuments');
 const PS = require('../lib/platformSettings');
-const { sendEntryConfirmation, sendStartTimes } = require('../lib/entryNotify');
+const { sendEntryConfirmation, sendStartTimes, sendRiderPaid } = require('../lib/entryNotify');
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
 const REF_RE = /^EN-[A-Z0-9]{6}$/;
@@ -136,7 +136,7 @@ const publicOrder = (o, eventName, settings, organizerName = null, pay = null, c
   ref: o.ref, status: o.status, event_id: o.event_id, event_name: eventName, rider_name: o.rider_name, horse_name: o.horse_name,
   email: o.email, total_cents: o.total_cents, paid_at: o.paid_at, classes: o.classes, extras: o.extras,
   office_fee_cents: o.office_fee_cents || 0, refunded_cents: o.refunded_cents || 0, card_fee_cents: o.card_fee_cents || 0,
-  method: o.payment_method || null,
+  method: o.payment_method || null, rider_paid_at: o.rider_paid_at || null,
   // How to pay when the order waits for a bank transfer (or can still switch to card).
   bank: o.payment_method === 'bank' && o.status === 'pending' ? {
     account_name: settings?.bank_account_name || null, account_number: settings?.bank_account_number || null, note: settings?.bank_note || null,
@@ -585,6 +585,27 @@ function mountEntryRoutes(app) {
     res.json({ data: { status: now.status } });
   }));
 
+  // Rider, bank transfer: "I've paid". Only a signal for the office, which
+  // still checks its account and marks the entry paid. Emails the office once.
+  app.post('/entries/orders/:ref/rider-paid', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip || 'x', 'entry-change', 30)) throw refuse(429, 'Too many tries, wait a few minutes');
+    const first = await viewable(req);
+    if (!first) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
+    const o = await leadOf(pool, first);
+    if (o.status !== 'pending' || o.payment_method !== 'bank') throw refuse(409, 'Only an entry waiting for a bank transfer can be marked as sent');
+    const { rows } = await pool.query(
+      `UPDATE entry_orders SET rider_paid_at = NOW()
+        WHERE (id = $1 OR (group_ref = $2 AND status = 'pending')) AND rider_paid_at IS NULL RETURNING id`, [o.id, o.group_ref || o.ref]);
+    if (rows.length) {
+      await audit(req, 'entry.rider_paid', 'entry_order', o.id, { ref: o.ref });
+      const ev = (await pool.query('SELECT name FROM events WHERE id = $1', [o.event_id])).rows[0];
+      const { settings } = await showSetup(pool, o.event_id);
+      const cart = (await cartOf(pool, o)).filter((x) => x.status === 'pending');
+      await sendRiderPaid(o, ev?.name || 'your show', sumTotal(cart), settings?.contact_email);
+    }
+    res.json({ data: { ok: true } });
+  }));
+
   // Rider, from the order page link: withdraw from one class before it starts.
   app.post('/entries/orders/:ref/withdraw', asyncH(async (req, res) => {
     if (await throttled(pool, req.ip || 'x', 'entry-change', 30)) throw refuse(429, 'Too many tries, wait a few minutes');
@@ -672,7 +693,7 @@ function mountEntryRoutes(app) {
   both(app, 'get', '/events/:id/entries', 'event', asyncH(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT o.ref, o.status, o.source, o.payment_method, o.note, o.rider_name, o.horse_name, o.email, o.phone, o.total_cents, o.office_fee_cents,
-              o.paid_at, o.created_at, o.refunded_cents, o.confirmed_at, o.times_sent_at,
+              o.paid_at, o.created_at, o.refunded_cents, o.confirmed_at, o.times_sent_at, o.rider_paid_at,
               (o.status = 'pending' AND o.created_at < NOW() - make_interval(mins => CASE WHEN o.payment_method = 'bank'
                  THEN COALESCE((SELECT bank_hold_days FROM entry_settings es WHERE es.event_id = o.event_id), 3) * 1440 ELSE $2 END)) AS hold_expired,
               o.card_fee_cents,

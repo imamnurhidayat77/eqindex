@@ -29,6 +29,26 @@ function startTimesCopy(o, eventName, starts) {
   };
 }
 
+// To the show office when a rider says they sent the bank transfer.
+function riderPaidCopy(o, eventName, owingCents) {
+  return {
+    eyebrow: 'Bank transfer to check', title: `${o.rider_name} says they paid: ${eventName}`,
+    body: `${o.rider_name} on ${o.horse_name} says they sent ${nzd(owingCents)} by bank transfer, reference ${o.group_ref || o.ref}. `
+      + 'Check your account, then mark the entry paid in Entries. Nothing changes until you do.',
+  };
+}
+
+// officeEmail: the show's contact email. Never throws.
+async function sendRiderPaid(o, eventName, owingCents, officeEmail) {
+  if (!officeEmail || !officeEmail.includes('@')) return false;
+  try {
+    const t = orderUpdate({ name: 'show office', ...riderPaidCopy(o, eventName, owingCents),
+      link: `${entryBase()}/organizer/shows/${o.event_id}?tab=entries`, label: 'Open Entries' });
+    await sendMail({ to: officeEmail, subject: t.subject, text: t.text, html: t.html });
+    return true;
+  } catch (e) { console.error('[entry] rider-paid email failed:', e.message); return false; }
+}
+
 async function send(o, copy, label) {
   const t = orderUpdate({ name: o.rider_name, ...copy, link: orderLink(o), label });
   await sendMail({ to: o.email, subject: t.subject, text: t.text, html: t.html });
@@ -72,4 +92,4 @@ async function sendStartTimes(eventId, eventName) {
   return { sent, failed };
 }
 
-module.exports = { confirmationCopy, startTimesCopy, sendEntryConfirmation, sendStartTimes, orderLink };
+module.exports = { confirmationCopy, startTimesCopy, riderPaidCopy, sendRiderPaid, sendEntryConfirmation, sendStartTimes, orderLink };

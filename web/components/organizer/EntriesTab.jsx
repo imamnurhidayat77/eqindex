@@ -159,7 +159,7 @@ export default function EntriesTab({ view, reload }) {
 function PayState({ o }) {
   if (o.status === 'paid') return <p className="text-[12px] text-moss">Paid · {METHOD_LABEL[o.payment_method] || 'Card (online)'}</p>;
   if (o.status === 'cancelled') return <p className="text-[12px] text-faint">Cancelled</p>;
-  return <p className="text-[12px] text-ember">{o.payment_method === 'bank' ? 'Waiting for bank transfer' : 'Not paid'}{o.hold_expired ? ' · places released' : ''}</p>;
+  return <p className="text-[12px] text-ember">{o.payment_method === 'bank' ? (o.rider_paid_at ? `Rider says paid ${new Date(o.rider_paid_at).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' })}, check your account` : 'Waiting for bank transfer') : 'Not paid'}{o.hold_expired ? ' · places released' : ''}</p>;
 }
 
 // Card payments go back through Stripe (to the rider's card, 5 to 10 days).
