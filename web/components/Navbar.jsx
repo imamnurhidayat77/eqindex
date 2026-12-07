@@ -36,6 +36,7 @@ export const NAV = [
   { href: '/horses', label: 'Horses', match: (p) => p.startsWith('/horses') },
   { href: '/stallions', label: 'Stallions', match: (p) => p.startsWith('/stallions') },
   { href: '/breeders', label: 'Breeders', match: (p) => p.startsWith('/breeders') },
+  { href: '/account', label: 'My entries', match: (p) => p.startsWith('/account') },
   // Watchlists — the old /dashboard URL redirects here.
   // Photos & reels live on Boss Media now (no nav entries here).
   { href: '/watchlist', label: 'Watchlist', match: (p) => p.startsWith('/watchlist') || p.startsWith('/dashboard') },

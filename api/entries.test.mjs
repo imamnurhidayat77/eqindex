@@ -129,3 +129,22 @@ test('shuffle keeps every rider exactly once', () => {
   assert.deepEqual([...out].sort((a, b) => a - b), list);
   assert.deepEqual(list, Array.from({ length: 30 }, (_, i) => i)); // input untouched
 });
+
+test('cleanCart: one entry per rider/horse, shared show, email and way to pay', () => {
+  const shared = { event_id: ev, email: 'Mum@Example.com', pay: 'bank' };
+  const cart = E.cleanCart({ ...shared, entries: [
+    { rider_name: 'Ann Lee', horse_name: 'Bo Peep', class_ids: [c1] },
+    { rider_name: 'Kid Lee', horse_name: 'Pony Two', class_ids: [c1, c2], email: 'other@example.com' },
+  ] });
+  assert.equal(cart.length, 2);
+  assert.deepEqual(cart.map((v) => v.email), ['mum@example.com', 'mum@example.com']);
+  assert.ok(cart.every((v) => v.pay === 'bank'));
+  assert.equal(E.cleanCart({ ...shared, rider_name: 'Ann Lee', horse_name: 'Bo Peep', class_ids: [c1] }).length, 1);
+});
+
+test('cleanCart: refuses an empty cart, too many riders and the same pair twice in a class', () => {
+  const e = { rider_name: 'Ann Lee', horse_name: 'Bo Peep', class_ids: [c1] };
+  assert.throws(() => E.cleanCart({ event_id: ev, email: 'a@b.co', entries: [] }), /between 1 and/);
+  assert.throws(() => E.cleanCart({ event_id: ev, email: 'a@b.co', entries: Array.from({ length: 11 }, (_, i) => ({ ...e, rider_name: `Rider ${i}x` })) }), /between 1 and/);
+  assert.throws(() => E.cleanCart({ event_id: ev, email: 'a@b.co', entries: [e, { ...e, rider_name: 'ann  LEE' }] }), /twice/);
+});

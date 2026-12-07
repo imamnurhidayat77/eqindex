@@ -9,12 +9,13 @@
 const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
+const { needUser } = require('../lib/auth');
 const { both, loadAccess, allowed, showById } = require('../lib/liveAccess');
 const { throttled } = require('../lib/ratelimit');
 const { APP_URL } = require('../config');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
-  cleanEntry, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes,
+  cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
@@ -23,6 +24,7 @@ const { sendEntryConfirmation, sendStartTimes } = require('../lib/entryNotify');
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
 const REF_RE = /^EN-[A-Z0-9]{6}$/;
+const MAX_SAVED = 100; // riders + horses one account can keep
 const LOOKUP_MIN = 2;
 const LOOKUP_MAX = 60;
 const LOOKUP_ROWS = 8;
@@ -54,16 +56,16 @@ async function cardRoute(db, eventId) {
 }
 
 // Entry classes with their places left. `where` picks the classes ($1);
-// `exclude` leaves one order out of the count (it is paying for its own place).
+// `exclude` leaves orders (ids) out of the count (it is paying for its own place).
 // taken = starters + unpaid entries younger than the hold.
-async function classesWithPlaces(db, where, param, { exclude = null, lock = false } = {}) {
+async function classesWithPlaces(db, where, param, { exclude = [], lock = false } = {}) {
   const { rows } = await db.query(
     `SELECT id, event_id, name, class_no, class_date::TEXT AS class_date, to_char(starts_at, 'HH24:MI') AS starts_at, ring, height_cm,
             entry_fee_cents, entries_open, status, max_entries, hc_allowed, hc_fee_cents,
             (SELECT sp.name FROM show_sponsors sp WHERE sp.id = lc.sponsor_id) AS sponsor_name,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS entered,
             (SELECT COUNT(*)::INT FROM entry_order_classes oc JOIN entry_orders o ON o.id = oc.order_id
-              WHERE oc.live_class_id = lc.id AND o.status = 'pending' AND o.id IS DISTINCT FROM $2::UUID
+              WHERE oc.live_class_id = lc.id AND o.status = 'pending' AND o.id <> ALL($2::UUID[])
                 AND o.created_at > NOW() - make_interval(mins => CASE WHEN o.payment_method = 'bank'
                       THEN COALESCE((SELECT bank_hold_days FROM entry_settings es WHERE es.event_id = o.event_id), 3) * 1440 ELSE $3 END)) AS holding
        FROM live_classes lc
@@ -113,7 +115,24 @@ async function orderByRef(db, ref, { lock = false } = {}) {
   return o;
 }
 
-const publicOrder = (o, eventName, settings, organizerName = null, pay = null) => ({
+// The orders of the cart an order belongs to, lead first (just itself when it came alone).
+async function cartOf(db, o, { lock = false } = {}) {
+  if (!o.group_ref) return [o];
+  const refs = (await db.query('SELECT ref FROM entry_orders WHERE group_ref = $1 ORDER BY (ref = group_ref) DESC, id', [o.group_ref])).rows;
+  const out = [];
+  for (const r of refs) out.push(r.ref === o.ref && !lock ? o : await orderByRef(db, r.ref, { lock }));
+  return out;
+}
+// The order that carries the payment of a cart: its lead.
+const leadOf = async (db, o) => (o.group_ref && o.group_ref !== o.ref ? orderByRef(db, o.group_ref) : o);
+const sumTotal = (orders) => orders.reduce((n, x) => n + x.total_cents, 0);
+
+const publicOrder = (o, eventName, settings, organizerName = null, pay = null, cart = [o]) => ({
+  // Every rider/horse of the cart, the total the lead order still has to pay.
+  cart: cart.length > 1 ? cart.map((x) => ({ ref: x.ref, rider_name: x.rider_name, horse_name: x.horse_name, status: x.status, total_cents: x.total_cents, classes: x.classes })) : null,
+  lead_ref: o.group_ref || o.ref,
+  cart_card_fee_cents: cart[0]?.card_fee_cents || 0, // the lead carries the card fee of the whole cart
+  to_pay_cents: sumTotal(cart.filter((x) => x.status === 'pending')),
   ref: o.ref, status: o.status, event_id: o.event_id, event_name: eventName, rider_name: o.rider_name, horse_name: o.horse_name,
   email: o.email, total_cents: o.total_cents, paid_at: o.paid_at, classes: o.classes, extras: o.extras,
   office_fee_cents: o.office_fee_cents || 0, refunded_cents: o.refunded_cents || 0, card_fee_cents: o.card_fee_cents || 0,
@@ -123,7 +142,7 @@ const publicOrder = (o, eventName, settings, organizerName = null, pay = null) =
     account_name: settings?.bank_account_name || null, account_number: settings?.bank_account_number || null, note: settings?.bank_note || null,
     pay_by: new Date(new Date(o.created_at).getTime() + holdMinutes('bank', settings) * 60000).toISOString(),
   } : null,
-  can_pay_card: !!pay?.card, card_fee_if_card_cents: cardFeeCents(o.total_cents, settings),
+  can_pay_card: !!pay?.card, card_fee_if_card_cents: cardFeeCents(sumTotal(cart.filter((x) => x.status === 'pending')), settings),
   contact_email: settings?.contact_email || null, change_fee_cents: settings?.change_fee_cents ?? null,
   refund: refundPolicy(settings),
   // Tax invoice details (NZ prices include GST).
@@ -147,36 +166,27 @@ async function markEntryPaid(req, ref, session, method = 'free') {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const o = await orderByRef(client, ref, { lock: true });
-    if (!o || o.status !== 'pending') { await client.query('ROLLBACK'); return false; }
+    const first = await orderByRef(client, ref);
+    const lead = first && await leadOf(client, first);
+    // A cart is paid through its lead; only its still-pending orders are settled.
+    const cart = lead ? (await cartOf(client, lead, { lock: true })).filter((x) => x.status === 'pending') : [];
+    const o = cart.find((x) => x.ref === lead?.ref);
+    if (!o) { await client.query('ROLLBACK'); return false; }
     if (session) {
       const reject = (reason) => audit(req, 'stripe.webhook.rejected', 'entry_order', o.id, { reason, session: session.id });
       if (session.payment_status !== 'paid') { await client.query('ROLLBACK'); return false; }
-      if (session.amount_total !== o.total_cents + (o.card_fee_cents || 0)) { await client.query('ROLLBACK'); await reject('amount_mismatch'); return false; }
+      if (session.amount_total !== sumTotal(cart) + (o.card_fee_cents || 0)) { await client.query('ROLLBACK'); await reject('amount_mismatch'); return false; }
       // On an organiser's account only the session we created for this order counts (any connected account can make look-alike sessions).
       if (o.stripe_account && session.id !== o.stripe_session_id) { await client.query('ROLLBACK'); await reject('session_mismatch'); return false; }
       if (session.metadata?.entry_order_ref !== o.ref) { await client.query('ROLLBACK'); await reject('ref_mismatch'); return false; }
     }
-    await client.query(
-      `UPDATE entry_orders SET status = 'paid', paid_at = NOW(), stripe_session_id = COALESCE($2, stripe_session_id),
-              stripe_payment_intent = $3, payment_method = $4 WHERE id = $1`,
-      [o.id, session?.id || null, session?.payment_intent || null, session ? 'stripe' : method]);
-    for (const c of o.classes) {
-      // Serialise start-order numbering per class with the class row lock.
-      await client.query('SELECT 1 FROM live_classes WHERE id = $1 FOR UPDATE', [c.id]);
-      // Paid twice for the same pair (two open orders): one start is enough.
-      const names = (await client.query('SELECT rider_name, horse_name FROM live_entries WHERE live_class_id = $1', [c.id])).rows;
-      if (names.some((r) => pairKey(r.rider_name, r.horse_name) === pairKey(o.rider_name, o.horse_name))) continue;
-      await client.query(
-        `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, entry_order_id, hc)
-         SELECT $1, COALESCE(MAX(start_order), 0) + 1, $2, $3, $4, $5 FROM live_entries WHERE live_class_id = $1`,
-        [c.id, o.rider_name, o.horse_name, o.id, !!c.hc]);
-      await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [c.id]);
-    }
+    for (const order of cart) await settleOrder(client, order, session, method);
     await client.query('COMMIT');
-    await audit(req, 'entry.paid', 'entry_order', o.id, { ref: o.ref, total_cents: o.total_cents, session: session?.id || null, method: session ? 'stripe' : method });
     const ev = (await pool.query('SELECT name FROM events WHERE id = $1', [o.event_id])).rows[0];
-    await sendEntryConfirmation({ ...o, status: 'paid' }, ev?.name || 'your show');
+    for (const order of cart) {
+      await audit(req, 'entry.paid', 'entry_order', order.id, { ref: order.ref, total_cents: order.total_cents, session: session?.id || null, method: session ? 'stripe' : method, cart: cart.length });
+      await sendEntryConfirmation({ ...order, status: 'paid' }, ev?.name || 'your show');
+    }
     return true;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -186,23 +196,47 @@ async function markEntryPaid(req, ref, session, method = 'free') {
   }
 }
 
+// One pending order becomes paid and its rider joins the end of each class's start list.
+async function settleOrder(client, o, session, method) {
+  await client.query(
+    `UPDATE entry_orders SET status = 'paid', paid_at = NOW(), stripe_session_id = COALESCE($2, stripe_session_id),
+            stripe_payment_intent = $3, payment_method = $4 WHERE id = $1`,
+    [o.id, session?.id || null, session?.payment_intent || null, session ? 'stripe' : method]);
+  for (const c of o.classes) {
+    // Serialise start-order numbering per class with the class row lock.
+    await client.query('SELECT 1 FROM live_classes WHERE id = $1 FOR UPDATE', [c.id]);
+    // Paid twice for the same pair (two open orders): one start is enough.
+    const names = (await client.query('SELECT rider_name, horse_name FROM live_entries WHERE live_class_id = $1', [c.id])).rows;
+    if (names.some((r) => pairKey(r.rider_name, r.horse_name) === pairKey(o.rider_name, o.horse_name))) continue;
+    await client.query(
+      `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, entry_order_id, hc)
+       SELECT $1, COALESCE(MAX(start_order), 0) + 1, $2, $3, $4, $5 FROM live_entries WHERE live_class_id = $1`,
+      [c.id, o.rider_name, o.horse_name, o.id, !!c.hc]);
+    await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [c.id]);
+  }
+}
+
 // A new Checkout session for a pending order (first try, or after the rider
 // went back from Stripe). Stores the session so "Check payment" can find it.
-async function checkoutUrl(o) {
-  const feeCents = o.stripe_account ? PS.applicationFeeCents(o.total_cents, (await cardRoute(pool, o.event_id)).feePct) : 0;
-  const back = `${APP_URL}/enter/order/${o.ref}?t=${o.token}`;
+async function checkoutUrl(lead) {
+  // A cart pays once: every pending order of it is on the one session.
+  const orders = (await cartOf(pool, lead)).filter((x) => x.status === 'pending');
+  const feeCents = lead.stripe_account ? PS.applicationFeeCents(sumTotal(orders), (await cardRoute(pool, lead.event_id)).feePct) : 0;
+  const back = `${APP_URL}/enter/order/${lead.ref}?t=${lead.token}`;
   // Close the previous session first, so one entry can never be paid twice.
-  await expireSession(o);
+  await expireSession(lead);
   const session = await stripe().checkout.sessions.create({
     mode: 'payment',
-    customer_email: o.email,
+    customer_email: lead.email,
     line_items: [
-      ...o.classes.map((c) => ({
-        name: `${c.name}${c.hc ? ' (HC)' : ''}${c.late ? ' (late entry)' : ''}: ${o.rider_name} / ${o.horse_name}`, cents: c.fee_cents,
-      })),
-      ...o.extras.map((x) => ({ name: `${x.name}: ${o.horse_name}`, cents: x.price_cents })),
-      { name: `Office fee: ${o.horse_name}`, cents: o.office_fee_cents || 0 },
-      { name: 'Card fee', cents: o.card_fee_cents || 0 },
+      ...orders.flatMap((o) => [
+        ...o.classes.map((c) => ({
+          name: `${c.name}${c.hc ? ' (HC)' : ''}${c.late ? ' (late entry)' : ''}: ${o.rider_name} / ${o.horse_name}`, cents: c.fee_cents,
+        })),
+        ...o.extras.map((x) => ({ name: `${x.name}: ${o.horse_name}`, cents: x.price_cents })),
+        { name: `Office fee: ${o.horse_name}`, cents: o.office_fee_cents || 0 },
+      ]),
+      { name: 'Card fee', cents: lead.card_fee_cents || 0 },
     ].filter((l) => l.cents > 0).map((l) => ({
       price_data: { currency: 'nzd', product_data: { name: l.name.slice(0, 120) }, unit_amount: l.cents },
       quantity: 1,
@@ -211,21 +245,23 @@ async function checkoutUrl(o) {
     expires_at: Math.floor(Date.now() / 1000) + HOLD_MINUTES * 60,
     success_url: `${back}&paid=1`,
     cancel_url: back,
-    metadata: { entry_order_ref: o.ref },
+    metadata: { entry_order_ref: lead.ref },
     payment_intent_data: {
-      metadata: { entry_order_ref: o.ref },
+      metadata: { entry_order_ref: lead.ref },
       // The organiser's own account takes the money; EQIndex only keeps the application fee.
       ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
     },
-  }, onAccount(o.stripe_account));
-  await pool.query('UPDATE entry_orders SET stripe_session_id = $2 WHERE id = $1', [o.id, session.id]);
+  }, onAccount(lead.stripe_account));
+  await pool.query('UPDATE entry_orders SET stripe_session_id = $2 WHERE id = $1', [lead.id, session.id]);
   return session.url;
 }
 
 async function viewable(req) {
   const o = await orderByRef(pool, String(req.params.ref || '').toUpperCase());
-  if (!o || !tokenMatches(req.query.t, o.token)) return null;
-  return o;
+  if (!o) return null;
+  // The link's token, or the account the entry was made under.
+  const mine = !!req.authUser && o.user_id === req.authUser.id;
+  return mine || tokenMatches(req.query.t, o.token) ? o : null;
 }
 
 // The priced class lines of an order (fee paid, HC, late).
@@ -233,6 +269,15 @@ async function insertClassLines(client, orderId, lines) {
   for (const l of lines) {
     await client.query('INSERT INTO entry_order_classes (order_id, live_class_id, fee_cents, hc, late) VALUES ($1,$2,$3,$4,$5)',
       [orderId, l.id, l.fee_cents, l.hc, l.late]);
+  }
+}
+
+// A logged-in rider's riders and horses are kept for the next entry.
+async function saveEntrants(db, userId, entries) {
+  for (const [kind, names] of [['rider', entries.map((v) => v.rider_name)], ['horse', entries.map((v) => v.horse_name)]]) {
+    for (const n of new Set(names)) {
+      await db.query('INSERT INTO saved_entrants (user_id, kind, name) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [userId, kind, n]);
+    }
   }
 }
 
@@ -358,59 +403,112 @@ function mountEntryRoutes(app) {
     res.json({ data: rows });
   }));
 
-  // Create the order, then send the rider to Stripe (or mark a free entry paid).
+  // ---- A rider's own account: saved riders and horses, and all their entries.
+  app.get('/me/entrants', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    const { rows } = await pool.query('SELECT id, kind, name FROM saved_entrants WHERE user_id = $1 ORDER BY lower(name)', [uid]);
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: { riders: rows.filter((r) => r.kind === 'rider'), horses: rows.filter((r) => r.kind === 'horse') } });
+  }));
+
+  app.post('/me/entrants', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    const kind = req.body?.kind === 'horse' ? 'horse' : 'rider';
+    let n;
+    try { n = kind === 'horse' ? cleanHorseName(req.body?.name) : cleanRiderName(req.body?.name); } catch (e) { throw refuse(400, e.message); }
+    if ((await pool.query('SELECT COUNT(*)::INT AS n FROM saved_entrants WHERE user_id = $1', [uid])).rows[0].n >= MAX_SAVED) throw refuse(409, 'You have saved the most names allowed. Remove one first.');
+    const { rows } = await pool.query(
+      'INSERT INTO saved_entrants (user_id, kind, name) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id, kind, name', [uid, kind, n]);
+    if (!rows.length) throw refuse(409, `${n} is already saved`);
+    res.status(201).json({ data: rows[0] });
+  }));
+
+  app.delete('/me/entrants/:id', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Not found');
+    const { rowCount } = await pool.query('DELETE FROM saved_entrants WHERE id = $1 AND user_id = $2', [req.params.id, uid]);
+    if (!rowCount) throw refuse(404, 'Not found');
+    res.json({ data: { ok: true } });
+  }));
+
+  // Every entry made while logged in, newest show first. The token lets the page open the order.
+  app.get('/me/entries', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    const { rows } = await pool.query(
+      `SELECT o.ref, o.token, o.group_ref, o.event_id, e.name AS event_name, e.date_start::TEXT AS date_start, o.rider_name, o.horse_name,
+              o.status, o.payment_method, o.total_cents, o.created_at,
+              COALESCE((SELECT jsonb_agg(jsonb_build_object('name', lc.name, 'class_date', lc.class_date::TEXT, 'starts_at', to_char(lc.starts_at, 'HH24:MI'),
+                         'scratched', COALESCE(le.scratched, FALSE)) ORDER BY lc.class_date, lc.starts_at NULLS LAST, lc.name)
+                 FROM entry_order_classes oc JOIN live_classes lc ON lc.id = oc.live_class_id
+                 LEFT JOIN live_entries le ON le.entry_order_id = o.id AND le.live_class_id = lc.id
+                WHERE oc.order_id = o.id), '[]') AS classes
+         FROM entry_orders o JOIN events e ON e.id = o.event_id
+        WHERE o.user_id = $1 ORDER BY e.date_start DESC, o.created_at DESC LIMIT 200`, [uid]);
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: rows });
+  }));
+
+  // Create the order(s), then send the rider to Stripe (or mark a free entry paid).
+  // One order per rider/horse; a cart of several shares one payment, carried by its lead (the first).
   app.post('/entries', asyncH(async (req, res) => {
     if (await throttled(pool, req.ip || 'x', 'entry-create', 20)) throw refuse(429, 'Too many tries, wait a few minutes');
-    const v = cleanEntry(req.body);
-    const { settings, extras, pay } = await showSetup(pool, v.event_id);
+    let entries;
+    try { entries = cleanCart(req.body); } catch (e) { throw refuse(400, e.message); }
+    const v0 = entries[0];
+    const { settings, extras, pay } = await showSetup(pool, v0.event_id);
     const late = assertWindowOpen(settings) === 'late';
-    const how = { extras, chosen: v.extra_ids, hc: v.hc_class_ids, late, settings };
+    const howFor = (v) => ({ extras, chosen: v.extra_ids, hc: v.hc_class_ids, late, settings });
     // Priced here for the early checks, again under the class locks below.
-    const classes = await classesWithPlaces(pool, 'id = ANY($1::UUID[])', v.class_ids);
-    const { total } = priceEntry(v.event_id, v.class_ids, classes, how);
-    await assertNotEntered(pool, v);
-    const bank = total > 0 && v.pay === 'bank';
+    const totals = [];
+    for (const v of entries) {
+      const classes = await classesWithPlaces(pool, 'id = ANY($1::UUID[])', v.class_ids);
+      totals.push(priceEntry(v.event_id, v.class_ids, classes, howFor(v)).total);
+      await assertNotEntered(pool, v);
+    }
+    const total = totals.reduce((n, t) => n + t, 0);
+    const bank = total > 0 && v0.pay === 'bank';
     if (bank && !pay.bank) throw refuse(400, 'This show does not take bank transfers');
     if (total > 0 && !bank && !pay.card) throw refuse(400, 'Card payment is not available for this show, use a bank transfer or contact the organiser');
     if (total > 0 && !bank && total < STRIPE_MIN_CENTS) throw refuse(400, 'This entry is too small to pay online, contact the organiser');
     // Before saving anything: no Stripe key means no card entries.
     if (total > 0 && !bank) stripe();
-    const account = total > 0 && !bank ? (await cardRoute(pool, v.event_id)).account : null;
+    const account = total > 0 && !bank ? (await cardRoute(pool, v0.event_id)).account : null;
     const cardFee = total > 0 && !bank ? cardFeeCents(total, settings) : 0;
-    const ref = newRef(), token = newToken();
-    const client = await pool.connect();
-    let orderId;
-    try {
-      await client.query('BEGIN');
-      // Lock the classes so two riders cannot take the last place together.
-      const locked = await classesWithPlaces(client, 'id = ANY($1::UUID[])', v.class_ids, { lock: true });
-      const priced = priceEntry(v.event_id, v.class_ids, locked, how);
-      if (priced.total !== total) throw refuse(409, 'The entry changed while you were sending it. Check it and try again.');
-      orderId = (await client.query(
-        `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, phone, total_cents, office_fee_cents, payment_method, card_fee_cents, stripe_account)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-        [ref, token, v.event_id, v.rider_name, v.horse_name, v.email, v.phone, total, priced.office_fee_cents, bank ? 'bank' : null, cardFee, account])).rows[0].id;
-      await insertClassLines(client, orderId, priced.classes);
-      for (const x of priced.extras) {
-        await client.query('INSERT INTO entry_order_extras (order_id, extra_id, name, price_cents) VALUES ($1,$2,$3,$4)', [orderId, x.id, x.name, x.price_cents]);
+    const userId = req.authUser?.id || null;
+    const token = newToken();
+    const refs = entries.map(newRef);
+    const groupRef = entries.length > 1 ? refs[0] : null;
+    const orderIds = await inTx(async (client) => {
+      const ids = [];
+      for (const [i, v] of entries.entries()) {
+        // Lock the classes so two riders cannot take the last place together.
+        const locked = await classesWithPlaces(client, 'id = ANY($1::UUID[])', v.class_ids, { lock: true });
+        const priced = priceEntry(v.event_id, v.class_ids, locked, howFor(v));
+        if (priced.total !== totals[i]) throw refuse(409, 'The entry changed while you were sending it. Check it and try again.');
+        const id = (await client.query(
+          `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, phone, total_cents, office_fee_cents, payment_method, card_fee_cents, stripe_account, user_id, group_ref)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+          [refs[i], token, v.event_id, v.rider_name, v.horse_name, v.email, v.phone, priced.total, priced.office_fee_cents, bank ? 'bank' : null,
+            i === 0 ? cardFee : 0, account, userId, groupRef])).rows[0].id;
+        await insertClassLines(client, id, priced.classes);
+        for (const x of priced.extras) {
+          await client.query('INSERT INTO entry_order_extras (order_id, extra_id, name, price_cents) VALUES ($1,$2,$3,$4)', [id, x.id, x.name, x.price_cents]);
+        }
+        ids.push(id);
       }
-      await client.query('COMMIT');
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw e;
-    } finally {
-      client.release();
-    }
-    await audit(req, 'entry.create', 'entry_order', orderId, { ref, total_cents: total, classes: classes.length, hc: v.hc_class_ids.length, late, extras: v.extra_ids.length, pay: bank ? 'bank' : 'card', card_fee_cents: cardFee });
-    const back = `${APP_URL}/enter/order/${ref}?t=${token}`;
+      if (userId) await saveEntrants(client, userId, entries);
+      return ids;
+    });
+    await audit(req, 'entry.create', 'entry_order', orderIds[0], { ref: refs[0], riders: entries.length, total_cents: total, late, pay: bank ? 'bank' : 'card', card_fee_cents: cardFee, account: !!userId });
+    const back = `${APP_URL}/enter/order/${refs[0]}?t=${token}`;
     if (total === 0) {
-      await markEntryPaid(req, ref, null);
-      return res.status(201).json({ data: { ref, token, url: back } });
+      await markEntryPaid(req, refs[0], null);
+      return res.status(201).json({ data: { ref: refs[0], token, url: back } });
     }
     // Bank transfer: the order page shows where to pay. Card: on to Stripe.
-    if (bank) return res.status(201).json({ data: { ref, token, url: back } });
-    const order = await orderByRef(pool, ref);
-    res.status(201).json({ data: { ref, token, url: await checkoutUrl(order) } });
+    if (bank) return res.status(201).json({ data: { ref: refs[0], token, url: back } });
+    const lead = await orderByRef(pool, refs[0]);
+    res.status(201).json({ data: { ref: refs[0], token, url: await checkoutUrl(lead) } });
   }));
 
   app.get('/entries/orders/:ref', asyncH(async (req, res) => {
@@ -420,32 +518,40 @@ function mountEntryRoutes(app) {
       'SELECT e.name, g.name AS organizer_name FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1', [o.event_id])).rows[0];
     const { settings, pay } = await showSetup(pool, o.event_id, { all: true });
     res.set('Cache-Control', 'private, no-store');
-    res.json({ data: publicOrder(o, ev?.name, settings, ev?.organizer_name, pay) });
+    res.json({ data: publicOrder(o, ev?.name, settings, ev?.organizer_name, pay, await cartOf(pool, o)) });
   }));
 
   app.post('/entries/orders/:ref/pay', asyncH(async (req, res) => {
     if (await throttled(pool, req.ip || 'x', 'entry-create', 20)) throw refuse(429, 'Too many tries, wait a few minutes');
-    const o = await viewable(req);
-    if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
+    const first = await viewable(req);
+    if (!first) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
+    // A cart is paid once, through its lead order.
+    const o = await leadOf(pool, first);
+    const cart = (await cartOf(pool, o)).filter((x) => x.status === 'pending');
     if (o.status !== 'pending') throw refuse(409, 'This entry is already paid');
     // A late payment: the show may have closed or the places gone since.
     // An entry priced before closing cannot be paid after it without the late fee.
-    if (assertWindowOpen((await showSetup(pool, o.event_id)).settings) === 'late' && !o.classes.some((c) => c.late)) {
+    if (assertWindowOpen((await showSetup(pool, o.event_id)).settings) === 'late' && !cart.some((x) => x.classes.some((c) => c.late))) {
       throw refuse(409, 'Entries closed before this entry was paid. Make a new entry (the late entry fee applies).');
     }
-    const now = await classesWithPlaces(pool, 'id = ANY($1::UUID[])', o.classes.map((c) => c.id), { exclude: o.id });
-    const full = now.find((c) => c.places_left === 0 || c.status !== 'scheduled');
+    const classIds = [...new Set(cart.flatMap((x) => x.classes.map((c) => c.id)))];
+    const now = await classesWithPlaces(pool, 'id = ANY($1::UUID[])', classIds, { exclude: cart.map((x) => x.id) });
+    const full = now.find((c) => c.status !== 'scheduled' || (c.places_left !== null && c.places_left < cart.filter((x) => x.classes.some((l) => l.id === c.id)).length));
     if (full) throw refuse(409, `${full.name} is ${full.status === 'scheduled' ? 'full' : 'closed'} now. Make a new entry for the other classes.`);
     // A bank order can still switch to card: it takes the card fee and the show's card account.
     if (o.payment_method === 'bank') {
       const { settings, pay } = await showSetup(pool, o.event_id);
       if (!pay.card) throw refuse(409, 'Card payment is not available for this show');
-      if (o.total_cents < STRIPE_MIN_CENTS) throw refuse(400, 'This entry is too small to pay online, contact the organiser');
+      const total = sumTotal(cart);
+      if (total < STRIPE_MIN_CENTS) throw refuse(400, 'This entry is too small to pay online, contact the organiser');
       const account = (await cardRoute(pool, o.event_id)).account;
-      o.card_fee_cents = cardFeeCents(o.total_cents, settings);
+      o.card_fee_cents = cardFeeCents(total, settings);
       o.stripe_account = account;
       o.payment_method = null;
-      await pool.query('UPDATE entry_orders SET payment_method = NULL, card_fee_cents = $2, stripe_account = $3, created_at = NOW() WHERE id = $1', [o.id, o.card_fee_cents, account]);
+      // The lead carries the card fee; every order of the cart restarts its place hold.
+      await pool.query(
+        `UPDATE entry_orders SET payment_method = NULL, stripe_account = $2, created_at = NOW(), card_fee_cents = CASE WHEN id = $1 THEN $3 ELSE 0 END
+          WHERE id = $1 OR (group_ref = $4 AND status = 'pending')`, [o.id, account, o.card_fee_cents, o.group_ref || o.ref]);
     }
     res.json({ data: { url: await checkoutUrl(o) } });
   }));
@@ -453,13 +559,14 @@ function mountEntryRoutes(app) {
   // Fallback when the webhook is slow or missing: ask Stripe directly.
   app.post('/entries/orders/:ref/check', asyncH(async (req, res) => {
     if (await throttled(pool, req.ip || 'x', 'entry-check', 30)) throw refuse(429, 'Too many tries, wait a few minutes');
-    const o = await viewable(req);
-    if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
+    const first = await viewable(req);
+    if (!first) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
+    const o = await leadOf(pool, first);
     if (o.status === 'pending' && o.stripe_session_id) {
       const session = await stripe().checkout.sessions.retrieve(o.stripe_session_id, {}, onAccount(o.stripe_account));
       await markEntryPaid(req, o.ref, session);
     }
-    const now = await orderByRef(pool, o.ref);
+    const now = await orderByRef(pool, first.ref);
     res.json({ data: { status: now.status } });
   }));
 
@@ -612,8 +719,9 @@ function mountEntryRoutes(app) {
   both(app, 'post', '/events/:id/orders/:ref/cancel', 'event', asyncH(async (req, res) => {
     const o = await showOrder(pool, req);
     if (o.status !== 'pending') throw refuse(409, 'Only an unpaid entry can be cancelled. Scratch a paid one from its classes.');
-    await expireSession(o);
-    await pool.query(`UPDATE entry_orders SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`, [o.id]);
+    // A cart pays once: its session is closed so the rider pays the rest again, and cancelling the lead cancels the cart.
+    await expireSession(await leadOf(pool, o));
+    await pool.query(`UPDATE entry_orders SET status = 'cancelled' WHERE status = 'pending' AND (id = $1 OR ($2::TEXT = $3 AND group_ref = $3))`, [o.id, o.ref, o.group_ref]);
     await audit(req, 'entry.cancel', 'entry_order', o.id, { ref: o.ref });
     res.json({ data: { ok: true } });
   }), 'entries');

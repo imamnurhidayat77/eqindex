@@ -1,0 +1,163 @@
+'use client';
+// A rider's own page: every entry made while signed in, and the riders and
+// horses saved for the next entry. Signed-out visitors are sent to log in by the proxy.
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+import { API } from '../../lib/api';
+import { BTN, BTN_PRIMARY, CARD, H1, H2 } from '../../lib/tokens';
+import { FIELD } from '../../components/AdminForm';
+import { useConfirm } from '../../components/useConfirm';
+import { fmtDay } from '../../lib/dates';
+import { money } from '../../lib/live.mjs';
+
+const TABS = [['entries', 'My entries'], ['riders', 'Riders'], ['horses', 'Horses']];
+const STATUS = { paid: ['Paid', 'text-moss'], pending: ['Not paid yet', 'text-ember'], cancelled: ['Cancelled', 'text-muted'] };
+
+async function api(path, opts = {}) {
+  const r = await fetch(`${API}${path}`, {
+    credentials: 'include', cache: 'no-store', ...opts,
+    headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'That did not work, try again');
+  return j.data;
+}
+
+// Entries grouped by show, in the order the API sent them (newest show first).
+const byShow = (rows) => {
+  const shows = new Map();
+  for (const o of rows) {
+    if (!shows.has(o.event_id)) shows.set(o.event_id, { id: o.event_id, name: o.event_name, date: o.date_start, orders: [] });
+    shows.get(o.event_id).orders.push(o);
+  }
+  return [...shows.values()];
+};
+
+function Entries({ rows }) {
+  const shows = useMemo(() => byShow(rows), [rows]);
+  if (!rows.length) {
+    return (
+      <section className={CARD}>
+        <p className="text-[14px] text-muted">No entries yet. Entries you make while signed in show up here. <Link className="underline decoration-line underline-offset-4" href="/enter">Find a show to enter</Link></p>
+      </section>
+    );
+  }
+  return shows.map((s) => (
+    <section key={s.id} className={CARD}>
+      <h2 className={`${H2} [overflow-wrap:anywhere]`}>{s.name}</h2>
+      <p className="mb-2 text-[13px] text-muted">{fmtDay(s.date)}</p>
+      <ul className="divide-y divide-rowline">
+        {s.orders.map((o) => {
+          const [label, tone] = STATUS[o.status] || [o.status, 'text-muted'];
+          const live = o.classes.filter((c) => !c.scratched);
+          return (
+            <li key={o.ref} className="py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{o.rider_name} <span className="font-normal text-muted">on</span> {o.horse_name}</p>
+                <p className="text-[13px]"><span className={tone}>{o.payment_method === 'bank' && o.status === 'pending' ? 'Waiting for bank transfer' : label}</span> <span className="tabular-nums text-muted">· {money(o.total_cents)}</span></p>
+              </div>
+              <p className="mt-1 text-[13px] text-muted [overflow-wrap:anywhere]">
+                {live.length ? live.map((c) => c.name).join(' · ') : 'All classes withdrawn'}
+              </p>
+              <p className="mt-1 text-[13px]">
+                <Link className="underline decoration-line underline-offset-4" href={`/enter/order/${o.ref}?t=${encodeURIComponent(o.token)}`}>
+                  {o.status === 'pending' ? 'Pay or view entry' : 'View entry, start lists and changes'}
+                </Link>
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ));
+}
+
+// One list of saved names (riders or horses) with add and remove.
+function Names({ kind, items, onAdd, onRemove }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const noun = kind === 'rider' ? 'rider' : 'horse';
+  async function add(e) {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try { await onAdd(name); setName(''); } catch (x) { setErr(x.message); }
+    setBusy(false);
+  }
+  return (
+    <section className={CARD}>
+      <h2 className={H2}>{kind === 'rider' ? 'Riders you enter' : 'Your horses'}</h2>
+      <p className="mb-3 text-[13px] text-muted">
+        {kind === 'rider' ? 'Add yourself, your children or anyone you enter for. Pick them in one tap on the entry form.' : 'Add every horse you ride or enter. Pick them in one tap on the entry form.'}
+        {' '}Names you use in an entry are saved here for you.
+      </p>
+      {items.length > 0 && (
+        <ul className="mb-4 divide-y divide-rowline">
+          {items.map((x) => (
+            <li key={x.id} className="flex min-h-11 items-center justify-between gap-3 py-2">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{x.name}</span>
+              <button type="button" className="shrink-0 text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-white cursor-pointer" onClick={() => onRemove(x)}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add} className="flex flex-wrap items-start gap-2">
+        <label className="min-w-[12rem] flex-1 text-[13px] text-muted">
+          <span className="sr-only">Add a {noun}</span>
+          <input className={`${FIELD} h-11 text-[16px]`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)}
+            placeholder={kind === 'rider' ? 'Full name, e.g. Ann Lee' : 'Registered name, e.g. Bo Peep'} />
+        </label>
+        <button className={`${BTN_PRIMARY} h-11 px-5`} disabled={busy || name.trim().length < 2}>{busy ? 'Adding…' : `Add ${noun}`}</button>
+      </form>
+      {err && <p role="alert" className="mt-2 text-[14px] text-blood">{err}</p>}
+    </section>
+  );
+}
+
+export default function Account() {
+  const [tab, setTab] = useState('entries');
+  const [entries, setEntries] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const [err, setErr] = useState('');
+  const [confirm, confirmDialog] = useConfirm();
+  useEffect(() => {
+    Promise.all([api('/me/entries'), api('/me/entrants')])
+      .then(([e, s]) => { setEntries(e); setSaved(s); })
+      .catch((x) => setErr(x.message));
+  }, []);
+
+  const add = (kind) => async (name) => {
+    const row = await api('/me/entrants', { method: 'POST', body: { kind, name } });
+    setSaved((s) => ({ ...s, [`${kind}s`]: [...s[`${kind}s`], row].sort((a, b) => a.name.localeCompare(b.name)) }));
+  };
+  const remove = (kind) => async (x) => {
+    if (!(await confirm({ title: `Remove ${x.name}?`, body: `${x.name} leaves your saved ${kind}s. Entries already made are not changed.`, confirmLabel: 'Remove' }))) return;
+    const keep = saved[`${kind}s`];
+    setSaved((s) => ({ ...s, [`${kind}s`]: keep.filter((r) => r.id !== x.id) }));
+    try { await api(`/me/entrants/${x.id}`, { method: 'DELETE' }); } catch (e) { setSaved((s) => ({ ...s, [`${kind}s`]: keep })); setErr(e.message); }
+  };
+
+  return (
+    <main className="max-w-3xl mx-auto px-4 md:px-7 py-8">
+      <h1 className={H1}>My entries</h1>
+      <p className="mb-5 text-[14px] text-muted">Your entries, riders and horses in one place. One account can enter any number of riders and horses.</p>
+      <div role="tablist" aria-label="My account" className="mb-5 flex gap-1 border-b border-line">
+        {TABS.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            className={`-mb-px h-11 cursor-pointer border-b-2 px-4 text-[14px] font-semibold transition-colors duration-150 ${tab === key ? 'border-white text-white' : 'border-transparent text-muted hover:text-white'}`}>
+            {label}{saved && key !== 'entries' ? <span className="ml-1.5 tabular-nums text-faint">{saved[key].length}</span> : null}
+          </button>
+        ))}
+      </div>
+      {err && <p role="alert" className="mb-4 text-[14px] text-blood">{err}</p>}
+      {!entries || !saved ? (!err && <p className="text-[13px] text-muted">Loading…</p>) : (
+        <>
+          {tab === 'entries' && <><Entries rows={entries} /><p className="text-[13px]"><Link className="underline decoration-line underline-offset-4" href="/enter">Enter another show</Link></p></>}
+          {tab === 'riders' && <Names kind="rider" items={saved.riders} onAdd={add('rider')} onRemove={remove('rider')} />}
+          {tab === 'horses' && <Names kind="horse" items={saved.horses} onAdd={add('horse')} onRemove={remove('horse')} />}
+        </>
+      )}
+      {confirmDialog}
+    </main>
+  );
+}

@@ -8,17 +8,21 @@ import SponsorStrip from '../../../components/SponsorStrip';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../../lib/api';
-import { BTN_PRIMARY, CARD, H1, H2 } from '../../../lib/tokens';
+import { useAuth } from '../../../components/auth';
+import { BTN, BTN_PRIMARY, CARD, H1, H2 } from '../../../lib/tokens';
 import { FIELD, FormField } from '../../../components/AdminForm';
 import Combobox from '../../../components/Combobox';
 import { fmtDay, fmtRange } from '../../../lib/dates';
 import { cardFee, classFee, dayArenas, entryTotal, money, nzDateTime, placesText, refundLines } from '../../../lib/live.mjs';
 
 const LOOKUP_DELAY_MS = 200;
+const MAX_RIDERS = 10; // same as the API's cart limit
+const newEntry = () => ({ key: Math.random().toString(36).slice(2), rider_name: '', horse_name: '', picked: new Set(), hc: new Set(), extras: new Set() });
+const flipIn = (set, key) => { const n = new Set(set); if (n.has(key)) n.delete(key); else n.add(key); return n; };
 
 // Name box that suggests riders or horses EQIndex already knows, so results
 // land on one profile. A name that is not there is typed in as it is.
-function NameField({ type, value, onChange, label }) {
+function NameField({ type, value, onChange, label, saved = [] }) {
   const [options, setOptions] = useState([]);
   useEffect(() => {
     const q = value.trim();
@@ -32,8 +36,18 @@ function NameField({ type, value, onChange, label }) {
     return () => clearTimeout(t);
   }, [type, value]);
   return (
-    <Combobox value={value} onChange={onChange} options={options} allowCreate createLabel={type === 'horse' ? 'New horse:' : 'New rider:'}
-      ariaLabel={label} maxLength={120} inputClassName="!h-11 !text-[16px]" />
+    <>
+      <Combobox value={value} onChange={onChange} options={options} allowCreate createLabel={type === 'horse' ? 'New horse:' : 'New rider:'}
+        ariaLabel={label} maxLength={120} inputClassName="!h-11 !text-[16px]" />
+      {saved.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Your saved ${type}s`}>
+          {saved.map((x) => (
+            <button key={x.id} type="button" onClick={() => onChange(x.name)} aria-pressed={value === x.name}
+              className={`h-8 max-w-full cursor-pointer truncate border px-2.5 text-[13px] transition-colors duration-150 ${value === x.name ? 'border-white bg-white text-black' : 'border-line text-muted hover:text-white'}`}>{x.name}</button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -41,10 +55,11 @@ export default function EnterShow() {
   const { id } = useParams();
   const [data, setData] = useState(null);
   const [loadErr, setLoadErr] = useState('');
-  const [picked, setPicked] = useState(() => new Set());
-  const [pickedExtras, setPickedExtras] = useState(() => new Set());
-  const [hc, setHc] = useState(() => new Set());
-  const [form, setForm] = useState({ rider_name: '', horse_name: '', email: '', phone: '' });
+  const { user } = useAuth();
+  const [saved, setSaved] = useState({ riders: [], horses: [] }); // this account's saved riders and horses
+  const [entries, setEntries] = useState(() => [newEntry()]); // one per rider/horse, paid together
+  const [active, setActive] = useState(0); // the entry whose classes are open
+  const [form, setForm] = useState({ email: '', phone: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [payPick, setPayPick] = useState(null); // 'card' | 'bank', until the rider chooses
@@ -53,33 +68,40 @@ export default function EnterShow() {
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Show not found'); return j.data; })
       .then(setData).catch((e) => setLoadErr(e.message));
   }, [id]);
+  useEffect(() => {
+    if (!user) return;
+    setForm((f) => (f.email ? f : { ...f, email: user.email || '' }));
+    fetch(`${API}/me/entrants`, { cache: 'no-store', credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => j?.data && setSaved(j.data)).catch(() => {});
+  }, [user]);
+  const patch = (i, change) => setEntries((list) => list.map((e, n) => (n === i ? { ...e, ...(typeof change === 'function' ? change(e) : change) } : e)));
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const days = useMemo(() => dayArenas(data?.classes || []), [data]);
   const extras = data?.extras || [];
   const late = data?.window === 'late';
   const lateFee = late ? data?.settings?.late_fee_cents || 0 : 0;
-  const sum = entryTotal({ classes: data?.classes || [], picked, hc, extras, pickedExtras, settings: data?.settings, late });
-  const total = sum.total;
+  const sums = entries.map((e) => entryTotal({ classes: data?.classes || [], picked: e.picked, hc: e.hc, extras, pickedExtras: e.extras, settings: data?.settings, late }));
+  const total = sums.reduce((n, x) => n + x.total, 0);
+  const classCount = entries.reduce((n, e) => n + e.picked.size, 0);
   // Card or bank transfer: card adds the show's card fee, bank is free of it.
   const canCard = !!data?.pay?.card, canBank = !!data?.pay?.bank;
   const pay = payPick && ((payPick === 'card' && canCard) || (payPick === 'bank' && canBank)) ? payPick : canCard ? 'card' : 'bank';
   const cardExtra = total > 0 && pay === 'card' ? cardFee(total, data?.settings) : 0;
   const payNothing = total > 0 && !canCard && !canBank;
 
-  const flip = (set) => (key) => set((p) => { const n = new Set(p); if (n.has(key)) n.delete(key); else n.add(key); return n; });
-  const toggle = flip(setPicked);
-  const toggleHc = flip(setHc);
-  const toggleExtra = (x) => flip(setPickedExtras)(x.id);
-
   async function submit(e) {
     e.preventDefault();
-    if (!picked.size) { setErr('Pick at least one class'); return; }
+    const missing = entries.findIndex((x) => !x.picked.size);
+    if (missing >= 0) { setActive(missing); setErr(entries.length > 1 ? `Pick at least one class for entry ${missing + 1}` : 'Pick at least one class'); return; }
     if (payNothing) { setErr('This show cannot take payments online yet. Contact the organiser.'); return; }
     setBusy(true); setErr('');
     try {
       const r = await fetch(`${API}/entries`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event_id: id, class_ids: [...picked], hc_class_ids: [...hc].filter((c) => picked.has(c)), extra_ids: [...pickedExtras], ...form, pay }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({
+          event_id: id, ...form, pay,
+          entries: entries.map((x) => ({ rider_name: x.rider_name, horse_name: x.horse_name, class_ids: [...x.picked], hc_class_ids: [...x.hc].filter((c) => x.picked.has(c)), extra_ids: [...x.extras] })),
+        }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Your entry could not be saved. Try again.');
@@ -127,111 +149,147 @@ export default function EnterShow() {
       )}
       <SponsorStrip sponsors={data.sponsors} className={`${CARD}`} />
       <form onSubmit={submit} noValidate>
-        <section className={CARD}>
-          <h2 className={`${H2} mb-1`}>1. Classes</h2>
-          <p className="mb-3 text-[13px] text-muted">Fee per horse. Start times are a guide and move on the day. A class closes when its places are taken. HC means you ride and get your score, but take no placing.</p>
-          {!anyOpen && <p className="text-[14px] text-muted">Entries for this show are closed.</p>}
-          {days.map((d) => (
-            <fieldset key={d.date} className="mb-4 last:mb-0">
-              <legend className="mb-1 text-[14px] font-semibold">{fmtDay(d.date)}</legend>
-              {d.arenas.map((a) => (
-                <div key={a.ring || '-'} className="mb-2 last:mb-0">
-                  {a.ring && <h3 className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-faint [overflow-wrap:anywhere]">{a.ring}</h3>}
-                  <ul className="divide-y divide-rowline">
-                    {a.rows.map((c) => {
-                      const can = c.open;
-                      const why = !c.open ? (c.places_left === 0 ? 'full' : 'closed') : placesText(c.places_left);
-                      const isHc = hc.has(c.id);
-                      return (
-                        <li key={c.id}>
-                          <label className={`flex min-h-12 items-center gap-3 py-2.5 ${can ? 'cursor-pointer' : 'opacity-50'}`}>
-                            <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={!can} checked={picked.has(c.id)} onChange={() => toggle(c.id)} />
-                            {c.class_no != null && <span className="w-7 shrink-0 text-right tabular-nums text-muted">{c.class_no}</span>}
-                            <span className="min-w-0 flex-1">
-                              <span className="block font-semibold [overflow-wrap:anywhere]">{c.name}</span>
-                              {c.sponsor_name && <span className="block text-[12px] text-muted">presented by {c.sponsor_name}</span>}
-                              <span className="block text-[13px] text-muted">
-                                {c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'} · {c.entered} entered{why ? ` · ${why}` : ''}{c.hc_allowed ? ' · HC possible' : ''}
-                              </span>
-                            </span>
-                            <span className="shrink-0 tabular-nums">{money(classFee(c, { hc: isHc && picked.has(c.id) }))}</span>
-                          </label>
-                          {c.hc_allowed && picked.has(c.id) && (
-                            <div role="radiogroup" aria-label={`How you ride ${c.name}`} className="mb-3 ml-8 inline-flex border border-line text-[13px]">
-                              {[[false, 'Compete'], [true, 'HC (not placed)']].map(([v, label]) => (
-                                <button key={label} type="button" role="radio" aria-checked={isHc === v} onClick={() => { if (isHc !== v) toggleHc(c.id); }}
-                                  className={`h-9 whitespace-nowrap px-3 transition-colors duration-150 ${isHc === v ? 'bg-white text-black' : 'text-muted hover:text-white'}`}>{label}</button>
-                              ))}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </fieldset>
-          ))}
-        </section>
+        {!anyOpen && <section className={CARD}><p className="text-[14px] text-muted">Entries for this show are closed.</p></section>}
         {anyOpen && (
           <section className={CARD}>
-            <h2 className={`${H2} mb-4`}>2. Rider and horse</h2>
+            <h2 className={`${H2} mb-1`}>1. Riders and horses</h2>
+            <p className="mb-4 text-[13px] text-muted">
+              Add each rider and horse you are entering, with their classes. You pay once for all of them.
+              {!user && <> <Link className="underline decoration-line underline-offset-4" href="/login">Sign in</Link> to keep your riders and horses for next time.</>}
+            </p>
+            {entries.map((en, i) => {
+              const isActive = active === i;
+              const mine = sums[i];
+              const who = en.rider_name.trim() && en.horse_name.trim() ? `${en.rider_name.trim()} on ${en.horse_name.trim()}` : `Entry ${i + 1}`;
+              return (
+                <div key={en.key} className="mb-4 border border-line p-4 last:mb-0">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="text-[14px] font-semibold [overflow-wrap:anywhere]">{entries.length > 1 ? `${i + 1}. ${who}` : who}</h3>
+                    {entries.length > 1 && (
+                      <button type="button" className="shrink-0 cursor-pointer text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-white"
+                        onClick={() => { setEntries((l) => l.filter((_, n) => n !== i)); setActive((a) => Math.max(0, a >= i ? a - 1 : a)); }}>Remove</button>
+                    )}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField label="Rider name" required hint="Pick your name if it shows, so your results stay on one profile.">
+                      <NameField type="rider" label={`Rider name ${i + 1}`} value={en.rider_name} saved={saved.riders} onChange={(v) => patch(i, { rider_name: v })} />
+                    </FormField>
+                    <FormField label="Horse name" required hint="Not in the list? Type the full registered name.">
+                      <NameField type="horse" label={`Horse name ${i + 1}`} value={en.horse_name} saved={saved.horses} onChange={(v) => patch(i, { horse_name: v })} />
+                    </FormField>
+                  </div>
+                  {!isActive ? (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[14px]">
+                      <span className="text-muted">{en.picked.size ? `${en.picked.size} ${en.picked.size === 1 ? 'class' : 'classes'} · ${money(mine.total)}` : 'No classes picked yet'}</span>
+                      <button type="button" className={BTN} onClick={() => setActive(i)}>{en.picked.size ? 'Change classes' : 'Pick classes'}</button>
+                    </div>
+                  ) : (
+                    <div className="mt-4 border-t border-line pt-3">
+                      <h4 className="mb-1 text-[14px] font-semibold">Classes</h4>
+                      <p className="mb-3 text-[13px] text-muted">Fee per horse. Start times are a guide and move on the day. A class closes when its places are taken. HC means you ride and get your score, but take no placing.</p>
+                      {days.map((d) => (
+                        <fieldset key={d.date} className="mb-4 last:mb-0">
+                          <legend className="mb-1 text-[14px] font-semibold">{fmtDay(d.date)}</legend>
+                          {d.arenas.map((a) => (
+                            <div key={a.ring || '-'} className="mb-2 last:mb-0">
+                              {a.ring && <h5 className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-faint [overflow-wrap:anywhere]">{a.ring}</h5>}
+                              <ul className="divide-y divide-rowline">
+                                {a.rows.map((c) => {
+                                  const can = c.open;
+                                  const why = !c.open ? (c.places_left === 0 ? 'full' : 'closed') : placesText(c.places_left);
+                                  const isHc = en.hc.has(c.id);
+                                  return (
+                                    <li key={c.id}>
+                                      <label className={`flex min-h-12 items-center gap-3 py-2.5 ${can ? 'cursor-pointer' : 'opacity-50'}`}>
+                                        <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={!can} checked={en.picked.has(c.id)} onChange={() => patch(i, (e) => ({ picked: flipIn(e.picked, c.id) }))} />
+                                        {c.class_no != null && <span className="w-7 shrink-0 text-right tabular-nums text-muted">{c.class_no}</span>}
+                                        <span className="min-w-0 flex-1">
+                                          <span className="block font-semibold [overflow-wrap:anywhere]">{c.name}</span>
+                                          {c.sponsor_name && <span className="block text-[12px] text-muted">presented by {c.sponsor_name}</span>}
+                                          <span className="block text-[13px] text-muted">
+                                            {c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'} · {c.entered} entered{why ? ` · ${why}` : ''}{c.hc_allowed ? ' · HC possible' : ''}
+                                          </span>
+                                        </span>
+                                        <span className="shrink-0 tabular-nums">{money(classFee(c, { hc: isHc && en.picked.has(c.id) }))}</span>
+                                      </label>
+                                      {c.hc_allowed && en.picked.has(c.id) && (
+                                        <div role="radiogroup" aria-label={`How you ride ${c.name}`} className="mb-3 ml-8 inline-flex border border-line text-[13px]">
+                                          {[[false, 'Compete'], [true, 'HC (not placed)']].map(([v, label]) => (
+                                            <button key={label} type="button" role="radio" aria-checked={isHc === v} onClick={() => { if (isHc !== v) patch(i, (e) => ({ hc: flipIn(e.hc, c.id) })); }}
+                                              className={`h-9 whitespace-nowrap px-3 transition-colors duration-150 ${isHc === v ? 'bg-white text-black' : 'text-muted hover:text-white'}`}>{label}</button>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          ))}
+                        </fieldset>
+                      ))}
+                      {extras.length > 0 && (
+                        <>
+                          <h4 className="mb-1 mt-5 text-[14px] font-semibold">Extras</h4>
+                          <p className="mb-2 text-[13px] text-muted">For this horse. Required items are added for you.</p>
+                          <ul className="divide-y divide-rowline">
+                            {extras.map((x) => (
+                              <li key={x.id}>
+                                <label className={`flex min-h-12 items-center gap-3 py-2.5 ${x.required ? '' : 'cursor-pointer'}`}>
+                                  <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={x.required}
+                                    checked={x.required || en.extras.has(x.id)} onChange={() => patch(i, (e) => ({ extras: flipIn(e.extras, x.id) }))} />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block font-semibold [overflow-wrap:anywhere]">{x.name}{x.required && <span className="ml-2 text-[12px] font-normal text-muted">required</span>}</span>
+                                    {x.note && <span className="block text-[13px] text-muted [overflow-wrap:anywhere]">{x.note}</span>}
+                                  </span>
+                                  <span className="shrink-0 tabular-nums">{money(x.price_cents)}</span>
+                                </label>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {entries.length < MAX_RIDERS && (
+              <button type="button" className={`${BTN} mt-4`} onClick={() => { setEntries((l) => [...l, newEntry()]); setActive(entries.length); }}>+ Add another rider or horse</button>
+            )}
+          </section>
+        )}
+        {anyOpen && (
+          <section className={CARD}>
+            <h2 className={`${H2} mb-4`}>2. Your contact details</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Rider name" required hint="Pick your name if it shows, so your results stay on one profile.">
-                <NameField type="rider" label="Rider name" value={form.rider_name} onChange={(v) => setForm((f) => ({ ...f, rider_name: v }))} />
-              </FormField>
-              <FormField label="Horse name" required hint="Not in the list? Type the full registered name.">
-                <NameField type="horse" label="Horse name" value={form.horse_name} onChange={(v) => setForm((f) => ({ ...f, horse_name: v }))} />
-              </FormField>
-              <FormField label="Email" required hint="For your payment receipt.">
+              <FormField label="Email" required hint="For your payment receipt and start times.">
                 <input type="email" className={`${FIELD} h-11 text-[16px]`} value={form.email} onChange={set('email')} maxLength={200} autoComplete="email" inputMode="email" required />
               </FormField>
               <FormField label="Mobile" optional hint="For the organiser on the day.">
                 <input type="tel" className={`${FIELD} h-11 text-[16px]`} value={form.phone} onChange={set('phone')} maxLength={40} autoComplete="tel" />
               </FormField>
             </div>
-            <p className="mt-4 text-[12px] text-faint">One horse per entry. Entering a second horse? Send this form again for it.</p>
           </section>
         )}
-        {anyOpen && extras.length > 0 && (
-          <section className={CARD}>
-            <h2 className={`${H2} mb-1`}>3. Extras</h2>
-            <p className="mb-3 text-[13px] text-muted">For this horse. Required items are added for you.</p>
-            <ul className="divide-y divide-rowline">
-              {extras.map((x) => (
-                <li key={x.id}>
-                  <label className={`flex min-h-12 items-center gap-3 py-2.5 ${x.required ? '' : 'cursor-pointer'}`}>
-                    <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#FFD700]" disabled={x.required}
-                      checked={x.required || pickedExtras.has(x.id)} onChange={() => toggleExtra(x)} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold [overflow-wrap:anywhere]">{x.name}{x.required && <span className="ml-2 text-[12px] font-normal text-muted">required</span>}</span>
-                      {x.note && <span className="block text-[13px] text-muted [overflow-wrap:anywhere]">{x.note}</span>}
-                    </span>
-                    <span className="shrink-0 tabular-nums">{money(x.price_cents)}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {anyOpen && picked.size > 0 && (
+        {anyOpen && classCount > 0 && (
           <section className={CARD}>
             <h2 className={`${H2} mb-2`}>Summary</h2>
             <dl className="text-[14px]">
-              {[
-                [`${picked.size} ${picked.size === 1 ? 'class' : 'classes'}`, sum.classes],
-                sum.late > 0 && [`Late entry fee × ${picked.size}`, sum.late],
-                sum.extras > 0 && ['Extras', sum.extras],
-                sum.office > 0 && ['Office fee', sum.office],
-                cardExtra > 0 && ['Card fee', cardExtra],
-              ].filter(Boolean).map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-muted">{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>
-              ))}
+              {(entries.length === 1 ? [
+                [`${classCount} ${classCount === 1 ? 'class' : 'classes'}`, sums[0].classes],
+                sums[0].late > 0 && [`Late entry fee × ${classCount}`, sums[0].late],
+                sums[0].extras > 0 && ['Extras', sums[0].extras],
+                sums[0].office > 0 && ['Office fee', sums[0].office],
+              ] : entries.map((e, i) => sums[i].total > 0 && [`${e.rider_name.trim() || `Entry ${i + 1}`} · ${e.horse_name.trim() || 'horse'} (${e.picked.size} ${e.picked.size === 1 ? 'class' : 'classes'})`, sums[i].total]))
+                .concat([cardExtra > 0 && ['Card fee', cardExtra]]).filter(Boolean).map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="min-w-0 text-muted [overflow-wrap:anywhere]">{k}</dt><dd className="shrink-0 tabular-nums">{money(v)}</dd></div>
+                ))}
               <div className="mt-1 flex justify-between gap-3 border-t border-line pt-2.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(total + cardExtra)}</dd></div>
             </dl>
           </section>
         )}
-        {anyOpen && picked.size > 0 && total > 0 && (
+        {anyOpen && classCount > 0 && total > 0 && (
           <section className={CARD}>
             <h2 className={`${H2} mb-2`}>How do you want to pay?</h2>
             {payNothing && <p className="text-[14px] text-muted">This show cannot take payments online yet. Contact the organiser{settings?.contact_email ? ` at ${settings.contact_email}` : ''}.</p>}
@@ -263,10 +321,10 @@ export default function EnterShow() {
             {err && <p role="alert" className="mb-2 text-[14px] text-blood">{err}</p>}
             <div className="flex items-center justify-between gap-3">
               <p className="text-[14px]">
-                <span className="text-muted">{picked.size} {picked.size === 1 ? 'class' : 'classes'} · </span>
+                <span className="text-muted">{entries.length > 1 ? `${entries.length} riders · ` : ''}{classCount} {classCount === 1 ? 'class' : 'classes'} · </span>
                 <b className="tabular-nums">{money(total + cardExtra)}</b>
               </p>
-              <button className={`${BTN_PRIMARY} h-11 px-5 text-[15px]`} disabled={busy || !picked.size || payNothing}>
+              <button className={`${BTN_PRIMARY} h-11 px-5 text-[15px]`} disabled={busy || !classCount || payNothing}>
                 {busy ? 'One moment…' : !total ? 'Enter' : pay === 'bank' ? 'Enter and pay by bank transfer' : 'Pay and enter'}
               </button>
             </div>

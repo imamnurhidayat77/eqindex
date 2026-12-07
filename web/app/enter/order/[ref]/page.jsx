@@ -74,6 +74,8 @@ export default function EntryOrder() {
   const paid = o.status === 'paid';
   const byBank = o.status === 'pending' && o.method === 'bank';
   const cardFeeNow = o.card_fee_cents || 0;
+  // What is still to pay: a whole cart is paid at once, through any of its entries.
+  const owing = o.cart ? o.to_pay_cents + o.cart_card_fee_cents : o.total_cents + cardFeeNow;
   const open = o.classes.filter((c) => c.class_status === 'scheduled' && !c.scratched);
   const canChangeHorse = paid && open.length > 0 && !(o.change_fee_cents > 0);
   return (
@@ -91,12 +93,28 @@ export default function EntryOrder() {
         <section className={CARD}>
           <h2 className="mb-2 text-[15px] font-semibold">Pay by bank transfer</h2>
           <dl className="text-[14px]">
-            {[['Amount', money(o.total_cents)], ['Account name', o.bank.account_name], ['Account number', o.bank.account_number], ['Reference', o.ref]].map(([k, v]) => (
+            {[['Amount', money(owing)], ['Account name', o.bank.account_name], ['Account number', o.bank.account_number], ['Reference', o.lead_ref]].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-muted">{k}</dt><dd className="tabular-nums [overflow-wrap:anywhere] text-right">{v}</dd></div>
             ))}
           </dl>
           {o.bank.note && <p className="mt-2 text-[13px] text-muted [overflow-wrap:anywhere]">{o.bank.note}</p>}
           <p className="mt-2 text-[13px] text-faint">Use the reference so the office can match your payment. Keep this page's link to come back.</p>
+        </section>
+      )}
+      {o.cart && (
+        <section className={CARD}>
+          <h2 className="mb-1 text-[15px] font-semibold">Entered together</h2>
+          <p className="mb-2 text-[13px] text-muted">{o.cart.length} riders in one order, paid once.{!paid && ` ${money(owing)} to pay for all of them.`}</p>
+          <ul className="divide-y divide-rowline">
+            {o.cart.map((x) => (
+              <li key={x.ref} className="flex items-center justify-between gap-3 py-2 text-[14px]">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{x.rider_name} <span className="text-muted">on</span> {x.horse_name}</span>
+                {x.ref === o.ref
+                  ? <span className="shrink-0 text-[13px] text-muted">Shown below</span>
+                  : <Link className="shrink-0 text-[13px] underline decoration-line underline-offset-4" href={`/enter/order/${x.ref}${q}`}>Open</Link>}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <section className={CARD}>
@@ -178,13 +196,13 @@ export default function EntryOrder() {
       {err && <p role="alert" className="mb-3 text-[14px] text-blood">{err}</p>}
       {!paid && byBank && o.can_pay_card && (
         <div className="flex flex-wrap items-center gap-3">
-          <button className={`${BTN} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay by card instead (${money(o.total_cents + o.card_fee_if_card_cents)})`}</button>
+          <button className={`${BTN} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay by card instead (${money(o.to_pay_cents + o.card_fee_if_card_cents)})`}</button>
           {o.card_fee_if_card_cents > 0 && <span className="text-[13px] text-muted">Includes a card fee of {money(o.card_fee_if_card_cents)}.</span>}
         </div>
       )}
       {!paid && !byBank && (
         <div className="flex flex-wrap gap-2">
-          <button className={`${BTN_PRIMARY} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay ${money(o.total_cents + cardFeeNow)}`}</button>
+          <button className={`${BTN_PRIMARY} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay ${money(owing)}`}</button>
           <button className={`${BTN} h-11`} onClick={check} disabled={!!busy}>{busy === 'check' ? 'Checking…' : 'Already paid? Check payment'}</button>
         </div>
       )}

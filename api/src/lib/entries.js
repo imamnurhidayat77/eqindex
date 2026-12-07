@@ -2,7 +2,7 @@
 // input checks and the order reference. Routes in routes/entries.js.
 const crypto = require('crypto');
 const { EMAIL_RE } = require('../config');
-const { UUID_RE, LiveInputError } = require('./liveScoring');
+const { UUID_RE, LiveInputError, pairKey } = require('./liveScoring');
 
 const MAX_CLASSES = 20;
 const MAX_EXTRAS = 20;
@@ -43,6 +43,29 @@ function cleanEntry(body, { office = false } = {}) {
     rider_name: name(b.rider_name, 'Rider name'), horse_name: name(b.horse_name, 'Horse name'),
     pay: b.pay === 'bank' ? 'bank' : 'card',
   };
+}
+
+// Most rider/horse entries one cart (one payment) can hold.
+const MAX_CART = 10;
+
+// POST /entries body -> one clean entry per rider/horse. `entries` is the cart
+// (each: rider_name, horse_name, class_ids, hc_class_ids, extra_ids); the show,
+// email, phone and way to pay are shared. A body without `entries` is a cart of one.
+function cleanCart(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const list = Array.isArray(b.entries) ? b.entries : [b];
+  if (!list.length || list.length > MAX_CART) throw new LiveInputError(`Enter between 1 and ${MAX_CART} riders per order`);
+  const { event_id, email, phone, pay } = b;
+  const entries = list.map((e) => cleanEntry({ ...(e && typeof e === 'object' ? e : {}), event_id, email, phone, pay }));
+  const seen = new Set();
+  for (const v of entries) {
+    for (const id of v.class_ids) {
+      const key = `${id}|${pairKey(v.rider_name, v.horse_name)}`;
+      if (seen.has(key)) throw new LiveInputError(`${v.rider_name} on ${v.horse_name} is in this order twice`);
+      seen.add(key);
+    }
+  }
+  return entries;
 }
 
 // Card fee the rider adds on top of the entry (percent + fixed cents, rounded up).
@@ -227,7 +250,8 @@ function cleanRefund(body, o) {
 }
 
 const cleanHorseName = (v) => name(v, 'Horse name');
+const cleanRiderName = (v) => name(v, 'Rider name');
 
 module.exports = {
-  cleanEntry, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes,
+  cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes,
 };
