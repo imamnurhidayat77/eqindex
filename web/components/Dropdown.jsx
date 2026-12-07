@@ -58,7 +58,7 @@ export default function Dropdown({
   const openMenu = () => {
     const r = btnRef.current?.getBoundingClientRect();
     if (r) {
-      const ROW = 33, PAD = 10, SEARCH_H = 52, GAP = 6, EDGE = 8;
+      const ROW = isInput ? 38 : 33, PAD = 10, SEARCH_H = 52, GAP = 6, EDGE = 8;
       const need = Math.min(list.length * ROW + (searchable ? SEARCH_H : 0) + PAD, 320);
       const width = Math.max(r.width, 168);
       const below = window.innerHeight - r.bottom - EDGE;
