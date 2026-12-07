@@ -9,7 +9,7 @@ const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
-const { both, isOrganizerRoute, organizerGate, ORGANIZER_BASE } = require('../lib/liveAccess');
+const { both, isOrganizerRoute, allowed, abilities, canShow } = require('../lib/liveAccess');
 const { cleanRecords } = require('../lib/resultDrafts');
 const { normName } = require('../lib/assist');
 const { equipeMeetingSections, equipeStartList } = require('../lib/equipe');
@@ -24,6 +24,22 @@ const PUBLIC_DAYS_BACK = 1;
 const PUBLIC_DAYS_AHEAD = 7;
 
 const actorOf = (req) => `${req.authUser.name} <${req.authUser.id}>`.slice(0, 200);
+
+// Second check inside a handler (the route guard already resolved the show).
+function must(req, action) {
+  if (!allowed(req.liveAccess, req.liveShow, action)) {
+    throw refuse(403, action === 'score' ? 'Only a scorer on this show can do that' : 'Only the show organiser can change this');
+  }
+}
+// The role a sign-off or reopen was done in, for the audit trail.
+function roleUsed(req) {
+  const a = req.liveAccess;
+  if (a.admin) return 'admin';
+  if (a.team.get(req.liveShow.id)?.has('verifier')) return 'verifier';
+  return 'organiser (combined roles)';
+}
+// Fields a scorer may change during the class; anything else is setup.
+const RUNNING_FIELDS = new Set(['current_entry_id', 'delay_minutes']);
 
 function checkId(id) {
   if (!L.UUID_RE.test(String(id))) throw notFound();
@@ -44,7 +60,7 @@ async function loadClass(db, id, { lock = false } = {}) {
   checkId(id);
   const cls = (await db.query(
     `SELECT lc.*, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
-            e.name AS event_name, e.slug AS event_slug
+            e.name AS event_name, e.slug AS event_slug, e.is_active AS event_active
        FROM live_classes lc JOIN events e ON e.id = lc.event_id WHERE lc.id = $1 ${lock ? 'FOR UPDATE OF lc' : ''}`, [id])).rows[0];
   if (!cls) throw notFound();
   const entries = (await db.query(
@@ -144,19 +160,12 @@ module.exports = function mountLiveScoringRoutes(app) {
 
   app.get('/live/classes/:id', asyncH(async (req, res) => {
     const data = await loadClass(pool, req.params.id);
+    if (data.cls.event_active === false) throw notFound(); // draft show
+    const { rows: notices } = await pool.query(
+      `SELECT id, message, urgent, created_at FROM show_notices WHERE event_id = $1 AND removed_at IS NULL
+        ORDER BY urgent DESC, created_at DESC LIMIT 5`, [data.cls.event_id]);
     res.set('Cache-Control', 'no-store');
-    res.json({ data: publicView(data) });
-  }));
-
-  // ---------- organiser: own shows ----------
-  // Approved shows of the organiser's organization (pending ones stay hidden
-  // until an admin approves them). An admin sees every recent show.
-  app.get(`${ORGANIZER_BASE}/events`, organizerGate(), asyncH(async (req, res) => {
-    const { rows } = await pool.query(
-      `SELECT id, name, venue, date_start::TEXT AS date_start, date_end::TEXT AS date_end FROM events
-        WHERE review_status IS NULL AND is_active IS NOT FALSE AND ($1::UUID IS NULL OR organizer_id = $1)
-        ORDER BY date_start DESC LIMIT 200`, [req.liveOrg]);
-    res.json({ data: rows });
+    res.json({ data: { ...publicView(data), notices } });
   }));
 
   // ---------- admin: classes ----------
@@ -166,15 +175,16 @@ module.exports = function mountLiveScoringRoutes(app) {
               lc.status, lc.format, lc.published_at, lc.class_no, e.id AS event_id, e.name AS event_name,
               (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters
          FROM live_classes lc JOIN events e ON e.id = lc.event_id
-        WHERE $1::UUID IS NULL OR e.organizer_id = $1
-        ORDER BY lc.class_date DESC, lc.starts_at NULLS LAST, lc.name LIMIT 200`, [req.liveOrg]);
+        WHERE ($1::UUID IS NULL OR e.organizer_id = $1 OR e.id = ANY($2::UUID[]))
+          AND ($3::UUID IS NULL OR e.id = $3)
+        ORDER BY lc.class_date DESC, lc.starts_at NULLS LAST, lc.name LIMIT 300`,
+      [req.liveOrg, req.liveTeam, L.UUID_RE.test(String(req.query.event_id || '')) ? req.query.event_id : null]);
     res.json({ data: rows });
-  }));
+  }), 'view');
 
   both(app, 'post', '/classes', null, asyncH(async (req, res) => {
     const v = L.cleanClass(req.body, { create: true });
-    const ev = await pool.query('SELECT organizer_id FROM events WHERE id = $1', [v.event_id]);
-    if (!ev.rows.length || (req.liveOrg && ev.rows[0].organizer_id !== req.liveOrg)) throw refuse(400, 'That event does not exist');
+    if (!(await canShow(req, v.event_id, 'manage'))) throw refuse(400, 'That event does not exist');
     const cols = Object.keys(v);
     const { rows } = await pool.query(
       `INSERT INTO live_classes (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
@@ -197,12 +207,14 @@ module.exports = function mountLiveScoringRoutes(app) {
         history,
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),
         review: await reviewDraft(pool, cls.id),
+        can: abilities(req.liveAccess, req.liveShow),
       },
     });
-  }));
+  }), 'view');
 
   both(app, 'patch', '/classes/:id', 'class', asyncH(async (req, res) => {
     const v = L.cleanClass(req.body);
+    must(req, Object.keys(v).every((k) => RUNNING_FIELDS.has(k)) ? 'score' : 'manage');
     await inTx(async (client) => {
       const { cls, entries } = await loadClass(client, req.params.id, { lock: true });
       if (cls.status === 'official') throw refuse(409, LOCKED);
@@ -219,7 +231,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     // Moving the current rider happens every round: keep it out of the audit log.
     if (Object.keys(v).some((k) => k !== 'current_entry_id')) await audit(req, 'live.class.update', 'live_class', req.params.id, v);
     res.json({ data: { ok: true } });
-  }));
+  }), 'view');
 
   // Delay that makes the given rider's estimated time "now" (NZ time).
   both(app, 'post', '/classes/:id/sync-delay', 'class', asyncH(async (req, res) => {
@@ -236,7 +248,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     });
     await audit(req, 'live.class.delay', 'live_class', req.params.id, { delay_minutes: delay, entry_id: entryId });
     res.json({ data: { delay_minutes: delay } });
-  }));
+  }), 'score');
 
   both(app, 'delete', '/classes/:id', 'class', asyncH(async (req, res) => {
     await inTx(async (client) => {
@@ -287,25 +299,27 @@ module.exports = function mountLiveScoringRoutes(app) {
   both(app, 'get', '/equipe/meetings/:id', null, asyncH(async (req, res) => {
     if (!EQUIPE_ID_RE.test(req.params.id)) throw refuse(400, 'An Equipe meeting number is digits only (from online.equipe.com/shows/NUMBER)');
     res.json({ data: await equipe(() => equipeMeetingSections(req.params.id)) });
-  }));
+  }), 'view');
 
   both(app, 'get', '/equipe/sections/:id', null, asyncH(async (req, res) => {
     if (!EQUIPE_ID_RE.test(req.params.id)) throw refuse(400, 'Unknown Equipe class');
     res.json({ data: await equipe(() => equipeStartList(req.params.id)) });
-  }));
+  }), 'view');
 
   // Random start order (the draw). Only before anyone is scored.
   both(app, 'post', '/classes/:id/draw', 'class', asyncH(async (req, res) => {
+    let drawn = null;
     await inTx(async (client) => {
       const { cls, entries, history } = await loadClass(client, req.params.id, { lock: true });
       if (cls.status === 'official') throw refuse(409, LOCKED);
       if (history.length) throw refuse(409, 'Scoring has started, so the start order can no longer be drawn');
-      const order = L.shuffle(entries.map((e) => e.id));
+      const { order, spacing } = L.spacedDraw(entries);
+      drawn = spacing;
       for (const [i, id] of order.entries()) await client.query('UPDATE live_entries SET start_order = $2 WHERE id = $1', [id, i + 1]);
       await client.query('UPDATE live_classes SET updated_at = NOW(), current_entry_id = NULL WHERE id = $1', [cls.id]);
     });
-    await audit(req, 'live.draw', 'live_class', req.params.id, {});
-    res.json({ data: { ok: true } });
+    await audit(req, 'live.draw', 'live_class', req.params.id, { spacing: drawn });
+    res.json({ data: { ok: true, spacing: drawn } });
   }));
 
   // ---------- admin: scoring ----------
@@ -345,7 +359,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     });
     if (out.amended) await audit(req, 'live.score.amend', 'live_class', req.params.id, { score_id: out.id, reason: score.reason });
     res.status(out.repeated ? 200 : 201).json({ data: out });
-  }));
+  }), 'score');
 
   // ---------- admin: verify ----------
   both(app, 'post', '/classes/:id/sign-off', 'class', asyncH(async (req, res) => {
@@ -368,9 +382,9 @@ module.exports = function mountLiveScoringRoutes(app) {
       }
       return { event_id: cls.event_id, records };
     });
-    await audit(req, 'live.signoff', 'live_class', req.params.id, { rows: out.rows ?? out.records.length, review_draft_id: out.review_draft_id });
+    await audit(req, 'live.signoff', 'live_class', req.params.id, { rows: out.rows ?? out.records.length, review_draft_id: out.review_draft_id, role: roleUsed(req) });
     res.json({ data: out });
-  }));
+  }), 'verify');
 
   // Records of a signed-off class, for a publish that stopped part-way.
   app.get('/admin/live/classes/:id/records', needRole('ADMIN'), asyncH(async (req, res) => {
@@ -400,7 +414,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     if (!rowCount) throw refuse(409, 'Only a signed-off class can be reopened');
     // Results not yet published from review are out of date now: drop them.
     await pool.query(`UPDATE result_drafts SET status = 'discarded' WHERE status = 'open' AND filename LIKE '%' || $1`, [draftTag(req.params.id)]);
-    await audit(req, 'live.reopen', 'live_class', req.params.id, { reason });
+    await audit(req, 'live.reopen', 'live_class', req.params.id, { reason, role: roleUsed(req) });
     res.json({ data: { ok: true } });
-  }));
+  }), 'verify');
 };

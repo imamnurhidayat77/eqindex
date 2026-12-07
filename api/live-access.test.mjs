@@ -13,47 +13,69 @@ function fakeApp() {
   return { app, routes };
 }
 
-test('both() mounts admin and organiser paths, organiser one with the ownership check', () => {
+test('both() mounts admin and organiser paths, both with the show guard', () => {
   const { app, routes } = fakeApp();
   const handler = () => {};
-  A.both(app, 'post', '/classes/:id/scores', 'class', handler);
+  A.both(app, 'post', '/classes/:id/scores', 'class', handler, 'score');
   assert.deepEqual(routes.map((r) => r.path), ['/admin/live/classes/:id/scores', '/organizer/live/classes/:id/scores']);
-  assert.equal(routes[0].fns.length, 2, 'admin: gate + handler');
-  assert.equal(routes[1].fns.length, 3, 'organiser: gate + ownClass + handler');
-  assert.equal(routes[1].fns[1], A.ownClass);
+  assert.equal(routes[0].fns.length, 3, 'admin: gate + guard + handler');
+  assert.equal(routes[1].fns.length, 3, 'organiser: gate + guard + handler');
   assert.equal(routes[1].fns[2], handler);
 });
 
-test('event-scoped and unscoped routes', () => {
+test('unscoped routes have no guard', () => {
   const { app, routes } = fakeApp();
-  A.both(app, 'get', '/events/:id/entries', 'event', () => {});
   A.both(app, 'get', '/classes', null, () => {});
-  assert.equal(routes[1].fns[1], A.ownEvent);
-  assert.equal(routes[3].fns.length, 2);
+  assert.equal(routes[0].fns.length, 2);
+  assert.equal(routes[1].fns.length, 2);
 });
 
-test('gates refuse anonymous and the wrong role', async () => {
-  const res = () => { const r = { code: 0, body: null }; r.status = (c) => { r.code = c; return r; }; r.json = (b) => { r.body = b; return r; }; return r; };
-  let r = res(); await A.organizerGate()({ authUser: null }, r, () => assert.fail('passed'));
+const res = () => { const r = { code: 0, body: null }; r.status = (c) => { r.code = c; return r; }; r.json = (b) => { r.body = b; return r; }; return r; };
+const fakeDb = (org, team = []) => ({ query: async (sql) => ({ rows: sql.includes('FROM organizers') ? (org ? [{ id: org }] : []) : team }) });
+
+test('gates refuse anonymous, people with no show, and non-admins on admin routes', async () => {
+  let r = res(); await A.organizerGate(fakeDb(null))({ authUser: null }, r, () => assert.fail('passed'));
   assert.equal(r.code, 401);
-  r = res(); await A.organizerGate()({ authUser: { role: 'PUBLIC' } }, r, () => assert.fail('passed'));
+  r = res(); await A.organizerGate(fakeDb(null))({ authUser: { id: 'u', role: 'PUBLIC' } }, r, () => assert.fail('passed'));
   assert.equal(r.code, 403);
   r = res(); await A.adminGate()({ authUser: { role: 'ORGANIZER' } }, r, () => assert.fail('passed'));
   assert.equal(r.code, 403);
   const req = { authUser: { role: 'ADMIN' } }; let ok = false;
-  await A.organizerGate()(req, res(), () => { ok = true; });
+  await A.organizerGate(fakeDb(null))(req, res(), () => { ok = true; });
   assert.ok(ok); assert.equal(req.liveOrg, null);
 });
 
-test('ownClass / ownEvent let unscoped (admin) requests through without a lookup', async () => {
-  let n = 0;
-  await A.ownClass({ liveOrg: null, params: { id: 'x' } }, {}, () => { n += 1; });
-  await A.ownEvent({ liveOrg: null, params: { id: 'x' } }, {}, () => { n += 1; });
-  assert.equal(n, 2);
+test('a team member with any role gets in, scoped to their shows only', async () => {
+  const req = { authUser: { id: 'u', role: 'PUBLIC' } }; let ok = false;
+  await A.organizerGate(fakeDb(null, [{ event_id: 'ev1', role: 'scorer' }]))(req, res(), () => { ok = true; });
+  assert.ok(ok);
+  assert.equal(req.liveOrg, A.NO_ORG, 'never null (null = every show)');
+  assert.deepEqual(req.liveTeam, ['ev1']);
+});
+
+test('allowed: owner manages, results authority needs the role or combined roles', () => {
+  const ev = { id: 'ev1', organizer_id: 'org1', combined_roles: false };
+  const owner = { admin: false, org: 'org1', team: new Map() };
+  assert.equal(A.allowed(owner, ev, 'manage'), true);
+  assert.equal(A.allowed(owner, ev, 'entries'), true);
+  assert.equal(A.allowed(owner, ev, 'score'), false);
+  assert.equal(A.allowed(owner, ev, 'verify'), false);
+  assert.equal(A.allowed(owner, { ...ev, combined_roles: true }, 'verify'), true);
+  const scorer = { admin: false, org: null, team: new Map([['ev1', new Set(['scorer'])]]) };
+  assert.equal(A.allowed(scorer, ev, 'view'), true);
+  assert.equal(A.allowed(scorer, ev, 'score'), true);
+  assert.equal(A.allowed(scorer, ev, 'verify'), false);
+  assert.equal(A.allowed(scorer, ev, 'manage'), false);
+  assert.equal(A.allowed(scorer, { ...ev, id: 'ev2' }, 'view'), false, 'other show');
+  const other = { admin: false, org: 'org2', team: new Map() };
+  assert.equal(A.allowed(other, ev, 'view'), false);
+  assert.equal(A.allowed({ admin: true, team: new Map() }, ev, 'verify'), true);
+  const secretary = { admin: false, org: null, team: new Map([['ev1', new Set(['entries'])]]) };
+  assert.equal(A.allowed(secretary, ev, 'entries'), true);
+  assert.equal(A.allowed(secretary, ev, 'score'), false);
 });
 
 test('isOrganizerRoute: anyone on /organizer/live', () => {
-  assert.equal(A.isOrganizerRoute({ path: '/organizer/live/classes/1/sign-off', authUser: { role: 'ORGANIZER' } }), true);
-  assert.equal(A.isOrganizerRoute({ path: '/organizer/live/classes/1/sign-off', authUser: { role: 'ADMIN' } }), true);
-  assert.equal(A.isOrganizerRoute({ path: '/admin/live/classes/1/sign-off', authUser: { role: 'ADMIN' } }), false);
+  assert.equal(A.isOrganizerRoute({ path: '/organizer/live/classes/1/sign-off' }), true);
+  assert.equal(A.isOrganizerRoute({ path: '/admin/live/classes/1/sign-off' }), false);
 });

@@ -22,7 +22,7 @@ function name(v, label) {
 }
 
 // POST /entries body -> clean order input.
-function cleanEntry(body) {
+function cleanEntry(body, { office = false } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   if (!UUID_RE.test(String(b.event_id || ''))) throw new LiveInputError('Unknown show');
   const ids = Array.isArray(b.class_ids) ? [...new Set(b.class_ids.map(String))] : [];
@@ -30,7 +30,7 @@ function cleanEntry(body) {
   if (ids.length > MAX_CLASSES) throw new LiveInputError(`At most ${MAX_CLASSES} classes per entry`);
   if (!ids.every((id) => UUID_RE.test(id))) throw new LiveInputError('Unknown class');
   const email = String(b.email || '').trim().toLowerCase();
-  if (!EMAIL_RE.test(email) || email.length > 200) throw new LiveInputError('Enter a valid email address');
+  if ((email || !office) && (!EMAIL_RE.test(email) || email.length > 200)) throw new LiveInputError('Enter a valid email address');
   const phone = String(b.phone || '').trim();
   if (phone && !/^[+\d][\d\s()-]{5,39}$/.test(phone)) throw new LiveInputError('Enter a valid phone number, or leave it empty');
   const extraIds = Array.isArray(b.extra_ids) ? [...new Set(b.extra_ids.map(String))] : [];
@@ -57,12 +57,19 @@ const placesLeft = (max, taken) => (max == null ? null : Math.max(0, max - taken
 // Refuses classes that are not open for entry in this show, full classes,
 // unknown extras, and classes above an extra's height limit. Required extras
 // are always added. Returns { total, extras } (extras = the lines to store).
-function priceEntry(eventId, wanted, classes, { extras = [], chosen = [] } = {}) {
+// office: an entry taken by the show office (late or on the day) may go into
+// any class that is not signed off, over the place limit, fee 0 if none set.
+function priceEntry(eventId, wanted, classes, { extras = [], chosen = [], office = false } = {}) {
   const byId = new Map(classes.map((c) => [c.id, c]));
   let total = 0;
   for (const id of wanted) {
     const c = byId.get(id);
     if (!c || c.event_id !== eventId) throw new LiveInputError('One of the classes is not part of this show');
+    if (office) {
+      if (c.status === 'official') throw new LiveInputError(`${c.name} is signed off`);
+      total += c.entry_fee_cents || 0;
+      continue;
+    }
     if (!c.entries_open || c.entry_fee_cents === null || c.status !== 'scheduled') {
       throw new LiveInputError(`Entries for ${c.name} are closed`);
     }

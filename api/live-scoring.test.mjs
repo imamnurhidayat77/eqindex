@@ -143,3 +143,34 @@ test('start list refuses the same rider on the same horse twice', () => {
   assert.throws(() => L.cleanStartList({ entries: [{ rider_name: 'Ann Lee', horse_name: 'Bo' }, { rider_name: 'ann  lee', horse_name: 'BO' }] }), /Row 2: ann lee on BO is already/);
   assert.equal(L.cleanStartList({ entries: [{ rider_name: 'Ann Lee', horse_name: 'Bo' }, { rider_name: 'Ann Lee', horse_name: 'Kahu' }] }).length, 2);
 });
+
+test('spacedDraw keeps the same rider apart', () => {
+  const list = [];
+  for (let i = 0; i < 3; i++) list.push({ id: `a${i}`, rider_name: 'Ann Smith' });
+  for (let i = 0; i < 2; i++) list.push({ id: `b${i}`, rider_name: 'bob  jones' });
+  for (let i = 0; i < 2; i++) list.push({ id: `B${i}`, rider_name: 'Bob Jones' });
+  for (let i = 0; i < 10; i++) list.push({ id: `x${i}`, rider_name: `Solo ${i}` });
+  for (let run = 0; run < 50; run++) {
+    const { order, spacing } = L.spacedDraw(list);
+    assert.equal(order.length, list.length);
+    assert.equal(new Set(order).size, list.length);
+    assert.ok(spacing >= 5, `spacing ${spacing}`);
+    const pos = (p) => order.map((id, i) => (id.startsWith(p) ? i : -1)).filter((i) => i >= 0);
+    const ann = pos('a');
+    for (let i = 1; i < ann.length; i++) assert.ok(ann[i] - ann[i - 1] >= 5);
+    const bob = order.map((id, i) => (/^b|^B/.test(id) ? i : -1)).filter((i) => i >= 0);
+    assert.equal(bob.length, 4); // case and spaces do not split a rider
+  }
+});
+
+test('spacedDraw shrinks the gap for a small class and handles one horse each', () => {
+  const small = [{ id: 'a1', rider_name: 'A' }, { id: 'a2', rider_name: 'A' }, { id: 'b', rider_name: 'B' }, { id: 'c', rider_name: 'C' }];
+  for (let run = 0; run < 30; run++) {
+    const { order, spacing } = L.spacedDraw(small);
+    assert.equal(order.length, 4);
+    assert.ok(spacing >= 3);
+  }
+  const solo = L.spacedDraw([{ id: 'x', rider_name: 'X' }, { id: 'y', rider_name: 'Y' }]);
+  assert.equal(solo.spacing, null);
+  assert.deepEqual(L.spacedDraw([]).order, []);
+});

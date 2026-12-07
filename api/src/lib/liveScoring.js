@@ -294,6 +294,42 @@ function cleanClass(body, { create = false } = {}) {
   return out;
 }
 
+// Random start order that keeps a rider's horses apart (Equipe-style rider
+// spacing). Target gap: up to MAX_SPACING starts between the same rider's
+// rounds, smaller when the class is too small for it. Greedy: among riders
+// whose last start is far enough back, take the one with the most horses
+// still to place (so the big strings never get stuck at the end), ties
+// broken at random. Returns { order: [ids], spacing } where spacing is the
+// smallest distance actually reached (null when no rider has two horses).
+const MAX_SPACING = 5;
+const riderKey = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function spacedDraw(entries, rnd = (n) => crypto.randomInt(n)) {
+  const groups = new Map();
+  for (const e of shuffle(entries)) {
+    const k = riderKey(e.rider_name);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(e.id);
+  }
+  const most = Math.max(0, ...[...groups.values()].map((g) => g.length));
+  const n = entries.length;
+  const target = most > 1 ? Math.max(1, Math.min(MAX_SPACING, Math.floor((n - 1) / (most - 1)))) : 0;
+  const last = new Map();
+  const order = [];
+  let spacing = null;
+  for (let pos = 0; pos < n; pos++) {
+    const open = [...groups].filter(([, ids]) => ids.length);
+    let ok = open.filter(([k]) => !last.has(k) || pos - last.get(k) >= target);
+    if (!ok.length) ok = open; // cannot keep the gap: take what is left
+    const top = Math.max(...ok.map(([, ids]) => ids.length));
+    const best = ok.filter(([, ids]) => ids.length === top);
+    const [k, ids] = best[rnd(best.length)];
+    if (last.has(k)) spacing = spacing === null ? pos - last.get(k) : Math.min(spacing, pos - last.get(k));
+    last.set(k, pos);
+    order.push(ids.shift());
+  }
+  return { order, spacing };
+}
+
 // Same rider on the same horse, whatever the case or spacing.
 const pairKey = (rider, horse) => `${String(rider).trim().toLowerCase().replace(/\s+/g, ' ')}|${String(horse).trim().toLowerCase().replace(/\s+/g, ' ')}`;
 
@@ -324,6 +360,6 @@ function cleanStartList(body) {
 
 module.exports = {
   FORMATS, ROUNDS, SCORE_STATUSES, UUID_RE, LiveInputError,
-  estimatedTimes, delayToMatch, shuffle, currentScores, rankEntries, signOffBlockers, officialRecords,
+  estimatedTimes, delayToMatch, shuffle, spacedDraw, riderKey, MAX_SPACING, currentScores, rankEntries, signOffBlockers, officialRecords,
   cleanScore, cleanClass, cleanStartList, toMinutes, pairKey,
 };

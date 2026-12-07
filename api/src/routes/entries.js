@@ -9,13 +9,14 @@
 const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
-const { both } = require('../lib/liveAccess');
+const { both, loadAccess, allowed, showById } = require('../lib/liveAccess');
 const { throttled } = require('../lib/ratelimit');
 const { APP_URL } = require('../config');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
   cleanEntry, priceEntry, windowState, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES,
 } = require('../lib/entries');
+const { cleanPayment } = require('../lib/organiserShow');
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
 const REF_RE = /^EN-[A-Z0-9]{6}$/;
@@ -87,7 +88,7 @@ const publicOrder = (o, eventName, settings) => ({
 // Pending -> paid, then the rider joins the end of each class's start list.
 // session: a completed Checkout session (webhook or retrieve), or null for a
 // free entry. Returns true when this call made the order paid.
-async function markEntryPaid(req, ref, session) {
+async function markEntryPaid(req, ref, session, method = 'free') {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -100,8 +101,9 @@ async function markEntryPaid(req, ref, session) {
       if (session.metadata?.entry_order_ref !== o.ref) { await client.query('ROLLBACK'); await reject('ref_mismatch'); return false; }
     }
     await client.query(
-      `UPDATE entry_orders SET status = 'paid', paid_at = NOW(), stripe_session_id = $2, stripe_payment_intent = $3 WHERE id = $1`,
-      [o.id, session?.id || null, session?.payment_intent || null]);
+      `UPDATE entry_orders SET status = 'paid', paid_at = NOW(), stripe_session_id = COALESCE($2, stripe_session_id),
+              stripe_payment_intent = $3, payment_method = $4 WHERE id = $1`,
+      [o.id, session?.id || null, session?.payment_intent || null, session ? 'stripe' : method]);
     for (const c of o.classes) {
       // Serialise start-order numbering per class with the class row lock.
       await client.query('SELECT 1 FROM live_classes WHERE id = $1 FOR UPDATE', [c.id]);
@@ -115,7 +117,7 @@ async function markEntryPaid(req, ref, session) {
       await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [c.id]);
     }
     await client.query('COMMIT');
-    await audit(req, 'entry.paid', 'entry_order', o.id, { ref: o.ref, total_cents: o.total_cents, session: session?.id || null });
+    await audit(req, 'entry.paid', 'entry_order', o.id, { ref: o.ref, total_cents: o.total_cents, session: session?.id || null, method: session ? 'stripe' : method });
     return true;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -158,13 +160,62 @@ async function viewable(req) {
   return o;
 }
 
+async function inTx(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// The order in the path, refused unless it belongs to the show in the path.
+async function showOrder(db, req) {
+  const o = await orderByRef(db, String(req.params.ref || '').toUpperCase());
+  if (!o || o.event_id !== req.params.id) throw refuse(404, 'Entry not found');
+  return o;
+}
+
+async function assertNotEntered(db, v) {
+  const already = (await db.query(
+    `SELECT lc.name, le.rider_name, le.horse_name FROM live_entries le JOIN live_classes lc ON lc.id = le.live_class_id
+      WHERE le.live_class_id = ANY($1::UUID[])`, [v.class_ids])).rows
+    .find((r) => pairKey(r.rider_name, r.horse_name) === pairKey(v.rider_name, v.horse_name));
+  if (already) throw refuse(409, `${v.rider_name} on ${v.horse_name} is already entered in ${already.name}`);
+}
+
+async function canPreview(req, eventId) {
+  if (!req.authUser) return false;
+  const ev = await showById(pool, eventId);
+  return allowed(await loadAccess(pool, req.authUser), ev, 'view');
+}
+
+// Live notices of a show, newest first (entry page, live page, console).
+async function showNotices(db, eventId) {
+  const { rows } = await db.query(
+    `SELECT id, message, urgent, created_at FROM show_notices WHERE event_id = $1 AND removed_at IS NULL
+      ORDER BY urgent DESC, created_at DESC LIMIT 20`, [eventId]);
+  return rows;
+}
+
 function mountEntryRoutes(app) {
   // Entry page: the show and its classes with a fee.
   app.get('/entries/events/:id', asyncH(async (req, res) => {
     if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Show not found');
     const ev = (await pool.query(
-      'SELECT id, name, venue, date_start::TEXT AS date_start, date_end::TEXT AS date_end FROM events WHERE id = $1 AND is_active IS NOT FALSE', [req.params.id])).rows[0];
-    if (!ev) throw refuse(404, 'Show not found');
+      `SELECT e.id, e.name, e.venue, e.region, e.description, e.date_start::TEXT AS date_start, e.date_end::TEXT AS date_end,
+              e.is_active, s.contact_name, s.contact_phone, s.published_at, s.closed_at
+         FROM events e LEFT JOIN show_state s ON s.event_id = e.id WHERE e.id = $1`, [req.params.id])).rows[0];
+    // A draft (or hidden) show: only its organiser, team or an admin may preview it.
+    const preview = ev && ev.is_active === false;
+    if (!ev || (preview && !(await canPreview(req, ev.id)))) throw refuse(404, 'Show not found');
+    delete ev.is_active;
     const { settings, extras } = await showSetup(pool, ev.id);
     const window = windowState(settings);
     const classes = (await showClasses(ev.id)).map(({ event_id, status, holding, max_entries, ...c }) => ({
@@ -173,7 +224,7 @@ function mountEntryRoutes(app) {
     res.set('Cache-Control', 'no-store');
     res.json({
       data: {
-        event: ev, classes, window, settings,
+        event: ev, classes, window, settings, preview, notices: await showNotices(pool, ev.id),
         extras: extras.map(({ event_id, active, ...x }) => x),
       },
     });
@@ -221,11 +272,7 @@ function mountEntryRoutes(app) {
     // Priced here for the early checks, again under the class locks below.
     const classes = await classesWithPlaces(pool, 'id = ANY($1::UUID[])', v.class_ids);
     const { total } = priceEntry(v.event_id, v.class_ids, classes, { extras, chosen: v.extra_ids });
-    const already = (await pool.query(
-      `SELECT lc.name, le.rider_name, le.horse_name FROM live_entries le JOIN live_classes lc ON lc.id = le.live_class_id
-        WHERE le.live_class_id = ANY($1::UUID[])`, [v.class_ids])).rows
-      .find((r) => pairKey(r.rider_name, r.horse_name) === pairKey(v.rider_name, v.horse_name));
-    if (already) throw refuse(409, `${v.rider_name} on ${v.horse_name} is already entered in ${already.name}`);
+    await assertNotEntered(pool, v);
     if (total > 0 && total < STRIPE_MIN_CENTS) throw refuse(400, 'This entry is too small to pay online, contact the organiser');
     // Before saving anything: no Stripe key means no paid entries.
     if (total > 0) stripe();
@@ -302,9 +349,8 @@ function mountEntryRoutes(app) {
 
   // Console: the show's entry window, info and extras (admin or its organiser).
   both(app, 'get', '/events/:id/setup', 'event', asyncH(async (req, res) => {
-    if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Show not found');
     res.json({ data: await showSetup(pool, req.params.id, { all: true }) });
-  }));
+  }), 'view');
 
   both(app, 'put', '/events/:id/setup', 'event', asyncH(async (req, res) => {
     if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Show not found');
@@ -340,20 +386,123 @@ function mountEntryRoutes(app) {
     res.json({ data: { ok: true } });
   }));
 
-  // Admin: entries of a show, newest first.
+  // Console: entries of a show, newest first. Each class says whether the
+  // rider is on its start list (paid), scratched, or has a score already.
   both(app, 'get', '/events/:id/entries', 'event', asyncH(async (req, res) => {
-    if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Show not found');
     const { rows } = await pool.query(
-      `SELECT o.ref, o.status, o.rider_name, o.horse_name, o.email, o.phone, o.total_cents, o.paid_at, o.created_at,
-              COALESCE(jsonb_agg(jsonb_build_object('id', lc.id, 'name', lc.name) ORDER BY lc.class_date, lc.name) FILTER (WHERE lc.id IS NOT NULL), '[]') AS classes
+      `SELECT o.ref, o.status, o.source, o.payment_method, o.note, o.rider_name, o.horse_name, o.email, o.phone, o.total_cents, o.paid_at, o.created_at,
+              (o.status = 'pending' AND o.created_at < NOW() - make_interval(mins => $2)) AS hold_expired,
+              COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                  'id', lc.id, 'name', lc.name, 'class_no', lc.class_no, 'class_date', lc.class_date, 'fee_cents', oc.fee_cents,
+                  'start_order', le.start_order, 'scratched', le.scratched,
+                  'scored', EXISTS (SELECT 1 FROM live_scores ls WHERE ls.entry_id = le.id)) ORDER BY lc.class_date, lc.class_no NULLS LAST, lc.name)
+                 FROM entry_order_classes oc JOIN live_classes lc ON lc.id = oc.live_class_id
+                 LEFT JOIN live_entries le ON le.entry_order_id = o.id AND le.live_class_id = lc.id
+                WHERE oc.order_id = o.id), '[]') AS classes,
+              COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'price_cents', x.price_cents) ORDER BY x.name)
+                 FROM entry_order_extras x WHERE x.order_id = o.id), '[]') AS extras
          FROM entry_orders o
-         LEFT JOIN entry_order_classes oc ON oc.order_id = o.id
-         LEFT JOIN live_classes lc ON lc.id = oc.live_class_id
-        WHERE o.event_id = $1 GROUP BY o.id ORDER BY o.created_at DESC LIMIT 500`, [req.params.id]);
+        WHERE o.event_id = $1 ORDER BY o.created_at DESC LIMIT 1000`, [req.params.id, HOLD_MINUTES]);
     res.set('Cache-Control', 'private, no-store');
     res.json({ data: rows });
-  }));
+  }), 'entries');
+
+  // Show office: an entry taken by hand (late, on the day, phone). Goes on
+  // the start lists at once when paid (cash, bank, free), else waits unpaid.
+  both(app, 'post', '/events/:id/office-entries', 'event', asyncH(async (req, res) => {
+    const v = cleanEntry({ ...req.body, event_id: req.params.id }, { office: true });
+    const method = cleanPayment(req.body?.payment);
+    const note = String(req.body?.note || '').trim().slice(0, 300) || null;
+    const { extras } = await showSetup(pool, v.event_id);
+    const ref = newRef(), token = newToken();
+    const orderId = await inTx(async (client) => {
+      const locked = await classesWithPlaces(client, 'id = ANY($1::UUID[])', v.class_ids, { lock: true });
+      const priced = priceEntry(v.event_id, v.class_ids, locked, { extras, chosen: v.extra_ids, office: true });
+      await assertNotEntered(client, v);
+      const id = (await client.query(
+        `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, phone, total_cents, source, note)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'office',$9) RETURNING id`,
+        [ref, token, v.event_id, v.rider_name, v.horse_name, v.email, v.phone, priced.total, note])).rows[0].id;
+      for (const c of locked) {
+        await client.query('INSERT INTO entry_order_classes (order_id, live_class_id, fee_cents) VALUES ($1,$2,$3)', [id, c.id, c.entry_fee_cents || 0]);
+      }
+      for (const x of priced.extras) {
+        await client.query('INSERT INTO entry_order_extras (order_id, extra_id, name, price_cents) VALUES ($1,$2,$3,$4)', [id, x.id, x.name, x.price_cents]);
+      }
+      return id;
+    });
+    await audit(req, 'entry.office', 'entry_order', orderId, { ref, classes: v.class_ids.length, payment: method });
+    if (method !== 'unpaid') await markEntryPaid(req, ref, null, method);
+    res.status(201).json({ data: { ref } });
+  }), 'entries');
+
+  // Unpaid entry paid at the office (cash or bank transfer), or waived.
+  both(app, 'post', '/events/:id/orders/:ref/paid', 'event', asyncH(async (req, res) => {
+    const method = cleanPayment(req.body?.method);
+    if (method === 'unpaid') throw refuse(400, 'Pick how it was paid');
+    const o = await showOrder(pool, req);
+    if (o.status !== 'pending') throw refuse(409, o.status === 'paid' ? 'This entry is already paid' : 'This entry is cancelled');
+    if (o.stripe_session_id) await stripe().checkout.sessions.expire(o.stripe_session_id).catch(() => {});
+    await markEntryPaid(req, o.ref, null, method);
+    res.json({ data: { ok: true } });
+  }), 'entries');
+
+  // Cancel an unpaid entry (frees its held places). Paid entries are scratched instead.
+  both(app, 'post', '/events/:id/orders/:ref/cancel', 'event', asyncH(async (req, res) => {
+    const o = await showOrder(pool, req);
+    if (o.status !== 'pending') throw refuse(409, 'Only an unpaid entry can be cancelled. Scratch a paid one from its classes.');
+    if (o.stripe_session_id) await stripe().checkout.sessions.expire(o.stripe_session_id).catch(() => {});
+    await pool.query(`UPDATE entry_orders SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`, [o.id]);
+    await audit(req, 'entry.cancel', 'entry_order', o.id, { ref: o.ref });
+    res.json({ data: { ok: true } });
+  }), 'entries');
+
+  // Scratch (or un-scratch) a paid rider from one class of the entry.
+  both(app, 'post', '/events/:id/orders/:ref/scratch', 'event', asyncH(async (req, res) => {
+    const classId = String(req.body?.class_id || '');
+    const scratched = req.body?.scratched !== false;
+    const o = await showOrder(pool, req);
+    const { rows } = await pool.query(
+      `UPDATE live_entries le SET scratched = $3 FROM live_classes lc
+        WHERE le.entry_order_id = $1 AND le.live_class_id = $2 AND lc.id = le.live_class_id AND lc.status <> 'official'
+        RETURNING le.id`, [o.id, UUID_RE.test(classId) ? classId : null, scratched]);
+    if (!rows.length) throw refuse(409, 'This rider is not on that start list (unpaid, or the class is signed off)');
+    await pool.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [classId]);
+    await audit(req, scratched ? 'entry.scratch' : 'entry.unscratch', 'entry_order', o.id, { ref: o.ref, class_id: classId });
+    res.json({ data: { ok: true } });
+  }), 'entries');
+
+  // Move an entry from one class to another of the same show (rider asked
+  // to change). Keeps the fee paid; the start list place goes to the end.
+  both(app, 'post', '/events/:id/orders/:ref/move', 'event', asyncH(async (req, res) => {
+    const from = String(req.body?.from_class_id || ''), to = String(req.body?.to_class_id || '');
+    if (!UUID_RE.test(from) || !UUID_RE.test(to) || from === to) throw refuse(400, 'Pick the class to move to');
+    const o = await showOrder(pool, req);
+    if (o.status === 'cancelled') throw refuse(409, 'This entry is cancelled');
+    await inTx(async (client) => {
+      const [target] = await classesWithPlaces(client, 'id = $1', to, { lock: true });
+      if (!target || target.event_id !== o.event_id) throw refuse(400, 'That class is not part of this show');
+      if (target.status === 'official') throw refuse(409, `${target.name} is signed off`);
+      if (o.classes.some((c) => c.id === to)) throw refuse(409, `This entry is already in ${target.name}`);
+      const moved = await client.query('UPDATE entry_order_classes SET live_class_id = $3 WHERE order_id = $1 AND live_class_id = $2', [o.id, from, to]);
+      if (!moved.rowCount) throw refuse(400, 'This entry is not in that class');
+      const le = (await client.query('SELECT id FROM live_entries WHERE entry_order_id = $1 AND live_class_id = $2', [o.id, from])).rows[0];
+      if (le) {
+        const scored = await client.query('SELECT 1 FROM live_scores WHERE entry_id = $1 LIMIT 1', [le.id]);
+        if (scored.rows.length) throw refuse(409, 'This rider already has a score in that class, scratch instead');
+        await client.query('DELETE FROM live_entries WHERE id = $1', [le.id]);
+        await client.query(
+          `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, entry_order_id)
+           SELECT $1, COALESCE(MAX(start_order), 0) + 1, $2, $3, $4 FROM live_entries WHERE live_class_id = $1`,
+          [to, o.rider_name, o.horse_name, o.id]);
+        await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = ANY($1::UUID[])', [[from, to]]);
+      }
+    });
+    await audit(req, 'entry.move', 'entry_order', o.id, { ref: o.ref, from, to });
+    res.json({ data: { ok: true } });
+  }), 'entries');
 }
 
 module.exports = mountEntryRoutes;
 module.exports.markEntryPaid = markEntryPaid;
+module.exports.showNotices = showNotices;
