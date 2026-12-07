@@ -5,13 +5,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../components/auth';
 import { H1, INP, BTN_PRIMARY, LINK } from '../../lib/tokens';
 
-// An explicit ?next= wins. Without one, admins land on the admin dashboard
-// and everyone else on the home page.
+// An explicit ?next= wins. Without one, admins land on the admin dashboard,
+// show organisers on their organiser console, everyone else on the home page.
 function safeNext(v) {
   return v && v.startsWith('/') && !v.startsWith('//') && v !== '/login' && v !== '/register'
     ? v : null;
 }
-const homeFor = (u) => (u?.role === 'ADMIN' ? '/admin' : '/');
+const HOME_BY_ROLE = { ADMIN: '/admin', ORGANIZER: '/organizer' };
+const homeFor = (u) => HOME_BY_ROLE[u?.role] || '/';
 
 function LoginForm() {
   const { user, loading, login, logout } = useAuth();

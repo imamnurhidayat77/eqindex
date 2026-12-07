@@ -26,10 +26,11 @@ export default function RouteProgress() {
       if (!href.startsWith('/') || href.startsWith('//')) return;
       if (a.target && a.target !== '_self') return;
       if (a.hasAttribute('download')) return;
-      // Same-page hash jump → no route load.
+      // Same page (hash jump, or only the query changes, like a tab or a filter):
+      // the pathname never changes, so the pill would wait for its timeout.
       try {
         const url = new URL(href, window.location.origin);
-        if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+        if (url.pathname === window.location.pathname) return;
       } catch { /* fall through → show */ }
       setPending(true);
       if (timer.current) clearTimeout(timer.current);

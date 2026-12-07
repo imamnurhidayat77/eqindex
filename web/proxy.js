@@ -4,9 +4,11 @@ import { isPublicPath } from './lib/public-paths';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
-function safeNext(v) {
+// Same landing as the login form (app/login/page.jsx) when no ?next= is given.
+const HOME_BY_ROLE = { ADMIN: '/admin', ORGANIZER: '/organizer' };
+function safeNext(v, role) {
   return v && v.startsWith('/') && !v.startsWith('//') && v !== '/login' && v !== '/register'
-    ? v : '/';
+    ? v : HOME_BY_ROLE[role] || '/';
 }
 
 export async function proxy(req) {
@@ -19,7 +21,10 @@ export async function proxy(req) {
       const r = await fetch(`${API}/auth/me`, {
         headers: { cookie: `eq_session=${token}` },
       });
-      if (r.ok) return NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get('next')), req.url));
+      if (r.ok) {
+        const role = (await r.json().catch(() => ({})))?.data?.role;
+        return NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get('next'), role), req.url));
+      }
       const res = NextResponse.next();
       res.cookies.set('eq_session', '', { path: '/', maxAge: 0 });
       return res;
