@@ -98,10 +98,17 @@ export default function Standings() {
           <span className="text-gold">{openDiv?.label || 'Division'}</span>
         </div>
       )}
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <h1 className={H1}>{open !== null ? (openDiv?.label || 'Division') : 'Standings'}</h1>
-      </div>
-      <p className={SUB}>{open === null ? 'Top horse and rider combinations per division, ranked by average round score (minimum 3 rounds together). Open a division for the full list.' : metric === 'clear' ? 'Rider clear rate on each horse — min 3 rounds, rounds column shows sample size.' : 'Average round score per combination — min 3 rounds, rounds column shows sample size.'}</p>
+      {open === null ? (
+        <div className="mb-6 pt-8">
+          <p className="eyebrow">Standings</p>
+          <h1 className="mt-4 font-display text-[38px] font-medium leading-[0.98] text-white [letter-spacing:-0.055em] md:text-[64px]">Division leaders.</h1>
+        </div>
+      ) : (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <h1 className={H1}>{openDiv?.label || 'Division'}</h1>
+        </div>
+      )}
+      <p className={SUB}>{open === null ? 'Top rider and horse combinations per division, ranked by average round score (minimum 3 rounds together). Open a division for the full list.' : metric === 'clear' ? 'Rider clear rate on each horse — min 3 rounds, rounds column shows sample size.' : 'Average round score per combination — min 3 rounds, rounds column shows sample size.'}</p>
       {open !== null && (
         <div className="flex gap-1 bg-card2 border border-line rounded p-1 overflow-x-auto w-fit mb-4">
           {[['avg', 'Average'], ['clear', 'Clear %']].map(([k, lbl]) => (
@@ -114,7 +121,6 @@ export default function Standings() {
       )}
       {open === null && (
       <>
-      <h2 className={`mb-3 ${H2}`}>Divisions</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 mb-6">
         {!divs.length && Array.from({ length: 5 }, (_, i) => (
           <div key={i} aria-hidden="true" className="h-[208px] rounded-2xl border border-line bg-card animate-pulse motion-reduce:animate-none" />
@@ -136,12 +142,12 @@ export default function Standings() {
               {top && !top.length && <p className="px-5 py-6 text-[13px] text-muted">No combinations with 3 rounds yet.</p>}
               {lead && (
                 <div className="mx-5 mt-4 flex min-w-0 items-start gap-4 rounded-xl border border-line bg-card2 p-4">
-                  <span className="hidden sm:contents"><Avatar name={lead.horse} kind="horse" size="lg" /></span>
+                  <span className="hidden sm:contents"><Avatar name={lead.rider} size="lg" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="text-[12px] font-medium text-muted">Leader</div>
-                    <div className="font-display text-[19px] leading-tight text-white [overflow-wrap:anywhere]">{lead.horse}</div>
+                    <div className="font-display text-[19px] leading-tight text-white [overflow-wrap:anywhere]">{lead.rider}</div>
                     <div className="mt-1.5 flex min-w-0 items-center gap-2 text-[13px] text-muted">
-                      <Avatar name={lead.rider} size="xs" /><span className="truncate">{lead.rider}</span>
+                      <Avatar name={lead.horse} kind="horse" size="xs" /><span className="truncate">{lead.horse}</span>
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
@@ -155,8 +161,8 @@ export default function Standings() {
                   {top.slice(1).map((x, i) => (
                     <li key={`${x.horse_id}-${x.rider_id}`} className="flex items-center gap-3 border-t border-rowline py-2.5 first:border-0">
                       <span className="w-4 shrink-0 text-[13px] tabular-nums text-muted">{i + 2}</span>
-                      <Avatar name={x.horse} kind="horse" size="sm" />
-                      <span className="min-w-0 flex-1 truncate text-[13px]"><span className="font-semibold text-white">{x.horse}</span><span className="text-muted"> · {x.rider}</span></span>
+                      <Avatar name={x.rider} size="sm" />
+                      <span className="min-w-0 flex-1 truncate text-[13px]"><span className="font-semibold text-white">{x.rider}</span><span className="text-muted"> · {x.horse}</span></span>
                       <span className="shrink-0 text-[13px] font-semibold tabular-nums text-white">{Number(x.avg_round).toFixed(1)}</span>
                     </li>
                   ))}
@@ -190,9 +196,9 @@ export default function Standings() {
                 <tr key={`${x.horse_id}-${x.rider_id}`}>
                   <td className={rank === 1 && safePage === 1 ? 'rank1' : ''}>#{rank}</td>
                   <td className={TD}>
-                    <Link href={`/horses/${x.horse_slug || x.horse_id}`} className="text-white font-semibold">{x.horse}</Link><Fern kind="horse" id={x.horse_id} />
-                    <span className="text-faint"> × </span>
                     <Link href={`/riders/${x.rider_slug || x.rider_id}`} className="text-white font-semibold">{x.rider}</Link><Fern kind="rider" id={x.rider_id} />
+                    <span className="text-faint"> on </span>
+                    <Link href={`/horses/${x.horse_slug || x.horse_id}`} className="text-white font-semibold">{x.horse}</Link><Fern kind="horse" id={x.horse_id} />
                   </td>
                   <td className={`${TD} ${NUM}`}><b className={rank === 1 && safePage === 1 ? 'text-gold' : ''}>{metric === 'clear' ? (x.clear_pct === null || x.clear_pct === undefined ? '–' : `${Number(x.clear_pct).toFixed(0)}%`) : Number(x.avg_round).toFixed(1)}</b></td>
                   <td className={`${TD} ${NUM} text-muted`}>{x.rounds}</td>

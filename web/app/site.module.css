@@ -1,21 +1,23 @@
-/* Public site theme "Night arena" (Imam picked it 2026-12-07): green-tinted
-   near-black surfaces, warm off-white text and a muted champagne gold that
-   only marks the primary action, rank 1 and wins.
+/* Public site theme, Boss Media family (Imam 2026-12-07: "design masih beda
+   dengan bossmedia"): neutral near-black, white type, Manrope with tight
+   tracking, square panels with hairline borders. Champagne gold is the one
+   accent and only marks 1st place, rank 1 and wins.
    Values are RGB channels for the themeable colours in tailwind.config.js.
-   The admin console sets its own copy in app/admin/admin.module.css. */
+   The admin and organiser consoles (.console) set their own copy in
+   app/admin/admin.module.css and keep their rounded shadcn look. */
 .theme {
-  /* Page < card < raised controls, so cards lift off the page. */
-  --c-ink: 11 13 12;        /* page #0B0D0C */
-  --c-navbg: 11 13 12;      /* header sits on the page, divided by a border */
-  --c-card: 19 23 21;       /* cards and tables #131715 */
-  --c-card2: 28 33 30;      /* raised controls, hover, stat tiles #1C211E */
-  --c-line: 36 42 39;       /* borders #242A27 */
-  --c-rowline: 30 35 32;    /* table row dividers, quieter than borders */
-  --c-body: 237 238 235;    /* #EDEEEB */
-  --c-muted: 154 161 157;   /* #9AA19D, 6.8:1 on cards */
-  --c-faint: 130 137 133;   /* #828985, 4.9:1 on cards */
-  --c-gold: 216 181 94;     /* champagne #D8B55E, 9:1 on cards */
-  --c-goldbg: 40 34 18;     /* gold at ~12% over the page */
+  font-family: 'Manrope', 'Inter', system-ui, sans-serif;
+  --c-ink: 8 8 8;           /* page #080808 (Boss Media header) */
+  --c-navbg: 8 8 8;
+  --c-card: 17 17 17;       /* panels #111111 */
+  --c-card2: 26 26 26;      /* raised controls, hover #1A1A1A */
+  --c-line: 48 48 48;       /* hairlines #303030 */
+  --c-rowline: 38 38 38;    /* row dividers #262626 */
+  --c-body: 242 242 242;    /* #F2F2F2 */
+  --c-muted: 160 160 160;   /* #A0A0A0 */
+  --c-faint: 138 138 138;   /* #8A8A8A, 5.3:1 on panels */
+  --c-gold: 216 181 94;     /* champagne #D8B55E */
+  --c-goldbg: 38 33 20;
   --c-moss: 74 222 128;     /* green-400 */
   --c-greenbg: 14 32 22;
   --c-blood: 248 113 113;   /* red-400 */
@@ -26,13 +28,27 @@
   color-scheme: dark;
 }
 
-/* Headings: Geist, sentence case, tight. Beats Tailwind's .uppercase and
-   the old Oswald poster voice. */
+/* Headings: Manrope, sentence case, tracked tight like Boss Media. */
 .theme :global(.font-display) {
-  font-family: 'Geist', 'Inter', system-ui, sans-serif;
+  font-family: 'Manrope', 'Inter', system-ui, sans-serif;
   font-weight: 600;
   text-transform: none;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
+}
+
+/* Square panels and controls on the public site (Boss Media), pills and
+   avatars stay round. The consoles keep their radius. */
+.theme :global(:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl):not(.console *)) {
+  border-radius: 0;
+}
+
+/* Small uppercase label above a heading, as on Boss Media. */
+.theme :global(.eyebrow) {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--c-muted));
 }
 
 /* Inline code: quiet chip instead of gold text. */

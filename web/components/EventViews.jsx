@@ -8,6 +8,7 @@ import { Pagination } from './list-controls';
 import { EmptyState } from './EmptyState';
 import DateTile from './DateTile';
 import { nzDay, fmtDay, fmtRange } from '../lib/dates';
+import { tidyName } from '../lib/event-highlights.mjs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -68,7 +69,7 @@ function EventCard({ e, today }) {
         </div>
         {/* The title link stretches over the whole card (after:inset-0). */}
         <Link href={hrefOf(e)} className="mt-1 block text-[16px] font-semibold leading-[1.3] tracking-tight text-white no-underline line-clamp-2 transition-colors group-hover:text-gold after:absolute after:inset-0 after:rounded-2xl after:content-['']">
-          {e.name}
+          {tidyName(e.name)}
         </Link>
         <div className="mt-1 truncate text-[13px] text-muted">{[e.venue || 'Venue TBC', e.region].filter(Boolean).join(' · ')}</div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[13px]">
@@ -85,7 +86,7 @@ function EventRow({ e, today }) {
     <article className="group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-2 py-3.5 last:border-0 transition-colors hover:bg-white/[0.02]">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Link href={hrefOf(e)} className="font-semibold text-[14px] text-white no-underline hover:text-gold">{e.name}</Link>
+          <Link href={hrefOf(e)} className="font-semibold text-[14px] text-white no-underline hover:text-gold">{tidyName(e.name)}</Link>
           <Badges e={e} today={today} />
         </div>
         <div className="mt-1 text-[13px] text-muted">

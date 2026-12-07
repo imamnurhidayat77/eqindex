@@ -2,6 +2,7 @@
    sentence-case Inter headings (shadcn-style). Values are RGB channels for
    the themeable colours in tailwind.config.js. */
 .theme {
+  font-family: 'Inter', system-ui, sans-serif; /* the public site uses Manrope */
   /* Three surface steps so cards lift off the page instead of sharing its
      black: page < sidebar < card < raised controls. */
   --c-ink: 9 9 11;          /* page, zinc-950 */

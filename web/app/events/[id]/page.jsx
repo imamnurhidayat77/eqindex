@@ -101,29 +101,25 @@ export default async function EventDetail(props) {
 
   return (
     <>
-      <header className="relative mb-8 overflow-hidden rounded-2xl border border-line bg-card px-6 pb-6 pt-5 md:px-8 md:pb-7 md:pt-6">
+      <header className="mb-10 pt-2">
         <div className="relative">
           <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
             <Link href="/events" className="text-muted no-underline hover:text-white"><span aria-hidden="true">←</span> Events</Link>
             {e.updated_at && <span className="text-faint">Updated {fmtDay(e.updated_at)}</span>}
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {tags.map((t, i) => (
-              <span key={t} className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${i === 0 && e.tier && e.tier !== 'No Series' ? 'bg-goldbg text-gold' : 'bg-card2 text-body'}`}>{t}</span>
-            ))}
-          </div>
-          <h1 className="mt-3 max-w-[900px] font-display text-[30px] leading-[1.1] text-white md:text-[44px]">{tidyName(e.name)}</h1>
-          <p className="mt-2 text-[15px] text-muted">{[fmtDate, e.venue, e.region].filter(Boolean).join(' · ')}</p>
+          <p className="eyebrow mt-10">{['Event results', ...tags].join(' · ')}</p>
+          <h1 className="mt-4 max-w-[1000px] font-display text-[38px] font-medium leading-[0.98] text-white [letter-spacing:-0.055em] md:text-[64px]">{tidyName(e.name)}</h1>
+          <p className="mt-4 text-[15px] text-muted">{[fmtDate, e.venue, e.region].filter(Boolean).join(' · ')}</p>
           {(e.series_flags || []).length > 0 && (
             <p className="mt-4 max-w-[900px] text-[13px] text-muted">
               <span className="text-body">Series here: </span>{e.series_flags.map(seriesFlagLabel).join(', ')}
             </p>
           )}
-          <dl className="mt-6 grid grid-cols-3 gap-y-4 border-t border-line pt-5 sm:grid-cols-6">
+          <dl className="mt-8 grid grid-cols-3 border-l border-t border-line bg-card sm:grid-cols-6">
             {stats.map(([lbl, v]) => (
-              <div key={lbl} className="min-w-0">
-                <dt className="text-[12px] text-muted">{lbl}</dt>
-                <dd className="mt-0.5 font-display text-[22px] tabular-nums text-white">{v}</dd>
+              <div key={lbl} className="min-w-0 border-b border-r border-line px-5 py-4">
+                <dt className="eyebrow">{lbl}</dt>
+                <dd className="mt-2 font-display text-[28px] font-medium leading-none tabular-nums text-white">{v}</dd>
               </div>
             ))}
           </dl>

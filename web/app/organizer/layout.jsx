@@ -40,7 +40,7 @@ export default async function OrganizerLayout({ children }) {
     );
   }
   return (
-    <div className={`${styles.theme} min-h-screen`}>
+    <div className={`${styles.theme} console min-h-screen`}>
       <header className="sticky top-0 z-10 border-b border-line bg-ink/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4 md:px-8">
           <Link href="/organizer/live" className={`${styles.brand} flex items-center gap-2 no-underline font-semibold text-[15px] whitespace-nowrap`}>

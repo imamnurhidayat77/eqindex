@@ -48,8 +48,8 @@ export default function Navbar() {
   const menuRef = useDismiss(open, () => setOpen(false));
   if (hidden) return null;
   const linkCls = (active) =>
-    `no-underline text-[15px] font-medium rounded-lg px-3.5 py-2 transition-colors hover:text-white ${
-      active ? 'text-white bg-card2' : 'text-muted'
+    `no-underline text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
+      active ? 'text-white underline decoration-1 underline-offset-[10px]' : 'text-white/60'
     }`;
   return (
     <span ref={menuRef} className="contents">
@@ -81,7 +81,7 @@ export default function Navbar() {
                 href={item.href}
                 onClick={() => setOpen(false)}
                 className={`no-underline text-[15px] py-3 border-b border-line/50 last:border-0 ${
-                  active ? 'text-gold font-semibold' : 'text-muted'
+                  active ? 'text-white font-semibold' : 'text-muted'
                 }`}
               >
                 {item.label}

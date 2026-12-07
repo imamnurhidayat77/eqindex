@@ -70,7 +70,7 @@ function Podium({ rounds }) {
       {top.map((r) => (
         <li key={r.id} className="flex min-w-0 items-center gap-2">
           <span className={`w-3 shrink-0 tabular-nums ${r.finish_place === 1 ? 'font-semibold text-gold' : 'text-faint'}`}>{r.finish_place}</span>
-          <span className="min-w-0 truncate"><span className="text-white">{r.horse}</span><span className="text-muted"> · {r.rider}</span></span>
+          <span className="min-w-0 truncate"><span className="text-white">{r.rider}</span><span className="text-muted"> · {r.horse}</span></span>
         </li>
       ))}
     </ol>
