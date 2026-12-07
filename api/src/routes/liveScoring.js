@@ -160,6 +160,9 @@ async function equipe(fn) {
 const MAX_FOLLOW = 20;
 const SPEAKER_NEXT = 4;
 
+// Entries with a score that still stands (a removed score does not count).
+const standing = (history) => new Set(Object.entries(L.currentScores(history)).filter(([, slot]) => Object.keys(slot).length).map(([id]) => id));
+
 module.exports = function mountLiveScoringRoutes(app) {
   // ---------- public ----------
   app.get('/live', asyncH(async (req, res) => {
@@ -361,7 +364,7 @@ module.exports = function mountLiveScoringRoutes(app) {
       const known = new Set(entries.map((e) => e.id));
       for (const e of list) if (e.id && !known.has(e.id)) throw refuse(400, 'The start list changed while you were editing. Reload and try again.');
       const keep = new Set(list.filter((e) => e.id).map((e) => e.id));
-      const scored = new Set(history.map((s) => s.entry_id));
+      const scored = standing(history);
       const removed = entries.filter((e) => !keep.has(e.id));
       const blocked = removed.filter((e) => scored.has(e.id));
       if (blocked.length) throw refuse(409, `${blocked.map((e) => e.rider_name).join(', ')} already ${blocked.length === 1 ? 'has' : 'have'} a score. Scratch instead of removing.`);
@@ -390,7 +393,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     await inTx(async (client) => {
       const { cls, entries, history } = await loadClass(client, req.params.id, { lock: true });
       if (cls.status === 'official') throw refuse(409, LOCKED);
-      const fixed = new Set(history.map((s) => s.entry_id));
+      const fixed = standing(history);
       if (cls.current_entry_id) fixed.add(cls.current_entry_id);
       let order;
       try { order = L.checkReorder(entries, fixed, req.body); } catch (e) { throw refuse(e.status || 400, e.message); }
@@ -419,7 +422,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     await inTx(async (client) => {
       const { cls, entries, history } = await loadClass(client, req.params.id, { lock: true });
       if (cls.status === 'official') throw refuse(409, LOCKED);
-      if (history.length) throw refuse(409, 'Scoring has started, so the start order can no longer be drawn');
+      if (standing(history).size) throw refuse(409, 'Scoring has started, so the start order can no longer be drawn');
       const { order, spacing } = L.spacedDraw(entries);
       drawn = spacing;
       for (const [i, id] of order.entries()) await client.query('UPDATE live_entries SET start_order = $2 WHERE id = $1', [id, i + 1]);
