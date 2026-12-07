@@ -10,6 +10,7 @@ import { useLiveConsole } from '../../lib/live-console';
 import { fmtRange } from '../../lib/dates';
 import { ROLE_LABEL } from '../../lib/organizer.mjs';
 import { StateTag, PRIMARY_LINK } from './bits';
+import ScorerHome from './ScorerHome';
 
 export default function ShowsHome() {
   const call = useAdminApi();
@@ -23,10 +24,13 @@ export default function ShowsHome() {
       .catch((e) => { setErr(e.message); setShows([]); });
   }, []);
   const canCreate = me && (me.admin || me.organizer);
+  // Scorers and verifiers get a scoring page, not the show list.
+  const scoringOnly = me && !canCreate && me.team.some((t) => t.role === 'scorer' || t.role === 'verifier');
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = (shows || []).filter((s) => s.date_end >= today && s.state !== 'closed').reverse();
   const past = (shows || []).filter((s) => !(s.date_end >= today && s.state !== 'closed'));
 
+  if (scoringOnly) return <ScorerHome me={me} />;
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-6">

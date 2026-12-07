@@ -21,7 +21,7 @@ async function consoleAccess() {
     if (!access.ok) return { user, ok: false };
     const who = (await access.json()).data || {};
     const org = who.organizer?.name || (who.admin ? 'EQIndex admin' : 'Show team');
-    return { user: { name: user.name, email: user.email, org_name: org, admin: !!who.admin }, ok: true };
+    return { user: { name: user.name, email: user.email, org_name: org, admin: !!who.admin, team_only: !who.admin && !who.organizer }, ok: true };
   } catch {
     return { user: null, ok: false };
   }

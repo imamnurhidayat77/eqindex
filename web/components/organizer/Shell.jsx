@@ -68,7 +68,7 @@ function Sidebar({ user, show, onNavigate }) {
       <div className="flex-1 overflow-y-auto px-3 py-4">
         <ul className="space-y-0.5">
           <li><Link href="/organizer" onClick={onNavigate} aria-current={path === '/organizer' ? 'page' : undefined} className={`${ITEM} ${itemTone(path === '/organizer')}`}><NavIcon d={ICON.shows} />Shows</Link></li>
-          <li><Link href="/organizer/new" onClick={onNavigate} aria-current={path === '/organizer/new' ? 'page' : undefined} className={`${ITEM} ${itemTone(path === '/organizer/new')}`}><NavIcon d={ICON.add} />New show</Link></li>
+          {!user.team_only && <li><Link href="/organizer/new" onClick={onNavigate} aria-current={path === '/organizer/new' ? 'page' : undefined} className={`${ITEM} ${itemTone(path === '/organizer/new')}`}><NavIcon d={ICON.add} />New show</Link></li>}
           <li><a href="/live" target="_blank" rel="noopener noreferrer" className={`${ITEM} ${itemTone(false)}`}><NavIcon d={ICON.live} />Live page<span className="ml-auto text-[12px] text-faint">↗</span></a></li>
           {user.admin && <li><Link href="/admin/live" onClick={onNavigate} className={`${ITEM} ${itemTone(false)}`}><NavIcon d={ICON.shows} />Back to admin</Link></li>}
         </ul>
