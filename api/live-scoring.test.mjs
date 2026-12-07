@@ -48,6 +48,16 @@ test('currentScores: latest event per entry and round wins', () => {
   assert.equal(cur.e1.r2, c);
 });
 
+test('currentScores: a removed score counts as no score, a new one after it counts again', () => {
+  const a = s('e1', 'r1', 0, 70);
+  const gone = s('e1', 'r1', null, null, { status: 'voided' });
+  assert.equal(L.currentScores([a, gone]).e1.r1, undefined);
+  const again = s('e1', 'r1', 4, 66);
+  assert.equal(L.currentScores([a, gone, again]).e1.r1, again);
+  const clean = L.cleanScore({ entry_id: '00000000-0000-4000-8000-000000000001', round: 'r1', status: 'voided', reason: 'wrong rider', faults: 4 });
+  assert.deepEqual([clean.status, clean.faults, clean.time_seconds], ['voided', null, null]);
+});
+
 test('one round: penalties then time, ties share a place, E/R/W unplaced, then to go, then scratched', () => {
   const es = entries(6);
   es[5].scratched = true;

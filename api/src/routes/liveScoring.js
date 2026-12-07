@@ -430,7 +430,12 @@ module.exports = function mountLiveScoringRoutes(app) {
           throw refuse(409, `${entry.rider_name} was not clear in the first round`);
         }
       }
-      const amending = history.some((s) => s.entry_id === entry.id && s.round === score.round);
+      const standing = L.currentScores(history)[entry.id] || {};
+      const amending = !!standing[score.round];
+      if (score.status === L.VOIDED) {
+        if (!amending) throw refuse(409, 'There is no score to remove');
+        if (score.round === 'r1' && standing.r2) throw refuse(409, 'Remove the second round score first');
+      }
       if (amending && !score.reason) throw refuse(400, 'This rider already has a score for this round. Give a reason for the change.');
       const { rows } = await client.query(
         `INSERT INTO live_scores (entry_id, round, faults, time_faults, time_seconds, status, reason, actor, client_key)
@@ -438,7 +443,7 @@ module.exports = function mountLiveScoringRoutes(app) {
         [entry.id, score.round, score.faults, score.time_faults, score.time_seconds, score.status, amending ? score.reason : null, actorOf(req), score.client_key]);
       // First score opens the class; scoring the current rider moves on to the next one to go.
       let next = cls.current_entry_id;
-      if (score.round === 'r1' && !amending && (!next || next === entry.id)) {
+      if (score.round === 'r1' && !amending && score.status !== L.VOIDED && (!next || next === entry.id)) {
         const stillToGo = ranked.filter((r) => r.state === 'to_go' && r.entry.id !== entry.id);
         next = (upNext(entries, stillToGo, entry.id, 1)[0] || upNext(entries, stillToGo, null, 1)[0])?.id || null;
       }

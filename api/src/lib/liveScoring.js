@@ -15,6 +15,8 @@ const SERIES_KEY_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const NOT_SERIES = 'none';
 const ROUNDS = ['r1', 'r2'];
 const SCORE_STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn'];
+// Removing a score adds a row with this status; the earlier rows stay in the history.
+const VOIDED = 'voided';
 // POST /admin/import status letters.
 const STATUS_LETTER = { eliminated: 'E', retired: 'R', withdrawn: 'W' };
 const IMPORT_FORMAT = { jump_off: 'Jump-off', two_phase: 'Two-phase' };
@@ -100,6 +102,8 @@ function currentScores(scores) {
     const prev = slot[s.round];
     if (!prev || new Date(s.created_at) >= new Date(prev.created_at)) slot[s.round] = s;
   }
+  // A removed score counts as no score at all.
+  for (const slot of Object.values(out)) for (const r of Object.keys(slot)) if (slot[r].status === VOIDED) delete slot[r];
   return out;
 }
 
@@ -224,7 +228,7 @@ function cleanScore(body) {
   const round = ROUNDS.includes(b.round) ? b.round : null;
   if (!round) throw new LiveInputError('Round must be r1 or r2');
   const status = b.status === undefined ? 'finished' : b.status;
-  if (!SCORE_STATUSES.includes(status)) throw new LiveInputError(`Status must be one of: ${SCORE_STATUSES.join(', ')}`);
+  if (status !== VOIDED && !SCORE_STATUSES.includes(status)) throw new LiveInputError(`Status must be one of: ${SCORE_STATUSES.join(', ')}`);
   const score = {
     entry_id: b.entry_id, round, status,
     faults: number(b.faults, 'Faults', { max: MAX_FAULTS }),
@@ -236,7 +240,7 @@ function cleanScore(body) {
   if (status === 'finished') {
     if (score.faults === null) throw new LiveInputError('Enter the faults (0 for a clear round)');
   } else {
-    // A rider who did not finish has no faults or time.
+    // A rider who did not finish, or whose score is removed, has no faults or time.
     Object.assign(score, { faults: null, time_faults: 0, time_seconds: null });
   }
   return score;
@@ -388,7 +392,7 @@ function cleanStartList(body) {
 }
 
 module.exports = {
-  FORMATS, ROUNDS, SCORE_STATUSES, UUID_RE, LiveInputError, NOT_SERIES,
+  FORMATS, ROUNDS, SCORE_STATUSES, VOIDED, UUID_RE, LiveInputError, NOT_SERIES,
   estimatedTimes, delayToMatch, shuffle, spacedDraw, riderKey, MAX_SPACING, currentScores, rankEntries, signOffBlockers, officialRecords,
   cleanScore, cleanClass, cleanStartList, toMinutes, pairKey,
 };

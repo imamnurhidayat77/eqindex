@@ -22,6 +22,7 @@ export function StatusBadge({ status, published = true }) {
 // One round's score: faults and time, or the status letter.
 export function Score({ s, dim = false, stack = false }) {
   if (!s) return <span className="text-faint">—</span>;
+  if (s.status === 'voided') return <span className="text-faint">Removed</span>;
   const t = timeText(s);
   if (stack) {
     return (

@@ -9,7 +9,7 @@ export const FORMAT_OPTIONS = [
 ];
 export const SECOND_ROUND = { jump_off: 'Jump-off', two_phase: 'Phase II' };
 export const STATUS_SHORT = { eliminated: 'E', retired: 'R', withdrawn: 'W' };
-export const STATUS_LABEL = { finished: 'Finished', eliminated: 'Eliminated', retired: 'Retired', withdrawn: 'Withdrawn' };
+export const STATUS_LABEL = { finished: 'Finished', eliminated: 'Eliminated', retired: 'Retired', withdrawn: 'Withdrawn', voided: 'Removed' };
 // Public page refresh. Paused while the tab is hidden.
 export const POLL_MS = 5000;
 

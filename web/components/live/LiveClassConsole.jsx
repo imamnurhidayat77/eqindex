@@ -111,6 +111,8 @@ function ScoreTab({ data, reload }) {
   const order = useMemo(() => [...data.rows].sort((a, b) => a.start_order - b.start_order), [data.rows]);
   const [selected, setSelected] = useState(null);
   const [courseNow, setCourseNow] = useState(null); // on course before the server confirms
+  const [removed, setRemoved] = useState(null); // the last removed score, for Undo
+  const [undoing, setUndoing] = useState(false);
   // Open on the rider on course, else the next to go, else one waiting for a jump-off,
   // else the first in the order, so scored riders can always be corrected.
   const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id
@@ -121,6 +123,7 @@ function ScoreTab({ data, reload }) {
 
   async function choose(r) {
     setSelected(r.entry_id);
+    setRemoved(null);
     if (locked || r.state === 'scratched') return;
     // Tell the public page who is on course (no audit entry, see API).
     // The console marks the rider at once and saves behind.
@@ -130,15 +133,38 @@ function ScoreTab({ data, reload }) {
     setCourseNow(null);
   }
 
+  // Put a removed score back (a new score row, so the history stays complete).
+  async function undoRemove() {
+    setUndoing(true);
+    const p = removed.prev;
+    try {
+      await call(`${live.api}/classes/${c.id}/scores`, { method: 'POST', body: JSON.stringify({
+        entry_id: removed.entry_id, round: removed.round, status: p.status, faults: p.status === 'finished' ? p.faults : null,
+        time_faults: p.time_faults || 0, time_seconds: p.time_seconds ?? null, client_key: newKey() }) });
+      setRemoved(null);
+      await reload();
+    } catch (x) { setRemoved({ ...removed, error: x.message }); }
+    setUndoing(false);
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0">
         <QueueBar queue={queue} classId={c.id} />
+        {removed && (
+          <p role="status" className={`${CARD} flex flex-wrap items-center justify-between gap-3 text-[14px]`}>
+            <span>Removed {removed.rider}'s {removed.label}.{removed.error && <span className="ml-1 text-blood">{removed.error}</span>}</span>
+            <span className="flex gap-2">
+              <button type="button" className={BTN} disabled={undoing} onClick={undoRemove}>{undoing ? 'Putting it back…' : 'Undo'}</button>
+              <button type="button" className="text-[13px] text-muted underline hover:text-white cursor-pointer" onClick={() => setRemoved(null)}>Dismiss</button>
+            </span>
+          </p>
+        )}
         {locked
           ? <p className={`${CARD} text-[14px] text-muted`}>This class is signed off. Reopen it on the Sign off tab to correct a score.</p>
           : row
-            ? <ScorePad key={`${row.entry_id}`} cls={c} row={row} second={second}
-                onSaved={(next, info) => { setSelected(info?.queued && !next ? nextToGo(order, row, new Set([...queued, row.entry_id])) : next); if (!info?.queued) reload(); }} />
+            ? <ScorePad key={`${row.entry_id}:${JSON.stringify([row.r1, row.r2])}`} cls={c} row={row} second={second}
+                onSaved={(next, info) => { if (info?.removed) { setRemoved(info.removed); reload(); return; } setRemoved(null); setSelected(info?.queued && !next ? nextToGo(order, row, new Set([...queued, row.entry_id])) : next); if (!info?.queued) reload(); }} />
             : <p className={`${CARD} text-[14px] text-muted`}>Add riders on the Start list tab first.</p>}
         <section className={CARD}>
           <h2 className={`${H2} mb-3`}>Provisional placings</h2>
@@ -197,6 +223,7 @@ export function ScorePad({ cls, row, second, onSaved }) {
   const keyRef = useRef(newKey());
   const timeRef = useRef(null);
   const amending = !!existing;
+  const canRemove = amending && !(round === 'r1' && row.r2);
 
   function switchRound(r) {
     const s = r === 'r1' ? row.r1 : row.r2;
@@ -241,6 +268,19 @@ export function ScorePad({ cls, row, second, onSaved }) {
     }
   }
 
+  // Remove the score: a new 'voided' row, so the history keeps it. The parent offers Undo.
+  async function removeScore() {
+    setErr(''); setBusy(true);
+    try {
+      await call(`${live.api}/classes/${cls.id}/scores`, { method: 'POST', body: JSON.stringify({
+        entry_id: row.entry_id, round, status: 'voided', reason: 'Score removed', client_key: newKey() }) });
+      onSaved(row.entry_id, { removed: { entry_id: row.entry_id, rider: row.rider_name, round, label: round === 'r2' ? second : 'score', prev: existing } });
+    } catch (x) {
+      setErr(isOffline(x) ? 'No connection. Reconnect to remove a score.' : x.message);
+      setBusy(false);
+    }
+  }
+
   const finished = status === 'finished';
   return (
     <form onSubmit={save} className={`${CARD} space-y-5`} aria-label={`Score ${row.rider_name}`}>
@@ -263,7 +303,7 @@ export function ScorePad({ cls, row, second, onSaved }) {
         )}
       </div>
       {row.state === 'scratched' && <p className="text-[14px] text-ember">Scratched. Put this rider back on the Start list tab to score them.</p>}
-      {amending && <p className="rounded-md border border-ember/40 bg-emberbg px-3 py-2 text-[13px] text-body">Already scored: <Score s={existing} />. Saving again is a correction, the old score stays in the history.</p>}
+      {amending && <p className="rounded-md border border-ember/40 bg-emberbg px-3 py-2 text-[13px] text-body">Already scored: <Score s={existing} />. Change the numbers and save, or remove it. The old score stays in the history.</p>}
 
       <fieldset>
         <legend className="mb-2 text-[13px] font-medium">Result</legend>
@@ -310,6 +350,9 @@ export function ScorePad({ cls, row, second, onSaved }) {
       <button className={`${BTN_PRIMARY} h-14 w-full text-[16px]`} disabled={busy || row.state === 'scratched'}>
         {busy ? 'Saving…' : amending ? 'Save correction' : `Save ${round === 'r2' ? second : 'score'}`}
       </button>
+      {canRemove && (
+        <button type="button" className={`${BTN} h-11 w-full text-blood`} disabled={busy} onClick={removeScore}>{busy ? 'Please wait…' : 'Remove this score'}</button>
+      )}
     </form>
   );
 }
