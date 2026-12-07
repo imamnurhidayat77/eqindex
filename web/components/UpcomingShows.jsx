@@ -5,9 +5,12 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { API } from '../lib/api';
-import { H2, badge, BADGE } from '../lib/tokens';
+import { H1, badge, BADGE } from '../lib/tokens';
 import { fmtRange } from '../lib/dates';
 import { mergeShows, nzDateTime, opensLater } from '../lib/live.mjs';
+import DateTile from './DateTile';
+
+const HOME_SHOWS = 6;
 
 const getData = (path) => fetch(`${API}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).then((j) => j.data || []).catch(() => []);
 
@@ -20,7 +23,7 @@ function EntryLine({ s }) {
       <span className="text-[13px] text-muted">
         {soon ? `Entries open ${nzDateTime(s.entry.opens_at)}` : s.entry.closes_at ? `Closes ${nzDateTime(s.entry.closes_at)}` : 'Entries open'}
       </span>
-      <Link href={`/enter/${s.id}`} className="rounded-md bg-gold px-3 py-1.5 text-[13px] font-semibold text-black no-underline transition-transform duration-150 ease-out active:scale-[0.97]">
+      <Link href={`/enter/${s.id}`} className="inline-flex h-9 items-center rounded-lg bg-gold px-4 text-[13px] font-semibold text-ink no-underline transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-ink hover:brightness-110 active:scale-[0.97] motion-reduce:active:scale-100">
         {soon ? 'See classes' : 'Enter'}
       </Link>
     </span>
@@ -31,25 +34,36 @@ export default function UpcomingShows() {
   const [shows, setShows] = useState(null);
   useEffect(() => {
     Promise.all([getData('/events?upcoming=1&limit=12'), getData('/entries/events'), getData('/live')])
-      .then(([fixtures, entryShows, live]) => setShows(mergeShows(fixtures, entryShows, live)));
+      // Imam 2026-12-07: Home lists only shows riders can enter here (or
+      // that are live now), not every fixture.
+      .then(([fixtures, entryShows, live]) => setShows(
+        mergeShows(fixtures, entryShows, live, Infinity).filter((s) => s.entry || s.live).slice(0, HOME_SHOWS)));
   }, []);
   if (!shows?.length) return null;
   return (
-    <section aria-labelledby="coming-up" className="mb-8">
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 id="coming-up" className={H2}>Coming up</h2>
-        <Link href="/enter" className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries →</Link>
+    <section aria-labelledby="coming-up">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="coming-up" className={H1}>Enter a show</h2>
+          <p className="text-[14px] text-muted">Shows taking online entries on EQIndex.</p>
+        </div>
+        <Link href="/enter" className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>
       </div>
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {shows.map((s) => (
-          <li key={s.id} className="flex min-w-0 flex-col rounded-xl border border-line bg-card p-4">
-            <span className="flex items-center justify-between gap-2">
-              <span className="text-[13px] tabular-nums text-muted">{fmtRange(s.date_start, s.date_end)}</span>
-              {s.live ? <span className={badge(BADGE.green)}>Live now</span> : s.entry && !opensLater(s) ? <span className={badge(BADGE.gold)}>Entries open</span> : null}
-            </span>
-            <span className="mt-1.5 font-semibold leading-snug text-white [overflow-wrap:anywhere]">{s.name}</span>
-            {(s.venue || s.region) && <span className="truncate text-[13px] text-muted">{[s.venue, s.region].filter(Boolean).join(' · ')}</span>}
-            <span className="mt-auto block pt-3"><EntryLine s={s} /></span>
+          <li key={s.id} className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-card p-5">
+            <div className="flex gap-4">
+              <DateTile start={s.date_start} accent />
+              <div className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] tabular-nums text-muted">{fmtRange(s.date_start, s.date_end)}</span>
+                  {s.live ? <span className={badge(BADGE.green)}>Live now</span> : s.entry && !opensLater(s) ? <span className={badge(BADGE.gold)}>Entries open</span> : null}
+                </span>
+                <span className="mt-1 block text-[16px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{s.name}</span>
+                {(s.venue || s.region) && <span className="block truncate text-[13px] text-muted">{[s.venue, s.region].filter(Boolean).join(' · ')}</span>}
+              </div>
+            </div>
+            <div className="mt-auto border-t border-rowline pt-4"><EntryLine s={s} /></div>
           </li>
         ))}
       </ul>

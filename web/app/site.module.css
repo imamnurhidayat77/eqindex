@@ -1,36 +1,38 @@
-/* Public site theme: the admin console's zinc surfaces and plain Inter
-   headings, with EQIndex gold kept as the brand and primary colour.
+/* Public site theme "Night arena" (Imam picked it 2026-12-07): green-tinted
+   near-black surfaces, warm off-white text and a muted champagne gold that
+   only marks the primary action, rank 1 and wins.
    Values are RGB channels for the themeable colours in tailwind.config.js.
    The admin console sets its own copy in app/admin/admin.module.css. */
 .theme {
-  /* Page < header < card < raised controls, so cards lift off the page. */
-  --c-ink: 9 9 11;          /* page, zinc-950 */
-  --c-navbg: 9 9 11;        /* header sits on the page, divided by a border */
-  --c-card: 18 18 21;       /* cards and tables */
-  --c-card2: 30 30 34;      /* raised controls, hover, stat tiles */
-  --c-line: 38 38 43;       /* borders */
-  --c-rowline: 31 31 35;    /* table row dividers, quieter than borders */
-  --c-body: 244 244 245;    /* zinc-100 */
-  --c-muted: 161 161 170;   /* zinc-400, 7.6:1 on cards */
-  --c-faint: 141 141 150;   /* 5.3:1 on cards (zinc-500 fails AA) */
-  --c-goldbg: 38 33 10;     /* gold at ~10% over zinc-950 */
-  --c-moss: 34 197 94;      /* green-500 */
-  --c-greenbg: 12 28 19;
-  --c-blood: 239 68 68;     /* red-500 */
-  --c-redbg: 32 15 17;
-  --c-ember: 249 115 22;    /* orange-500 */
-  --c-emberbg: 33 20 12;
-  --c-bluebg: 14 21 35;
+  /* Page < card < raised controls, so cards lift off the page. */
+  --c-ink: 11 13 12;        /* page #0B0D0C */
+  --c-navbg: 11 13 12;      /* header sits on the page, divided by a border */
+  --c-card: 19 23 21;       /* cards and tables #131715 */
+  --c-card2: 28 33 30;      /* raised controls, hover, stat tiles #1C211E */
+  --c-line: 36 42 39;       /* borders #242A27 */
+  --c-rowline: 30 35 32;    /* table row dividers, quieter than borders */
+  --c-body: 237 238 235;    /* #EDEEEB */
+  --c-muted: 154 161 157;   /* #9AA19D, 6.8:1 on cards */
+  --c-faint: 130 137 133;   /* #828985, 4.9:1 on cards */
+  --c-gold: 216 181 94;     /* champagne #D8B55E, 9:1 on cards */
+  --c-goldbg: 40 34 18;     /* gold at ~12% over the page */
+  --c-moss: 74 222 128;     /* green-400 */
+  --c-greenbg: 14 32 22;
+  --c-blood: 248 113 113;   /* red-400 */
+  --c-redbg: 36 16 17;
+  --c-ember: 251 146 60;    /* orange-400 */
+  --c-emberbg: 36 22 12;
+  --c-bluebg: 15 24 36;
   color-scheme: dark;
 }
 
-/* Oswald uppercase headings read as a poster; the redesigned admin uses
-   plain sentence-case Inter. Same here. Beats Tailwind's .uppercase. */
+/* Headings: Geist, sentence case, tight. Beats Tailwind's .uppercase and
+   the old Oswald poster voice. */
 .theme :global(.font-display) {
-  font-family: inherit;
+  font-family: 'Geist', 'Inter', system-ui, sans-serif;
   font-weight: 600;
   text-transform: none;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 /* Inline code: quiet chip instead of gold text. */
@@ -39,3 +41,17 @@
   background: rgb(var(--c-card2));
   border-color: rgb(var(--c-line));
 }
+
+/* globals.css is frozen and hard-codes the old #FFD700 yellow in a few
+   rules. Re-point them at the theme gold here. */
+.theme :global(::selection) { background: rgb(var(--c-gold) / 0.3); color: #fff; }
+.theme :global(:focus-visible) { outline-color: rgb(var(--c-gold)); }
+.theme :global(.rank1) { color: rgb(var(--c-gold)); font-weight: 700; }
+.theme :global(.spinner-gold) { color: rgb(var(--c-gold)); }
+.theme :global(.route-bar) { background: linear-gradient(90deg, transparent, rgb(var(--c-gold)), transparent); }
+.theme :global(.sk) { background: rgb(var(--c-card2)); }
+.theme :global(.sk::after) {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+}
+.theme :global(*) { scrollbar-color: rgb(var(--c-line)) transparent; }
+.theme :global(tbody tr:hover) { background-color: rgba(255, 255, 255, 0.02); }

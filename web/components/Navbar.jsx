@@ -48,12 +48,12 @@ export default function Navbar() {
   const menuRef = useDismiss(open, () => setOpen(false));
   if (hidden) return null;
   const linkCls = (active) =>
-    `no-underline text-sm px-0.5 pt-5 pb-[18px] transition-colors hover:text-white ${
-      active ? 'text-white border-b-2 border-gold' : 'text-muted'
+    `no-underline text-sm font-medium rounded-lg px-2.5 py-2 transition-colors hover:text-white ${
+      active ? 'text-white bg-card2' : 'text-muted'
     }`;
   return (
     <span ref={menuRef} className="contents">
-      <nav aria-label="Main" className="hidden lg:flex gap-[14px] xl:gap-[18px]">
+      <nav aria-label="Main" className="hidden xl:flex gap-0.5">
         {NAV.map((item) => (
           <Link key={item.href} href={item.href} className={linkCls(item.match(pathname))}>
             {item.label}
@@ -61,24 +61,15 @@ export default function Navbar() {
         ))}
       </nav>
       <button
-        className="lg:hidden inline-flex items-center justify-center bg-card border border-line rounded-md text-body w-8 h-8"
+        className="xl:hidden inline-flex items-center justify-center bg-card border border-line rounded-md text-body w-8 h-8"
         onClick={() => setOpen((o) => !o)}
         aria-label="Menu"
         aria-expanded={open}
       >
         <AdminIcon name="menu" className="w-4 h-4" />
       </button>
-      {/* 1024-1279px: tabs fit but the search box doesn't, so it opens in the panel. */}
-      <button
-        className="hidden lg:inline-flex xl:hidden items-center justify-center bg-card border border-line rounded text-muted hover:text-white w-8 h-8"
-        onClick={() => setOpen((o) => !o)}
-        aria-label="Search"
-        aria-expanded={open}
-      >
-        <AdminIcon name="search" className="w-4 h-4" />
-      </button>
       {open && (
-        <div className="absolute top-[60px] left-0 right-0 xl:hidden bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto">
+        <div className="absolute top-16 left-0 right-0 xl:hidden bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto">
           <div className="py-2 border-b border-line/50">
             <NavSearch mobile onGo={() => setOpen(false)} />
           </div>
@@ -89,7 +80,7 @@ export default function Navbar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className={`lg:hidden no-underline text-sm py-2.5 border-b border-line/50 last:border-0 ${
+                className={`no-underline text-sm py-2.5 border-b border-line/50 last:border-0 ${
                   active ? 'text-gold font-semibold' : 'text-muted'
                 }`}
               >
@@ -166,12 +157,12 @@ export function NavSearch({ mobile = false, onGo = null }) {
           else if (e.key === 'Escape') setOpen(false);
         }}
         autoFocus={mobile}
-        placeholder="⌕  Search..."
+        placeholder="Search riders, horses…"
         aria-label="Search horses, riders and events"
-        className={`bg-card border border-line rounded text-body px-3 py-[7px] text-[13px] placeholder:text-muted focus:border-gold/60 focus:outline-none ${mobile ? 'w-full' : 'w-[180px]'}`}
+        className={`bg-card border border-line rounded-lg text-body px-3 h-9 text-[13px] placeholder:text-faint transition-[border-color] duration-150 focus:border-muted focus:outline-none ${mobile ? 'w-full' : 'w-[200px] 2xl:w-[240px]'}`}
       />
       {open && !!hits.length && (
-        <div className={`absolute z-20 mt-1 overflow-hidden rounded border border-line bg-card2 shadow-xl ${mobile ? 'left-0 right-0' : 'right-0 w-[260px]'}`}>
+        <div className={`absolute z-20 mt-1 overflow-hidden rounded-lg border border-line bg-card2 shadow-xl ${mobile ? 'left-0 right-0' : 'right-0 w-[260px]'}`}>
           {hits.map((t, i) => (
             <button key={`${t.kind}-${t.id}`} onMouseDown={(e) => e.preventDefault()} onClick={() => go(i)}
               onMouseEnter={() => setHi(i)}
@@ -188,7 +179,7 @@ export function NavSearch({ mobile = false, onGo = null }) {
         </div>
       )}
       {open && q.trim().length >= 2 && !hits.length && (
-        <div className={`absolute z-20 mt-1 rounded border border-line bg-card2 px-3 py-2 text-[12px] text-muted ${mobile ? 'left-0 right-0' : 'right-0 w-[260px]'}`}>
+        <div className={`absolute z-20 mt-1 rounded-lg border border-line bg-card2 px-3 py-2 text-[12px] text-muted ${mobile ? 'left-0 right-0' : 'right-0 w-[260px]'}`}>
           No horses, riders or events found.
         </div>
       )}

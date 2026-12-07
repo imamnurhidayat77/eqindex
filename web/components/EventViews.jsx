@@ -6,6 +6,7 @@ import { H1, INP, badge, BADGE } from '../lib/tokens';
 import AdminIcon from './AdminIcon';
 import { Pagination } from './list-controls';
 import { EmptyState } from './EmptyState';
+import DateTile from './DateTile';
 import { nzDay, fmtDay, fmtRange } from '../lib/dates';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -51,39 +52,29 @@ function Badges({ e, today }) {
 }
 
 const hrefOf = (e) => `/events/${e.slug || e.id}`;
-const metaLine = (e) =>
-  [e.venue || '—', e.region, e.season ? `Season ${e.season.replace('-', '/')}` : null].filter(Boolean).join(' · ');
 const statLine = (e) =>
   [e.class_count ? `${e.class_count} classes` : null, e.round_count ? `${e.round_count} rounds` : null]
     .filter(Boolean).join(' · ');
 
 function EventCard({ e, today }) {
-  const stats = [
-    e.class_count ? { v: String(e.class_count), l: 'classes' } : null,
-    e.round_count ? { v: String(e.round_count), l: 'rounds' } : null,
-  ].filter(Boolean);
+  const st = statusOf(e, today);
   return (
-    <article className="group flex h-full flex-col rounded-xl border border-line bg-card p-5 transition-colors hover:border-faint/60">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] tabular-nums text-muted">{eventRange(e)}</span>
-        <Badges e={e} today={today} />
-      </div>
-      <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="mt-2 block font-semibold text-[16px] tracking-tight leading-[1.3] text-white no-underline hover:text-gold line-clamp-2 transition-colors">
-        {e.name}
-      </Link>
-      <div className="mt-1 truncate text-[13px] text-muted">{metaLine(e)}</div>
-      {!!stats.length && (
-        <div className="mt-4 flex gap-6 border-t border-line pt-3.5">
-          {stats.map((s) => (
-            <span key={s.l}>
-              <span className="block text-[18px] font-semibold tracking-tight leading-none tabular-nums text-white">{s.v}</span>
-              <span className="mt-1 block text-[12px] text-muted">{s.l}</span>
-            </span>
-          ))}
+    <article className="group relative flex h-full gap-4 rounded-2xl border border-line bg-card p-5 transition-[border-color,background-color] duration-150 hover:border-muted/40 hover:bg-card2/40">
+      <DateTile start={e.date_start} accent={st === 'live'} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[13px] tabular-nums text-muted">{eventRange(e)}</span>
+          {st === 'live' && <Badges e={e} today={today} />}
         </div>
-      )}
-      <div className="mt-auto pt-4">
-        <Link href={hrefOf(e)} className="text-[13px] font-medium text-body no-underline hover:text-white">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
+        {/* The title link stretches over the whole card (after:inset-0). */}
+        <Link href={hrefOf(e)} className="mt-1 block text-[16px] font-semibold leading-[1.3] tracking-tight text-white no-underline line-clamp-2 transition-colors group-hover:text-gold after:absolute after:inset-0 after:rounded-2xl after:content-['']">
+          {e.name}
+        </Link>
+        <div className="mt-1 truncate text-[13px] text-muted">{[e.venue || 'Venue TBC', e.region].filter(Boolean).join(' · ')}</div>
+        <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[13px]">
+          <span className="tabular-nums text-body">{statLine(e) || 'No results yet'}</span>
+          <span aria-hidden="true" className="text-muted transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-white motion-reduce:transition-none">→</span>
+        </div>
       </div>
     </article>
   );
@@ -187,24 +178,23 @@ export default function EventViews() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className={H1}>Events</h1>
-        </div>
-        <div className="flex overflow-hidden rounded-md border border-line bg-card" role="tablist" aria-label="View mode">
+      <div>
+        <h2 className={H1}>Results</h2>
+        <p className="text-[14px] text-muted">NZ shows with published results, newest first.</p>
+      </div>
+
+      <div className="mt-4 mb-4 flex flex-wrap items-center gap-3">
+        <input value={q} onChange={(e) => { setQ(e.target.value); resetPage(); }}
+          placeholder="Search events, venues, regions…"
+          aria-label="Search events"
+          className={`${INP} h-10 min-w-[220px] flex-1 sm:max-w-[420px]`} />
+        <div className="ml-auto flex overflow-hidden rounded-lg border border-line bg-card" role="tablist" aria-label="View mode">
           {[['cards', 'grid', 'Cards'], ['list', 'list', 'List'], ['calendar', 'calendar', 'Calendar']].map(([v, icon, lbl]) => (
             <button key={v} role="tab" aria-selected={mode === v} onClick={() => switchMode(v)} className={segBtn(mode === v)}>
               <AdminIcon name={icon} className="w-4 h-4" />{lbl}
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="mt-4 mb-4">
-        <input value={q} onChange={(e) => { setQ(e.target.value); resetPage(); }}
-          placeholder="Search events, venues, regions…"
-          aria-label="Search events"
-          className={`${INP} w-full min-w-[220px]`} />
       </div>
 
       {mode === 'calendar' ? (

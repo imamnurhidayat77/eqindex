@@ -21,7 +21,7 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Oswald:wght@500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
@@ -31,10 +31,10 @@ export default function RootLayout({ children }) {
         <AuthProvider>
         <PublicChrome>
         <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
-          <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-5 h-[60px]">
-            <Link href="/" className="font-semibold text-lg text-white no-underline flex items-center gap-2 whitespace-nowrap">
-              <span className="text-gold border-[1.5px] border-gold rounded-full w-[22px] h-[22px] inline-flex items-center justify-center text-xs">✕</span>
-              <span className="tracking-tight"><span className="text-white">EQ</span><span className="text-gold">Index</span></span>
+          <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-6 h-16">
+            <Link href="/" aria-label="EQIndex home" className="font-display text-[19px] text-white no-underline flex items-center gap-2.5 whitespace-nowrap">
+              <span aria-hidden="true" className="bg-gold text-ink rounded-lg w-7 h-7 inline-flex items-center justify-center text-[12px] font-bold tracking-normal">EQ</span>
+              EQIndex
             </Link>
             <Navbar />
             <div className="flex-1" />
@@ -50,7 +50,7 @@ export default function RootLayout({ children }) {
         <footer className="border-t border-rowline mt-12 flex justify-center">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
-              <div className="font-display text-[15px] font-semibold tracking-tight"><span className="text-white">EQ</span><span className="text-gold">Index</span></div>
+              <div className="font-display text-[15px] text-white">EQIndex</div>
               <p className="text-faint text-xs mt-1">New Zealand show-jumping results &amp; photos · © 2026</p>
             </div>
             <nav className="flex gap-5 text-[13px]">

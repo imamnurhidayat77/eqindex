@@ -8,6 +8,7 @@ import { TableEmpty } from '../../components/EmptyState';
 import Fern from '../../components/Fern';
 
 const WORLD_CUP_KEY = 'world_cup';
+const PREVIEW_COUNT = 3;
 
 // Jump range label, e.g. Bronze (1.20–1.30m).
 const divRange = (d) => {
@@ -43,6 +44,20 @@ export default function Standings() {
       ]).filter((x) => x.key !== WORLD_CUP_KEY));
     }).catch(() => {});
   }, []);
+
+  // Top 3 per division on the index cards, so the page shows who leads
+  // before anyone clicks.
+  const [leaders, setLeaders] = useState({});
+  useEffect(() => {
+    if (!divs.length) return;
+    let live = true;
+    Promise.all(divs.map((d) => {
+      const p = new URLSearchParams({ limit: String(PREVIEW_COUNT), min_rounds: '3', metric: 'avg', division: d.key });
+      return fetch(`${API}/rankings/modelb/combinations?${p}`).then((r) => r.json())
+        .then((j) => [d.key, j.data || []]).catch(() => [d.key, []]);
+    })).then((pairs) => { if (live) setLeaders(Object.fromEntries(pairs)); });
+    return () => { live = false; };
+  }, [divs]);
 
   useEffect(() => {
     if (open === null) return;
@@ -82,7 +97,7 @@ export default function Standings() {
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className={H1}>{open !== null ? (openDiv?.label || 'Division') : 'Standings'}</h1>
       </div>
-      <p className={SUB}>{open === null ? 'Pick a division to see horse and rider combinations ranked by average round score (minimum 3 rounds together).' : metric === 'clear' ? 'Rider clear rate on each horse — min 3 rounds, rounds column shows sample size.' : 'Average round score per combination — min 3 rounds, rounds column shows sample size.'}</p>
+      <p className={SUB}>{open === null ? 'Top horse and rider combinations per division, ranked by average round score (minimum 3 rounds together). Open a division for the full list.' : metric === 'clear' ? 'Rider clear rate on each horse — min 3 rounds, rounds column shows sample size.' : 'Average round score per combination — min 3 rounds, rounds column shows sample size.'}</p>
       {open !== null && (
         <div className="flex gap-1 bg-card2 border border-line rounded p-1 overflow-x-auto w-fit mb-4">
           {[['avg', 'Average'], ['clear', 'Clear %']].map(([k, lbl]) => (
@@ -96,20 +111,34 @@ export default function Standings() {
       {open === null && (
       <>
       <h2 className={`mb-3 ${H2}`}>Divisions</h2>
-      <div className="grid gap-4 md:grid-cols-3 mb-6">
-        {!divs.length && Array.from({ length: 6 }, (_, i) => (
-          <div key={i} aria-hidden="true" className="h-[74px] rounded-lg border border-line bg-card animate-pulse motion-reduce:animate-none" />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 mb-6">
+        {!divs.length && Array.from({ length: 5 }, (_, i) => (
+          <div key={i} aria-hidden="true" className="h-[208px] rounded-2xl border border-line bg-card animate-pulse motion-reduce:animate-none" />
         ))}
-        {divs.map((d) => (
-          <button key={d.key} onClick={() => { setOpen(d.key); setPage(1); }}
-            className="group flex items-center justify-between rounded-lg border border-line bg-card p-4 text-left transition-colors duration-150 hover:border-gold/50">
-            <div>
-              <div className={`text-[15px] font-semibold ${open === d.key ? 'text-gold' : 'text-white group-hover:text-gold'} leading-tight`}>{d.label}{divRange(d) ? ` (${divRange(d)})` : ''}</div>
-              <div className="mt-1 text-[12px] text-muted">View combinations</div>
-            </div>
-            <span aria-hidden="true" className="text-gold transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none">→</span>
-          </button>
-        ))}
+        {divs.map((d) => {
+          const top = leaders[d.key];
+          return (
+            <button key={d.key} onClick={() => { setOpen(d.key); setPage(1); }}
+              className="group flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-5 text-left transition-[border-color] duration-150 hover:border-muted/40">
+              <div className="flex w-full items-baseline justify-between gap-3">
+                <span className="font-display text-[17px] text-white">{d.label}</span>
+                <span className="text-[13px] tabular-nums text-muted">{divRange(d)}</span>
+              </div>
+              <ol className="flex w-full flex-col">
+                {!top && [0, 1, 2].map((i) => <li key={i} aria-hidden="true" className="py-2"><span className="sk h-3.5 w-full" /></li>)}
+                {top && !top.length && <li className="py-2 text-[13px] text-muted">No combinations with 3 rounds yet.</li>}
+                {top && top.map((x, i) => (
+                  <li key={`${x.horse_id}-${x.rider_id}`} className="flex items-center gap-3 border-t border-rowline py-2 first:border-0">
+                    <span className={`w-4 shrink-0 text-[13px] tabular-nums ${i === 0 ? 'font-bold text-gold' : 'text-muted'}`}>{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-[13px]"><span className="font-semibold text-white">{x.horse}</span><span className="text-muted"> · {x.rider}</span></span>
+                    <span className={`shrink-0 text-[13px] font-semibold tabular-nums ${i === 0 ? 'text-gold' : 'text-white'}`}>{Number(x.avg_round).toFixed(1)}</span>
+                  </li>
+                ))}
+              </ol>
+              <span className="mt-auto text-[13px] text-muted transition-colors group-hover:text-white">View all combinations <span aria-hidden="true">→</span></span>
+            </button>
+          );
+        })}
       </div>
       </>
       )}
