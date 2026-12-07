@@ -169,13 +169,7 @@ function ClassBar({ cls, list, data, busy, onPick, onShift, onStartNow, onPace }
   const nextUp = onCourse ? toGo.find((r) => r.entry_id !== onCourse.entry_id) || null : null;
   return (
     <section className="mt-4 border border-line bg-card p-4" aria-label="Class and schedule">
-      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Class in this ring">
-        {list.map((c) => (
-          <button key={c.id} type="button" aria-pressed={c.id === cls.id} onClick={() => onPick(c)} title={c.name} className={`${CHIP} max-w-[240px] truncate ${chipTone(c.id === cls.id)}`}>
-            {c.starts_at || '–'} {c.class_no ? `${c.class_no}. ` : ''}{c.name}{c.status === 'official' ? ' ✓' : c.status === 'live' ? ' ●' : ''}
-          </button>
-        ))}
-      </div>
+      <ClassPicker cls={cls} list={list} onPick={onPick} />
       <p className="mt-3 text-[18px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{cls.name}</p>
       {!official && onCourse && (
         <p className="mt-2 text-[14px] text-body">
@@ -211,6 +205,36 @@ function ClassBar({ cls, list, data, busy, onPick, onShift, onStartNow, onPace }
   );
 }
 
+// One line with the class in the ring; tap it for the day's classes of this ring as a
+// list (time, name, Live / Done) instead of a strip that scrolls sideways.
+function ClassPicker({ cls, list, onPick }) {
+  const [open, setOpen] = useState(false);
+  const tag = (c) => (c.status === 'official' ? 'Done' : c.status === 'live' ? 'Live' : '');
+  return (
+    <div className="relative">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className="flex h-12 w-full items-center justify-between gap-3 border border-line bg-card2 px-3 text-left text-[14px] text-white cursor-pointer">
+        <span className="min-w-0 truncate"><span className="text-muted">Class · </span>{cls.starts_at || '–'} {cls.class_no ? `${cls.class_no}. ` : ''}{cls.name}</span>
+        <span aria-hidden="true" className={`shrink-0 text-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`}>▾</span>
+      </button>
+      {open && (
+        <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-[60vh] overflow-y-auto border border-line bg-card shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
+          {list.map((c) => (
+            <li key={c.id}>
+              <button type="button" aria-current={c.id === cls.id ? 'true' : undefined} onClick={() => { setOpen(false); onPick(c); }}
+                className={`flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-[14px] cursor-pointer ${c.id === cls.id ? 'bg-card2 text-white' : 'text-body hover:bg-card2/60'}`}>
+                <span className="w-12 shrink-0 tabular-nums text-muted">{c.starts_at || '–'}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.class_no ? `${c.class_no}. ` : ''}{c.name}</span>
+                {tag(c) && <span className={`shrink-0 text-[12px] ${c.status === 'live' ? 'text-gold' : 'text-moss'}`}>{tag(c)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // Rider on course, the pad, and the order to tap another rider.
 function Scoring({ data, selected, last, onSelect, onSaved, onNextClass, reload }) {
   const c = data.class;
@@ -235,7 +259,7 @@ function Scoring({ data, selected, last, onSelect, onSaved, onNextClass, reload 
         </div>
       )}
       {row
-        ? <ScorePad key={row.entry_id} cls={c} row={row} second={second}
+        ? <ScorePad key={`${row.entry_id}:${JSON.stringify([row.r1, row.r2])}`} cls={c} row={row} second={second}
             onSaved={(next, info) => onSaved(row, info?.queued && !next ? nextToGo(order, row, new Set([...queued, row.entry_id])) : next, info)} />
         : <p className="border border-line bg-card p-5 text-[14px] text-muted">No riders in this class yet.</p>}
       {!left && order.length > 0 && (
