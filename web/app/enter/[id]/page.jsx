@@ -25,8 +25,6 @@ const flipIn = (set, key) => { const n = new Set(set); if (n.has(key)) n.delete(
 // land on one profile. A name that is not there is typed in as it is.
 function NameField({ type, value, onChange, label, saved = [] }) {
   const options = useNameLookup(type, value);
-  return () => clearTimeout(t);
-  }, [type, value]);
   return (
     <>
       <Combobox value={value} onChange={onChange} options={options} allowCreate createLabel={type === 'horse' ? 'New horse:' : 'New rider:'}
@@ -271,7 +269,7 @@ export default function EnterShow() {
           </section>
         )}
         </div>
-        <aside className="min-w-0">
+        <aside className="min-w-0 lg:self-stretch">
         {anyOpen && classCount > 0 && (
           <section className={CARD}>
             <h2 className={`${H2} mb-2`}>Summary</h2>
@@ -320,7 +318,17 @@ export default function EnterShow() {
           </section>
         )}
         {anyOpen && (
-          <div className="sticky bottom-0 -mx-4 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:rounded-xl md:border md:bg-card md:px-5">
+          <section className={CARD}>
+            <h2 className={`${H2} mb-2`}>Scratching and refunds</h2>
+            <ul className="list-disc space-y-1 pl-5 text-[14px] text-muted [overflow-wrap:anywhere]">
+              {policy.map((t) => <li key={t}>{t}</li>)}
+              {settings?.change_fee_cents > 0 && <li>Changes after entries close cost {money(settings.change_fee_cents)} each.</li>}
+            </ul>
+            {settings?.contact_email && <p className="mt-2 text-[13px] text-faint">To scratch, email {settings.contact_email} with your entry number.</p>}
+          </section>
+        )}
+        {anyOpen && (
+          <div className="sticky bottom-0 -mx-4 border-t border-line bg-ink/95 px-4 py-3 backdrop-blur md:static lg:sticky lg:top-20 lg:bottom-4 lg:z-10 lg:shadow-[0_8px_32px_rgba(0,0,0,0.6)] md:mx-0 md:rounded-xl md:border md:bg-card md:px-5">
             {err && <p role="alert" className="mb-2 text-[14px] text-blood">{err}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-col lg:items-stretch">
               <p className="text-[14px] lg:flex lg:justify-between">
@@ -332,16 +340,6 @@ export default function EnterShow() {
               </button>
             </div>
           </div>
-        )}
-        {anyOpen && (
-          <section className={`${CARD} mt-6`}>
-            <h2 className={`${H2} mb-2`}>Scratching and refunds</h2>
-            <ul className="list-disc space-y-1 pl-5 text-[14px] text-muted [overflow-wrap:anywhere]">
-              {policy.map((t) => <li key={t}>{t}</li>)}
-              {settings?.change_fee_cents > 0 && <li>Changes after entries close cost {money(settings.change_fee_cents)} each.</li>}
-            </ul>
-            {settings?.contact_email && <p className="mt-2 text-[13px] text-faint">To scratch, email {settings.contact_email} with your entry number.</p>}
-          </section>
         )}
         </aside>
       </form>
