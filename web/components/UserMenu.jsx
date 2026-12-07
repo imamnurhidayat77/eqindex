@@ -27,7 +27,7 @@ export default function UserMenu() {
   async function handleLogout() {
     if (busy) return;
     setBusy(true);
-    try { await logout(); } finally { /* lanjut redirect walau API gagal */ }
+    try { await logout(); } finally { /* redirect even if the API call failed */ }
     setOpen(false);
     setBusy(false);
     router.push('/login');
