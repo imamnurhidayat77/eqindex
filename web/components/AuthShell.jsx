@@ -1,6 +1,8 @@
 // Frame for the log in / create account / reset pages: a quiet side panel
 // that says what the account is for, and the form. Square, hairlines,
 // no gold here (gold stays on the form's primary button).
+import { SITE_NAME } from '../lib/products';
+
 const POINTS = [
   ['Enter shows', 'Pick classes, pay online and keep your riders and horses for next time.'],
   ['My entries', 'Every entry, payment and start time in one list.'],
@@ -12,7 +14,7 @@ export default function AuthShell({ children }) {
     <div className="mx-auto grid w-full max-w-[1040px] border border-line bg-card md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:min-h-[600px]">
       <aside className="hidden flex-col border-r border-line bg-ink p-10 md:flex">
         <div>
-          <p className="eyebrow">EQIndex account</p>
+          <p className="eyebrow">{SITE_NAME} account</p>
           <p className="mt-4 font-display text-[28px] font-semibold leading-[1.15] text-white [letter-spacing:-0.035em]">
             New Zealand show jumping, from entry to result.
           </p>
@@ -25,7 +27,7 @@ export default function AuthShell({ children }) {
             </li>
           ))}
         </ul>
-        <p className="mt-auto pt-10 text-[12px] text-faint">One login for EQIndex and Boss Media.</p>
+        <p className="mt-auto pt-10 text-[12px] text-faint">One login for EQIndex and EQEvents.</p>
       </aside>
       <section className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
         <div className="mx-auto w-full max-w-[400px]">{children}</div>

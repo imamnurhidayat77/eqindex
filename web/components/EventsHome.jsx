@@ -144,7 +144,7 @@ export default function EventsHome() {
         <ul className="mb-6 grid grid-cols-1 gap-x-8 gap-y-2 text-[14px] text-body md:grid-cols-2">
           {ORGANISER_POINTS.map((p) => <li key={p} className="flex gap-2"><span aria-hidden="true" className="text-gold">·</span>{p}</li>)}
         </ul>
-        <Link href="/contact" className={`${BTN_PRIMARY} inline-flex h-11 items-center no-underline hover:text-black`}>Ask for an organiser account</Link>
+        <Link href="/register/organizer" className={`${BTN_PRIMARY} inline-flex h-11 items-center no-underline hover:text-black`}>Ask for an organiser account</Link>
       </section>
 
       <section aria-labelledby="faq">

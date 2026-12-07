@@ -15,7 +15,7 @@ const EVENTS_PREFIXES = ['/enter', '/live', '/organizer', '/admin/live', '/admin
 // Pages both sites serve. '/' and '/admin' are shared paths with a different
 // page per site (show list vs results, show admin vs data admin).
 const SHARED_PATHS = new Set(['/', '/login', '/register', '/forgot', '/account',
-  '/about', '/contact', '/privacy', '/terms', '/admin']);
+  '/about', '/contact', '/privacy', '/terms', '/admin', '/register/organizer']);
 // /auth/* is the cross-site login handshake (lib/cross-login.js).
 const SHARED_PREFIXES = ['/admin/users', '/admin/activity', '/admin/settings', '/auth'];
 

@@ -13,7 +13,7 @@ test('productOf: show running pages are EQEvents, data pages EQIndex', () => {
   for (const p of ['/events', '/events/7', '/series/gold', '/standings', '/riders/2', '/horses', '/stallions/x', '/breeders', '/watchlist', '/glossary', '/admin/horses', '/admin/results/review/4']) {
     assert.equal(productOf(p), EQINDEX, p);
   }
-  for (const p of ['/auth/continue', '/auth/handoff', '/', '/login', '/register', '/forgot', '/account', '/privacy', '/admin', '/admin/users', '/admin/activity', '/admin/settings']) {
+  for (const p of ['/auth/continue', '/auth/handoff', '/', '/login', '/register', '/register/organizer', '/forgot', '/account', '/privacy', '/admin', '/admin/users', '/admin/activity', '/admin/settings']) {
     assert.equal(productOf(p), SHARED, p);
   }
 });

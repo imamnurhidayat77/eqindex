@@ -6,6 +6,7 @@ import { useAuth } from '../../../components/auth';
 import Dropdown from '../../../components/Dropdown';
 import AuthShell, { FIELD, INPUT_H, SUBMIT, ERROR_BOX } from '../../../components/AuthShell';
 import { H1, INP, BTN_PRIMARY, LINK } from '../../../lib/tokens';
+import { SITE_NAME } from '../../../lib/products';
 
 // Organiser application. The ORGANIZER role is never self-granted: this
 // page makes a normal account (when signed out) and sends an application
@@ -81,7 +82,7 @@ export default function OrganiserApply() {
         <p className="eyebrow">Application sent</p>
         <h1 className={`${H1} mt-3`}>Thanks, we have it</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          The EQIndex team reviews every organiser application and replies to <b className="text-body">{sent.email}</b>.
+          The {SITE_NAME} team reviews every organiser application and replies to <b className="text-body">{sent.email}</b>.
           Once approved, log in and you land in the organiser console.
         </p>
         {sent.claimSent && (
@@ -97,7 +98,7 @@ export default function OrganiserApply() {
   return (
     <div className="md:py-6"><AuthShell>
       <p className="eyebrow">For show organisers</p>
-      <h1 className={`${H1} mt-3`}>Run your show on EQIndex</h1>
+      <h1 className={`${H1} mt-3`}>Run your show on {SITE_NAME}</h1>
       <p className="mb-7 text-sm leading-relaxed text-muted">
         Entries, start lists, live scoring and results in one place. Tell us about your shows and we will set up your organiser account.
       </p>
