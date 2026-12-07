@@ -14,10 +14,11 @@ const { throttled } = require('../lib/ratelimit');
 const { APP_URL } = require('../config');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
-  cleanEntry, priceEntry, windowState, refundDue, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES,
+  cleanEntry, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
+const { sendEntryConfirmation, sendStartTimes } = require('../lib/entryNotify');
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
 const REF_RE = /^EN-[A-Z0-9]{6}$/;
@@ -78,8 +79,10 @@ async function orderByRef(db, ref, { lock = false } = {}) {
   const o = (await db.query(`SELECT * FROM entry_orders WHERE ref = $1 ${lock ? 'FOR UPDATE' : ''}`, [ref])).rows[0];
   if (!o) return null;
   o.classes = (await db.query(
-    `SELECT oc.live_class_id AS id, oc.fee_cents, oc.hc, oc.late, oc.refund_due_cents, lc.name, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at
+    `SELECT oc.live_class_id AS id, oc.fee_cents, oc.hc, oc.late, oc.refund_due_cents, lc.name, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
+            lc.status AS class_status, COALESCE(le.scratched, FALSE) AS scratched
        FROM entry_order_classes oc JOIN live_classes lc ON lc.id = oc.live_class_id
+       LEFT JOIN live_entries le ON le.entry_order_id = oc.order_id AND le.live_class_id = oc.live_class_id
       WHERE oc.order_id = $1 ORDER BY lc.class_date, lc.starts_at NULLS LAST, lc.name`, [o.id])).rows;
   o.extras = (await db.query('SELECT extra_id AS id, name, price_cents FROM entry_order_extras WHERE order_id = $1 ORDER BY name', [o.id])).rows;
   return o;
@@ -88,7 +91,7 @@ async function orderByRef(db, ref, { lock = false } = {}) {
 const publicOrder = (o, eventName, settings) => ({
   ref: o.ref, status: o.status, event_id: o.event_id, event_name: eventName, rider_name: o.rider_name, horse_name: o.horse_name,
   email: o.email, total_cents: o.total_cents, paid_at: o.paid_at, classes: o.classes, extras: o.extras,
-  office_fee_cents: o.office_fee_cents || 0,
+  office_fee_cents: o.office_fee_cents || 0, refunded_cents: o.refunded_cents || 0,
   contact_email: settings?.contact_email || null, change_fee_cents: settings?.change_fee_cents ?? null,
   refund: refundPolicy(settings),
 });
@@ -132,6 +135,8 @@ async function markEntryPaid(req, ref, session, method = 'free') {
     }
     await client.query('COMMIT');
     await audit(req, 'entry.paid', 'entry_order', o.id, { ref: o.ref, total_cents: o.total_cents, session: session?.id || null, method: session ? 'stripe' : method });
+    const ev = (await pool.query('SELECT name FROM events WHERE id = $1', [o.event_id])).rows[0];
+    await sendEntryConfirmation({ ...o, status: 'paid' }, ev?.name || 'your show');
     return true;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -227,6 +232,24 @@ async function showNotices(db, eventId) {
     `SELECT id, message, urgent, created_at FROM show_notices WHERE event_id = $1 AND removed_at IS NULL
       ORDER BY urgent DESC, created_at DESC LIMIT 20`, [eventId]);
   return rows;
+}
+
+// Scratch (or un-scratch) one class of a paid entry, and store the credit
+// due under the show's refund policy. byRider: only before the class starts.
+async function scratchLine(o, classId, scratched, { byRider = false } = {}) {
+  const { rows } = await pool.query(
+    `UPDATE live_entries le SET scratched = $3 FROM live_classes lc
+      WHERE le.entry_order_id = $1 AND le.live_class_id = $2 AND lc.id = le.live_class_id
+        AND lc.status ${byRider ? "= 'scheduled'" : "<> 'official'"}
+      RETURNING le.id`, [o.id, UUID_RE.test(classId) ? classId : null, scratched]);
+  if (!rows.length) {
+    throw refuse(409, byRider ? 'This class has started or finished. Talk to the show office.' : 'This rider is not on that start list (unpaid, or the class is signed off)');
+  }
+  await pool.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [classId]);
+  const line = o.classes.find((c) => c.id === classId);
+  const due = scratched && line ? refundDue(line.fee_cents, (await showSetup(pool, o.event_id)).settings) : null;
+  await pool.query('UPDATE entry_order_classes SET refund_due_cents = $3 WHERE order_id = $1 AND live_class_id = $2', [o.id, classId, due]);
+  return due;
 }
 
 function mountEntryRoutes(app) {
@@ -375,6 +398,49 @@ function mountEntryRoutes(app) {
     res.json({ data: { status: now.status } });
   }));
 
+  // Rider, from the order page link: withdraw from one class before it starts.
+  app.post('/entries/orders/:ref/withdraw', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip || 'x', 'entry-change', 30)) throw refuse(429, 'Too many tries, wait a few minutes');
+    const o = await viewable(req);
+    if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
+    if (o.status !== 'paid') throw refuse(409, 'Only a paid entry can be withdrawn. An unpaid one just expires.');
+    const classId = String(req.body?.class_id || '');
+    const due = await scratchLine(o, classId, true, { byRider: true });
+    await audit(req, 'entry.withdraw.rider', 'entry_order', o.id, { ref: o.ref, class_id: classId, refund_due_cents: due });
+    res.json({ data: { ok: true, refund_due_cents: due } });
+  }));
+
+  // Rider: change horse for every class not started yet. Free changes only:
+  // when the show charges a change fee, the office makes the change.
+  app.post('/entries/orders/:ref/horse', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip || 'x', 'entry-change', 30)) throw refuse(429, 'Too many tries, wait a few minutes');
+    const o = await viewable(req);
+    if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
+    if (o.status !== 'paid') throw refuse(409, 'Pay the entry first, or make a new one with the other horse');
+    let horse;
+    try { horse = cleanHorseName(req.body?.horse_name); } catch (e) { throw refuse(400, e.message); }
+    const { settings } = await showSetup(pool, o.event_id);
+    if (settings?.change_fee_cents) throw refuse(409, `This show charges NZ$${(settings.change_fee_cents / 100).toFixed(2)} for a change. Ask the show office.`);
+    const moved = await inTx(async (client) => {
+      const { rows } = await client.query(
+        `SELECT le.id, le.live_class_id, lc.name FROM live_entries le JOIN live_classes lc ON lc.id = le.live_class_id
+          WHERE le.entry_order_id = $1 AND lc.status = 'scheduled' AND NOT EXISTS (SELECT 1 FROM live_scores ls WHERE ls.entry_id = le.id)
+          FOR UPDATE OF le`, [o.id]);
+      if (!rows.length) throw refuse(409, 'Every class of this entry has started. Talk to the show office.');
+      for (const r of rows) {
+        const clash = (await client.query('SELECT rider_name, horse_name FROM live_entries WHERE live_class_id = $1 AND id <> $2', [r.live_class_id, r.id])).rows
+          .some((x) => pairKey(x.rider_name, x.horse_name) === pairKey(o.rider_name, horse));
+        if (clash) throw refuse(409, `${o.rider_name} on ${horse} is already entered in ${r.name}`);
+        await client.query('UPDATE live_entries SET horse_name = $2 WHERE id = $1', [r.id, horse]);
+        await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [r.live_class_id]);
+      }
+      await client.query('UPDATE entry_orders SET horse_name = $2 WHERE id = $1', [o.id, horse]);
+      return rows.length;
+    });
+    await audit(req, 'entry.horse.rider', 'entry_order', o.id, { ref: o.ref, from: o.horse_name, to: horse, classes: moved });
+    res.json({ data: { ok: true, classes: moved } });
+  }));
+
   // Console: the show's entry window, info and extras (admin or its organiser).
   both(app, 'get', '/events/:id/setup', 'event', asyncH(async (req, res) => {
     res.json({ data: await showSetup(pool, req.params.id, { all: true }) });
@@ -419,7 +485,7 @@ function mountEntryRoutes(app) {
   both(app, 'get', '/events/:id/entries', 'event', asyncH(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT o.ref, o.status, o.source, o.payment_method, o.note, o.rider_name, o.horse_name, o.email, o.phone, o.total_cents, o.office_fee_cents,
-              o.paid_at, o.created_at,
+              o.paid_at, o.created_at, o.refunded_cents, o.confirmed_at, o.times_sent_at,
               (o.status = 'pending' AND o.created_at < NOW() - make_interval(mins => $2)) AS hold_expired,
               COALESCE((SELECT jsonb_agg(jsonb_build_object(
                   'id', lc.id, 'name', lc.name, 'class_no', lc.class_no, 'class_date', lc.class_date, 'fee_cents', oc.fee_cents,
@@ -485,21 +551,54 @@ function mountEntryRoutes(app) {
     res.json({ data: { ok: true } });
   }), 'entries');
 
+  // Send money back: by Stripe for a card payment, else recorded as paid back
+  // by hand (cash, bank). Default amount = the credit scratches made due.
+  both(app, 'post', '/events/:id/orders/:ref/refund', 'event', asyncH(async (req, res) => {
+    const o = await showOrder(pool, req);
+    if (o.status !== 'paid') throw refuse(409, 'Only a paid entry can be refunded');
+    let v;
+    try { v = cleanRefund(req.body, o); } catch (e) { throw refuse(400, e.message); }
+    const card = o.payment_method === 'stripe' && o.stripe_payment_intent;
+    const actor = `${req.authUser.name} <${req.authUser.id}>`.slice(0, 200);
+    // Reserve the amount first so two clicks cannot refund twice.
+    const reserved = await pool.query(
+      'UPDATE entry_orders SET refunded_cents = refunded_cents + $2 WHERE id = $1 AND refunded_cents + $2 <= total_cents RETURNING refunded_cents',
+      [o.id, v.amount]);
+    if (!reserved.rowCount) throw refuse(409, 'That is more than is left of what the rider paid');
+    let refundId = null;
+    if (card) {
+      try {
+        const r = await stripe().refunds.create(
+          { payment_intent: o.stripe_payment_intent, amount: v.amount, metadata: { entry_order_ref: o.ref } },
+          { idempotencyKey: `entry-refund-${o.id}-${reserved.rows[0].refunded_cents}` });
+        refundId = r.id;
+      } catch (e) {
+        await pool.query('UPDATE entry_orders SET refunded_cents = refunded_cents - $2 WHERE id = $1', [o.id, v.amount]);
+        throw refuse(502, `Stripe did not take the refund: ${e.message || 'unknown error'}`);
+      }
+    }
+    await pool.query('INSERT INTO entry_refunds (order_id, amount_cents, method, stripe_refund_id, note, actor) VALUES ($1,$2,$3,$4,$5,$6)',
+      [o.id, v.amount, card ? 'stripe' : 'manual', refundId, v.note, actor]);
+    await audit(req, 'entry.refund', 'entry_order', o.id, { ref: o.ref, amount_cents: v.amount, method: card ? 'stripe' : 'manual', stripe_refund_id: refundId });
+    res.json({ data: { ok: true, method: card ? 'stripe' : 'manual', refunded_cents: reserved.rows[0].refunded_cents } });
+  }), 'entries');
+
+  // Email every rider their start times (estimated, from the start lists now).
+  both(app, 'post', '/events/:id/email-times', 'event', asyncH(async (req, res) => {
+    if (await throttled(pool, `times:${req.params.id}`, 'entry-times', 5)) throw refuse(429, 'Start times were sent a few times already, wait a few minutes');
+    const ev = (await pool.query('SELECT name FROM events WHERE id = $1', [req.params.id])).rows[0];
+    const out = await sendStartTimes(req.params.id, ev?.name || 'your show');
+    await audit(req, 'entry.times.email', 'event', req.params.id, out);
+    res.json({ data: out });
+  }), 'entries');
+
   // Scratch (or un-scratch) a paid rider from one class of the entry.
   both(app, 'post', '/events/:id/orders/:ref/scratch', 'event', asyncH(async (req, res) => {
     const classId = String(req.body?.class_id || '');
     const scratched = req.body?.scratched !== false;
     const o = await showOrder(pool, req);
-    const { rows } = await pool.query(
-      `UPDATE live_entries le SET scratched = $3 FROM live_classes lc
-        WHERE le.entry_order_id = $1 AND le.live_class_id = $2 AND lc.id = le.live_class_id AND lc.status <> 'official'
-        RETURNING le.id`, [o.id, UUID_RE.test(classId) ? classId : null, scratched]);
-    if (!rows.length) throw refuse(409, 'This rider is not on that start list (unpaid, or the class is signed off)');
-    await pool.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [classId]);
-    // The credit due under the show's refund policy (no money moves here).
-    const line = o.classes.find((c) => c.id === classId);
-    const due = scratched && line ? refundDue(line.fee_cents, (await showSetup(pool, o.event_id)).settings) : null;
-    await pool.query('UPDATE entry_order_classes SET refund_due_cents = $3 WHERE order_id = $1 AND live_class_id = $2', [o.id, classId, due]);
+    // The credit due under the show's refund policy (money moves with Refund).
+    const due = await scratchLine(o, classId, scratched);
     await audit(req, scratched ? 'entry.scratch' : 'entry.unscratch', 'entry_order', o.id, { ref: o.ref, class_id: classId, refund_due_cents: due });
     res.json({ data: { ok: true, refund_due_cents: due } });
   }), 'entries');

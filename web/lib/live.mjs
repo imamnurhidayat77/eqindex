@@ -137,6 +137,14 @@ export function entryTotal({ classes, picked, hc, extras, pickedExtras, settings
 }
 
 // The scratch and refund policy as short sentences for riders.
+// What a rider gets back for scratching a class fee now, under the policy
+// (same rule as the API's refundDue).
+export function refundEstimate(feeCents, policy, at = Date.now()) {
+  const closes = policy?.closes_at ? new Date(policy.closes_at).getTime() : null;
+  const pct = closes === null || at < closes ? (policy?.before_pct ?? 100) : (policy?.after_pct ?? 0);
+  return Math.round(((feeCents || 0) * pct) / 100);
+}
+
 export function refundLines(policy, officeFeeCents = 0) {
   if (!policy) return [];
   const say = (pct, when) => (pct >= 100 ? `Full refund of class fees if you scratch ${when}.`

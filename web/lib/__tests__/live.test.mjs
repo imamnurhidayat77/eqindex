@@ -1,7 +1,7 @@
 // Unit: live scoring display helpers (paste parser, score text, reorder).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStartList, faultsText, timeText, move, delayText, shiftTime, delayShort, moveTo } from '../live.mjs';
+import { parseStartList, faultsText, timeText, move, delayText, shiftTime, delayShort, moveTo, refundEstimate } from '../live.mjs';
 
 test('start list paste: slash, dash, tab and comma, start numbers dropped, bad lines reported', () => {
   const { rows, errors } = parseStartList('1. Ann Lee / Bo Peep\n2) Tom Ray - Kahu\nSam\tNZPH Zip\n\nJo Smith, Tui\nOnlyOneName');
@@ -107,4 +107,11 @@ test('moveTo drags one item to a new place', () => {
   assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
   assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
   assert.deepEqual(moveTo(['a', 'b'], 0, 5), ['a', 'b']);
+});
+
+test('refundEstimate follows the policy before and after closing', () => {
+  const policy = { closes_at: '2027-01-15T00:00:00Z', before_pct: 100, after_pct: 50 };
+  assert.equal(refundEstimate(4500, policy, Date.parse('2027-01-01')), 4500);
+  assert.equal(refundEstimate(4500, policy, Date.parse('2027-01-20')), 2250);
+  assert.equal(refundEstimate(4500, null), 4500);
 });

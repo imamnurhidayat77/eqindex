@@ -12,7 +12,7 @@ import Dropdown from '../Dropdown';
 import Modal, { BTN_OUTLINE, ConfirmDialog } from '../Modal';
 import { fmtDay, nzDateTime } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
-import { METHOD_LABEL, csvName, entryCounts, filterEntries, programme, toCsv } from '../../lib/organizer.mjs';
+import { METHOD_LABEL, csvName, entryCounts, filterEntries, programme, refundableOf, toCsv } from '../../lib/organizer.mjs';
 import { Note, downloadCsv } from './bits';
 
 const FILTERS = [['all', 'All'], ['paid', 'Paid'], ['unpaid', 'Not paid'], ['office', 'Office'], ['cancelled', 'Cancelled']];
@@ -29,6 +29,7 @@ export default function EntriesTab({ view, reload }) {
   const [paying, setPaying] = useState(null);
   const [cancelling, setCancelling] = useState(null);
   const [moving, setMoving] = useState(null);
+  const [refunding, setRefunding] = useState(null);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState({});
   const base = `${live.api}/events/${view.show.id}`;
@@ -122,6 +123,12 @@ export default function EntriesTab({ view, reload }) {
                 ))}
                 {o.extras.map((x) => <li key={x.name} className="border border-dashed border-line px-2.5 py-1 text-[13px] text-muted">{x.name}</li>)}
               </ul>
+              {o.status === 'paid' && (refundableOf(o) > 0 || o.refunded_cents > 0) && (
+                <div className="mt-3 flex flex-wrap items-center gap-4 text-[13px]">
+                  {o.refunded_cents > 0 && <span className="text-moss">Refunded {money(o.refunded_cents)}</span>}
+                  {refundableOf(o) > 0 && <button className={ACTION} onClick={() => setRefunding(o)}>Refund {money(refundableOf(o))}</button>}
+                </div>
+              )}
               {o.status === 'pending' && (
                 <div className="mt-3 flex gap-4">
                   <button className={ACTION} onClick={() => setPaying(o)}>Mark paid</button>
@@ -141,6 +148,8 @@ export default function EntriesTab({ view, reload }) {
           confirmLabel="Cancel entry" busy={busy === cancelling.ref} onCancel={() => setCancelling(null)}
           onConfirm={async () => { await act(cancelling.ref, `${cancelling.ref}/cancel`, {}, 'Entry cancelled.'); setCancelling(null); }} />
       )}
+      {refunding && <RefundDialog o={refunding} busy={busy === `r${refunding.ref}`} onClose={() => setRefunding(null)}
+        onRefund={async (body) => { if (await act(`r${refunding.ref}`, `${refunding.ref}/refund`, body, `Refund of ${money(body.amount_cents)} recorded for ${refunding.ref}.`)) setRefunding(null); }} />}
       {moving && <MoveDialog view={view} moving={moving} busy={busy === 'move'} onClose={() => setMoving(null)}
         onMove={async (to) => { if (await act('move', `${moving.o.ref}/move`, { from_class_id: moving.from.id, to_class_id: to }, 'Moved. The rider goes to the end of the new start list.')) setMoving(null); }} />}
     </>
@@ -151,6 +160,39 @@ function PayState({ o }) {
   if (o.status === 'paid') return <p className="text-[12px] text-moss">Paid · {METHOD_LABEL[o.payment_method] || 'Card (online)'}</p>;
   if (o.status === 'cancelled') return <p className="text-[12px] text-faint">Cancelled</p>;
   return <p className="text-[12px] text-ember">Not paid{o.hold_expired ? ' · places released' : ''}</p>;
+}
+
+// Card payments go back through Stripe (to the rider's card, 5 to 10 days).
+// Cash and bank entries: the office pays back by hand and records it here.
+function RefundDialog({ o, busy, onClose, onRefund }) {
+  const [amount, setAmount] = useState((refundableOf(o) / 100).toFixed(2));
+  const [note, setNote] = useState('');
+  const card = !o.payment_method || o.payment_method === 'stripe';
+  const cents = Math.round(Number(amount) * 100);
+  const max = o.total_cents - (o.refunded_cents || 0);
+  const bad = !Number.isFinite(cents) || cents <= 0 || cents > max;
+  return (
+    <Modal title={`Refund ${o.ref}`} sub={`${o.rider_name} on ${o.horse_name} · paid ${money(o.total_cents)}${o.refunded_cents ? `, ${money(o.refunded_cents)} refunded` : ''}`} onClose={onClose}
+      footer={<>
+        <button type="button" className={BTN_OUTLINE} onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className={BTN_PRIMARY} disabled={busy || bad} onClick={() => onRefund({ amount_cents: cents, note })}>
+          {busy ? 'Refunding…' : card ? `Refund ${bad ? '' : money(cents)} to card` : `Record ${bad ? '' : money(cents)} paid back`}
+        </button>
+      </>}>
+      <p className="mb-4 text-[13px] text-muted">
+        {card ? 'Stripe sends the money back to the rider\'s card. It shows on their statement in 5 to 10 days and cannot be undone.'
+          : `Paid by ${METHOD_LABEL[o.payment_method] || 'hand'}: pay the rider back yourself, then record it here.`}
+      </p>
+      <FormField label="Amount (NZ$)" hint={`The credit from scratches is filled in. At most ${money(max)}.`}>
+        <input inputMode="decimal" className={FIELD} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </FormField>
+      <div className="mt-3">
+        <FormField label="Note" optional>
+          <input className={FIELD} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Vet certificate, withdrew before closing" />
+        </FormField>
+      </div>
+    </Modal>
+  );
 }
 
 function PayDialog({ o, busy, onClose, onPay }) {

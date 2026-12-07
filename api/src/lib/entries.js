@@ -174,6 +174,28 @@ function tokenMatches(given, stored) {
   return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
 }
 
+// Money that can still go back to the rider: what scratches made due, never
+// more than was paid, less what was already refunded.
+function refundable(o) {
+  if (o.status !== 'paid') return 0;
+  const refunded = Number(o.refunded_cents) || 0;
+  const due = (o.classes || []).reduce((s, c) => s + (Number(c.refund_due_cents) || 0), 0) - refunded;
+  return Math.max(0, Math.min(due, (Number(o.total_cents) || 0) - refunded));
+}
+
+// Refund request from the office. Default amount = what is due.
+function cleanRefund(body, o) {
+  const paidLeft = (Number(o.total_cents) || 0) - (Number(o.refunded_cents) || 0);
+  const raw = body?.amount_cents ?? refundable(o);
+  const amount = Number(raw);
+  if (!Number.isInteger(amount) || amount <= 0) throw new LiveInputError('Enter the amount to refund');
+  if (amount > paidLeft) throw new LiveInputError('That is more than is left of what the rider paid');
+  const note = String(body?.note || '').trim().slice(0, 300) || null;
+  return { amount, note };
+}
+
+const cleanHorseName = (v) => name(v, 'Horse name');
+
 module.exports = {
-  cleanEntry, priceEntry, windowState, refundDue, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES,
+  cleanEntry, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES,
 };

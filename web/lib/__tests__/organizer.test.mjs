@@ -1,7 +1,7 @@
 // Unit: organiser console helpers (programme grouping, entry filters, CSV).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd } from '../organizer.mjs';
+import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd, refundableOf } from '../organizer.mjs';
 
 test('nzd shows zero as an amount', () => {
   assert.equal(nzd(0), 'NZ$0.00');
@@ -44,4 +44,11 @@ test('csv escapes quotes, commas, newlines and formula starts', () => {
   const csv = toCsv([['a', 'Rider'], [(r) => r.n * 2, 'Double']], [{ a: 'Ann, "Jr"', n: 1 }, { a: '=HYPERLINK("x")', n: 2 }, { a: 'line\nbreak', n: 3 }]);
   assert.equal(csv, 'Rider,Double\r\n"Ann, ""Jr""",2\r\n"\'=HYPERLINK(""x"")",4\r\n"line\nbreak",6');
   assert.equal(csvName('Takapoto Summer', 'start list', '1.30m GP'), 'takapoto-summer-start-list-1-30m-gp.csv');
+});
+
+test('refundableOf: credit of scratched classes, capped, less refunds', () => {
+  const o = { status: 'paid', total_cents: 9000, refunded_cents: 0, classes: [{ scratched: true, refund_due_cents: 4500 }, { scratched: false, refund_due_cents: 4500 }] };
+  assert.equal(refundableOf(o), 4500);
+  assert.equal(refundableOf({ ...o, refunded_cents: 4500 }), 0);
+  assert.equal(refundableOf({ ...o, status: 'pending' }), 0);
 });

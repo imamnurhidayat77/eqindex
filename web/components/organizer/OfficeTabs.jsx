@@ -28,6 +28,17 @@ export function CommsTab({ view, reload }) {
     try { await fn(); setMsg({ ok }); await reload(); } catch (e) { setMsg({ err: e.message }); }
     setBusy('');
   }
+  // Its own status line, next to its button (not under the notice form).
+  const [times, setTimes] = useState(null);
+  async function sendTimes() {
+    setBusy('times'); setTimes(null);
+    try {
+      const r = await call(`${live.api}/events/${view.show.id}/email-times`, { method: 'POST' });
+      if (!r.sent && !r.failed) setTimes({ err: 'No paid rider with an email has a start yet.' });
+      else setTimes(r.failed ? { err: `Sent ${r.sent}, ${r.failed} could not be sent. Try again later.` } : { ok: `Sent to ${r.sent} ${r.sent === 1 ? 'rider' : 'riders'}.` });
+    } catch (e) { setTimes({ err: e.message }); }
+    setBusy('');
+  }
   const post = (e) => {
     e.preventDefault();
     run('post', async () => { await call(base, { method: 'POST', body: JSON.stringify({ message, urgent }) }); setMessage(''); setUrgent(false); }, 'Posted. Riders see it now.');
@@ -67,7 +78,19 @@ export function CommsTab({ view, reload }) {
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-[12px] text-faint">Email and text messages to riders come later. For now, riders find notices on the show and live pages.</p>
+      </div>
+      <div className={`${CARD} flex flex-wrap items-center justify-between gap-4`}>
+        <div className="min-w-0 max-w-xl">
+          <h2 className={SECTION_TITLE}>Email start times</h2>
+          <p className="mt-1 text-[13px] text-muted">
+            Every paid rider with an email gets their classes, start order and estimated times, with the link to their entry.
+            Send it once the start lists are drawn. Riders also get an email when their entry is paid.
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-1.5">
+          <button className={`${BTN} h-10 px-5`} disabled={busy === 'times'} onClick={sendTimes}>{busy === 'times' ? 'Sending…' : 'Email riders their times'}</button>
+          {times && <p role="status" className={`text-[12px] ${times.err ? 'text-blood' : 'text-moss'}`}>{times.err || times.ok}</p>}
+        </div>
       </div>
     </>
   );

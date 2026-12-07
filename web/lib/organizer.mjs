@@ -120,3 +120,12 @@ export function showDays(start, end) {
   for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end || start}T00:00:00Z`) && out.length < 15; t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
   return out;
 }
+
+// Money the office can still send back: credit from scratches, never more
+// than was paid, less refunds already made (same rule as the API).
+export function refundableOf(o) {
+  if (!o || o.status !== 'paid') return 0;
+  const refunded = Number(o.refunded_cents) || 0;
+  const due = (o.classes || []).reduce((s, c) => s + (c.scratched ? Number(c.refund_due_cents) || 0 : 0), 0) - refunded;
+  return Math.max(0, Math.min(due, (Number(o.total_cents) || 0) - refunded));
+}
