@@ -3056,13 +3056,21 @@ module.exports = function mountMediaRoutes(app) {
     }
     let event;
     try {
-      event = stripe().webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+      // Organisers' own Stripe accounts (Connect) post to a second endpoint with its own secret.
+      const secrets = [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET].filter(Boolean);
+      let failure;
+      for (const secret of secrets) {
+        try { event = stripe().webhooks.constructEvent(req.body, sig, secret); failure = null; break; } catch (e) { failure = failure || e; }
+      }
+      if (failure) throw failure;
     } catch (e) {
       console.error('[webhook] signature failed:', e.message);
       audit(req, 'stripe.webhook.rejected', 'webhook', null, { reason: 'bad_signature' });
       return res.status(400).json({ error: 'webhook signature failed' });
     }
     const ok = (extra) => res.json({ received: true, ...extra });
+    // From an organiser's connected account: only show entries are theirs.
+    if (event.account && !(event.type === 'checkout.session.completed' && event.data.object?.metadata?.entry_order_ref)) return ok();
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object || {};
       // Merch orders (routes/merch.js) pay through the same webhook.

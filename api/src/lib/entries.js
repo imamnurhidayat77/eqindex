@@ -41,8 +41,16 @@ function cleanEntry(body, { office = false } = {}) {
   return {
     event_id: b.event_id, class_ids: ids, hc_class_ids: hcIds, extra_ids: extraIds, email, phone: phone || null,
     rider_name: name(b.rider_name, 'Rider name'), horse_name: name(b.horse_name, 'Horse name'),
+    pay: b.pay === 'bank' ? 'bank' : 'card',
   };
 }
+
+// Card fee the rider adds on top of the entry (percent + fixed cents, rounded up).
+const cardFeeCents = (total, settings) => (total > 0
+  ? Math.ceil(total * Number(settings?.card_fee_pct || 0) / 100) + Number(settings?.card_fee_fixed_cents || 0) : 0);
+
+// Minutes an unpaid order keeps its places: bank orders wait days for the transfer.
+const holdMinutes = (method, settings) => (method === 'bank' ? Number(settings?.bank_hold_days || 3) * 1440 : HOLD_MINUTES);
 
 // The show's entry window at `now` (ms): 'soon' before it opens, 'late'
 // after it closes when late entries are allowed (with the late fee), 'closed'
@@ -133,6 +141,19 @@ const percent = (v, label, fallback) => {
   return n;
 };
 
+const decimalPercent = (v, label) => {
+  if (v === null || v === undefined || String(v).trim() === '') return 0;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 10) throw new LiveInputError(`${label} must be a percent from 0 to 10`);
+  return Math.round(n * 100) / 100;
+};
+const bankDays = (v) => {
+  if (v === null || v === undefined || String(v).trim() === '') return 3;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > 14) throw new LiveInputError('Hold places for 1 to 14 days');
+  return n;
+};
+
 // Show entry settings (window, info, contact, fees, late entries, refund policy) from the console.
 function cleanSettings(body) {
   const b = body && typeof body === 'object' ? body : {};
@@ -149,7 +170,17 @@ function cleanSettings(body) {
     refund_after_pct: percent(b.refund_after_pct, 'Refund after entries close', 0),
     refund_note: optionalText(b.refund_note, 'Refund note', 500),
     gst_number: require('./showOffice').cleanGstNumber(b.gst_number),
+    pay_card: b.pay_card !== false,
+    pay_bank: b.pay_bank === true,
+    card_fee_pct: decimalPercent(b.card_fee_pct, 'Card fee'),
+    card_fee_fixed_cents: money(b.card_fee_fixed_cents, 'Fixed card fee', 1000) ?? 0,
+    bank_account_name: optionalText(b.bank_account_name, 'Account name', 120),
+    bank_account_number: optionalText(b.bank_account_number, 'Account number', 60),
+    bank_note: optionalText(b.bank_note, 'Bank transfer note', 300),
+    bank_hold_days: bankDays(b.bank_hold_days),
   };
+  if (!out.pay_card && !out.pay_bank) throw new LiveInputError('Turn on at least one way to pay');
+  if (out.pay_bank && (!out.bank_account_name || !out.bank_account_number)) throw new LiveInputError('Add the account name and number riders should pay into');
   if (out.contact_email && !EMAIL_RE.test(out.contact_email)) throw new LiveInputError('Enter a valid contact email, or leave it empty');
   if (out.opens_at && out.closes_at && out.closes_at <= out.opens_at) throw new LiveInputError('Entries must close after they open');
   return out;
@@ -198,5 +229,5 @@ function cleanRefund(body, o) {
 const cleanHorseName = (v) => name(v, 'Horse name');
 
 module.exports = {
-  cleanEntry, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES,
+  cleanEntry, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes,
 };

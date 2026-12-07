@@ -12,7 +12,7 @@ import { BTN_PRIMARY, CARD, H1, H2 } from '../../../lib/tokens';
 import { FIELD, FormField } from '../../../components/AdminForm';
 import Combobox from '../../../components/Combobox';
 import { fmtDay, fmtRange } from '../../../lib/dates';
-import { classFee, dayArenas, entryTotal, money, nzDateTime, placesText, refundLines } from '../../../lib/live.mjs';
+import { cardFee, classFee, dayArenas, entryTotal, money, nzDateTime, placesText, refundLines } from '../../../lib/live.mjs';
 
 const LOOKUP_DELAY_MS = 200;
 
@@ -47,6 +47,7 @@ export default function EnterShow() {
   const [form, setForm] = useState({ rider_name: '', horse_name: '', email: '', phone: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [payPick, setPayPick] = useState(null); // 'card' | 'bank', until the rider chooses
   useEffect(() => {
     fetch(`${API}/entries/events/${id}`, { cache: 'no-store', credentials: 'include' })
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Show not found'); return j.data; })
@@ -59,6 +60,11 @@ export default function EnterShow() {
   const lateFee = late ? data?.settings?.late_fee_cents || 0 : 0;
   const sum = entryTotal({ classes: data?.classes || [], picked, hc, extras, pickedExtras, settings: data?.settings, late });
   const total = sum.total;
+  // Card or bank transfer: card adds the show's card fee, bank is free of it.
+  const canCard = !!data?.pay?.card, canBank = !!data?.pay?.bank;
+  const pay = payPick && ((payPick === 'card' && canCard) || (payPick === 'bank' && canBank)) ? payPick : canCard ? 'card' : 'bank';
+  const cardExtra = total > 0 && pay === 'card' ? cardFee(total, data?.settings) : 0;
+  const payNothing = total > 0 && !canCard && !canBank;
 
   const flip = (set) => (key) => set((p) => { const n = new Set(p); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   const toggle = flip(setPicked);
@@ -68,11 +74,12 @@ export default function EnterShow() {
   async function submit(e) {
     e.preventDefault();
     if (!picked.size) { setErr('Pick at least one class'); return; }
+    if (payNothing) { setErr('This show cannot take payments online yet. Contact the organiser.'); return; }
     setBusy(true); setErr('');
     try {
       const r = await fetch(`${API}/entries`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event_id: id, class_ids: [...picked], hc_class_ids: [...hc].filter((c) => picked.has(c)), extra_ids: [...pickedExtras], ...form }),
+        body: JSON.stringify({ event_id: id, class_ids: [...picked], hc_class_ids: [...hc].filter((c) => picked.has(c)), extra_ids: [...pickedExtras], ...form, pay }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Your entry could not be saved. Try again.');
@@ -216,11 +223,29 @@ export default function EnterShow() {
                 sum.late > 0 && [`Late entry fee × ${picked.size}`, sum.late],
                 sum.extras > 0 && ['Extras', sum.extras],
                 sum.office > 0 && ['Office fee', sum.office],
+                cardExtra > 0 && ['Card fee', cardExtra],
               ].filter(Boolean).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-muted">{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>
               ))}
-              <div className="mt-1 flex justify-between gap-3 border-t border-line pt-2.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(total)}</dd></div>
+              <div className="mt-1 flex justify-between gap-3 border-t border-line pt-2.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(total + cardExtra)}</dd></div>
             </dl>
+          </section>
+        )}
+        {anyOpen && picked.size > 0 && total > 0 && (
+          <section className={CARD}>
+            <h2 className={`${H2} mb-2`}>How do you want to pay?</h2>
+            {payNothing && <p className="text-[14px] text-muted">This show cannot take payments online yet. Contact the organiser{settings?.contact_email ? ` at ${settings.contact_email}` : ''}.</p>}
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
+              {[
+                canCard && ['card', 'Card', cardFee(total, settings) > 0 ? `Pay now. Adds a card fee of ${money(cardFee(total, settings))}.` : 'Pay now, no extra fee.'],
+                canBank && ['bank', 'Bank transfer', `No extra fee. You get the account details next and your places are held for ${settings?.bank_hold_days || 3} days.`],
+              ].filter(Boolean).map(([key, label, text]) => (
+                <label key={key} className={`flex cursor-pointer gap-3 rounded border p-3 text-[14px] ${pay === key ? 'border-white' : 'border-line'}`}>
+                  <input type="radio" name="pay" className="mt-1 accent-white" checked={pay === key} onChange={() => setPayPick(key)} />
+                  <span><b className="block text-body">{label}</b><span className="text-muted">{text}</span></span>
+                </label>
+              ))}
+            </div>
           </section>
         )}
         {anyOpen && (
@@ -239,10 +264,10 @@ export default function EnterShow() {
             <div className="flex items-center justify-between gap-3">
               <p className="text-[14px]">
                 <span className="text-muted">{picked.size} {picked.size === 1 ? 'class' : 'classes'} · </span>
-                <b className="tabular-nums">{money(total)}</b>
+                <b className="tabular-nums">{money(total + cardExtra)}</b>
               </p>
-              <button className={`${BTN_PRIMARY} h-11 px-5 text-[15px]`} disabled={busy || !picked.size}>
-                {busy ? 'One moment…' : total ? 'Pay and enter' : 'Enter'}
+              <button className={`${BTN_PRIMARY} h-11 px-5 text-[15px]`} disabled={busy || !picked.size || payNothing}>
+                {busy ? 'One moment…' : !total ? 'Enter' : pay === 'bank' ? 'Enter and pay by bank transfer' : 'Pay and enter'}
               </button>
             </div>
           </div>

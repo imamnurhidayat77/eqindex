@@ -13,7 +13,9 @@ const c2 = '33333333-3333-4333-8333-333333333333';
 const ok = { event_id: ev, class_ids: [c1, c2, c1], rider_name: ' Ann  Lee ', horse_name: 'Bo Peep', email: 'Ann@Example.com ' };
 
 test('cleanEntry: trims, lowercases email, drops duplicate classes', () => {
-  assert.deepEqual(E.cleanEntry(ok), { event_id: ev, class_ids: [c1, c2], hc_class_ids: [], extra_ids: [], email: 'ann@example.com', phone: null, rider_name: 'Ann Lee', horse_name: 'Bo Peep' });
+  assert.deepEqual(E.cleanEntry(ok), { event_id: ev, class_ids: [c1, c2], hc_class_ids: [], extra_ids: [], email: 'ann@example.com', phone: null, rider_name: 'Ann Lee', horse_name: 'Bo Peep', pay: 'card' });
+  assert.equal(E.cleanEntry({ ...ok, pay: 'bank' }).pay, 'bank');
+  assert.equal(E.cleanEntry({ ...ok, pay: 'cheque' }).pay, 'card');
 });
 
 test('cleanEntry: refuses bad input with readable messages', () => {

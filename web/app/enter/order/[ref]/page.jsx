@@ -72,6 +72,8 @@ export default function EntryOrder() {
     );
   }
   const paid = o.status === 'paid';
+  const byBank = o.status === 'pending' && o.method === 'bank';
+  const cardFeeNow = o.card_fee_cents || 0;
   const open = o.classes.filter((c) => c.class_status === 'scheduled' && !c.scratched);
   const canChangeHorse = paid && open.length > 0 && !(o.change_fee_cents > 0);
   return (
@@ -80,9 +82,23 @@ export default function EntryOrder() {
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{o.event_name}</h1>
       <div role="status" className={`my-5 rounded-lg border px-4 py-3 text-[14px] ${paid ? 'border-moss/40 bg-greenbg' : 'border-ember/40 bg-emberbg'}`}>
         {paid
-          ? <><b className="text-moss">You're entered.</b> <span className="text-muted">{o.total_cents ? `Paid ${money(o.total_cents)}. ` : ''}Your name is on the start list of each class below.</span></>
-          : <><b className="text-ember">Not paid yet.</b> <span className="text-muted">{justPaid ? 'Checking your payment…' : 'Your entry counts once it is paid.'}</span></>}
+          ? <><b className="text-moss">You're entered.</b> <span className="text-muted">{o.total_cents ? `Paid ${money(o.total_cents + cardFeeNow)}. ` : ''}Your name is on the start list of each class below.</span></>
+          : byBank
+            ? <><b className="text-ember">Waiting for your bank transfer.</b> <span className="text-muted">Your places are held until {new Date(o.bank.pay_by).toLocaleString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. You are on the start list once the show office sees your payment.</span></>
+            : <><b className="text-ember">Not paid yet.</b> <span className="text-muted">{justPaid ? 'Checking your payment…' : 'Your entry counts once it is paid.'}</span></>}
       </div>
+      {byBank && (
+        <section className={CARD}>
+          <h2 className="mb-2 text-[15px] font-semibold">Pay by bank transfer</h2>
+          <dl className="text-[14px]">
+            {[['Amount', money(o.total_cents)], ['Account name', o.bank.account_name], ['Account number', o.bank.account_number], ['Reference', o.ref]].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-muted">{k}</dt><dd className="tabular-nums [overflow-wrap:anywhere] text-right">{v}</dd></div>
+            ))}
+          </dl>
+          {o.bank.note && <p className="mt-2 text-[13px] text-muted [overflow-wrap:anywhere]">{o.bank.note}</p>}
+          <p className="mt-2 text-[13px] text-faint">Use the reference so the office can match your payment. Keep this page's link to come back.</p>
+        </section>
+      )}
       <section className={CARD}>
         <p className="font-semibold [overflow-wrap:anywhere]">{o.rider_name} <span className="font-normal text-muted">riding</span> {o.horse_name}</p>
         <ul className="mt-3 divide-y divide-rowline">
@@ -130,7 +146,10 @@ export default function EntryOrder() {
             </li>
           )}
         </ul>
-        <p className="mt-3 flex justify-between border-t border-line pt-3 text-[14px]"><span className="text-muted">Total</span><b className="tabular-nums">{money(o.total_cents)}</b></p>
+        {cardFeeNow > 0 && (
+          <p className="mt-3 flex justify-between border-t border-line pt-3 text-[14px]"><span className="text-muted">Card fee</span><span className="tabular-nums">{money(cardFeeNow)}</span></p>
+        )}
+        <p className={`${cardFeeNow > 0 ? 'mt-1' : 'mt-3 border-t border-line pt-3'} flex justify-between text-[14px]`}><span className="text-muted">Total</span><b className="tabular-nums">{money(o.total_cents + cardFeeNow)}</b></p>
         {o.refunded_cents > 0 && <p className="mt-1 flex justify-between text-[14px]"><span className="text-muted">Refunded</span><span className="tabular-nums text-moss">{money(o.refunded_cents)}</span></p>}
         {paid && o.total_cents > 0 && (
           <p className="mt-3 text-right text-[13px]">
@@ -157,9 +176,15 @@ export default function EntryOrder() {
         </section>
       )}
       {err && <p role="alert" className="mb-3 text-[14px] text-blood">{err}</p>}
-      {!paid && (
+      {!paid && byBank && o.can_pay_card && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button className={`${BTN} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay by card instead (${money(o.total_cents + o.card_fee_if_card_cents)})`}</button>
+          {o.card_fee_if_card_cents > 0 && <span className="text-[13px] text-muted">Includes a card fee of {money(o.card_fee_if_card_cents)}.</span>}
+        </div>
+      )}
+      {!paid && !byBank && (
         <div className="flex flex-wrap gap-2">
-          <button className={`${BTN_PRIMARY} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay ${money(o.total_cents)}`}</button>
+          <button className={`${BTN_PRIMARY} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay ${money(o.total_cents + cardFeeNow)}`}</button>
           <button className={`${BTN} h-11`} onClick={check} disabled={!!busy}>{busy === 'check' ? 'Checking…' : 'Already paid? Check payment'}</button>
         </div>
       )}

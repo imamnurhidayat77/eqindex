@@ -14,6 +14,7 @@ const SP = require('../lib/showSponsors');
 const O = require('../lib/showOffice');
 const L = require('../lib/liveScoring');
 const { showNotices } = require('./entries');
+const { APP_URL } = require('../config');
 
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const actorOf = (req) => `${req.authUser.name} <${req.authUser.id}>`.slice(0, 200);
@@ -131,9 +132,11 @@ async function cloneInto(client, fromId, toId, toStart) {
      SELECT $2, name, note, price_cents, required, max_height_cm, sort FROM entry_extras WHERE event_id = $1 AND active`, [fromId, toId]);
   await client.query(
     `INSERT INTO entry_settings (event_id, info, contact_email, change_fee_cents, office_fee_cents, late_entries, late_fee_cents,
-                                 refund_before_pct, refund_after_pct, refund_note, gst_number)
+                                 refund_before_pct, refund_after_pct, refund_note, gst_number,
+                                 pay_card, pay_bank, card_fee_pct, card_fee_fixed_cents, bank_account_name, bank_account_number, bank_note, bank_hold_days)
      SELECT $2, info, contact_email, change_fee_cents, office_fee_cents, late_entries, late_fee_cents,
-            refund_before_pct, refund_after_pct, refund_note, gst_number FROM entry_settings WHERE event_id = $1`, [fromId, toId]);
+            refund_before_pct, refund_after_pct, refund_note, gst_number,
+            pay_card, pay_bank, card_fee_pct, card_fee_fixed_cents, bank_account_name, bank_account_number, bank_note, bank_hold_days FROM entry_settings WHERE event_id = $1`, [fromId, toId]);
   await client.query(
     `UPDATE show_state t SET combined_roles = f.combined_roles, contact_name = f.contact_name, contact_phone = f.contact_phone
        FROM show_state f WHERE f.event_id = $1 AND t.event_id = $2`, [fromId, toId]);
@@ -367,6 +370,59 @@ module.exports = function mountOrganiserShowRoutes(app) {
 
   // ---------- finance ----------
   // Money in by payment method, still owed, per class and per extra.
+  // Card payments: the show's organiser connects their own Stripe account, so
+  // entry money goes to them and EQIndex never holds it (Stripe Connect, standard account).
+  async function organiserOf(id) {
+    const o = (await pool.query(
+      `SELECT g.id, g.name, g.contact_email, g.stripe_account_id, g.stripe_charges_enabled, g.stripe_payouts_enabled
+         FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1`, [id])).rows[0];
+    if (!o?.id) throw refuse(409, 'Link this show to an organiser first (System > Organisers)');
+    return o;
+  }
+  const stripeApi = () => {
+    if (!process.env.STRIPE_SECRET_KEY) throw refuse(503, 'Card payments are not available yet');
+    return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  };
+  const paymentsView = (o) => ({
+    connected: !!o.stripe_account_id, charges_enabled: !!o.stripe_charges_enabled, payouts_enabled: !!o.stripe_payouts_enabled,
+    organizer_name: o.name, platform_card: process.env.ENTRY_PLATFORM_CARD === '1',
+  });
+
+  both(app, 'get', '/shows/:id/payments', 'event', asyncH(async (req, res) => {
+    let o = await organiserOf(req.params.id);
+    // Refresh from Stripe while the sign-up is unfinished (the organiser just came back from it).
+    if (o.stripe_account_id && !o.stripe_charges_enabled && process.env.STRIPE_SECRET_KEY) {
+      try {
+        const acct = await stripeApi().accounts.retrieve(o.stripe_account_id);
+        o = (await pool.query(
+          `UPDATE organizers SET stripe_charges_enabled = $2, stripe_payouts_enabled = $3 WHERE id = $1
+           RETURNING id, name, contact_email, stripe_account_id, stripe_charges_enabled, stripe_payouts_enabled`,
+          [o.id, !!acct.charges_enabled, !!acct.payouts_enabled])).rows[0];
+      } catch (e) { console.error('[connect] refresh failed:', e.message); }
+    }
+    res.json({ data: paymentsView(o) });
+  }), 'manage');
+
+  // Start (or resume) the Stripe sign-up; returns the Stripe page to open.
+  both(app, 'post', '/shows/:id/payments/connect', 'event', asyncH(async (req, res) => {
+    const o = await organiserOf(req.params.id);
+    const api = stripeApi();
+    let account = o.stripe_account_id;
+    if (!account) {
+      // One account per organiser, even when two requests race.
+      const made = await api.accounts.create({
+        type: 'standard', country: 'NZ', email: o.contact_email || undefined, business_profile: { name: o.name },
+        metadata: { eqindex_organizer_id: o.id },
+      }, { idempotencyKey: `organiser-account-${o.id}` });
+      account = (await pool.query(
+        'UPDATE organizers SET stripe_account_id = COALESCE(stripe_account_id, $2) WHERE id = $1 RETURNING stripe_account_id', [o.id, made.id])).rows[0].stripe_account_id;
+      await audit(req, 'organizer.stripe.connect', 'organizer', o.id, { account });
+    }
+    const back = `${APP_URL}/organizer/shows/${req.params.id}?tab=build#money`;
+    const link = await api.accountLinks.create({ account, type: 'account_onboarding', refresh_url: back, return_url: back });
+    res.json({ data: { url: link.url } });
+  }), 'manage');
+
   both(app, 'get', '/shows/:id/finance', 'event', asyncH(async (req, res) => {
     const id = req.params.id;
     const [methods, classes, extras, orders] = await Promise.all([

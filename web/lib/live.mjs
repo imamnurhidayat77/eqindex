@@ -136,6 +136,10 @@ export function entryTotal({ classes, picked, hc, extras, pickedExtras, settings
   return { classes: cls, late: lateTotal, extras: ext, office, total: cls + lateTotal + ext + office };
 }
 
+// Card fee added when a rider pays by card (same rule as the API's cardFeeCents).
+export const cardFee = (total, settings) => (total > 0
+  ? Math.ceil((total * Number(settings?.card_fee_pct || 0)) / 100) + Number(settings?.card_fee_fixed_cents || 0) : 0);
+
 // The scratch and refund policy as short sentences for riders.
 // What a rider gets back for scratching a class fee now, under the policy
 // (same rule as the API's refundDue).

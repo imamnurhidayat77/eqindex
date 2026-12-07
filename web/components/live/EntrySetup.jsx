@@ -32,6 +32,18 @@ export default function EntrySetup({ eventId, onSaved }) {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const base = `${live.api}/events/${eventId}`;
+  // Card payments go to the organiser's own Stripe account.
+  const [stripe, setStripe] = useState(null); // { connected, charges_enabled, organizer_name } | { error }
+  useEffect(() => {
+    setStripe(null);
+    call(`${live.api}/shows/${eventId}/payments`).then(setStripe).catch((e) => setStripe({ error: e.message }));
+  }, [eventId]);
+  async function connectStripe() {
+    setBusy('connect'); setErr('');
+    try { const d = await call(`${live.api}/shows/${eventId}/payments/connect`, { method: 'POST' }); window.location.assign(d.url); return; }
+    catch (x) { setErr(x.message); }
+    setBusy('');
+  }
 
   async function load() {
     const d = await call(`${base}/setup`);
@@ -42,6 +54,8 @@ export default function EntrySetup({ eventId, onSaved }) {
       late_entries: !!s.late_entries, late_fee: dollars(s.late_fee_cents),
       refund_before: String(s.refund_before_pct ?? 100), refund_after: String(s.refund_after_pct ?? 0), refund_note: s.refund_note || '',
       gst_number: s.gst_number || '',
+      pay_card: s.pay_card !== false, pay_bank: !!s.pay_bank, card_fee_pct: String(s.card_fee_pct ?? 0), card_fee_fixed: dollars(s.card_fee_fixed_cents ?? 0),
+      bank_account_name: s.bank_account_name || '', bank_account_number: s.bank_account_number || '', bank_note: s.bank_note || '', bank_hold_days: String(s.bank_hold_days ?? 3),
     });
     setExtras(d.extras.filter((x) => x.active));
   }
@@ -61,6 +75,8 @@ export default function EntrySetup({ eventId, onSaved }) {
     if (!form.opens_at || !form.closes_at) { setErr('Set when entries open and when they close'); return; }
     const fees = { change_fee_cents: ['Change fee', form.change_fee], office_fee_cents: ['Office fee', form.office_fee], late_fee_cents: ['Late entry fee', form.late_fee] };
     const cents = {};
+    const fixed = toCents(form.card_fee_fixed);
+    if (Number.isNaN(fixed)) { setErr('Fixed card fee must be an amount in dollars, like 0.30'); return; }
     for (const [k, [label, v]] of Object.entries(fees)) {
       cents[k] = toCents(v);
       if (Number.isNaN(cents[k])) { setErr(`${label} must be an amount in dollars, like 10`); return; }
@@ -72,6 +88,8 @@ export default function EntrySetup({ eventId, onSaved }) {
         info: form.info, contact_email: form.contact_email, ...cents, late_entries: form.late_entries,
         refund_before_pct: form.refund_before, refund_after_pct: form.refund_after, refund_note: form.refund_note,
         gst_number: form.gst_number,
+        pay_card: form.pay_card, pay_bank: form.pay_bank, card_fee_pct: form.card_fee_pct, card_fee_fixed_cents: fixed ?? 0,
+        bank_account_name: form.bank_account_name, bank_account_number: form.bank_account_number, bank_note: form.bank_note, bank_hold_days: form.bank_hold_days,
       }),
     }), 'Entry settings saved.');
   }
@@ -151,6 +169,55 @@ export default function EntrySetup({ eventId, onSaved }) {
           {refundLines({ closes_at: true, before_pct: Number(form.refund_before), after_pct: Number(form.refund_after), note: form.refund_note.trim() }, toCents(form.office_fee) || 0)
             .map((t) => <li key={t}>{t}</li>)}
         </ul>
+        </section>
+        <section className="min-w-0 border-t border-line pt-5 order-5 xl:col-span-2" id="payments">
+          <h3 className={`${H2} mb-1`}>How riders pay</h3>
+          <p className="mb-3 text-[13px] text-muted">Card payments go straight to your own Stripe account, EQIndex never holds the money. Bank transfers you tick off yourself when they arrive.</p>
+          <div className="grid gap-x-10 gap-y-6 xl:grid-cols-2">
+            <div className="min-w-0">
+              <span className="flex items-center gap-3 text-[13px] font-semibold text-body">
+                <Switch on={form.pay_card} onFlip={() => setForm((f) => ({ ...f, pay_card: !f.pay_card }))} label="Take card payments" /> Card (Stripe)
+              </span>
+              <div className="mt-3 rounded border border-line p-3 text-[13px]" aria-live="polite">
+                {!stripe && <p className="text-muted">Checking your Stripe account…</p>}
+                {stripe?.error && <p className="text-blood">{stripe.error}</p>}
+                {stripe && !stripe.error && stripe.charges_enabled && <p className="text-moss">Stripe is connected for {stripe.organizer_name}. Card payments are paid out to you by Stripe.</p>}
+                {stripe && !stripe.error && !stripe.charges_enabled && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="min-w-0 flex-1 text-muted">{stripe.connected ? 'Finish setting up your Stripe account to take cards.' : 'Connect your Stripe account to take cards. Until then riders can only pay by bank transfer.'}</p>
+                    <button type="button" className={BTN} disabled={!!busy} onClick={connectStripe}>{busy === 'connect' ? 'Opening Stripe…' : stripe.connected ? 'Continue with Stripe' : 'Connect Stripe'}</button>
+                  </div>
+                )}
+              </div>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <FormField label="Card fee (%)" optional hint="Added to the rider's total when they pay by card. Stripe charges you about 3%.">
+                  <input inputMode="decimal" className={FIELD} value={form.card_fee_pct} onChange={set('card_fee_pct')} placeholder="3" />
+                </FormField>
+                <FormField label="Plus fixed (NZ$)" optional hint="For example 0.30.">
+                  <input inputMode="decimal" className={FIELD} value={form.card_fee_fixed} onChange={set('card_fee_fixed')} placeholder="0.30" />
+                </FormField>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <span className="flex items-center gap-3 text-[13px] font-semibold text-body">
+                <Switch on={form.pay_bank} onFlip={() => setForm((f) => ({ ...f, pay_bank: !f.pay_bank }))} label="Take bank transfers" /> Bank transfer
+              </span>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <FormField label="Account name" required={form.pay_bank}>
+                  <input className={FIELD} value={form.bank_account_name} maxLength={120} onChange={set('bank_account_name')} disabled={!form.pay_bank} />
+                </FormField>
+                <FormField label="Account number" required={form.pay_bank}>
+                  <input className={FIELD} value={form.bank_account_number} maxLength={60} onChange={set('bank_account_number')} placeholder="12-3456-7890123-00" disabled={!form.pay_bank} />
+                </FormField>
+                <FormField label="Note for riders" optional wide hint="The entry reference is shown as the payment reference.">
+                  <input className={FIELD} value={form.bank_note} maxLength={300} onChange={set('bank_note')} disabled={!form.pay_bank} />
+                </FormField>
+                <FormField label="Hold places for (days)" hint="Unpaid transfers lose their places after this. Mark them paid in Entries.">
+                  <input type="number" inputMode="numeric" min={1} max={14} className={FIELD} value={form.bank_hold_days} onChange={set('bank_hold_days')} disabled={!form.pay_bank} />
+                </FormField>
+              </div>
+            </div>
+          </div>
         </section>
         <section className="min-w-0 border-t border-line pt-5 order-5 xl:col-span-2">
           <h3 className={`${H2} mb-1`}>For riders</h3>

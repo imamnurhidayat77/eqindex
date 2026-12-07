@@ -48,3 +48,29 @@ test('settings keep a tidy GST number, classes a prize list', async () => {
   assert.deepEqual(L.cleanClass({ prize_cents: [50000, 0] }).prize_cents, [50000]);
   assert.throws(() => L.cleanClass({ prize_cents: [1.5] }), /cents/);
 });
+
+test('card fee is a percent plus a fixed amount, rounded up, and only on a paid entry', () => {
+  assert.equal(E.cardFeeCents(15000, { card_fee_pct: 3, card_fee_fixed_cents: 30 }), 480);
+  assert.equal(E.cardFeeCents(1001, { card_fee_pct: 2.9, card_fee_fixed_cents: 0 }), 30);
+  assert.equal(E.cardFeeCents(15000, { card_fee_pct: 0, card_fee_fixed_cents: 0 }), 0);
+  assert.equal(E.cardFeeCents(0, { card_fee_pct: 3, card_fee_fixed_cents: 30 }), 0);
+  assert.equal(E.cardFeeCents(15000, null), 0);
+});
+
+test('a bank order holds its places for days, a card order for the Stripe window', () => {
+  assert.equal(E.holdMinutes('bank', { bank_hold_days: 2 }), 2880);
+  assert.equal(E.holdMinutes('bank', null), 4320);
+  assert.equal(E.holdMinutes(null, { bank_hold_days: 2 }), E.HOLD_MINUTES);
+});
+
+test('payment settings: one way to pay at least, bank details when bank is on', () => {
+  assert.equal(E.cleanSettings({}).pay_card, true);
+  assert.equal(E.cleanSettings({}).pay_bank, false);
+  assert.throws(() => E.cleanSettings({ pay_card: false }), /at least one/);
+  assert.throws(() => E.cleanSettings({ pay_bank: true }), /account name and number/);
+  const ok = E.cleanSettings({ pay_card: false, pay_bank: true, bank_account_name: 'Takapoto Events', bank_account_number: '12-3456-7890123-00', card_fee_pct: '2.5', bank_hold_days: '5' });
+  assert.equal(ok.card_fee_pct, 2.5);
+  assert.equal(ok.bank_hold_days, 5);
+  assert.throws(() => E.cleanSettings({ card_fee_pct: 11 }), /0 to 10/);
+  assert.throws(() => E.cleanSettings({ bank_hold_days: 30 }), /1 to 14/);
+});

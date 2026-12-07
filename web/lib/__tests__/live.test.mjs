@@ -115,3 +115,10 @@ test('refundEstimate follows the policy before and after closing', () => {
   assert.equal(refundEstimate(4500, policy, Date.parse('2027-01-20')), 2250);
   assert.equal(refundEstimate(4500, null), 4500);
 });
+
+test('cardFee: percent plus fixed, rounded up, nothing on a free entry', async () => {
+  const { cardFee } = await import('../live.mjs');
+  assert.equal(cardFee(15000, { card_fee_pct: 3, card_fee_fixed_cents: 30 }), 480);
+  assert.equal(cardFee(0, { card_fee_pct: 3, card_fee_fixed_cents: 30 }), 0);
+  assert.equal(cardFee(5000, undefined), 0);
+});

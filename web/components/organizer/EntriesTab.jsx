@@ -159,7 +159,7 @@ export default function EntriesTab({ view, reload }) {
 function PayState({ o }) {
   if (o.status === 'paid') return <p className="text-[12px] text-moss">Paid · {METHOD_LABEL[o.payment_method] || 'Card (online)'}</p>;
   if (o.status === 'cancelled') return <p className="text-[12px] text-faint">Cancelled</p>;
-  return <p className="text-[12px] text-ember">Not paid{o.hold_expired ? ' · places released' : ''}</p>;
+  return <p className="text-[12px] text-ember">{o.payment_method === 'bank' ? 'Waiting for bank transfer' : 'Not paid'}{o.hold_expired ? ' · places released' : ''}</p>;
 }
 
 // Card payments go back through Stripe (to the rider's card, 5 to 10 days).
@@ -196,7 +196,7 @@ function RefundDialog({ o, busy, onClose, onRefund }) {
 }
 
 function PayDialog({ o, busy, onClose, onPay }) {
-  const [method, setMethod] = useState('cash');
+  const [method, setMethod] = useState(o.payment_method === 'bank' ? 'bank' : 'cash');
   return (
     <Modal title={`Mark ${o.ref} paid`} sub={`${o.rider_name} on ${o.horse_name} · ${money(o.total_cents)}`} onClose={onClose}
       footer={<>
