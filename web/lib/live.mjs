@@ -61,6 +61,20 @@ export const delayText = (m) => {
   return d > 0 ? `Running ${txt} late` : `Running ${txt} early`;
 };
 
+// "13:00" + 5 -> "13:05". Wraps past midnight. Bad input -> ''.
+export const shiftTime = (hhmm, minutes) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || '');
+  if (!m) return '';
+  const t = (((Number(m[1]) * 60 + Number(m[2]) + (Number(minutes) || 0)) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+
+// Short label for a delay: 0 -> "On time", 5 -> "+5 min", -10 -> "−10 min".
+export const delayShort = (m) => {
+  const d = Number(m) || 0;
+  return d ? `${d > 0 ? '+' : '−'}${Math.abs(d)} min` : 'On time';
+};
+
 // 4500 -> "NZ$45.00", 0 -> "Free".
 export const money = (cents) => (Number(cents) ? `NZ$${(Number(cents) / 100).toFixed(2)}` : 'Free');
 

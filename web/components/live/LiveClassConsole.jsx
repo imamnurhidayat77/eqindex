@@ -18,7 +18,7 @@ import { ConfirmDialog } from '../Modal';
 import { PlacingsTable, Score, StatusBadge } from '../LiveBits';
 import { fmtDay } from '../../lib/dates';
 import { runImportChunks } from '../../lib/importRun';
-import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayText, money, move, parseStartList, toCents } from '../../lib/live.mjs';
+import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, parseStartList, toCents } from '../../lib/live.mjs';
 import Switch from '../Switch';
 
 const TABS = [['score', 'Score'], ['start', 'Start list & times'], ['signoff', 'Sign off']];
@@ -386,6 +386,116 @@ function StartTab({ data, reload }) {
   );
 }
 
+// Delay control. The number changes the moment you tap, the save runs behind
+// (taps in a row are sent as one save) and a failed save puts it back.
+const SAVE_AFTER_MS = 500;
+function DelayCard({ data, reload, locked }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const c = data.class;
+  const server = Number(c.delay_minutes) || 0;
+  const [delay, setDelay] = useState(server);
+  const [state, setState] = useState('idle'); // idle | waiting | saving | saved
+  const [err, setErr] = useState('');
+  const timer = useRef(null);
+  const toGo = data.rows.filter((r) => r.state === 'to_go').sort((a, b) => a.start_order - b.start_order);
+  const [syncEntry, setSyncEntry] = useState(data.setup.current_entry_id || toGo[0]?.entry_id || '');
+  const [syncing, setSyncing] = useState(false);
+
+  // Follow other devices while nothing of ours is on its way.
+  useEffect(() => { if (state === 'idle' || state === 'saved') setDelay(server); }, [server]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function change(next) {
+    setDelay(next); setErr(''); setState('waiting');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      setState('saving');
+      try {
+        await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ delay_minutes: next }) });
+        setState('saved'); await reload();
+      } catch (x) { setDelay(server); setErr(`Not saved: ${x.message}`); setState('idle'); }
+    }, SAVE_AFTER_MS);
+  }
+  async function syncNow() {
+    setSyncing(true); setErr('');
+    try {
+      const d = await call(`${live.api}/classes/${c.id}/sync-delay`, { method: 'POST', body: JSON.stringify({ entry_id: syncEntry }) });
+      setDelay(Number(d.delay_minutes) || 0); setState('saved'); await reload();
+    } catch (x) { setErr(x.message); }
+    setSyncing(false);
+  }
+
+  const noStart = !c.starts_at;
+  const off = locked || noStart;
+  const shift = delay - server; // est_time from the server already holds `server`
+  const next = toGo[0];
+  const late = delay > 0;
+  const status = state === 'waiting' || state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : '';
+
+  return (
+    <section className={`${CARD} !mb-0`} aria-labelledby="delay-h">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="delay-h" className={H2}>Delay</h2>
+          <p className="text-[13px] text-muted">Moves the start time of every rider still to go.</p>
+        </div>
+        <span role="status" aria-live="polite" className="h-5 text-[12px] text-faint">{status}</span>
+      </div>
+
+      {noStart ? (
+        <p className="mt-4 rounded-md border border-line bg-card2 p-3 text-[13px] text-muted">
+          Add the first rider&apos;s start time in Class setup, then you can shift it here.
+        </p>
+      ) : (
+        <>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <button type="button" aria-label={`${DELAY_STEP} minutes earlier`} className={`${BIG_BTN} ${pick(false)} w-20 disabled:cursor-not-allowed disabled:opacity-40`} disabled={off} onClick={() => change(delay - DELAY_STEP)}>−{DELAY_STEP}</button>
+            <div className="min-w-[9rem] text-center">
+              <p className={`text-[34px] font-semibold leading-none tabular-nums tracking-tight ${late ? 'text-ember' : 'text-white'}`}>{delayShort(delay)}</p>
+              <p className="mt-1 text-[12px] text-muted">{delay ? delayText(delay) : 'Published times'}</p>
+            </div>
+            <button type="button" aria-label={`${DELAY_STEP} minutes later`} className={`${BIG_BTN} ${pick(false)} w-20 disabled:cursor-not-allowed disabled:opacity-40`} disabled={off} onClick={() => change(delay + DELAY_STEP)}>+{DELAY_STEP}</button>
+            {delay !== 0 && (
+              <button type="button" className={`${LINK} text-[13px]`} disabled={off} onClick={() => change(0)}>Back to published times</button>
+            )}
+          </div>
+
+          <dl className="mt-5 grid gap-2 border-t border-line pt-4 text-[13px] sm:grid-cols-2">
+            <div>
+              <dt className="text-faint">Class starts</dt>
+              <dd className="tabular-nums text-body">
+                {shiftTime(c.starts_at, delay)}
+                {delay !== 0 && <span className="text-faint"> (was {c.starts_at})</span>}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-faint">Next to go</dt>
+              <dd className="text-body">
+                {next ? <>{next.rider_name}{next.est_time ? <span className="tabular-nums"> · ~{shiftTime(next.est_time, shift)}</span> : ''}</> : <span className="text-muted">No riders in the start list yet</span>}
+              </dd>
+            </div>
+          </dl>
+
+          {toGo.length > 0 && (
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="mb-2 text-[13px] text-muted">Or set it from the ring: pick the rider who is starting now.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-[14rem] flex-1">
+                  <Dropdown block variant="input" value={syncEntry} ariaLabel="Rider starting now" searchable
+                    options={toGo.map((r) => ({ value: r.entry_id, label: `${r.start_order}. ${r.rider_name}` }))} onSelect={(o) => setSyncEntry(o.value)} />
+                </div>
+                <button type="button" className={BTN} disabled={locked || syncing || !syncEntry} onClick={syncNow}>{syncing ? 'Matching…' : 'Starts now'}</button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {err && <p role="alert" className="mt-3 text-[13px] text-blood">{err}</p>}
+    </section>
+  );
+}
+
 function TimingCard({ data, reload, locked }) {
   const call = useAdminApi();
   const live = useLiveConsole();
@@ -395,8 +505,6 @@ function TimingCard({ data, reload, locked }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  const toGo = data.rows.filter((r) => r.state === 'to_go').sort((a, b) => a.start_order - b.start_order);
-  const [syncEntry, setSyncEntry] = useState(data.setup.current_entry_id || toGo[0]?.entry_id || '');
 
   async function patch(body, done) {
     setBusy(true); setErr(''); setMsg('');
@@ -406,37 +514,9 @@ function TimingCard({ data, reload, locked }) {
     } catch (x) { setErr(x.message); }
     setBusy(false);
   }
-  async function syncNow() {
-    setBusy(true); setErr(''); setMsg('');
-    try {
-      const d = await call(`${live.api}/classes/${c.id}/sync-delay`, { method: 'POST', body: JSON.stringify({ entry_id: syncEntry }) });
-      setMsg(`Times moved: ${delayText(d.delay_minutes).toLowerCase()}.`); await reload();
-    } catch (x) { setErr(x.message); }
-    setBusy(false);
-  }
-
   return (
-    <div className="mb-6 grid gap-6 lg:grid-cols-2">
-      <section className={`${CARD} !mb-0`}>
-        <h2 className={H2}>Running late?</h2>
-        <p className="mb-3 text-[13px] text-muted">
-          {c.starts_at ? <>Times shift for every rider still to go. Now: <b className="text-body">{delayText(c.delay_minutes)}</b>.</> : 'Set the start time below first.'}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button className={BTN} disabled={busy || locked || !c.starts_at} onClick={() => patch({ delay_minutes: c.delay_minutes - DELAY_STEP }, 'Delay changed.')}>−{DELAY_STEP} min</button>
-          <button className={BTN} disabled={busy || locked || !c.starts_at} onClick={() => patch({ delay_minutes: c.delay_minutes + DELAY_STEP }, 'Delay changed.')}>+{DELAY_STEP} min</button>
-          <button className={BTN} disabled={busy || locked || !c.delay_minutes} onClick={() => patch({ delay_minutes: 0 }, 'Back on the published times.')}>Reset</button>
-        </div>
-        {toGo.length > 0 && c.starts_at && (
-          <div className="mt-4 flex flex-wrap items-end gap-2">
-            <FormField label="Starts now" hint="Moves every time so this rider's time is now.">
-              <Dropdown variant="input" value={syncEntry} ariaLabel="Rider starting now" searchable
-                options={toGo.map((r) => ({ value: r.entry_id, label: `${r.start_order}. ${r.rider_name}` }))} onSelect={(o) => setSyncEntry(o.value)} />
-            </FormField>
-            <button className={`${BTN} mb-[22px]`} disabled={busy || locked || !syncEntry} onClick={syncNow}>Match times to now</button>
-          </div>
-        )}
-      </section>
+    <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
+      <DelayCard data={data} reload={reload} locked={locked} />
       <section className={`${CARD} !mb-0`}>
         <h2 className={`${H2} mb-3`}>Class setup</h2>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -1,7 +1,7 @@
 // Unit: live scoring display helpers (paste parser, score text, reorder).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStartList, faultsText, timeText, move, delayText } from '../live.mjs';
+import { parseStartList, faultsText, timeText, move, delayText, shiftTime, delayShort } from '../live.mjs';
 
 test('start list paste: slash, dash, tab and comma, start numbers dropped, bad lines reported', () => {
   const { rows, errors } = parseStartList('1. Ann Lee / Bo Peep\n2) Tom Ray - Kahu\nSam\tNZPH Zip\n\nJo Smith, Tui\nOnlyOneName');
@@ -88,4 +88,17 @@ test('refundLines: plain sentences for the policy', async () => {
     'The office fee is not refunded.', 'Vet certificate = full refund.',
   ]);
   assert.deepEqual(refundLines({ closes_at: 'x', before_pct: 0, after_pct: 0 }), ['No refund if you scratch before entries close.', 'No refund if you scratch after entries close.']);
+});
+
+test('shiftTime moves a clock time and wraps', () => {
+  assert.equal(shiftTime('13:00', 5), '13:05');
+  assert.equal(shiftTime('13:00', -15), '12:45');
+  assert.equal(shiftTime('23:50', 20), '00:10');
+  assert.equal(shiftTime('', 5), '');
+});
+
+test('delayShort labels', () => {
+  assert.equal(delayShort(0), 'On time');
+  assert.equal(delayShort(5), '+5 min');
+  assert.equal(delayShort(-10), '−10 min');
 });
