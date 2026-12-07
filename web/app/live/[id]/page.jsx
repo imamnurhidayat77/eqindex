@@ -12,6 +12,7 @@ import { CARD, H1, H2 } from '../../../lib/tokens';
 import { fmtDay } from '../../../lib/dates';
 import { POLL_MS, SECOND_ROUND, delayText } from '../../../lib/live.mjs';
 import { PlacingsTable, Score } from '../../../components/LiveBits';
+import { FollowStar } from '../../../components/Following';
 import { logoSrc } from '../../../lib/sponsors.mjs';
 
 const clock = (v) => (v ? new Date(v).toLocaleTimeString('en-NZ', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
@@ -110,7 +111,7 @@ export default function LiveClass() {
 
       <section className={CARD}>
         <h2 className={`${H2} mb-3`}>{official ? 'Results' : 'Provisional placings'}</h2>
-        <PlacingsTable rows={data.rows} format={c.format} secondLabel={second} />
+        <PlacingsTable rows={data.rows} format={c.format} secondLabel={second} nameExtra={(r) => <FollowStar name={r.rider_name} />} />
       </section>
 
       {!official && toGo.length > 0 && (
@@ -121,7 +122,7 @@ export default function LiveClass() {
             {toGo.map((r) => (
               <li key={r.entry_id} className="flex items-baseline gap-3 py-2">
                 <span className="w-7 shrink-0 text-right text-[13px] tabular-nums text-faint">{r.start_order}</span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>{r.rider_name}</b> <span className="text-muted">· {r.horse_name}</span></span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>{r.rider_name}</b><FollowStar name={r.rider_name} /> <span className="text-muted">· {r.horse_name}</span></span>
                 <span className="shrink-0 text-[13px] tabular-nums text-muted">{r.est_time ? `~${r.est_time}` : ''}</span>
               </li>
             ))}

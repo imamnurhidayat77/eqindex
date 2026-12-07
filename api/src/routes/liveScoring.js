@@ -157,6 +157,8 @@ async function equipe(fn) {
   catch { throw refuse(502, 'Could not reach Equipe. Check the meeting number, or type the start list in.'); }
 }
 
+const MAX_FOLLOW = 20;
+
 module.exports = function mountLiveScoringRoutes(app) {
   // ---------- public ----------
   app.get('/live', asyncH(async (req, res) => {
@@ -172,6 +174,36 @@ module.exports = function mountLiveScoringRoutes(app) {
         ORDER BY lc.class_date, lc.starts_at NULLS LAST, lc.name`, [PUBLIC_DAYS_BACK, PUBLIC_DAYS_AHEAD]);
     res.set('Cache-Control', 'no-store');
     res.json({ data: rows });
+  }));
+
+  // Riders and horses someone follows (kept in their browser): their starts
+  // in live classes over the same days as /live, with time, state and place.
+  app.get('/live/follow', asyncH(async (req, res) => {
+    const list = (v) => [].concat(v || []).map((x) => L.riderKey(String(x).slice(0, 120))).filter(Boolean);
+    const riders = list(req.query.r), horses = list(req.query.h);
+    if (!riders.length && !horses.length) return res.json({ data: [] });
+    if (riders.length + horses.length > MAX_FOLLOW) throw refuse(400, `Follow at most ${MAX_FOLLOW} riders and horses`);
+    const { rows: hits } = await pool.query(
+      `SELECT DISTINCT le.live_class_id FROM live_entries le JOIN live_classes lc ON lc.id = le.live_class_id JOIN events e ON e.id = lc.event_id
+        WHERE e.is_active IS NOT FALSE
+          AND lc.class_date BETWEEN (NOW() AT TIME ZONE 'Pacific/Auckland')::DATE - $1::INT AND (NOW() AT TIME ZONE 'Pacific/Auckland')::DATE + $2::INT
+          AND (lower(regexp_replace(trim(le.rider_name), '\\s+', ' ', 'g')) = ANY($3::TEXT[]) OR lower(regexp_replace(trim(le.horse_name), '\\s+', ' ', 'g')) = ANY($4::TEXT[]))
+        LIMIT 60`, [PUBLIC_DAYS_BACK, PUBLIC_DAYS_AHEAD, riders, horses]);
+    const out = [];
+    for (const { live_class_id: id } of hits) {
+      const v = publicView(await loadClass(pool, id));
+      const onDeck = new Set(v.on_deck.map((r) => r?.entry_id));
+      for (const r of v.rows) {
+        if (!riders.includes(L.riderKey(r.rider_name)) && !horses.includes(L.riderKey(r.horse_name))) continue;
+        out.push({
+          ...r, class_id: v.class.id, class_name: v.class.name, ring: v.class.ring, class_date: v.class.class_date, class_status: v.class.status,
+          event_name: v.event.name, on_course: v.current?.entry_id === r.entry_id, on_deck: onDeck.has(r.entry_id),
+        });
+      }
+    }
+    out.sort((a, b) => `${a.class_date}${a.est_time || '99'}`.localeCompare(`${b.class_date}${b.est_time || '99'}`));
+    res.set('Cache-Control', 'no-store');
+    res.json({ data: out });
   }));
 
   app.get('/live/classes/:id', asyncH(async (req, res) => {

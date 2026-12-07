@@ -7,6 +7,7 @@ import { CARD, H1, SUB } from '../../lib/tokens';
 import { fmtDay } from '../../lib/dates';
 import { delayText } from '../../lib/live.mjs';
 import { StatusBadge } from '../../components/LiveBits';
+import { FollowingPanel } from '../../components/Following';
 
 export default function LiveIndex() {
   const [rows, setRows] = useState(null);
@@ -25,6 +26,7 @@ export default function LiveIndex() {
     <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
       <h1 className={H1}>Live results</h1>
       <p className={SUB}>Classes scored ring-side. Placings are provisional until the class is signed off.</p>
+      <FollowingPanel />
       {err && <p role="alert" className="mb-4 text-[13px] text-blood">Live results could not be loaded. Try again in a moment.</p>}
       {rows === null && <p className="text-[13px] text-muted">Loading…</p>}
       {rows?.length === 0 && !err && <section className={CARD}><p className="text-[14px] text-muted">No live classes right now.</p></section>}

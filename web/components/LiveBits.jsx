@@ -39,7 +39,8 @@ export function Score({ s, dim = false, stack = false }) {
 
 // Placings table: place, rider over horse, one score column per round
 // (faults over time, so it fits a phone). Used live and official.
-export function PlacingsTable({ rows, format, secondLabel, compact = false }) {
+// nameExtra(row): optional node after the rider's name (the public page's follow star).
+export function PlacingsTable({ rows, format, secondLabel, compact = false, nameExtra = null }) {
   const two = format !== 'none';
   const shown = rows.filter((r) => r.state === 'placed' || r.state === 'not_placed');
   if (!shown.length) return <p className="py-6 text-center text-[13px] text-muted">No scores yet.</p>;
@@ -61,7 +62,7 @@ export function PlacingsTable({ rows, format, secondLabel, compact = false }) {
             <tr key={r.entry_id}>
               <td className={`${cell} tabular-nums font-semibold ${r.place === 1 ? 'text-gold' : ''}`}>{r.hc ? 'HC' : r.place ?? '—'}</td>
               <td className={`${cell} `}>
-                <span className="block font-semibold [overflow-wrap:anywhere]">{r.rider_name}</span>
+                <span className="block font-semibold [overflow-wrap:anywhere]">{r.rider_name}{nameExtra?.(r)}</span>
                 <span className="block text-muted [overflow-wrap:anywhere]">{r.horse_name}</span>
                 {r.amended && <span className="block text-[11px] text-ember">corrected</span>}
               </td>
