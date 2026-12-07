@@ -15,7 +15,7 @@ import Switch from '../Switch';
 import EntrySetup from '../live/EntrySetup';
 import { fmtDay } from '../../lib/dates';
 import { FORMAT_OPTIONS, money, toCents } from '../../lib/live.mjs';
-import { ROLE_LABEL, csvName, programme, showDays } from '../../lib/organizer.mjs';
+import { ROLE_LABEL, csvName, programme, showDays, parsePrizes, prizesText } from '../../lib/organizer.mjs';
 import { classTemplate, readClassCsv } from '../../lib/class-import.mjs';
 import { Note, SECTION_TITLE, downloadCsv } from './bits';
 import ShowSponsors from './ShowSponsors';
@@ -120,12 +120,13 @@ function Basics({ view, reload }) {
 
 // ---------------- Programme ----------------
 
-const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '', hc_allowed: false, hc_fee: '', sponsor_id: '' };
+const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '', hc_allowed: false, hc_fee: '', sponsor_id: '', prizes: '' };
 const formOf = (c) => ({
   name: c.name, class_no: c.class_no ?? '', class_date: c.class_date, ring: c.ring || '', starts_at: c.starts_at || '',
   height_cm: c.height_cm ?? '', format: c.format, interval_seconds: String(c.interval_seconds || DEFAULT_INTERVAL),
   entry_fee: c.entry_fee_cents == null ? '' : String(c.entry_fee_cents / 100), max_entries: c.max_entries ?? '', entries_open: !!c.entries_open, series_key: c.series_key || '',
   hc_allowed: !!c.hc_allowed, hc_fee: c.hc_fee_cents == null ? '' : String(c.hc_fee_cents / 100), sponsor_id: c.sponsor_id || '',
+  prizes: prizesText(c.prize_cents),
 });
 
 function Programme({ view, reload, sponsors }) {
@@ -247,9 +248,11 @@ function ClassDialog({ show, days, series, sponsors, editing, onClose, onSaved }
       if (Number.isNaN(fee)) throw new Error('Entry fee must be an amount in dollars, like 45');
       const hcFee = form.hc_allowed ? toCents(form.hc_fee) : null;
       if (Number.isNaN(hcFee)) throw new Error('HC fee must be an amount in dollars, like 45, or empty');
-      const { entry_fee, hc_fee, ...rest } = form;
+      const prizes = parsePrizes(form.prizes);
+      if (Number.isNaN(prizes)) throw new Error('Prize money must be amounts in dollars per place, like 500, 300, 200');
+      const { entry_fee, hc_fee, prizes: _p, ...rest } = form;
       const body = {
-        ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, hc_fee_cents: hcFee, sponsor_id: form.sponsor_id || null,
+        ...rest, prize_cents: prizes, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, hc_fee_cents: hcFee, sponsor_id: form.sponsor_id || null,
         height_cm: form.height_cm || null, ring: form.ring || null, starts_at: form.starts_at || null, class_no: form.class_no || null, max_entries: form.max_entries || null,
       };
       // A running class keeps its scoring set-up (spec 6.1: no accidental disruption).
@@ -306,6 +309,9 @@ function ClassDialog({ show, days, series, sponsors, editing, onClose, onSaved }
         </FormField>
         <FormField label="Entry fee (NZ$)" optional hint="Per horse. Empty = no online entry.">
           <input inputMode="decimal" className={FIELD} value={form.entry_fee} onChange={set('entry_fee')} placeholder="45" />
+        </FormField>
+        <FormField label="Prize money (NZ$)" optional hint="Per place, 1st first. Finance works out who gets what.">
+          <input inputMode="decimal" className={FIELD} value={form.prizes} onChange={set('prizes')} placeholder="500, 300, 200, 100" />
         </FormField>
         <FormField label="Place limit" optional hint="Online entry stops when it is reached.">
           <input type="number" inputMode="numeric" min={1} max={500} className={FIELD} value={form.max_entries} onChange={set('max_entries')} />

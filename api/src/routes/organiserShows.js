@@ -59,7 +59,7 @@ async function loadShow(db, id) {
 async function showClasses(db, id) {
   const { rows } = await db.query(
     `SELECT lc.id, lc.name, lc.class_no, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at, lc.ring,
-            lc.height_cm, lc.format, lc.series_key, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.hc_allowed, lc.hc_fee_cents, lc.sponsor_id, lc.interval_seconds, lc.delay_minutes,
+            lc.height_cm, lc.format, lc.series_key, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.hc_allowed, lc.hc_fee_cents, lc.sponsor_id, lc.prize_cents, lc.interval_seconds, lc.delay_minutes,
             (SELECT sp.name FROM show_sponsors sp WHERE sp.id = lc.sponsor_id) AS sponsor_name,
             lc.current_entry_id, lc.signed_off_at, lc.published_at,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters,
@@ -105,14 +105,14 @@ async function fullView(req, id) {
 async function cloneInto(client, fromId, toId, toStart) {
   const from = (await client.query('SELECT date_start::TEXT AS d FROM events WHERE id = $1', [fromId])).rows[0];
   const classes = (await client.query(
-    `SELECT name, class_date::TEXT AS class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key, hc_allowed, hc_fee_cents, sponsor_id
+    `SELECT name, class_date::TEXT AS class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key, hc_allowed, hc_fee_cents, sponsor_id, prize_cents
        FROM live_classes WHERE event_id = $1`, [fromId])).rows;
   for (const c of classes) {
     await client.query(
-      `INSERT INTO live_classes (event_id, name, class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key, hc_allowed, hc_fee_cents, sponsor_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      `INSERT INTO live_classes (event_id, name, class_date, ring, height_cm, format, starts_at, interval_seconds, entry_fee_cents, class_no, max_entries, series_key, hc_allowed, hc_fee_cents, sponsor_id, prize_cents)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
       [toId, c.name, S.shiftDate(c.class_date, from.d, toStart), c.ring, c.height_cm, c.format, c.starts_at, c.interval_seconds,
-        c.entry_fee_cents, c.class_no, c.max_entries, c.series_key, c.hc_allowed, c.hc_fee_cents, c.sponsor_id]);
+        c.entry_fee_cents, c.class_no, c.max_entries, c.series_key, c.hc_allowed, c.hc_fee_cents, c.sponsor_id, c.prize_cents || []]);
   }
   // Same organiser, same sponsor library: the sponsor line-up carries over.
   await client.query(
@@ -131,9 +131,9 @@ async function cloneInto(client, fromId, toId, toStart) {
      SELECT $2, name, note, price_cents, required, max_height_cm, sort FROM entry_extras WHERE event_id = $1 AND active`, [fromId, toId]);
   await client.query(
     `INSERT INTO entry_settings (event_id, info, contact_email, change_fee_cents, office_fee_cents, late_entries, late_fee_cents,
-                                 refund_before_pct, refund_after_pct, refund_note)
+                                 refund_before_pct, refund_after_pct, refund_note, gst_number)
      SELECT $2, info, contact_email, change_fee_cents, office_fee_cents, late_entries, late_fee_cents,
-            refund_before_pct, refund_after_pct, refund_note FROM entry_settings WHERE event_id = $1`, [fromId, toId]);
+            refund_before_pct, refund_after_pct, refund_note, gst_number FROM entry_settings WHERE event_id = $1`, [fromId, toId]);
   await client.query(
     `UPDATE show_state t SET combined_roles = f.combined_roles, contact_name = f.contact_name, contact_phone = f.contact_phone
        FROM show_state f WHERE f.event_id = $1 AND t.event_id = $2`, [fromId, toId]);
@@ -381,7 +381,32 @@ module.exports = function mountOrganiserShowRoutes(app) {
                    WHERE o.event_id = $1 AND o.status = 'paid' GROUP BY x.name ORDER BY x.name`, [id]),
       orderCounts(pool, id),
     ]);
+    const [refunds, settings, prized] = await Promise.all([
+      pool.query(`SELECT r.method, COUNT(*)::INT AS refunds, SUM(r.amount_cents)::INT AS cents
+                    FROM entry_refunds r JOIN entry_orders o ON o.id = r.order_id WHERE o.event_id = $1 GROUP BY 1 ORDER BY 1`, [id]),
+      pool.query('SELECT gst_number FROM entry_settings WHERE event_id = $1', [id]),
+      pool.query(`SELECT id FROM live_classes WHERE event_id = $1 AND cardinality(prize_cents) > 0
+                   ORDER BY class_date, class_no NULLS LAST, name`, [id]),
+    ]);
+    // Prize money from the current placings (provisional until the class is signed off).
+    const { loadClass } = require('./liveScoring');
+    const prizes = [];
+    for (const { id: classId } of prized.rows) {
+      const { cls, ranked } = await loadClass(pool, classId);
+      const split = O.prizeSplit(ranked.map((r) => ({ entry_id: r.entry.id, place: r.place })), cls.prize_cents);
+      const winners = ranked.filter((r) => split[r.entry.id])
+        .map((r) => ({ place: r.place, rider_name: r.entry.rider_name, horse_name: r.entry.horse_name, cents: split[r.entry.id] }));
+      prizes.push({ id: cls.id, name: cls.name, class_no: cls.class_no, class_date: cls.class_date, official: cls.status === 'official',
+        offered_cents: cls.prize_cents.reduce((t, v) => t + v, 0), winners });
+    }
+    const refundedCents = refunds.rows.reduce((t, r) => t + r.cents, 0);
+    const netCents = orders.paid_cents - refundedCents;
     res.set('Cache-Control', 'private, no-store');
-    res.json({ data: { methods: methods.rows, classes: classes.rows, extras: extras.rows, orders } });
+    res.json({ data: {
+      methods: methods.rows, classes: classes.rows, extras: extras.rows, orders, refunds: refunds.rows, prizes,
+      totals: { refunded_cents: refundedCents, net_cents: netCents, gst_cents: O.gstIncluded(netCents),
+        prizes_cents: prizes.reduce((t, c) => t + c.winners.reduce((s, w) => s + w.cents, 0), 0) },
+      gst_number: settings.rows[0]?.gst_number || null,
+    } });
   }), 'entries');
 };

@@ -148,6 +148,7 @@ function cleanSettings(body) {
     refund_before_pct: percent(b.refund_before_pct, 'Refund before entries close', 100),
     refund_after_pct: percent(b.refund_after_pct, 'Refund after entries close', 0),
     refund_note: optionalText(b.refund_note, 'Refund note', 500),
+    gst_number: require('./showOffice').cleanGstNumber(b.gst_number),
   };
   if (out.contact_email && !EMAIL_RE.test(out.contact_email)) throw new LiveInputError('Enter a valid contact email, or leave it empty');
   if (out.opens_at && out.closes_at && out.closes_at <= out.opens_at) throw new LiveInputError('Entries must close after they open');

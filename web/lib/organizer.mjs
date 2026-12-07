@@ -129,3 +129,21 @@ export function refundableOf(o) {
   const due = (o.classes || []).reduce((s, c) => s + (c.scratched ? Number(c.refund_due_cents) || 0 : 0), 0) - refunded;
   return Math.max(0, Math.min(due, (Number(o.total_cents) || 0) - refunded));
 }
+
+// Prize money typed as "500, 300, 200" (NZ$ per place, 1st first) <-> cents.
+// NaN when a value is not an amount.
+export function parsePrizes(text) {
+  const parts = String(text ?? '').split(/[,\s]+/).map((t) => t.trim().replace(/^\$/, '')).filter(Boolean);
+  const out = [];
+  for (const t of parts) {
+    const n = Number(t);
+    if (!Number.isFinite(n) || n < 0) return NaN;
+    out.push(Math.round(n * 100));
+  }
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out;
+}
+export const prizesText = (cents) => (cents || []).map((c) => String(c / 100)).join(', ');
+
+// GST inside a GST-inclusive NZ amount (15%): 3/23 of it, same as the API.
+export const gstOf = (cents) => Math.round((Number(cents) || 0) * 3 / 23);

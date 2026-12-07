@@ -41,6 +41,7 @@ export default function EntrySetup({ eventId, onSaved }) {
       contact_email: s.contact_email || '', change_fee: dollars(s.change_fee_cents), office_fee: dollars(s.office_fee_cents),
       late_entries: !!s.late_entries, late_fee: dollars(s.late_fee_cents),
       refund_before: String(s.refund_before_pct ?? 100), refund_after: String(s.refund_after_pct ?? 0), refund_note: s.refund_note || '',
+      gst_number: s.gst_number || '',
     });
     setExtras(d.extras.filter((x) => x.active));
   }
@@ -70,6 +71,7 @@ export default function EntrySetup({ eventId, onSaved }) {
         opens_at: fromLocalInput(form.opens_at), closes_at: fromLocalInput(form.closes_at),
         info: form.info, contact_email: form.contact_email, ...cents, late_entries: form.late_entries,
         refund_before_pct: form.refund_before, refund_after_pct: form.refund_after, refund_note: form.refund_note,
+        gst_number: form.gst_number,
       }),
     }), 'Entry settings saved.');
   }
@@ -125,6 +127,9 @@ export default function EntrySetup({ eventId, onSaved }) {
           </FormField>
           <FormField label="Change fee (NZ$)" optional hint="Per change after entries close.">
             <input inputMode="decimal" className={FIELD} value={form.change_fee} onChange={set('change_fee')} placeholder="10" />
+          </FormField>
+          <FormField label="GST number" optional hint="Printed on riders' receipts, which then count as tax invoices.">
+            <input inputMode="numeric" className={FIELD} value={form.gst_number} maxLength={14} onChange={set('gst_number')} placeholder="123-456-789" />
           </FormField>
         </div>
         </section>

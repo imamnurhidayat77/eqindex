@@ -308,6 +308,8 @@ function cleanClass(body, { create = false } = {}) {
     const n = number(b.max_entries, 'Place limit', { min: 1, max: 500 });
     out.max_entries = n === null ? null : Math.round(n);
   }
+  // Prize money per place in cents, [0] = 1st (lazy require: showOffice requires this file).
+  if ('prize_cents' in b) out.prize_cents = require('./showOffice').cleanPrizes(b.prize_cents);
   if ('series_key' in b) {
     // A series_info key, 'none' (not a series class), or blank = guess from the class name.
     const k = blank(b.series_key) ? '' : String(b.series_key).trim();

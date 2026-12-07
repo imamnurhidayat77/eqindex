@@ -255,7 +255,7 @@ module.exports = function mountLiveScoringRoutes(app) {
           published_at: cls.published_at, external_section_id: cls.external_section_id,
           entry_fee_cents: cls.entry_fee_cents, entries_open: cls.entries_open, max_entries: cls.max_entries,
           series_key: cls.series_key, hc_allowed: cls.hc_allowed, hc_fee_cents: cls.hc_fee_cents, sponsor_id: cls.sponsor_id,
-          sponsor_name: cls.sponsor_name,
+          sponsor_name: cls.sponsor_name, prize_cents: cls.prize_cents || [],
         },
         history,
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),
@@ -506,3 +506,4 @@ module.exports = function mountLiveScoringRoutes(app) {
     res.json({ data: { ok: true } });
   }), 'verify');
 };
+module.exports.loadClass = loadClass;

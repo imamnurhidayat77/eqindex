@@ -11,6 +11,7 @@ import { useLiveConsole } from '../../lib/live-console';
 import Switch from '../Switch';
 import { fmtDay, nzDateTime } from '../../lib/dates';
 import { METHOD_LABEL, csvName, nzd, toCsv } from '../../lib/organizer.mjs';
+import { ordinal } from '../../lib/profile-season.mjs';
 import { Note, Stat, SECTION_TITLE, downloadCsv } from './bits';
 
 // ---------------- Communications ----------------
@@ -107,32 +108,41 @@ export function FinanceTab({ view }) {
     call(`${live.api}/shows/${view.show.id}/finance`).then(setFin).catch((e) => setErr(e.message));
   }, [view.show.id]);
   if (!fin) return err ? <Note err={err} /> : <p className="text-muted">Loading…</p>;
-  const { orders } = fin;
+  const { orders, totals } = fin;
+  const classLabel = (c) => `${c.class_no ? `${c.class_no}. ` : ''}${c.name}`;
   function exportCsv() {
     const rows = [
       ...fin.methods.map((m) => ({ group: 'Paid by', item: METHOD_LABEL[m.method] || m.method, count: m.entries, cents: m.cents })),
-      ...fin.classes.map((c) => ({ group: 'Class', item: `${c.class_no ? `${c.class_no}. ` : ''}${c.name} (${fmtDay(c.class_date)})`, count: c.paid, cents: c.cents })),
+      ...fin.classes.map((c) => ({ group: 'Class', item: `${classLabel(c)} (${fmtDay(c.class_date)})`, count: c.paid, cents: c.cents })),
       ...fin.extras.map((x) => ({ group: 'Extra', item: x.name, count: x.sold, cents: x.cents })),
+      ...fin.refunds.map((r) => ({ group: 'Refunded', item: METHOD_LABEL[r.method] || 'Recorded by the office', count: r.refunds, cents: -r.cents })),
+      { group: 'Total', item: 'Income after refunds', count: '', cents: totals.net_cents },
+      { group: 'Total', item: 'GST included (3/23)', count: '', cents: totals.gst_cents },
+      ...fin.prizes.flatMap((c) => c.winners.map((w) => ({ group: 'Prize money', item: `${classLabel(c)}: ${ordinal(w.place)} ${w.rider_name} / ${w.horse_name}`, count: '', cents: -w.cents }))),
       { group: 'Still owed', item: 'Unpaid entries', count: orders.unpaid, cents: orders.unpaid_cents },
     ];
     downloadCsv(csvName(view.show.name, 'finance'), toCsv([['group', 'Group'], ['item', 'Item'], ['count', 'Count'], [(r) => (r.cents / 100).toFixed(2), 'NZD']], rows));
   }
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Taken" value={nzd(orders.paid_cents)} sub={`${orders.paid} paid entries`} />
-        <Stat label="Still owed" value={nzd(orders.unpaid_cents)} sub={`${orders.unpaid} unpaid entries`} />
-        <Stat label="Cancelled" value={orders.cancelled} sub="entries" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Income" value={nzd(totals.net_cents)} sub={`${orders.paid} paid entries${totals.refunded_cents ? `, ${nzd(totals.refunded_cents)} refunded` : ''}`} />
+        <Stat label="GST included" value={nzd(totals.gst_cents)} sub={fin.gst_number ? `GST no. ${fin.gst_number}` : 'Add your GST number under Build'} />
+        <Stat label="Prize money" value={nzd(totals.prizes_cents)} sub={fin.prizes.length ? `${fin.prizes.length} ${fin.prizes.length === 1 ? 'class' : 'classes'} with prizes` : 'None set'} />
+        <Stat label="Still owed" value={nzd(orders.unpaid_cents)} sub={`${orders.unpaid} unpaid, ${orders.cancelled} cancelled`} />
       </div>
       <div className="mt-6 flex justify-end"><button className={BTN} onClick={exportCsv}>Export CSV</button></div>
       <div className={`${CARD} mt-4`}>
         <p className="eyebrow">By payment method</p>
         <Table rows={fin.methods.map((m) => [METHOD_LABEL[m.method] || m.method, m.entries, nzd(m.cents)])} empty="No payments yet." head={['Method', 'Entries', 'Amount']} />
-        <p className="mt-3 text-[12px] text-faint">Card payments arrive through Stripe less Stripe's fee. Cash and bank transfers are what the office recorded.</p>
+        {fin.refunds.length > 0 && (
+          <Table rows={fin.refunds.map((r) => [r.method === 'stripe' ? 'Refunded to card' : 'Refunded by the office', r.refunds, `−${nzd(r.cents)}`])} head={['Refunds', 'Count', 'Amount']} />
+        )}
+        <p className="mt-3 text-[12px] text-faint">Card payments arrive through Stripe less Stripe's fee. Cash and bank transfers are what the office recorded. Prices include GST.</p>
       </div>
       <div className={CARD}>
         <p className="eyebrow">By class</p>
-        <Table rows={fin.classes.map((c) => [`${c.class_no ? `${c.class_no}. ` : ''}${c.name}`, `${c.paid}${c.unpaid ? ` (+${c.unpaid} unpaid)` : ''}`, nzd(c.cents)])} empty="No classes." head={['Class', 'Paid entries', 'Fees']} />
+        <Table rows={fin.classes.map((c) => [classLabel(c), `${c.paid}${c.unpaid ? ` (+${c.unpaid} unpaid)` : ''}`, nzd(c.cents)])} empty="No classes." head={['Class', 'Paid entries', 'Fees']} />
       </div>
       {fin.extras.length > 0 && (
         <div className={CARD}>
@@ -140,8 +150,38 @@ export function FinanceTab({ view }) {
           <Table rows={fin.extras.map((x) => [x.name, x.sold, nzd(x.cents)])} head={['Extra', 'Sold', 'Amount']} />
         </div>
       )}
-      <p className="text-[12px] text-faint">Refunds are not handled here yet: refund in Stripe or in cash and note it on the entry.</p>
+      <div className={CARD}>
+        <p className="eyebrow">Prize money</p>
+        {fin.prizes.length ? fin.prizes.map((c) => (
+          <div key={c.id} className="mt-4 first:mt-2">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[14px]">
+              <span className="font-medium text-body">{classLabel(c)}</span>
+              <span className="text-[12px] text-muted">{nzd(c.offered_cents)} offered{c.official ? '' : ', placings not official yet'}</span>
+            </p>
+            {c.winners.length
+              ? <PrizeRows winners={c.winners} />
+              : <p className="py-2 text-[13px] text-muted">No placings yet.</p>}
+          </div>
+        )) : <p className="py-4 text-muted">No prize money set. Add it per class under Build.</p>}
+        <p className="mt-3 text-[12px] text-faint">Tied riders share the money of the places they cover. Pay winners yourself, outside EQIndex.</p>
+      </div>
     </>
+  );
+}
+
+function PrizeRows({ winners }) {
+  return (
+    <table className="mt-1 w-full border-collapse text-[14px]">
+      <tbody>
+        {winners.map((w, i) => (
+          <tr key={i} className="border-t border-rowline">
+            <td className="w-12 py-2 tabular-nums text-muted">{ordinal(w.place)}</td>
+            <td className="py-2 text-body">{w.rider_name} <span className="text-muted">/ {w.horse_name}</span></td>
+            <td className="py-2 text-right tabular-nums">{nzd(w.cents)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

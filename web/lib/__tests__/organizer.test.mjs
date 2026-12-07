@@ -1,7 +1,7 @@
 // Unit: organiser console helpers (programme grouping, entry filters, CSV).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd, refundableOf } from '../organizer.mjs';
+import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd, refundableOf, parsePrizes, prizesText, gstOf } from '../organizer.mjs';
 
 test('nzd shows zero as an amount', () => {
   assert.equal(nzd(0), 'NZ$0.00');
@@ -51,4 +51,17 @@ test('refundableOf: credit of scratched classes, capped, less refunds', () => {
   assert.equal(refundableOf(o), 4500);
   assert.equal(refundableOf({ ...o, refunded_cents: 4500 }), 0);
   assert.equal(refundableOf({ ...o, status: 'pending' }), 0);
+});
+
+test('prize money text <-> cents', () => {
+  assert.deepEqual(parsePrizes('500, 300, $200 100'), [50000, 30000, 20000, 10000]);
+  assert.deepEqual(parsePrizes(''), []);
+  assert.deepEqual(parsePrizes('100, 0'), [10000]);
+  assert.ok(Number.isNaN(parsePrizes('100, lots')));
+  assert.equal(prizesText([50000, 2550]), '500, 25.5');
+});
+
+test('GST inside an inclusive amount is 3/23', () => {
+  assert.equal(gstOf(11500), 1500);
+  assert.equal(gstOf(0), 0);
 });

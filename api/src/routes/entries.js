@@ -58,7 +58,7 @@ const showClasses = (eventId) => classesWithPlaces(pool, 'event_id = $1 AND entr
 async function showSetup(db, eventId, { all = false } = {}) {
   const settings = (await db.query(
     `SELECT opens_at, closes_at, info, contact_email, change_fee_cents, office_fee_cents, late_entries, late_fee_cents,
-            refund_before_pct, refund_after_pct, refund_note
+            refund_before_pct, refund_after_pct, refund_note, gst_number
        FROM entry_settings WHERE event_id = $1`, [eventId])).rows[0] || null;
   const extras = (await db.query(
     `SELECT id, event_id, name, note, price_cents, required, max_height_cm, active FROM entry_extras
@@ -88,12 +88,18 @@ async function orderByRef(db, ref, { lock = false } = {}) {
   return o;
 }
 
-const publicOrder = (o, eventName, settings) => ({
+const publicOrder = (o, eventName, settings, organizerName = null) => ({
   ref: o.ref, status: o.status, event_id: o.event_id, event_name: eventName, rider_name: o.rider_name, horse_name: o.horse_name,
   email: o.email, total_cents: o.total_cents, paid_at: o.paid_at, classes: o.classes, extras: o.extras,
   office_fee_cents: o.office_fee_cents || 0, refunded_cents: o.refunded_cents || 0,
   contact_email: settings?.contact_email || null, change_fee_cents: settings?.change_fee_cents ?? null,
   refund: refundPolicy(settings),
+  // Tax invoice details (NZ prices include GST).
+  invoice: {
+    supplier: organizerName || eventName || null, gst_number: settings?.gst_number || null,
+    method: o.payment_method || null,
+    gst_cents: require('../lib/showOffice').gstIncluded((o.total_cents || 0) - (o.refunded_cents || 0)),
+  },
 });
 
 // What the rider sees about scratching: % back before and after entries close.
@@ -363,10 +369,11 @@ function mountEntryRoutes(app) {
   app.get('/entries/orders/:ref', asyncH(async (req, res) => {
     const o = await viewable(req);
     if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
-    const ev = (await pool.query('SELECT name FROM events WHERE id = $1', [o.event_id])).rows[0];
+    const ev = (await pool.query(
+      'SELECT e.name, g.name AS organizer_name FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1', [o.event_id])).rows[0];
     const { settings } = await showSetup(pool, o.event_id);
     res.set('Cache-Control', 'private, no-store');
-    res.json({ data: publicOrder(o, ev?.name, settings) });
+    res.json({ data: publicOrder(o, ev?.name, settings, ev?.organizer_name) });
   }));
 
   app.post('/entries/orders/:ref/pay', asyncH(async (req, res) => {

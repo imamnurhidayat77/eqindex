@@ -38,3 +38,13 @@ test('entry emails name the classes and start times', () => {
   const t = N.startTimesCopy(o, 'Takapoto Summer', [{ name: '1.10m', class_date: '2027-01-22', ring: 'Main', est_time: '09:12', start_order: 7 }]);
   assert.match(t.body, /2027-01-22 09:12 · 1\.10m \(Main\) · no\. 7/);
 });
+
+test('settings keep a tidy GST number, classes a prize list', async () => {
+  const { cleanSettings } = require('./src/lib/entries.js');
+  const L = require('./src/lib/liveScoring.js');
+  assert.equal(cleanSettings({ gst_number: '123 456 789' }).gst_number, '123-456-789');
+  assert.equal(cleanSettings({}).gst_number, null);
+  assert.throws(() => cleanSettings({ gst_number: '12' }), /GST number/);
+  assert.deepEqual(L.cleanClass({ prize_cents: [50000, 0] }).prize_cents, [50000]);
+  assert.throws(() => L.cleanClass({ prize_cents: [1.5] }), /cents/);
+});

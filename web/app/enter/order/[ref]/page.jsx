@@ -132,6 +132,11 @@ export default function EntryOrder() {
         </ul>
         <p className="mt-3 flex justify-between border-t border-line pt-3 text-[14px]"><span className="text-muted">Total</span><b className="tabular-nums">{money(o.total_cents)}</b></p>
         {o.refunded_cents > 0 && <p className="mt-1 flex justify-between text-[14px]"><span className="text-muted">Refunded</span><span className="tabular-nums text-moss">{money(o.refunded_cents)}</span></p>}
+        {paid && o.total_cents > 0 && (
+          <p className="mt-3 text-right text-[13px]">
+            <Link className="underline decoration-line underline-offset-4" href={`/enter/order/${encodeURIComponent(o.ref)}/receipt${q}`}>{o.invoice?.gst_number ? 'Tax invoice' : 'Receipt'}</Link>
+          </p>
+        )}
       </section>
       {canChangeHorse && (
         <section className={CARD}>
