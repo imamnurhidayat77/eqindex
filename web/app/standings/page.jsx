@@ -6,6 +6,10 @@ import { CARD, H1, H2, INP, NUM, SUB, TABLE, TABLEWRAP, TD, TH } from '../../lib
 import { Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
 import Fern from '../../components/Fern';
+import Avatar from '../../components/Avatar';
+import { DEFAULT_DIVS } from '../../lib/divisions.mjs';
+
+const divColor = (d) => d.color || DEFAULT_DIVS.find((x) => x.key === d.key)?.color || '#6E7681';
 
 const WORLD_CUP_KEY = 'world_cup';
 const PREVIEW_COUNT = 3;
@@ -41,7 +45,7 @@ export default function Standings() {
         { key: 'development', label: 'Development' }, { key: 'copper', label: 'Copper' },
         { key: 'bronze', label: 'Bronze' }, { key: 'silver', label: 'Silver' },
         { key: 'gold', label: 'Gold' },
-      ]).filter((x) => x.key !== WORLD_CUP_KEY));
+      ]).filter((x) => x.key !== WORLD_CUP_KEY).reverse());
     }).catch(() => {});
   }, []);
 
@@ -117,25 +121,49 @@ export default function Standings() {
         ))}
         {divs.map((d) => {
           const top = leaders[d.key];
+          const lead = top?.[0];
+          const c = divColor(d);
           return (
             <button key={d.key} onClick={() => { setOpen(d.key); setPage(1); }}
-              className="group flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-5 text-left transition-[border-color] duration-150 hover:border-muted/40">
-              <div className="flex w-full items-baseline justify-between gap-3">
-                <span className="font-display text-[17px] text-white">{d.label}</span>
+              className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-card text-left transition-[border-color] duration-150 hover:border-muted/40">
+              <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px]" style={{ background: c }} />
+              <div className="flex w-full items-center justify-between gap-3 px-5 pt-5">
+                <span className="flex items-center gap-2 font-display text-[17px] text-white">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />{d.label}
+                </span>
                 <span className="text-[13px] tabular-nums text-muted">{divRange(d)}</span>
               </div>
-              <ol className="flex w-full flex-col">
-                {!top && [0, 1, 2].map((i) => <li key={i} aria-hidden="true" className="py-2"><span className="sk h-3.5 w-full" /></li>)}
-                {top && !top.length && <li className="py-2 text-[13px] text-muted">No combinations with 3 rounds yet.</li>}
-                {top && top.map((x, i) => (
-                  <li key={`${x.horse_id}-${x.rider_id}`} className="flex items-center gap-3 border-t border-rowline py-2 first:border-0">
-                    <span className={`w-4 shrink-0 text-[13px] tabular-nums ${i === 0 ? 'font-bold text-gold' : 'text-muted'}`}>{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate text-[13px]"><span className="font-semibold text-white">{x.horse}</span><span className="text-muted"> · {x.rider}</span></span>
-                    <span className={`shrink-0 text-[13px] font-semibold tabular-nums ${i === 0 ? 'text-gold' : 'text-white'}`}>{Number(x.avg_round).toFixed(1)}</span>
-                  </li>
-                ))}
-              </ol>
-              <span className="mt-auto text-[13px] text-muted transition-colors group-hover:text-white">View all combinations <span aria-hidden="true">→</span></span>
+              {!top && <div aria-hidden="true" className="mx-5 my-4 h-[132px] rounded-xl sk" />}
+              {top && !top.length && <p className="px-5 py-6 text-[13px] text-muted">No combinations with 3 rounds yet.</p>}
+              {lead && (
+                <div className="mx-5 mt-4 flex min-w-0 items-start gap-4 rounded-xl border border-line bg-card2 p-4">
+                  <span className="hidden sm:contents"><Avatar name={lead.horse} kind="horse" size="lg" /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12px] font-medium text-gold">Leader</div>
+                    <div className="font-display text-[19px] leading-tight text-white [overflow-wrap:anywhere]">{lead.horse}</div>
+                    <div className="mt-1.5 flex min-w-0 items-center gap-2 text-[13px] text-muted">
+                      <Avatar name={lead.rider} size="xs" /><span className="truncate">{lead.rider}</span>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="font-display text-[26px] leading-none tabular-nums text-gold">{Number(lead.avg_round).toFixed(1)}</div>
+                    <div className="mt-1 text-[12px] text-faint">avg · {lead.rounds} rounds</div>
+                  </div>
+                </div>
+              )}
+              {top && top.length > 1 && (
+                <ol className="flex w-full flex-col px-5 pt-2">
+                  {top.slice(1).map((x, i) => (
+                    <li key={`${x.horse_id}-${x.rider_id}`} className="flex items-center gap-3 border-t border-rowline py-2.5 first:border-0">
+                      <span className="w-4 shrink-0 text-[13px] tabular-nums text-muted">{i + 2}</span>
+                      <Avatar name={x.horse} kind="horse" size="sm" />
+                      <span className="min-w-0 flex-1 truncate text-[13px]"><span className="font-semibold text-white">{x.horse}</span><span className="text-muted"> · {x.rider}</span></span>
+                      <span className="shrink-0 text-[13px] font-semibold tabular-nums text-white">{Number(x.avg_round).toFixed(1)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <span className="mt-auto px-5 pb-5 pt-3 text-[13px] text-muted transition-colors group-hover:text-white">View all combinations <span aria-hidden="true">→</span></span>
             </button>
           );
         })}
