@@ -1,0 +1,370 @@
+// Live scoring pilot (migration 138). Admin side: set up a class and its
+// start list, score riders ring-side, sign the class off. Public side: the
+// live page polls GET /live/classes/:id. Rules are in lib/liveScoring.js.
+//
+// Sign-off returns the class as import records; the console then saves them
+// with POST /admin/import (update_existing) so placing, points, series and
+// undo work exactly as for any other import, and reports back to /published.
+const pool = require('../db');
+const { asyncH } = require('../lib/async');
+const { audit } = require('../lib/audit');
+const { needRole } = require('../lib/auth');
+const { normName } = require('../lib/assist');
+const { equipeMeetingSections, equipeStartList } = require('../lib/equipe');
+const L = require('../lib/liveScoring');
+
+const notFound = () => Object.assign(new Error('Live class not found'), { status: 404 });
+const refuse = (status, message) => Object.assign(new Error(message), { status });
+const LOCKED = 'This class is signed off. Reopen it (with a reason) to change anything.';
+const EQUIPE_ID_RE = /^\d{1,10}$/;
+// Public list: classes from yesterday up to a week ahead, NZ time.
+const PUBLIC_DAYS_BACK = 1;
+const PUBLIC_DAYS_AHEAD = 7;
+
+const actorOf = (req) => `${req.authUser.name} <${req.authUser.id}>`.slice(0, 200);
+
+function checkId(id) {
+  if (!L.UUID_RE.test(String(id))) throw notFound();
+}
+
+// Everything about one class: rows, current scores, history, placings.
+async function loadClass(db, id, { lock = false } = {}) {
+  checkId(id);
+  const cls = (await db.query(
+    `SELECT lc.*, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
+            e.name AS event_name, e.slug AS event_slug
+       FROM live_classes lc JOIN events e ON e.id = lc.event_id WHERE lc.id = $1 ${lock ? 'FOR UPDATE OF lc' : ''}`, [id])).rows[0];
+  if (!cls) throw notFound();
+  const entries = (await db.query(
+    'SELECT id, start_order, rider_name, horse_name, scratched FROM live_entries WHERE live_class_id = $1 ORDER BY start_order', [id])).rows;
+  const history = (await db.query(
+    `SELECT s.id, s.entry_id, s.round, s.faults::FLOAT AS faults, s.time_faults::FLOAT AS time_faults,
+            s.time_seconds::FLOAT AS time_seconds, s.status, s.reason, s.actor, s.created_at
+       FROM live_scores s JOIN live_entries e ON e.id = s.entry_id
+      WHERE e.live_class_id = $1 ORDER BY s.created_at`, [id])).rows;
+  const current = L.currentScores(history);
+  const ranked = L.rankEntries(cls.format, entries, current);
+  const times = L.estimatedTimes(cls, entries);
+  const lastScore = history.length ? history[history.length - 1].created_at : null;
+  const lastUpdate = [cls.updated_at, lastScore].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0];
+  return { cls, entries, history, ranked, times, lastUpdate };
+}
+
+// Riders still to go, in start order, starting after the current rider.
+function upNext(entries, ranked, currentId, n) {
+  const toGo = new Set(ranked.filter((r) => r.state === 'to_go').map((r) => r.entry.id));
+  const order = entries.filter((e) => toGo.has(e.id));
+  const cur = entries.find((e) => e.id === currentId);
+  const after = cur ? order.filter((e) => e.start_order > cur.start_order) : order;
+  return after.filter((e) => e.id !== currentId).slice(0, n);
+}
+
+const scoreOut = (s) => (s ? { faults: s.faults, time_faults: s.time_faults, time_seconds: s.time_seconds, status: s.status } : null);
+
+// Public shape: names carry normalized_* so the privacy mask can hide
+// opted-out riders and horses (middleware/privacy-mask.js).
+function publicRow(r, times, amended) {
+  const e = r.entry;
+  return {
+    entry_id: e.id, start_order: e.start_order, rider_name: e.rider_name, horse_name: e.horse_name,
+    normalized_rider: normName(e.rider_name), normalized_horse: normName(e.horse_name),
+    est_time: times[e.id] || null, state: r.state, place: r.place, r1: scoreOut(r.r1), r2: scoreOut(r.r2),
+    second_round_due: r.second_round_due, amended: amended.has(e.id),
+  };
+}
+
+function publicView(data) {
+  const { cls, entries, history, ranked, times, lastUpdate } = data;
+  const counts = new Map();
+  for (const s of history) counts.set(`${s.entry_id}|${s.round}`, (counts.get(`${s.entry_id}|${s.round}`) || 0) + 1);
+  const amended = new Set([...counts].filter(([, n]) => n > 1).map(([k]) => k.split('|')[0]));
+  const rows = ranked.map((r) => publicRow(r, times, amended));
+  const byId = new Map(rows.map((r) => [r.entry_id, r]));
+  const current = cls.status !== 'official' && cls.current_entry_id ? byId.get(cls.current_entry_id) || null : null;
+  return {
+    class: {
+      id: cls.id, name: cls.name, ring: cls.ring, class_date: cls.class_date, height_cm: cls.height_cm, format: cls.format,
+      status: cls.status, starts_at: cls.starts_at, delay_minutes: cls.delay_minutes, signed_off_at: cls.signed_off_at,
+    },
+    event: { id: cls.event_id, name: cls.event_name, slug: cls.event_slug },
+    current,
+    on_deck: cls.status === 'official' ? [] : upNext(entries, ranked, current?.entry_id, 3).map((e) => byId.get(e.id)),
+    rows,
+    last_update: lastUpdate,
+  };
+}
+
+async function inTx(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+async function equipe(fn) {
+  try { return await fn(); }
+  catch { throw refuse(502, 'Could not reach Equipe. Check the meeting number, or type the start list in.'); }
+}
+
+module.exports = function mountLiveScoringRoutes(app) {
+  // ---------- public ----------
+  app.get('/live', asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT lc.id, lc.name, lc.ring, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
+              lc.delay_minutes, lc.status, e.id AS event_id, e.name AS event_name,
+              (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters
+         FROM live_classes lc JOIN events e ON e.id = lc.event_id
+        WHERE e.is_active IS NOT FALSE
+          AND lc.class_date BETWEEN (NOW() AT TIME ZONE 'Pacific/Auckland')::DATE - $1::INT
+                                AND (NOW() AT TIME ZONE 'Pacific/Auckland')::DATE + $2::INT
+        ORDER BY lc.class_date, lc.starts_at NULLS LAST, lc.name`, [PUBLIC_DAYS_BACK, PUBLIC_DAYS_AHEAD]);
+    res.set('Cache-Control', 'no-store');
+    res.json({ data: rows });
+  }));
+
+  app.get('/live/classes/:id', asyncH(async (req, res) => {
+    const data = await loadClass(pool, req.params.id);
+    res.set('Cache-Control', 'no-store');
+    res.json({ data: publicView(data) });
+  }));
+
+  // ---------- admin: classes ----------
+  app.get('/admin/live/classes', needRole('ADMIN'), asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT lc.id, lc.name, lc.ring, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
+              lc.status, lc.format, lc.published_at, e.id AS event_id, e.name AS event_name,
+              (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters
+         FROM live_classes lc JOIN events e ON e.id = lc.event_id
+        ORDER BY lc.class_date DESC, lc.starts_at NULLS LAST, lc.name LIMIT 200`);
+    res.json({ data: rows });
+  }));
+
+  app.post('/admin/live/classes', needRole('ADMIN'), asyncH(async (req, res) => {
+    const v = L.cleanClass(req.body, { create: true });
+    const ev = await pool.query('SELECT id FROM events WHERE id = $1', [v.event_id]);
+    if (!ev.rows.length) throw refuse(400, 'That event does not exist');
+    const cols = Object.keys(v);
+    const { rows } = await pool.query(
+      `INSERT INTO live_classes (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
+      cols.map((c) => v[c]));
+    await audit(req, 'live.class.create', 'live_class', rows[0].id, v);
+    res.status(201).json({ data: { id: rows[0].id } });
+  }));
+
+  app.get('/admin/live/classes/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    const data = await loadClass(pool, req.params.id);
+    const { cls, history, ranked } = data;
+    res.json({
+      data: {
+        ...publicView(data),
+        setup: {
+          interval_seconds: cls.interval_seconds, current_entry_id: cls.current_entry_id, signed_off_by: cls.signed_off_by,
+          published_at: cls.published_at, external_section_id: cls.external_section_id,
+          entry_fee_cents: cls.entry_fee_cents, entries_open: cls.entries_open,
+        },
+        history,
+        blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),
+      },
+    });
+  }));
+
+  app.patch('/admin/live/classes/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    const v = L.cleanClass(req.body);
+    await inTx(async (client) => {
+      const { cls, entries } = await loadClass(client, req.params.id, { lock: true });
+      if (cls.status === 'official') throw refuse(409, LOCKED);
+      if (v.format && v.format !== cls.format) {
+        const r2 = await client.query(
+          `SELECT 1 FROM live_scores s JOIN live_entries e ON e.id = s.entry_id WHERE e.live_class_id = $1 AND s.round = 'r2' LIMIT 1`, [cls.id]);
+        if (r2.rows.length) throw refuse(409, 'Second-round scores exist, so the format can no longer change');
+      }
+      if (v.current_entry_id && !entries.some((e) => e.id === v.current_entry_id)) throw refuse(400, 'That rider is not in this class');
+      const cols = Object.keys(v);
+      await client.query(`UPDATE live_classes SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
+        [cls.id, ...cols.map((c) => v[c])]);
+    });
+    // Moving the current rider happens every round: keep it out of the audit log.
+    if (Object.keys(v).some((k) => k !== 'current_entry_id')) await audit(req, 'live.class.update', 'live_class', req.params.id, v);
+    res.json({ data: { ok: true } });
+  }));
+
+  // Delay that makes the given rider's estimated time "now" (NZ time).
+  app.post('/admin/live/classes/:id/sync-delay', needRole('ADMIN'), asyncH(async (req, res) => {
+    const entryId = String(req.body?.entry_id || '');
+    const delay = await inTx(async (client) => {
+      const { cls, entries } = await loadClass(client, req.params.id, { lock: true });
+      if (cls.status === 'official') throw refuse(409, LOCKED);
+      const now = (await client.query(`SELECT to_char(NOW() AT TIME ZONE 'Pacific/Auckland', 'HH24:MI') AS t`)).rows[0].t;
+      const d = L.delayToMatch(cls, entries, entryId, L.toMinutes(now));
+      if (d === null) throw refuse(400, 'Set the class start time first, and pick a rider who is still in the start list');
+      if (Math.abs(d) > 600) throw refuse(400, 'That would be more than 10 hours of delay, check the class start time');
+      await client.query('UPDATE live_classes SET delay_minutes = $2 WHERE id = $1', [cls.id, d]);
+      return d;
+    });
+    await audit(req, 'live.class.delay', 'live_class', req.params.id, { delay_minutes: delay, entry_id: entryId });
+    res.json({ data: { delay_minutes: delay } });
+  }));
+
+  app.delete('/admin/live/classes/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    await inTx(async (client) => {
+      const { cls, history } = await loadClass(client, req.params.id, { lock: true });
+      if (history.length) throw refuse(409, 'This class has scores, so it cannot be deleted');
+      await client.query('DELETE FROM live_classes WHERE id = $1', [cls.id]);
+    });
+    await audit(req, 'live.class.delete', 'live_class', req.params.id, {});
+    res.json({ data: { ok: true } });
+  }));
+
+  // ---------- admin: start list ----------
+  // Replace the start list. Order of the array = start order. Rows keep
+  // their id; a rider with scores can be scratched or renamed, not removed.
+  app.put('/admin/live/classes/:id/entries', needRole('ADMIN'), asyncH(async (req, res) => {
+    const list = L.cleanStartList(req.body);
+    const sectionId = req.body?.external_section_id;
+    if (sectionId !== undefined && sectionId !== null && !EQUIPE_ID_RE.test(String(sectionId))) throw refuse(400, 'Unknown Equipe class');
+    await inTx(async (client) => {
+      const { cls, entries, history } = await loadClass(client, req.params.id, { lock: true });
+      if (cls.status === 'official') throw refuse(409, LOCKED);
+      const known = new Set(entries.map((e) => e.id));
+      for (const e of list) if (e.id && !known.has(e.id)) throw refuse(400, 'The start list changed while you were editing. Reload and try again.');
+      const keep = new Set(list.filter((e) => e.id).map((e) => e.id));
+      const scored = new Set(history.map((s) => s.entry_id));
+      const removed = entries.filter((e) => !keep.has(e.id));
+      const blocked = removed.filter((e) => scored.has(e.id));
+      if (blocked.length) throw refuse(409, `${blocked.map((e) => e.rider_name).join(', ')} already ${blocked.length === 1 ? 'has' : 'have'} a score. Scratch instead of removing.`);
+      if (removed.length) await client.query('DELETE FROM live_entries WHERE id = ANY($1::UUID[])', [removed.map((e) => e.id)]);
+      for (const [i, e] of list.entries()) {
+        if (e.id) {
+          await client.query('UPDATE live_entries SET start_order = $2, rider_name = $3, horse_name = $4, scratched = $5 WHERE id = $1',
+            [e.id, i + 1, e.rider_name, e.horse_name, e.scratched]);
+        } else {
+          await client.query('INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, scratched) VALUES ($1,$2,$3,$4,$5)',
+            [cls.id, i + 1, e.rider_name, e.horse_name, e.scratched]);
+        }
+      }
+      if (removed.some((e) => e.id === cls.current_entry_id)) await client.query('UPDATE live_classes SET current_entry_id = NULL WHERE id = $1', [cls.id]);
+      if (sectionId !== undefined) await client.query('UPDATE live_classes SET external_section_id = $2 WHERE id = $1', [cls.id, sectionId]);
+      // Bump updated_at so the public page refreshes.
+      await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [cls.id]);
+    });
+    await audit(req, 'live.startlist', 'live_class', req.params.id, { riders: list.length, scratched: list.filter((e) => e.scratched).length });
+    res.json({ data: { ok: true } });
+  }));
+
+  app.get('/admin/live/equipe/meetings/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!EQUIPE_ID_RE.test(req.params.id)) throw refuse(400, 'An Equipe meeting number is digits only (from online.equipe.com/shows/NUMBER)');
+    res.json({ data: await equipe(() => equipeMeetingSections(req.params.id)) });
+  }));
+
+  app.get('/admin/live/equipe/sections/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+    if (!EQUIPE_ID_RE.test(req.params.id)) throw refuse(400, 'Unknown Equipe class');
+    res.json({ data: await equipe(() => equipeStartList(req.params.id)) });
+  }));
+
+  // Random start order (the draw). Only before anyone is scored.
+  app.post('/admin/live/classes/:id/draw', needRole('ADMIN'), asyncH(async (req, res) => {
+    await inTx(async (client) => {
+      const { cls, entries, history } = await loadClass(client, req.params.id, { lock: true });
+      if (cls.status === 'official') throw refuse(409, LOCKED);
+      if (history.length) throw refuse(409, 'Scoring has started, so the start order can no longer be drawn');
+      const order = L.shuffle(entries.map((e) => e.id));
+      for (const [i, id] of order.entries()) await client.query('UPDATE live_entries SET start_order = $2 WHERE id = $1', [id, i + 1]);
+      await client.query('UPDATE live_classes SET updated_at = NOW(), current_entry_id = NULL WHERE id = $1', [cls.id]);
+    });
+    await audit(req, 'live.draw', 'live_class', req.params.id, {});
+    res.json({ data: { ok: true } });
+  }));
+
+  // ---------- admin: scoring ----------
+  app.post('/admin/live/classes/:id/scores', needRole('ADMIN'), asyncH(async (req, res) => {
+    const score = L.cleanScore(req.body);
+    const out = await inTx(async (client) => {
+      if (score.client_key) {
+        const dup = await client.query('SELECT id FROM live_scores WHERE client_key = $1', [score.client_key]);
+        if (dup.rows.length) return { id: dup.rows[0].id, repeated: true };
+      }
+      const { cls, entries, history, ranked } = await loadClass(client, req.params.id, { lock: true });
+      if (cls.status === 'official') throw refuse(409, LOCKED);
+      const entry = entries.find((e) => e.id === score.entry_id);
+      if (!entry) throw refuse(400, 'That rider is not in this class');
+      if (entry.scratched) throw refuse(409, `${entry.rider_name} is scratched. Put them back in the start list first.`);
+      if (score.round === 'r2') {
+        if (cls.format === 'none') throw refuse(400, 'This class has one round only');
+        const r1 = history.filter((s) => s.entry_id === entry.id && s.round === 'r1').pop();
+        if (!r1 || r1.status !== 'finished' || Number(r1.faults || 0) + Number(r1.time_faults || 0) !== 0) {
+          throw refuse(409, `${entry.rider_name} was not clear in the first round`);
+        }
+      }
+      const amending = history.some((s) => s.entry_id === entry.id && s.round === score.round);
+      if (amending && !score.reason) throw refuse(400, 'This rider already has a score for this round. Give a reason for the change.');
+      const { rows } = await client.query(
+        `INSERT INTO live_scores (entry_id, round, faults, time_faults, time_seconds, status, reason, actor, client_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [entry.id, score.round, score.faults, score.time_faults, score.time_seconds, score.status, amending ? score.reason : null, actorOf(req), score.client_key]);
+      // First score opens the class; scoring the current rider moves on to the next one to go.
+      let next = cls.current_entry_id;
+      if (score.round === 'r1' && !amending && (!next || next === entry.id)) {
+        const stillToGo = ranked.filter((r) => r.state === 'to_go' && r.entry.id !== entry.id);
+        next = (upNext(entries, stillToGo, entry.id, 1)[0] || upNext(entries, stillToGo, null, 1)[0])?.id || null;
+      }
+      await client.query(`UPDATE live_classes SET status = 'live', current_entry_id = $2 WHERE id = $1`, [cls.id, next]);
+      return { id: rows[0].id, amended: amending };
+    });
+    if (out.amended) await audit(req, 'live.score.amend', 'live_class', req.params.id, { score_id: out.id, reason: score.reason });
+    res.status(out.repeated ? 200 : 201).json({ data: out });
+  }));
+
+  // ---------- admin: verify ----------
+  app.post('/admin/live/classes/:id/sign-off', needRole('ADMIN'), asyncH(async (req, res) => {
+    const out = await inTx(async (client) => {
+      const { cls, ranked } = await loadClass(client, req.params.id, { lock: true });
+      if (cls.status === 'official') throw refuse(409, 'This class is already signed off');
+      const blockers = L.signOffBlockers(cls.format, ranked);
+      if (blockers.length) throw Object.assign(refuse(409, `Not ready to sign off: ${blockers.join('. ')}`), { blockers });
+      await client.query(
+        `UPDATE live_classes SET status = 'official', signed_off_by = $2, signed_off_at = NOW(), current_entry_id = NULL,
+                published_at = NULL, published_batch_id = NULL WHERE id = $1`, [cls.id, actorOf(req)]);
+      return { event_id: cls.event_id, records: L.officialRecords(cls, ranked) };
+    });
+    await audit(req, 'live.signoff', 'live_class', req.params.id, { rows: out.records.length });
+    res.json({ data: out });
+  }));
+
+  // Records of a signed-off class, for a publish that stopped part-way.
+  app.get('/admin/live/classes/:id/records', needRole('ADMIN'), asyncH(async (req, res) => {
+    const { cls, ranked } = await loadClass(pool, req.params.id);
+    if (cls.status !== 'official') throw refuse(409, 'Sign the class off first');
+    res.json({ data: { event_id: cls.event_id, records: L.officialRecords(cls, ranked) } });
+  }));
+
+  app.post('/admin/live/classes/:id/published', needRole('ADMIN'), asyncH(async (req, res) => {
+    const batchId = req.body?.batch_id;
+    if (batchId !== undefined && batchId !== null && !L.UUID_RE.test(String(batchId))) throw refuse(400, 'batch_id must be a UUID');
+    checkId(req.params.id);
+    const { rowCount } = await pool.query(
+      `UPDATE live_classes SET published_at = NOW(), published_batch_id = $2 WHERE id = $1 AND status = 'official'`, [req.params.id, batchId || null]);
+    if (!rowCount) throw refuse(409, 'Sign the class off first');
+    await audit(req, 'live.published', 'live_class', req.params.id, { batch_id: batchId || null });
+    res.json({ data: { ok: true } });
+  }));
+
+  app.post('/admin/live/classes/:id/reopen', needRole('ADMIN'), asyncH(async (req, res) => {
+    const reason = String(req.body?.reason || '').trim();
+    if (reason.length < 3) throw refuse(400, 'Give a reason for reopening the class');
+    if (reason.length > 300) throw refuse(400, 'Reason is too long (max 300 characters)');
+    checkId(req.params.id);
+    const { rowCount } = await pool.query(
+      `UPDATE live_classes SET status = 'live', signed_off_by = NULL, signed_off_at = NULL WHERE id = $1 AND status = 'official'`, [req.params.id]);
+    if (!rowCount) throw refuse(409, 'Only a signed-off class can be reopened');
+    await audit(req, 'live.reopen', 'live_class', req.params.id, { reason });
+    res.json({ data: { ok: true } });
+  }));
+};

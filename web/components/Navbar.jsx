@@ -7,7 +7,7 @@ import { useSeason } from './global';
 import Dropdown from './Dropdown';
 import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
-import { PUBLIC_PATHS } from '../lib/public-paths';
+import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 
 // Minimal header for logged-out visitors: logo + Join only.
@@ -20,7 +20,7 @@ function useLandingHidden() {
   const pathname = usePathname() || '/';
   if (user) return false;
   if (!loading) return true;
-  return !(hint || !PUBLIC_PATHS.has(pathname));
+  return !(hint || !isPublicPath(pathname));
 }
 
 // Flat interest-group tabs.

@@ -1,0 +1,100 @@
+'use client';
+// Public: one entry, opened from the link after paying (or the email). Shows
+// paid / not paid, lets the rider pay again after going back from Stripe,
+// and checks with Stripe directly when the payment is not showing yet.
+import Link from 'next/link';
+import { useParams, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { API } from '../../../../lib/api';
+import { BTN, BTN_PRIMARY, CARD, H1 } from '../../../../lib/tokens';
+import { fmtDay } from '../../../../lib/dates';
+import { money } from '../../../../lib/live.mjs';
+
+// Right after Stripe sends the rider back, the webhook may still be on its way.
+const CHECK_AFTER_RETURN_MS = 2500;
+
+export default function EntryOrder() {
+  const { ref } = useParams();
+  const search = useSearchParams();
+  const token = search.get('t') || '';
+  const justPaid = search.get('paid') === '1';
+  const [o, setO] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const q = `?t=${encodeURIComponent(token)}`;
+
+  async function load() {
+    const r = await fetch(`${API}/entries/orders/${encodeURIComponent(ref)}${q}`, { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Entry not found');
+    setO(j.data);
+    return j.data;
+  }
+  async function post(path) {
+    const r = await fetch(`${API}/entries/orders/${encodeURIComponent(ref)}/${path}${q}`, { method: 'POST' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'That did not work, try again');
+    return j.data;
+  }
+  async function check() {
+    setBusy('check'); setErr('');
+    try { await post('check'); await load(); } catch (x) { setErr(x.message); }
+    setBusy('');
+  }
+  async function pay() {
+    setBusy('pay'); setErr('');
+    try { window.location.assign((await post('pay')).url); } catch (x) { setErr(x.message); setBusy(''); }
+  }
+  useEffect(() => {
+    let t;
+    load().then((d) => { if (justPaid && d.status === 'pending') t = setTimeout(check, CHECK_AFTER_RETURN_MS); })
+      .catch((x) => setErr(x.message));
+    return () => clearTimeout(t);
+  }, [ref]);
+
+  if (!o) {
+    return (
+      <main className="max-w-2xl mx-auto px-4 md:px-7 py-8">
+        {err ? <section className={CARD}><p role="alert" className="text-[14px] text-muted">{err}</p></section> : <p className="text-[13px] text-muted">Loading…</p>}
+      </main>
+    );
+  }
+  const paid = o.status === 'paid';
+  return (
+    <main className="max-w-2xl mx-auto px-4 md:px-7 py-8">
+      <p className="text-[13px] text-muted">Entry {o.ref}</p>
+      <h1 className={`${H1} [overflow-wrap:anywhere]`}>{o.event_name}</h1>
+      <div role="status" className={`my-5 rounded-lg border px-4 py-3 text-[14px] ${paid ? 'border-moss/40 bg-greenbg' : 'border-ember/40 bg-emberbg'}`}>
+        {paid
+          ? <><b className="text-moss">You're entered.</b> <span className="text-muted">{o.total_cents ? `Paid ${money(o.total_cents)}. ` : ''}Your name is on the start list of each class below.</span></>
+          : <><b className="text-ember">Not paid yet.</b> <span className="text-muted">{justPaid ? 'Checking your payment…' : 'Your entry counts once it is paid.'}</span></>}
+      </div>
+      <section className={CARD}>
+        <p className="font-semibold [overflow-wrap:anywhere]">{o.rider_name} <span className="font-normal text-muted">riding</span> {o.horse_name}</p>
+        <ul className="mt-3 divide-y divide-rowline">
+          {o.classes.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <span className="block [overflow-wrap:anywhere]">{c.name}</span>
+                <span className="block text-[13px] text-muted">{fmtDay(c.class_date)}{c.starts_at ? ` · starts ${c.starts_at}` : ''}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                <span className="tabular-nums text-muted">{money(c.fee_cents)}</span>
+                {paid && <Link className="text-[13px] underline decoration-line underline-offset-4" href={`/live/${c.id}`}>Start list</Link>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 flex justify-between border-t border-line pt-3 text-[14px]"><span className="text-muted">Total</span><b className="tabular-nums">{money(o.total_cents)}</b></p>
+      </section>
+      {err && <p role="alert" className="mb-3 text-[14px] text-blood">{err}</p>}
+      {!paid && (
+        <div className="flex flex-wrap gap-2">
+          <button className={`${BTN_PRIMARY} h-11 px-5`} onClick={pay} disabled={!!busy}>{busy === 'pay' ? 'One moment…' : `Pay ${money(o.total_cents)}`}</button>
+          <button className={`${BTN} h-11`} onClick={check} disabled={!!busy}>{busy === 'check' ? 'Checking…' : 'Already paid? Check payment'}</button>
+        </div>
+      )}
+      <p className="mt-6 text-[12px] text-faint">Keep this page's link: it is how you get back to your entry.</p>
+    </main>
+  );
+}

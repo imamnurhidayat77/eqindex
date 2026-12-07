@@ -5,3 +5,11 @@ export const PUBLIC_PATHS = new Set([
   '/', '/login', '/register', '/forgot',
   '/about', '/contact', '/privacy', '/terms', '/glossary',
 ]);
+
+// Sections open to everyone, every page under them included: /live is the
+// live scoring page spectators open at the show, /enter is where riders
+// enter and pay for classes (no account needed for either).
+export const PUBLIC_PREFIXES = ['/live', '/enter'];
+
+export const isPublicPath = (pathname) => PUBLIC_PATHS.has(pathname)
+  || PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

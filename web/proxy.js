@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { PUBLIC_PATHS as PUBLIC } from './lib/public-paths';
+import { isPublicPath } from './lib/public-paths';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -27,7 +27,7 @@ export async function proxy(req) {
       return NextResponse.next();
     }
   }
-  if (PUBLIC.has(pathname)) return NextResponse.next();
+  if (isPublicPath(pathname)) return NextResponse.next();
 
   const loginUrl = new URL('/login', req.url);
   const dest = `${pathname}${search}`;

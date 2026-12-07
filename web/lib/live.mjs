@@ -1,0 +1,73 @@
+// Live scoring pilot: small display helpers shared by the admin console and
+// the public live page. Rules (placings, times) live in the API
+// (api/src/lib/liveScoring.js); this file only reads and formats.
+
+export const FORMAT_OPTIONS = [
+  { value: 'none', label: 'One round' },
+  { value: 'jump_off', label: 'Jump-off (clears jump off)' },
+  { value: 'two_phase', label: 'Two-phase (clears go on to Phase II)' },
+];
+export const SECOND_ROUND = { jump_off: 'Jump-off', two_phase: 'Phase II' };
+export const STATUS_SHORT = { eliminated: 'E', retired: 'R', withdrawn: 'W' };
+export const STATUS_LABEL = { finished: 'Finished', eliminated: 'Eliminated', retired: 'Retired', withdrawn: 'Withdrawn' };
+// Public page refresh. Paused while the tab is hidden.
+export const POLL_MS = 5000;
+
+const n = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+const trimNum = (v) => String(Math.round(v * 100) / 100);
+
+// "4", "4 (+1)" with time faults, "E" for a rider who did not finish.
+export function faultsText(s) {
+  if (!s) return '';
+  if (s.status !== 'finished') return STATUS_SHORT[s.status] || '';
+  const f = n(s.faults) || 0, tf = n(s.time_faults) || 0;
+  return tf ? `${trimNum(f + tf)} (${trimNum(f)}+${trimNum(tf)})` : trimNum(f);
+}
+
+export function timeText(s) {
+  if (!s || s.status !== 'finished' || n(s.time_seconds) === null) return '';
+  return Number(s.time_seconds).toFixed(2);
+}
+
+// Pasted start list, one rider per line: "Rider / Horse", "Rider - Horse",
+// tab or comma separated (spreadsheet copy). A leading start number is dropped.
+// Returns { rows, errors } so the editor can show every bad line at once.
+export function parseStartList(text) {
+  const rows = [], errors = [];
+  String(text || '').split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim().replace(/^\d+\s*[.)]?\s+/, '');
+    if (!t) return;
+    const parts = t.split(/\t|\s+\/\s+|\s+[-–]\s+|\s*,\s*/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 2) errors.push(`Line ${i + 1}: write "Rider / Horse"`);
+    else rows.push({ rider_name: parts[0], horse_name: parts.slice(1).join(' ') });
+  });
+  return { rows, errors };
+}
+
+// Move one row up (-1) or down (+1); returns a new array.
+export function move(list, index, by) {
+  const to = index + by;
+  if (to < 0 || to >= list.length) return list;
+  const out = [...list];
+  [out[index], out[to]] = [out[to], out[index]];
+  return out;
+}
+
+export const delayText = (m) => {
+  const d = Number(m) || 0;
+  if (!d) return 'On time';
+  const abs = Math.abs(d);
+  const txt = abs >= 60 ? `${Math.floor(abs / 60)} h ${abs % 60 ? `${abs % 60} min` : ''}`.trim() : `${abs} min`;
+  return d > 0 ? `Running ${txt} late` : `Running ${txt} early`;
+};
+
+// 4500 -> "NZ$45.00", 0 -> "Free".
+export const money = (cents) => (Number(cents) ? `NZ$${(Number(cents) / 100).toFixed(2)}` : 'Free');
+
+// "45" / "45.50" (dollars typed by the organiser) -> cents, '' -> null.
+export function toCents(v) {
+  const t = String(v ?? '').trim().replace(/^\$/, '');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
+}

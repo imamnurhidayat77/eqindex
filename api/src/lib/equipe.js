@@ -201,4 +201,31 @@ async function equipeRecords(meetingId, { seriesMap = {}, skipPractice = true } 
   return { meeting, records, skipped };
 }
 
-module.exports = { equipeRecords, parseHeight, rangeUpper, classify, secondPenalties, secondKind, roundFailed, applySecond };
+// Live scoring start lists: the show-jumping classes of a meeting (one row
+// per class section), then the starters of one section in start order.
+async function equipeMeetingSections(meetingId) {
+  const sched = await eqGet(`/api/v1/meetings/${encodeURIComponent(meetingId)}/schedule`);
+  const sections = [];
+  for (const c of (sched.meeting_classes || []).filter((x) => x.discipline === 'show_jumping')) {
+    for (const sec of c.class_sections || []) {
+      sections.push({
+        section_id: String(sec.id), class_no: String(c.class_no || ''), name: (c.name || '').trim(),
+        class_date: c.date || null, height_cm: parseHeight(c.fence_height) ?? rangeUpper(c.name), state: sec.state || null,
+      });
+    }
+  }
+  return { meeting: sched.display_name || sched.name || `Equipe ${meetingId}`, sections };
+}
+
+// Starters with a rider and horse. Equipe gives late entries a negative
+// start number: they go to the end, in the order Equipe lists them.
+async function equipeStartList(sectionId) {
+  const detail = await eqGet(`/api/v1/class_sections/${encodeURIComponent(sectionId)}`);
+  const rows = (detail.starts || [])
+    .map((s, i) => ({ rider_name: String(s.rider_name || '').trim(), horse_name: String(s.horse_name || '').trim(), no: parseInt(String(s.start_no ?? ''), 10), i }))
+    .filter((s) => s.rider_name && s.horse_name);
+  const key = (s) => (Number.isInteger(s.no) && s.no >= 1 ? s.no : Infinity);
+  return rows.sort((a, b) => key(a) - key(b) || a.i - b.i).map(({ rider_name, horse_name }) => ({ rider_name, horse_name }));
+}
+
+module.exports = { equipeMeetingSections, equipeStartList, equipeRecords, parseHeight, rangeUpper, classify, secondPenalties, secondKind, roundFailed, applySecond };

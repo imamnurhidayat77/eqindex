@@ -3070,6 +3070,11 @@ module.exports = function mountMediaRoutes(app) {
         await require('./merch').markMerchOrderPaid(req, session);
         return ok();
       }
+      // Show entries (routes/entries.js) too.
+      if (session.metadata?.entry_order_ref) {
+        await require('./entries').markEntryPaid(req, String(session.metadata.entry_order_ref), session);
+        return ok();
+      }
       // Batch checkout (cart "Pay all"): one session, many purchases.
       const batchIds = (() => {
         try {

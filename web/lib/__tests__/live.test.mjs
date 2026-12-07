@@ -1,0 +1,41 @@
+// Unit: live scoring display helpers (paste parser, score text, reorder).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseStartList, faultsText, timeText, move, delayText } from '../live.mjs';
+
+test('start list paste: slash, dash, tab and comma, start numbers dropped, bad lines reported', () => {
+  const { rows, errors } = parseStartList('1. Ann Lee / Bo Peep\n2) Tom Ray - Kahu\nSam\tNZPH Zip\n\nJo Smith, Tui\nOnlyOneName');
+  assert.deepEqual(rows, [
+    { rider_name: 'Ann Lee', horse_name: 'Bo Peep' }, { rider_name: 'Tom Ray', horse_name: 'Kahu' },
+    { rider_name: 'Sam', horse_name: 'NZPH Zip' }, { rider_name: 'Jo Smith', horse_name: 'Tui' },
+  ]);
+  assert.deepEqual(errors, ['Line 6: write "Rider / Horse"']);
+});
+
+test('score text', () => {
+  assert.equal(faultsText({ status: 'finished', faults: 4, time_faults: 0 }), '4');
+  assert.equal(faultsText({ status: 'finished', faults: 4, time_faults: 1 }), '5 (4+1)');
+  assert.equal(faultsText({ status: 'eliminated' }), 'E');
+  assert.equal(faultsText(null), '');
+  assert.equal(timeText({ status: 'finished', time_seconds: 70.1 }), '70.10');
+  assert.equal(timeText({ status: 'retired', time_seconds: 70.1 }), '');
+});
+
+test('reorder and delay text', () => {
+  assert.deepEqual(move([1, 2, 3], 0, 1), [2, 1, 3]);
+  assert.deepEqual(move([1, 2, 3], 0, -1), [1, 2, 3]);
+  assert.equal(delayText(0), 'On time');
+  assert.equal(delayText(15), 'Running 15 min late');
+  assert.equal(delayText(75), 'Running 1 h 15 min late');
+  assert.equal(delayText(-5), 'Running 5 min early');
+});
+
+test('money and dollar input', async () => {
+  const { money, toCents } = await import('../live.mjs');
+  assert.equal(money(4500), 'NZ$45.00');
+  assert.equal(money(0), 'Free');
+  assert.equal(toCents('45.5'), 4550);
+  assert.equal(toCents('$30'), 3000);
+  assert.equal(toCents(''), null);
+  assert.ok(Number.isNaN(toCents('abc')));
+});
