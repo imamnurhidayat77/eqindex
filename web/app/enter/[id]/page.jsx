@@ -279,21 +279,8 @@ export default function EnterShow() {
             )}
           </section>
         )}
-        {anyOpen && (
-          <section className={CARD}>
-            <h2 className={`${H2} mb-4`}>2. Your contact details</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Email" required hint="For your payment receipt and start times.">
-                <input type="email" className={`${FIELD} h-11 text-[16px]`} value={form.email} onChange={set('email')} maxLength={200} autoComplete="email" inputMode="email" required />
-              </FormField>
-              <FormField label="Mobile" optional hint="For the organiser on the day.">
-                <input type="tel" className={`${FIELD} h-11 text-[16px]`} value={form.phone} onChange={set('phone')} maxLength={40} autoComplete="tel" />
-              </FormField>
-            </div>
-          </section>
-        )}
         </div>
-        <aside className="min-w-0 lg:sticky lg:top-24">
+        <aside className="min-w-0">
         {anyOpen && classCount > 0 && (
           <section className={CARD}>
             <h2 className={`${H2} mb-2`}>Summary</h2>
@@ -309,6 +296,19 @@ export default function EnterShow() {
                 ))}
               <div className="mt-1 flex justify-between gap-3 border-t border-line pt-2.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(total + cardExtra)}</dd></div>
             </dl>
+          </section>
+        )}
+        {anyOpen && (
+          <section className={CARD}>
+            <h2 className={`${H2} mb-4`}>2. Your contact details</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <FormField label="Email" required hint="For your payment receipt and start times.">
+                <input type="email" className={`${FIELD} h-11 text-[16px]`} value={form.email} onChange={set('email')} maxLength={200} autoComplete="email" inputMode="email" required />
+              </FormField>
+              <FormField label="Mobile" optional hint="For the organiser on the day.">
+                <input type="tel" className={`${FIELD} h-11 text-[16px]`} value={form.phone} onChange={set('phone')} maxLength={40} autoComplete="tel" />
+              </FormField>
+            </div>
           </section>
         )}
         {anyOpen && classCount > 0 && total > 0 && (
