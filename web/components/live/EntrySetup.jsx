@@ -93,9 +93,10 @@ export default function EntrySetup({ eventId, onSaved }) {
 
   if (!form) return err ? <p role="alert" className="mb-4 text-[13px] text-blood">{err}</p> : <p className="mb-4 text-[13px] text-muted">Loading entry settings…</p>;
   return (
-    <div className="mb-6 grid gap-6 border-b border-line pb-6 xl:grid-cols-2">
-      <form onSubmit={saveSettings} className="min-w-0">
-        <h3 className={`${H2} mb-1`}>Entry window</h3>
+    <div className="grid gap-x-10 gap-y-8 xl:grid-cols-2">
+      <form id="entry-settings" onSubmit={saveSettings} className="contents">
+        <section className="min-w-0 order-1">
+          <h3 className={`${H2} mb-1`}>Entry window</h3>
         <p className="mb-3 text-[13px] text-muted">Online entry for the whole show opens and closes on its own at these times (your computer's time zone). Each class can still be closed with its own switch.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Entries open" required>
@@ -111,7 +112,9 @@ export default function EntrySetup({ eventId, onSaved }) {
             </span>
           </FormField>
         </div>
-        <h3 className={`${H2} mb-1 mt-6`}>Fees</h3>
+        </section>
+        <section className="min-w-0 order-2 border-t border-line pt-5 xl:border-0 xl:pt-0">
+          <h3 className={`${H2} mb-1`}>Fees</h3>
         <p className="mb-3 text-[13px] text-muted">On top of each class's entry fee (set per class in the programme).</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Office fee (NZ$)" optional hint="Once per horse, never refunded.">
@@ -124,7 +127,9 @@ export default function EntrySetup({ eventId, onSaved }) {
             <input inputMode="decimal" className={FIELD} value={form.change_fee} onChange={set('change_fee')} placeholder="10" />
           </FormField>
         </div>
-        <h3 className={`${H2} mb-1 mt-6`}>Scratching and refunds</h3>
+        </section>
+        <section className="min-w-0 border-t border-line pt-5 order-3">
+          <h3 className={`${H2} mb-1`}>Scratching and refunds</h3>
         <p className="mb-3 text-[13px] text-muted">Riders see this on the entry form. When you scratch a paid rider, the console works out the credit due. You pay it back yourself, outside EQIndex.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Refund before entries close (%)">
@@ -141,7 +146,9 @@ export default function EntrySetup({ eventId, onSaved }) {
           {refundLines({ closes_at: true, before_pct: Number(form.refund_before), after_pct: Number(form.refund_after), note: form.refund_note.trim() }, toCents(form.office_fee) || 0)
             .map((t) => <li key={t}>{t}</li>)}
         </ul>
-        <h3 className={`${H2} mb-1 mt-6`}>For riders</h3>
+        </section>
+        <section className="min-w-0 border-t border-line pt-5 order-5 xl:col-span-2">
+          <h3 className={`${H2} mb-1`}>For riders</h3>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <FormField label="Contact email" optional>
             <input type="email" className={FIELD} value={form.contact_email} maxLength={200} onChange={set('contact_email')} placeholder="office@yourshow.nz" />
@@ -150,9 +157,13 @@ export default function EntrySetup({ eventId, onSaved }) {
             <textarea className={AREA} rows={3} maxLength={2000} value={form.info} onChange={set('info')} placeholder="Official ESNZ show. Stabling is compulsory for horses staying overnight." />
           </FormField>
         </div>
-        <button className={`${BTN_PRIMARY} mt-4`} disabled={!!busy}>{busy === 'settings' ? 'Saving…' : 'Save entry settings'}</button>
+        </section>
+        <div className="flex flex-wrap items-center gap-4 order-6 xl:col-span-2">
+          <button className={`${BTN_PRIMARY}`} disabled={!!busy}>{busy === 'settings' ? 'Saving…' : 'Save entry settings'}</button>
+          {(err || msg) && <p role={err ? 'alert' : 'status'} className={`text-[13px] ${err ? 'text-blood' : 'text-moss'}`}>{err || msg}</p>}
+        </div>
       </form>
-      <div className="min-w-0">
+      <section className="min-w-0 border-t border-line pt-5 order-4">
         <h3 className={`${H2} mb-1`}>Extras</h3>
         <p className="mb-3 text-[13px] text-muted">Added per horse, like stabling or a ground fee. HC (non-competing) starts are set per class in the programme.</p>
         <ul className="mb-4 divide-y divide-rowline">
@@ -186,8 +197,7 @@ export default function EntrySetup({ eventId, onSaved }) {
             <button className={`${BTN} ml-auto`} disabled={!!busy}>{busy === 'extra' ? 'Adding…' : 'Add extra'}</button>
           </div>
         </form>
-      </div>
-      {(err || msg) && <p role={err ? 'alert' : 'status'} className={`text-[13px] xl:col-span-2 ${err ? 'text-blood' : 'text-moss'}`}>{err || msg}</p>}
+      </section>
     </div>
   );
 }

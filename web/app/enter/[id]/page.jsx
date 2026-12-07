@@ -144,13 +144,15 @@ export default function EnterShow() {
                                 {c.starts_at ? `Starts ${c.starts_at}` : 'Time to come'} · {c.entered} entered{why ? ` · ${why}` : ''}{c.hc_allowed ? ' · HC possible' : ''}
                               </span>
                             </span>
-                            <span className="shrink-0 tabular-nums">{money(classFee(c, { hc: isHc && picked.has(c.id), lateFee }))}</span>
+                            <span className="shrink-0 tabular-nums">{money(classFee(c, { hc: isHc && picked.has(c.id) }))}</span>
                           </label>
                           {c.hc_allowed && picked.has(c.id) && (
-                            <label className="mb-2 ml-8 flex min-h-10 cursor-pointer items-center gap-3 text-[14px] text-muted">
-                              <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#FFD700]" checked={isHc} onChange={() => toggleHc(c.id)} />
-                              <span className="min-w-0 flex-1">Ride HC (non-competing){c.hc_fee_cents != null && c.hc_fee_cents !== c.entry_fee_cents ? `, fee ${money(c.hc_fee_cents)}` : ''}</span>
-                            </label>
+                            <div role="radiogroup" aria-label={`How you ride ${c.name}`} className="mb-3 ml-8 inline-flex border border-line text-[13px]">
+                              {[[false, 'Compete'], [true, 'HC (not placed)']].map(([v, label]) => (
+                                <button key={label} type="button" role="radio" aria-checked={isHc === v} onClick={() => { if (isHc !== v) toggleHc(c.id); }}
+                                  className={`h-9 whitespace-nowrap px-3 transition-colors duration-150 ${isHc === v ? 'bg-white text-black' : 'text-muted hover:text-white'}`}>{label}</button>
+                              ))}
+                            </div>
                           )}
                         </li>
                       );
@@ -202,6 +204,22 @@ export default function EnterShow() {
             </ul>
           </section>
         )}
+        {anyOpen && picked.size > 0 && (
+          <section className={CARD}>
+            <h2 className={`${H2} mb-2`}>Summary</h2>
+            <dl className="text-[14px]">
+              {[
+                [`${picked.size} ${picked.size === 1 ? 'class' : 'classes'}`, sum.classes],
+                sum.late > 0 && [`Late entry fee × ${picked.size}`, sum.late],
+                sum.extras > 0 && ['Extras', sum.extras],
+                sum.office > 0 && ['Office fee', sum.office],
+              ].filter(Boolean).map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-muted">{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>
+              ))}
+              <div className="mt-1 flex justify-between gap-3 border-t border-line pt-2.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(total)}</dd></div>
+            </dl>
+          </section>
+        )}
         {anyOpen && (
           <section className={CARD}>
             <h2 className={`${H2} mb-2`}>Scratching and refunds</h2>
@@ -219,11 +237,6 @@ export default function EnterShow() {
               <p className="text-[14px]">
                 <span className="text-muted">{picked.size} {picked.size === 1 ? 'class' : 'classes'} · </span>
                 <b className="tabular-nums">{money(total)}</b>
-                {picked.size > 0 && (sum.office > 0 || sum.late > 0) && (
-                  <span className="block text-[12px] text-faint">
-                    Includes {[sum.office > 0 && `office fee ${money(sum.office)}`, sum.late > 0 && `late fees ${money(sum.late)}`].filter(Boolean).join(' and ')}
-                  </span>
-                )}
               </p>
               <button className={`${BTN_PRIMARY} h-11 px-5 text-[15px]`} disabled={busy || !picked.size}>
                 {busy ? 'One moment…' : total ? 'Pay and enter' : 'Enter'}
