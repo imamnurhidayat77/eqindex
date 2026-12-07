@@ -125,6 +125,10 @@ export function RunTab({ view, reload }) {
           <Link href={`/organizer/shows/${view.show.id}/ring`} className={PRIMARY_LINK}>Open Ring mode</Link>
         </div>
       )}
+      <p className="-mt-3 mb-6 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+        <Link className="text-body underline hover:text-white" href={`/organizer/shows/${view.show.id}/print?doc=start`}>Print start lists</Link>
+        <Link className="text-body underline hover:text-white" href={`/organizer/shows/${view.show.id}/print?doc=sheets`}>Print score sheets</Link>
+      </p>
       <Note err={ex.err} />
       <Clashes list={plan?.clashes} gap={plan?.gap_minutes} />
       {!groups.length && <div className={CARD}><p className="py-6 text-center text-muted">No classes yet. Add them under Build.</p></div>}
@@ -198,7 +202,10 @@ export function ResultsTab({ view }) {
         official and locks. Changing an official class needs a reason and is kept in the history. EQIndex then checks it once more and adds it to the rider and horse records.
       </p>
       <div className={CARD}>
-        <p className="eyebrow">{official} of {run.length} classes official</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="eyebrow">{official} of {run.length} classes official</p>
+          <Link className="text-[13px] text-body underline hover:text-white" href={`/organizer/shows/${view.show.id}/print?doc=results`}>Print results</Link>
+        </div>
         <Note err={ex.err} />
         {!run.length && <p className="py-6 text-center text-muted">No class has riders yet.</p>}
         <ul className="mt-3 divide-y divide-line">

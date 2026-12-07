@@ -124,9 +124,9 @@ function Crumbs({ show }) {
   const items = [{ label: 'Shows', href: '/organizer' }];
   if (path === '/organizer/new') items.push({ label: 'New show' });
   else if (path.startsWith('/organizer/live/')) items.push({ label: 'Class console' });
-  else if (show && path.endsWith('/ring')) {
+  else if (show && (path.endsWith('/ring') || path.endsWith('/print'))) {
     items.push({ label: show.name, href: `/organizer/shows/${show.id}` });
-    items.push({ label: 'Ring mode' });
+    items.push({ label: path.endsWith('/ring') ? 'Ring mode' : 'Print' });
   } else if (show && path.startsWith('/organizer/shows/')) {
     const k = search.get('tab') || 'overview';
     items.push({ label: show.name, href: `/organizer/shows/${show.id}` });
@@ -163,8 +163,8 @@ export default function Shell({ user, children }) {
 
   return (
     <ShellCtx.Provider value={ctx}>
-      <div className="min-h-screen lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-screen border-r border-line bg-navbg lg:block">
+      <div className="min-h-screen lg:grid lg:grid-cols-[256px_minmax(0,1fr)] print:block">
+        <aside className="sticky top-0 hidden h-screen border-r border-line bg-navbg lg:block print:!hidden">
           <Sidebar user={user} show={current} />
         </aside>
         {open && (
@@ -176,7 +176,7 @@ export default function Shell({ user, children }) {
           </div>
         )}
         <div className="min-w-0">
-          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-navbg/95 px-4 backdrop-blur md:px-8">
+          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-navbg/95 px-4 backdrop-blur md:px-8 print:hidden">
             <button type="button" onClick={() => setOpen(true)} aria-label="Open menu"
               className="-ml-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center text-muted hover:text-white lg:hidden">
               <svg aria-hidden="true" viewBox="0 0 16 16" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /></svg>
@@ -184,7 +184,7 @@ export default function Shell({ user, children }) {
             <Crumbs show={current} />
             <span className="ml-auto hidden text-[12px] text-faint sm:block">Organiser console</span>
           </header>
-          <main className="mx-auto max-w-[1360px] px-4 pb-20 pt-8 md:px-8 md:pt-10">{children}</main>
+          <main className="mx-auto max-w-[1360px] px-4 pb-20 pt-8 md:px-8 md:pt-10 print:max-w-none print:p-0">{children}</main>
         </div>
       </div>
     </ShellCtx.Provider>
