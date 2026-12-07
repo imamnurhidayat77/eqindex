@@ -156,7 +156,7 @@ function RegisterForm() {
       <div className="mt-8 space-y-2 border-t border-line pt-6 text-sm text-muted">
         <p>Have an account?{' '}
           <Link className={LINK} href={next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login'}>Log in</Link></p>
-        <p>Running a show? <Link className={LINK} href="/contact">Ask for an organiser account</Link></p>
+        <p>Running a show? <Link className={LINK} href="/register/organizer">Apply for an organiser account</Link></p>
       </div>
     </AuthShell>
   );
