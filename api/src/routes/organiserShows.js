@@ -149,11 +149,11 @@ module.exports = function mountOrganiserShowRoutes(app) {
   both(app, 'get', '/shows', null, asyncH(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT e.id, e.name, e.venue, e.date_start::TEXT AS date_start, e.date_end::TEXT AS date_end, e.is_active,
-              s.event_id IS NOT NULL AS has_state, s.published_at, s.closed_at,
+              o.name AS organizer_name, s.event_id IS NOT NULL AS has_state, s.published_at, s.closed_at,
               (SELECT COUNT(*)::INT FROM live_classes lc WHERE lc.event_id = e.id) AS classes,
               (SELECT COUNT(*)::INT FROM entry_orders eo WHERE eo.event_id = e.id AND eo.status = 'paid') AS paid_entries,
               (SELECT COUNT(*)::INT FROM live_classes lc WHERE lc.event_id = e.id AND lc.status = 'live') AS live_classes
-         FROM events e LEFT JOIN show_state s ON s.event_id = e.id
+         FROM events e LEFT JOIN show_state s ON s.event_id = e.id LEFT JOIN organizers o ON o.id = e.organizer_id
         WHERE CASE WHEN $1::UUID IS NULL
                    THEN s.event_id IS NOT NULL OR EXISTS (SELECT 1 FROM live_classes lc WHERE lc.event_id = e.id)
                    ELSE e.organizer_id = $1 OR e.id = ANY($2::UUID[]) END

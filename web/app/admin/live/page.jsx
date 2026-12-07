@@ -1,1 +1,1 @@
-export { default } from '../../../components/live/LiveClasses';
+export { default } from '../../../components/live/AdminLiveShows';

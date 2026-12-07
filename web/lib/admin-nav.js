@@ -12,7 +12,7 @@ export const ADMIN_NAV = [
     { href: '/admin/import', label: 'CSV import', icon: 'upload', hint: 'Upload organiser results' },
     { href: '/admin/assistant', label: 'Import assistant', icon: 'sparkle', hint: 'Link, PDF or pasted results' },
     { href: '/admin/results/add', label: 'Add result', icon: 'plus', hint: 'Manual single entry' },
-    { href: '/admin/live', label: 'Live scoring', icon: 'clock', hint: 'Pilot: score a class ring-side' },
+    { href: '/admin/live', label: 'Live shows', icon: 'clock', hint: 'Organiser shows: watch, open, hide' },
   ]},
   { title: 'Queues', items: [
     { href: '/admin/review', label: 'Naming review', icon: 'type', hint: 'Resolve ambiguous names', badge: 'review' },
