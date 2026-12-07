@@ -39,20 +39,35 @@ export function chooseTimer(kind) {
   emit();
 }
 
-export async function connectTimer() {
-  const { baud } = TIMERS[state.kind];
+async function openPort(port) {
+  await port.open({ baudRate: TIMERS[state.kind].baud });
+  state.port = port; state.error = ''; emit();
+  readLines(port, makeLineParser(state.kind));
+}
+
+// After a reload the browser still remembers the port the scorer picked:
+// open it again without asking.
+let resumed = false;
+async function resumeTimer() {
+  if (resumed || state.port || !timerSupported()) return;
+  resumed = true;
   try {
-    const port = await navigator.serial.requestPort();
-    await port.open({ baudRate: baud });
-    state.port = port; state.error = ''; emit();
-    readLines(port, makeLineParser(state.kind));
+    const [port] = await navigator.serial.getPorts();
+    if (port) await openPort(port);
+  } catch { /* the Connect button still works */ }
+}
+
+export async function connectTimer() {
+  try {
+    await openPort(await navigator.serial.requestPort());
   } catch (e) {
+    const { baud } = TIMERS[state.kind];
     if (e?.name !== 'NotFoundError') { state.error = `Could not open the timer. Check the cable and that the unit sends at ${baud} baud.`; emit(); }
   }
 }
 
 export function useTimer() {
   const [s, setS] = useState({ ...state });
-  useEffect(() => { state.listeners.add(setS); return () => state.listeners.delete(setS); }, []);
+  useEffect(() => { state.listeners.add(setS); resumeTimer(); return () => state.listeners.delete(setS); }, []);
   return s;
 }
