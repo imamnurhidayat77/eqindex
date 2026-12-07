@@ -155,3 +155,13 @@ test('entry links go to the web origin the rider is on, never the Boss Media sit
   assert.equal(typeof o, 'string');
   assert.ok(!o.endsWith('/'));
 });
+
+test('entry links: EVENTS_URL wins, else the allowed origin, else a non Boss Media origin', () => {
+  const { pickEntryBase } = require('./src/lib/entries');
+  const cfg = { webOrigins: ['https://bm.example', 'https://eqindex.example'], appUrl: 'https://bm.example' };
+  assert.equal(pickEntryBase('https://eqindex.example/enter/3', { ...cfg, eventsUrl: 'https://eqevents.example' }), 'https://eqevents.example');
+  assert.equal(pickEntryBase('https://eqindex.example/enter/3', cfg), 'https://eqindex.example');
+  assert.equal(pickEntryBase('https://evil.example', cfg), 'https://eqindex.example');
+  assert.equal(pickEntryBase('', cfg), 'https://eqindex.example');
+  assert.equal(pickEntryBase('not a url', { appUrl: 'https://bm.example' }), 'https://bm.example');
+});

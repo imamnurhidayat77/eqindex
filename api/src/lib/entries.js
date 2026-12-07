@@ -1,7 +1,7 @@
 // Online entries for live classes (migration 138, demo of the full journey):
 // input checks and the order reference. Routes in routes/entries.js.
 const crypto = require('crypto');
-const { EMAIL_RE, APP_URL, WEB_ORIGINS } = require('../config');
+const { EMAIL_RE, APP_URL, WEB_ORIGINS, EVENTS_URL } = require('../config');
 const { UUID_RE, LiveInputError, pairKey } = require('./liveScoring');
 const { cleanClassName } = require('./className');
 
@@ -265,17 +265,23 @@ function scheduleParts(c) {
 const cleanHorseName = (v) => name(v, 'Horse name');
 const cleanRiderName = (v) => name(v, 'Rider name');
 
-// Where the entry pages live. APP_URL is the Boss Media site, which has no /enter,
-// so links go to the origin the rider is on (if allowed), else the other web origin.
-function entryBase(req) {
-  const raw = (req && (req.headers.origin || req.headers.referer)) || '';
+// Where the entry pages live: the EQEvents site when EVENTS_URL is set. Else
+// APP_URL is the Boss Media site, which has no /enter, so links go to the
+// origin the rider is on (if allowed), else the other web origin.
+function pickEntryBase(raw, { eventsUrl = '', webOrigins = [], appUrl = '' } = {}) {
+  if (eventsUrl) return eventsUrl;
   let origin = '';
   try { origin = raw && new URL(raw).origin; } catch { origin = ''; }
-  if (origin && WEB_ORIGINS.includes(origin)) return origin;
-  return WEB_ORIGINS.find((o) => o !== APP_URL) || APP_URL;
+  if (origin && webOrigins.includes(origin)) return origin;
+  return webOrigins.find((o) => o !== appUrl) || appUrl;
+}
+
+function entryBase(req) {
+  const raw = (req && (req.headers.origin || req.headers.referer)) || '';
+  return pickEntryBase(raw, { eventsUrl: EVENTS_URL, webOrigins: WEB_ORIGINS, appUrl: APP_URL });
 }
 
 module.exports = {
-  entryBase,
+  entryBase, pickEntryBase,
   cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 };
