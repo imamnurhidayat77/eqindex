@@ -21,6 +21,8 @@ export default function ScorerHome({ me }) {
   useEffect(() => {
     call(`${live.api}/classes`).then(setClasses).catch((e) => { setErr(e.message); setClasses([]); });
   }, []);
+  // Per show: a verifier who does not score goes straight to the sign-off step.
+  const rolesAt = (eventId) => new Set(me.team.filter((t) => t.event_id === eventId).map((t) => t.role));
   const roles = [...new Set(me.team.filter((t) => t.role === 'scorer' || t.role === 'verifier').map((t) => ROLE_LABEL[t.role]))].join(' and ');
   const days = useMemo(() => {
     const open = (classes || []).filter((c) => c.status !== 'official' || c.class_date >= new Date().toISOString().slice(0, 10));
@@ -46,6 +48,8 @@ export default function ScorerHome({ me }) {
           <ul className="grid gap-3">
             {list.map((c) => {
               const [label, tone] = STATUS[c.status] || [c.status, 'text-muted'];
+              const mine = rolesAt(c.event_id);
+              const verifyOnly = mine.has('verifier') && !mine.has('scorer');
               return (
                 <li key={c.id} className={`${CARD} !mb-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-3`}>
                   <div className="min-w-0">
@@ -54,13 +58,25 @@ export default function ScorerHome({ me }) {
                       {c.event_name}{c.ring ? ` · ${c.ring}` : ''}{c.starts_at ? ` · ${c.starts_at}` : ''} · {c.starters} starters · <span className={tone}>{label}</span>
                     </p>
                   </div>
-                  <Link href={`/organizer/live/${c.id}`} className={GO}>{c.status === 'official' ? 'View' : 'Score'}</Link>
+                  <Link href={`/organizer/live/${c.id}${verifyOnly ? '?tab=signoff' : ''}`} className={GO}>{c.status === 'official' ? 'View' : verifyOnly ? 'Sign off' : 'Score'}</Link>
                 </li>
               );
             })}
           </ul>
         </section>
       ))}
+      <EntryLinks me={me} />
     </>
+  );
+}
+
+// Someone who scores and also takes entries gets a link per show for the entries.
+function EntryLinks({ me }) {
+  const shows = me.team.filter((t) => t.role === 'entries');
+  if (!shows.length) return null;
+  return (
+    <p className="mt-10 text-[13px] text-muted">
+      Entries: {shows.map((t, i) => <span key={t.event_id}>{i > 0 && ' · '}<Link className="underline decoration-line underline-offset-4 hover:text-white" href={`/organizer/shows/${t.event_id}?tab=entries`}>{t.event_name}</Link></span>)}
+    </p>
   );
 }

@@ -11,6 +11,7 @@ import { fmtRange } from '../../lib/dates';
 import { ROLE_LABEL } from '../../lib/organizer.mjs';
 import { StateTag, PRIMARY_LINK } from './bits';
 import ScorerHome from './ScorerHome';
+import EntriesHome from './EntriesHome';
 
 export default function ShowsHome() {
   const call = useAdminApi();
@@ -31,6 +32,8 @@ export default function ShowsHome() {
   const past = (shows || []).filter((s) => !(s.date_end >= today && s.state !== 'closed'));
 
   if (scoringOnly) return <ScorerHome me={me} />;
+  const secretaryOf = me && !canCreate ? new Set(me.team.filter((t) => t.role === 'entries').map((t) => t.event_id)) : null;
+  if (secretaryOf?.size && shows) return <EntriesHome shows={shows.filter((s) => secretaryOf.has(s.id))} />;
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-6">
