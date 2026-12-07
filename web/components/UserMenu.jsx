@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { API } from '../lib/api';
 import { BOSSMEDIA_URL } from '../lib/bossmedia';
 import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
@@ -12,6 +13,18 @@ export default function UserMenu() {
   const [open, setOpen] = useState(false);
   const wrapRef = useDismiss(open, () => setOpen(false));
   const [busy, setBusy] = useState(false);
+  // Scorers, verifiers and entry staff are added to a show by its organiser and have no
+  // organiser role: show them the console link when they are on a show team.
+  const [onTeam, setOnTeam] = useState(false);
+  useEffect(() => {
+    if (!user || user.role === 'ADMIN' || user.role === 'ORGANIZER') return undefined;
+    let off = false;
+    fetch(`${API}/organizer/live/me`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!off && j?.data?.team?.length) setOnTeam(true); })
+      .catch(() => {});
+    return () => { off = true; };
+  }, [user?.id, user?.role]);
   if (loading) {
     return <span aria-hidden="true" className="w-8 h-8 rounded-full border border-line bg-card2 inline-block" />;
   }
@@ -49,6 +62,9 @@ export default function UserMenu() {
               <Link href="/admin" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Admin console</Link>
               <Link href="/admin/review" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
             </>
+          )}
+          {onTeam && (
+            <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Show console</Link>
           )}
           {user.role === 'ORGANIZER' && (
             <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Organiser console</Link>
