@@ -6,7 +6,6 @@ import { ordinal } from '../lib/eq';
 import { Pagination } from './list-controls';
 import { EmptyState, TableEmpty } from './EmptyState';
 import Fern from './Fern';
-import Avatar from './Avatar';
 
 const fmt1 = (v) => (v === null || v === undefined ? '–' : Number(v).toFixed(1));
 
@@ -62,7 +61,6 @@ function placeCell(r) {
 }
 
 // Top 3 under a closed class, so placings show without opening it.
-const PODIUM_DOT = { 1: 'bg-gold text-ink', 2: 'bg-[#B9BEC2] text-ink', 3: 'bg-[#B88160] text-ink' };
 function Podium({ rounds }) {
   const top = rounds.filter((r) => r.finish_place >= 1 && r.finish_place <= 3)
     .sort((a, b) => a.finish_place - b.finish_place);
@@ -71,9 +69,8 @@ function Podium({ rounds }) {
     <ol className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5 pl-7 text-[13px]">
       {top.map((r) => (
         <li key={r.id} className="flex min-w-0 items-center gap-2">
-          <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${PODIUM_DOT[r.finish_place]}`}>{r.finish_place}</span>
-          <Avatar name={r.horse} kind="horse" size="xs" />
-          <span className="min-w-0 truncate"><span className="font-medium text-white">{r.horse}</span><span className="text-muted"> · {r.rider}</span></span>
+          <span className={`w-3 shrink-0 tabular-nums ${r.finish_place === 1 ? 'font-semibold text-gold' : 'text-faint'}`}>{r.finish_place}</span>
+          <span className="min-w-0 truncate"><span className="text-white">{r.horse}</span><span className="text-muted"> · {r.rider}</span></span>
         </li>
       ))}
     </ol>
