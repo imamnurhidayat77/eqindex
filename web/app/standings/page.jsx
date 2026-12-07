@@ -126,7 +126,6 @@ export default function Standings() {
           return (
             <button key={d.key} onClick={() => { setOpen(d.key); setPage(1); }}
               className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-card text-left transition-[border-color] duration-150 hover:border-muted/40">
-              <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px]" style={{ background: c }} />
               <div className="flex w-full items-center justify-between gap-3 px-5 pt-5">
                 <span className="flex items-center gap-2 font-display text-[17px] text-white">
                   <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />{d.label}
@@ -137,9 +136,9 @@ export default function Standings() {
               {top && !top.length && <p className="px-5 py-6 text-[13px] text-muted">No combinations with 3 rounds yet.</p>}
               {lead && (
                 <div className="mx-5 mt-4 flex min-w-0 items-start gap-4 rounded-xl border border-line bg-card2 p-4">
-                  <span className="hidden sm:contents"><Avatar name={lead.horse} kind="horse" size="lg" /></span>
+                  <span className="hidden sm:contents"><Avatar name={lead.horse} kind="horse" size="lg" tone="gold" /></span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12px] font-medium text-gold">Leader</div>
+                    <div className="text-[12px] font-medium text-muted">Leader</div>
                     <div className="font-display text-[19px] leading-tight text-white [overflow-wrap:anywhere]">{lead.horse}</div>
                     <div className="mt-1.5 flex min-w-0 items-center gap-2 text-[13px] text-muted">
                       <Avatar name={lead.rider} size="xs" /><span className="truncate">{lead.rider}</span>

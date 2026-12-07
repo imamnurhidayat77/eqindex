@@ -41,7 +41,7 @@ function Featured({ w }) {
         <h3 className="mt-1 font-display text-[17px] text-white">{g.name}{metres(g.height_cm) ? <span className="text-muted"> · {metres(g.height_cm)}</span> : null}</h3>
       </div>
       <div className="flex items-center gap-4">
-        <Avatar name={win.horse} kind="horse" size="lg" />
+        <Avatar name={win.horse} kind="horse" size="lg" tone="gold" />
         <div className="min-w-0">
           <Link href={horseHref(win)} className="block font-display text-[22px] leading-tight text-white no-underline [overflow-wrap:anywhere] hover:text-gold md:text-[26px]">{win.horse}</Link>
           <span className="mt-1 flex items-center gap-2 text-[14px] text-muted">
