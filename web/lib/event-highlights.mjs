@@ -35,3 +35,12 @@ export function initials(name) {
   const letter = (w) => (w.match(/\p{L}|\p{N}/u) || [''])[0].toUpperCase();
   return (letter(first) + letter(last)) || '?';
 }
+
+// Shouting names ("Taupo WC - WORLD CUP ROUND 2") read as Title Case.
+// Only all-caps words of 4+ letters (plus a few common short words) change,
+// so codes like WC, GP, NZ, A&P stay as typed.
+const SHORT_WORDS = new Set(['CUP', 'THE', 'AND', 'OF', 'DAY', 'ONE', 'TWO', 'SIX', 'TEN', 'NEW', 'BAY', 'TOP', 'END']);
+export function tidyName(name) {
+  return String(name || '').replace(/\p{Lu}[\p{Lu}'’]*/gu, (w) =>
+    (w.length >= 4 || SHORT_WORDS.has(w)) && /\p{Lu}{2}/u.test(w) ? w[0] + w.slice(1).toLowerCase() : w);
+}

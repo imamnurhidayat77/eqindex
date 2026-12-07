@@ -9,7 +9,7 @@ import Fern from '../../components/Fern';
 import Avatar from '../../components/Avatar';
 import { DEFAULT_DIVS } from '../../lib/divisions.mjs';
 
-const divColor = (d) => d.color || DEFAULT_DIVS.find((x) => x.key === d.key)?.color || '#6E7681';
+const divColor = (d) => (d.key === 'gold' ? '#D8B55E' : null) || d.color || DEFAULT_DIVS.find((x) => x.key === d.key)?.color || '#6E7681';
 
 const WORLD_CUP_KEY = 'world_cup';
 const PREVIEW_COUNT = 3;
@@ -136,7 +136,7 @@ export default function Standings() {
               {top && !top.length && <p className="px-5 py-6 text-[13px] text-muted">No combinations with 3 rounds yet.</p>}
               {lead && (
                 <div className="mx-5 mt-4 flex min-w-0 items-start gap-4 rounded-xl border border-line bg-card2 p-4">
-                  <span className="hidden sm:contents"><Avatar name={lead.horse} kind="horse" size="lg" tone="gold" /></span>
+                  <span className="hidden sm:contents"><Avatar name={lead.horse} kind="horse" size="lg" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="text-[12px] font-medium text-muted">Leader</div>
                     <div className="font-display text-[19px] leading-tight text-white [overflow-wrap:anywhere]">{lead.horse}</div>

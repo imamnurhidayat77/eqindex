@@ -10,20 +10,7 @@ import PhotoStrip from '../../../components/PhotoStrip';
 import MediaDoorway from '../../../components/MediaDoorway';
 import { bossEventUrl, bossPhotosUrl } from '../../../lib/bossmedia';
 import Fern from '../../../components/Fern';
-import { heightStats, seriesFlagLabel } from '../../../lib/event-highlights.mjs';
-
-// Line drawing of a show jump (wings and rails) behind the event title.
-function JumpArt() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 320 160" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-      className="pointer-events-none absolute -right-6 top-6 hidden h-[180px] w-[360px] text-white/[0.06] md:block">
-      <path d="M30 150V40l14-14v124M276 150V40l14-14v124" />
-      <path d="M44 62h232M44 86h232M44 110h232" strokeWidth="6" />
-      <path d="M44 62h46M136 62h46M228 62h48M90 86h46M182 86h46M44 110h46M136 110h46M228 110h48" stroke="rgb(216 181 94 / 0.5)" strokeWidth="6" />
-      <path d="M10 150h300" />
-    </svg>
-  );
-}
+import { heightStats, seriesFlagLabel, tidyName } from '../../../lib/event-highlights.mjs';
 
 export const revalidate = 30;
 
@@ -115,7 +102,6 @@ export default async function EventDetail(props) {
   return (
     <>
       <header className="relative mb-8 overflow-hidden rounded-2xl border border-line bg-card px-6 pb-6 pt-5 md:px-8 md:pb-7 md:pt-6">
-        <JumpArt />
         <div className="relative">
           <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
             <Link href="/events" className="text-muted no-underline hover:text-white"><span aria-hidden="true">←</span> Events</Link>
@@ -126,7 +112,7 @@ export default async function EventDetail(props) {
               <span key={t} className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${i === 0 && e.tier && e.tier !== 'No Series' ? 'bg-goldbg text-gold' : 'bg-card2 text-body'}`}>{t}</span>
             ))}
           </div>
-          <h1 className="mt-3 max-w-[900px] font-display text-[30px] leading-[1.1] text-white md:text-[44px]">{e.name}</h1>
+          <h1 className="mt-3 max-w-[900px] font-display text-[30px] leading-[1.1] text-white md:text-[44px]">{tidyName(e.name)}</h1>
           <p className="mt-2 text-[15px] text-muted">{[fmtDate, e.venue, e.region].filter(Boolean).join(' · ')}</p>
           {(e.series_flags || []).length > 0 && (
             <p className="mt-4 max-w-[900px] text-[13px] text-muted">

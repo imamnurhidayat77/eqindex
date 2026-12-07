@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightStats, initials, seriesFlagLabel } from '../event-highlights.mjs';
+import { heightStats, initials, seriesFlagLabel, tidyName } from '../event-highlights.mjs';
 
 
 test('heightStats groups rounds by height with clear rate', () => {
@@ -23,4 +23,11 @@ test('initials skip suffixes and brand codes', () => {
 test('series codes read as words', () => {
   assert.equal(seriesFlagLabel('PGP'), 'Pony Grand Prix');
   assert.equal(seriesFlagLabel('ZZ'), 'ZZ');
+});
+
+test('tidyName calms all-caps words but keeps short codes', () => {
+  assert.equal(tidyName('Taupo WC - WORLD CUP ROUND 2'), 'Taupo WC - World Cup Round 2');
+  assert.equal(tidyName('HAWKES BAY A&P SHOW'), 'Hawkes Bay A&P Show');
+  assert.equal(tidyName('Brookby GP Spring Show'), 'Brookby GP Spring Show');
+  assert.equal(tidyName(null), '');
 });

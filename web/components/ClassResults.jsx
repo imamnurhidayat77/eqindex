@@ -133,7 +133,7 @@ export default function ClassResults({ groups }) {
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={gq} onChange={(e) => { setGq(e.target.value); setGpage(1); }}
-          placeholder="Search classes… (name, number, height)"
+          placeholder="Search classes…"
           aria-label="Search classes"
           className={`${INP} w-full max-w-[280px]`}
         />
