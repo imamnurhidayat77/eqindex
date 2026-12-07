@@ -132,3 +132,26 @@ test('schedule: prize line in dollars like Equipe, arena start from its earliest
   assert.equal(arenaStart([{ starts_at: '12:05' }]), '12:05pm');
   assert.equal(arenaStart([{ starts_at: null }]), '');
 });
+
+import { groupLiveClasses, liveShows, matchesRider } from '../live.mjs';
+
+test('groupLiveClasses: live first, then coming up, then finished; empty groups dropped', () => {
+  const rows = [{ id: 1, status: 'official' }, { id: 2, status: 'scheduled' }, { id: 3, status: 'live' }, { id: 4, status: 'scheduled' }];
+  const g = groupLiveClasses(rows);
+  assert.deepEqual(g.map((x) => x.key), ['live', 'scheduled', 'official']);
+  assert.deepEqual(g[1].rows.map((r) => r.id), [2, 4]);
+  assert.deepEqual(groupLiveClasses([{ id: 9, status: 'official' }]).map((x) => x.key), ['official']);
+});
+
+test('liveShows lists each show once', () => {
+  assert.deepEqual(liveShows([{ event_id: 'a', event_name: 'A' }, { event_id: 'b', event_name: 'B' }, { event_id: 'a', event_name: 'A' }]),
+    [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
+});
+
+test('matchesRider: every word must match rider or horse, any case', () => {
+  const r = { rider_name: 'Jane Smith', horse_name: 'Blue Moon' };
+  assert.equal(matchesRider(r, 'jane moon'), true);
+  assert.equal(matchesRider(r, 'JANE blue'), true);
+  assert.equal(matchesRider(r, 'jane red'), false);
+  assert.equal(matchesRider(r, ''), true);
+});

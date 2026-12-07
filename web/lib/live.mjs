@@ -202,3 +202,29 @@ export function mergeShows(fixtures, entryShows, liveClasses, count = 6) {
 // Entry window not open yet.
 export const opensLater = (s, now = Date.now()) => !!s.entry?.opens_at && new Date(s.entry.opens_at).getTime() > now;
 
+
+// Live index: classes in three groups so a visitor sees what is happening first.
+// Within a group: by day, then first-rider time. Rows arrive sorted that way.
+export const LIVE_GROUPS = [
+  { key: 'live', title: 'Live now', hint: 'Scores are coming in.' },
+  { key: 'scheduled', title: 'Coming up', hint: 'Start times can move if a class runs late.' },
+  { key: 'official', title: 'Finished', hint: 'Signed off by the officials.' },
+];
+export function groupLiveClasses(rows) {
+  return LIVE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => (r.status === 'live' || r.status === 'official' ? r.status : 'scheduled') === g.key) }))
+    .filter((g) => g.rows.length);
+}
+
+// Shows that have classes on the live index, in order of first appearance.
+export function liveShows(rows) {
+  const seen = new Map();
+  for (const r of rows) if (!seen.has(r.event_id)) seen.set(r.event_id, r.event_name);
+  return [...seen].map(([id, name]) => ({ id, name }));
+}
+
+// "Find a rider": keeps rows whose rider or horse name contains every typed word.
+export function matchesRider(row, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = `${row.rider_name || ''} ${row.horse_name || ''}`.toLowerCase();
+  return words.every((w) => hay.includes(w));
+}

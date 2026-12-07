@@ -8,9 +8,9 @@ import ShowNotices from '../../../components/ShowNotices';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
-import { CARD, H1, H2 } from '../../../lib/tokens';
+import { CARD, H1, H2, INP } from '../../../lib/tokens';
 import { fmtDay } from '../../../lib/dates';
-import { POLL_MS, SECOND_ROUND, delayText } from '../../../lib/live.mjs';
+import { POLL_MS, SECOND_ROUND, delayText, matchesRider } from '../../../lib/live.mjs';
 import { PlacingsTable, Score } from '../../../components/LiveBits';
 import { FollowStar } from '../../../components/Following';
 import { logoSrc } from '../../../lib/sponsors.mjs';
@@ -22,6 +22,7 @@ export default function LiveClass() {
   const { id } = useParams();
   const [data, setData] = useState(null);
   const [state, setState] = useState('loading'); // loading | ok | stale | missing
+  const [find, setFind] = useState('');
   useEffect(() => {
     let stop = false;
     let timer = null;
@@ -59,7 +60,9 @@ export default function LiveClass() {
   const c = data.class;
   const official = c.status === 'official';
   const second = SECOND_ROUND[c.format];
-  const toGo = data.rows.filter((r) => r.state === 'to_go' && r.entry_id !== data.current?.entry_id).sort((a, b) => a.start_order - b.start_order);
+  const toGo = data.rows.filter((r) => r.state === 'to_go' && r.entry_id !== data.current?.entry_id && matchesRider(r, find)).sort((a, b) => a.start_order - b.start_order);
+  const placed = data.rows.filter((r) => matchesRider(r, find));
+  const SEARCH_FROM = 8; // show "Find a rider" once the class is long enough to need it
   const scratched = data.rows.filter((r) => r.state === 'scratched');
   return (
     <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
@@ -84,12 +87,14 @@ export default function LiveClass() {
 
       {!official && (data.current || data.on_deck.length > 0) && (
         <div className="mb-6 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <section className={`${CARD} !mb-0`} aria-label="On course">
-            <h2 className="text-[12px] uppercase tracking-wide text-faint mb-1">On course</h2>
+          <section className={`${CARD} !mb-0 ${data.current ? "!border-gold/40" : ""}`} aria-label="On course">
+            <h2 className="mb-2 flex items-center gap-2 text-[12px] uppercase tracking-wide text-faint">
+              {data.current && <span className="inline-block h-2 w-2 rounded-full bg-moss" aria-hidden="true" />}On course
+            </h2>
             {data.current ? (
               <>
-                <p className="font-display text-[22px] font-semibold leading-tight [overflow-wrap:anywhere]">{data.current.rider_name}</p>
-                <p className="text-muted [overflow-wrap:anywhere]">{data.current.horse_name} · No. {data.current.start_order}</p>
+                <p className="font-display text-[30px] font-semibold leading-tight text-white [overflow-wrap:anywhere]">{data.current.rider_name}</p>
+                <p className="text-[15px] text-muted [overflow-wrap:anywhere]">{data.current.horse_name} · No. {data.current.start_order}</p>
                 {data.current.r1 && <p className="mt-2 text-[14px]">Round 1: <Score s={data.current.r1} />{data.current.r2 && <> · {second}: <Score s={data.current.r2} /></>}</p>}
               </>
             ) : <p className="text-muted">Waiting for the next rider.</p>}
@@ -110,9 +115,19 @@ export default function LiveClass() {
         </div>
       )}
 
+      {data.rows.length > SEARCH_FROM && (
+        <div className="mb-4">
+          <label htmlFor="find-rider" className="sr-only">Find a rider or horse</label>
+          <input id="find-rider" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a rider or horse"
+            autoComplete="off" className={`${INP} h-11 w-full text-[15px] sm:max-w-sm`} />
+        </div>
+      )}
+
       <section className={CARD}>
         <h2 className={`${H2} mb-3`}>{official ? 'Results' : 'Provisional placings'}</h2>
-        <PlacingsTable rows={data.rows} format={c.format} secondLabel={second} nameExtra={(r) => <FollowStar name={r.rider_name} />} />
+        {find && !placed.some((r) => r.state === 'placed' || r.state === 'not_placed') && toGo.length === 0
+          ? <p className="py-6 text-center text-[13px] text-muted">No rider or horse matches “{find}”.</p>
+          : <PlacingsTable rows={placed} format={c.format} secondLabel={second} nameExtra={(r) => <FollowStar name={r.rider_name} />} />}
       </section>
 
       {!official && toGo.length > 0 && (
