@@ -181,7 +181,7 @@ export default function Account() {
   };
 
   return (
-    <main className="max-w-3xl mx-auto px-4 md:px-7 py-8">
+    <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
       <h1 className={H1}>My entries</h1>
       <p className="mb-5 text-[14px] text-muted">Your entries, riders and horses in one place. One account can enter any number of riders and horses.</p>
       <div role="tablist" aria-label="My account" className="mb-5 flex gap-1 border-b border-line">

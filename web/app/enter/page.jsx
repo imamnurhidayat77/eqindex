@@ -15,7 +15,7 @@ export default function EnterIndex() {
       .then((j) => setRows(j.data || [])).catch(() => { setErr(true); setRows([]); });
   }, []);
   return (
-    <main className="max-w-3xl mx-auto px-4 md:px-7 py-8">
+    <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
       <h1 className={H1}>Enter a show</h1>
       <p className={SUB}>Pick a show, choose your classes and pay online. Your entry goes straight onto the start list.</p>
       {err && <p role="alert" className="mb-4 text-[13px] text-blood">Shows could not be loaded. Try again in a moment.</p>}

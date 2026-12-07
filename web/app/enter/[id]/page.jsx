@@ -111,15 +111,15 @@ export default function EnterShow() {
   }
 
   if (loadErr) {
-    return <main className="max-w-3xl mx-auto px-4 md:px-7 py-8"><section className={CARD}><p className="text-[14px] text-muted">{loadErr}. <Link className="underline" href="/enter">See all shows</Link></p></section></main>;
+    return <main className="max-w-shell mx-auto px-4 md:px-7 py-8"><section className={CARD}><p className="text-[14px] text-muted">{loadErr}. <Link className="underline" href="/enter">See all shows</Link></p></section></main>;
   }
-  if (!data) return <main className="max-w-3xl mx-auto px-4 md:px-7 py-8"><p className="text-[13px] text-muted">Loading…</p></main>;
+  if (!data) return <main className="max-w-shell mx-auto px-4 md:px-7 py-8"><p className="text-[13px] text-muted">Loading…</p></main>;
   const anyOpen = data.classes.some((c) => c.open);
   const { settings, window: entryWindow } = data;
   const policy = refundLines({ closes_at: settings?.closes_at, before_pct: settings?.refund_before_pct, after_pct: settings?.refund_after_pct, note: settings?.refund_note },
     settings?.office_fee_cents || 0);
   return (
-    <main className="max-w-3xl mx-auto px-4 md:px-7 py-8">
+    <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
       <Link href="/enter" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← All shows</Link>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{data.event.name}</h1>
       <p className="mb-3 text-[14px] text-muted">{fmtRange(data.event.date_start, data.event.date_end)}{data.event.venue ? ` · ${data.event.venue}` : ''}</p>
@@ -133,40 +133,41 @@ export default function EnterShow() {
         {entryWindow === 'late' && `Entries closed ${nzDateTime(settings.closes_at)}. Late entries are taken${lateFee ? `, plus ${money(lateFee)} per class` : ''}.`}
         {entryWindow === 'open' && (settings?.closes_at ? `Entries open until ${nzDateTime(settings.closes_at)}` : 'Entries open')}
       </p>
-      {(settings?.info || settings?.contact_email || data.event.description || data.event.contact_phone) && (
-        <section className={CARD}>
-          <h2 className={`${H2} mb-1`}>From the organiser</h2>
-          {data.event.description && <p className="mb-2 whitespace-pre-line text-[14px] text-body [overflow-wrap:anywhere]">{data.event.description}</p>}
-          {settings?.info && <p className="whitespace-pre-line text-[14px] text-muted [overflow-wrap:anywhere]">{settings.info}</p>}
-          {(settings?.contact_email || data.event.contact_phone) && (
-            <p className="mt-2 text-[14px]">
-              <span className="text-muted">Questions: </span>{data.event.contact_name ? `${data.event.contact_name}, ` : ''}
-              {settings?.contact_email && <a className="underline decoration-line underline-offset-4 [overflow-wrap:anywhere]" href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>}
-              {settings?.contact_email && data.event.contact_phone ? ' · ' : ''}
-              {data.event.contact_phone && <a className="underline decoration-line underline-offset-4" href={`tel:${data.event.contact_phone.replace(/\s/g, '')}`}>{data.event.contact_phone}</a>}
-            </p>
-          )}
-        </section>
-      )}
-      {data.documents?.length > 0 && (
-        <section className={CARD}>
-          <h2 className={`${H2} mb-2`}>Show files</h2>
-          <ul className="divide-y divide-rowline">
-            {data.documents.map((d) => (
-              <li key={d.id}>
-                <a href={`${API}/show-documents/${d.id}`} target="_blank" rel="noreferrer"
-                  className="flex min-h-12 items-center gap-3 py-2.5 no-underline transition-colors duration-150 hover:text-white">
-                  <span className="flex h-9 w-12 shrink-0 items-center justify-center border border-line text-[11px] font-semibold tracking-wide text-muted">{docKind(d.mime)}</span>
-                  <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{d.title}</span>
-                  <span className="shrink-0 text-[13px] text-muted">{fileSize(d.size_bytes)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <SponsorStrip sponsors={data.sponsors} className={`${CARD}`} />
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} noValidate className="grid items-start gap-x-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="min-w-0">
+        {(settings?.info || settings?.contact_email || data.event.description || data.event.contact_phone) && (
+          <section className={CARD}>
+            <h2 className={`${H2} mb-1`}>From the organiser</h2>
+            {data.event.description && <p className="mb-2 whitespace-pre-line text-[14px] text-body [overflow-wrap:anywhere]">{data.event.description}</p>}
+            {settings?.info && <p className="whitespace-pre-line text-[14px] text-muted [overflow-wrap:anywhere]">{settings.info}</p>}
+            {(settings?.contact_email || data.event.contact_phone) && (
+              <p className="mt-2 text-[14px]">
+                <span className="text-muted">Questions: </span>{data.event.contact_name ? `${data.event.contact_name}, ` : ''}
+                {settings?.contact_email && <a className="underline decoration-line underline-offset-4 [overflow-wrap:anywhere]" href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>}
+                {settings?.contact_email && data.event.contact_phone ? ' · ' : ''}
+                {data.event.contact_phone && <a className="underline decoration-line underline-offset-4" href={`tel:${data.event.contact_phone.replace(/\s/g, '')}`}>{data.event.contact_phone}</a>}
+              </p>
+            )}
+          </section>
+        )}
+        {data.documents?.length > 0 && (
+          <section className={CARD}>
+            <h2 className={`${H2} mb-2`}>Show files</h2>
+            <ul className="divide-y divide-rowline">
+              {data.documents.map((d) => (
+                <li key={d.id}>
+                  <a href={`${API}/show-documents/${d.id}`} target="_blank" rel="noreferrer"
+                    className="flex min-h-12 items-center gap-3 py-2.5 no-underline transition-colors duration-150 hover:text-white">
+                    <span className="flex h-9 w-12 shrink-0 items-center justify-center border border-line text-[11px] font-semibold tracking-wide text-muted">{docKind(d.mime)}</span>
+                    <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{d.title}</span>
+                    <span className="shrink-0 text-[13px] text-muted">{fileSize(d.size_bytes)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <SponsorStrip sponsors={data.sponsors} className={`${CARD}`} />
         {!anyOpen && <section className={CARD}><p className="text-[14px] text-muted">Entries for this show are closed.</p></section>}
         {anyOpen && (
           <section className={CARD}>
@@ -290,6 +291,8 @@ export default function EnterShow() {
             </div>
           </section>
         )}
+        </div>
+        <aside className="min-w-0 lg:sticky lg:top-24">
         {anyOpen && classCount > 0 && (
           <section className={CARD}>
             <h2 className={`${H2} mb-2`}>Summary</h2>
@@ -348,6 +351,7 @@ export default function EnterShow() {
             </div>
           </div>
         )}
+        </aside>
       </form>
     </main>
   );
