@@ -167,12 +167,16 @@ function Programme({ view, reload }) {
             <div key={r.ring} className="mt-4">
               <p className="mb-1 text-[13px] font-semibold text-white">{r.ring}</p>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-[14px]">
+                <table className="w-full min-w-[860px] table-fixed border-collapse text-[14px]">
+                  {/* Same column widths in every ring and day, so the tables line up. */}
+                  <colgroup>
+                    <col className="w-[56px]" /><col className="w-[72px]" /><col /><col className="w-[112px]" /><col className="w-[72px]" /><col className="w-[112px]" /><col className="w-[270px]" />
+                  </colgroup>
                   <thead>
                     <tr className="text-left text-[12px] text-muted">
                       <th className="py-2 pr-3 font-medium">No.</th><th className="py-2 pr-3 font-medium">Time</th><th className="py-2 pr-3 font-medium">Class</th>
                       <th className="py-2 pr-3 text-right font-medium">Fee</th><th className="py-2 pr-3 text-right font-medium">Riders</th>
-                      <th className="py-2 pr-3 font-medium">Online entry</th><th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
+                      <th className="py-2 pr-3 text-center font-medium">Online entry</th><th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -186,8 +190,8 @@ function Programme({ view, reload }) {
                         </td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.entry_fee_cents == null ? <span className="text-faint">—</span> : money(c.entry_fee_cents)}</td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.starters}</td>
-                        <td className="py-2.5 pr-3"><Switch size="sm" on={c.entries_open} onFlip={() => flipOnline(c)} disabled={busy === c.id || c.status !== 'scheduled'} label={`Online entry for ${c.name}`} /></td>
-                        <td className="py-2.5 text-right whitespace-nowrap">
+                        <td className="py-2.5 pr-3 text-center"><Switch size="sm" on={c.entries_open} onFlip={() => flipOnline(c)} disabled={busy === c.id || c.status !== 'scheduled'} label={`Online entry for ${c.name}`} /></td>
+                        <td className="py-2.5 whitespace-nowrap">
                           <button className="px-1.5 text-[13px] text-body hover:text-white cursor-pointer" onClick={() => setEditing({ id: c.id, form: formOf(c), status: c.status })}>Edit</button>
                           <button className="px-1.5 text-[13px] text-muted hover:text-white cursor-pointer" onClick={() => duplicate(c)}>Duplicate</button>
                           <Link className="px-1.5 text-[13px] text-muted no-underline hover:text-white" href={`/organizer/live/${c.id}?tab=start`}>Start list</Link>
