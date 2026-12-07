@@ -111,7 +111,10 @@ function ScoreTab({ data, reload }) {
   const order = useMemo(() => [...data.rows].sort((a, b) => a.start_order - b.start_order), [data.rows]);
   const [selected, setSelected] = useState(null);
   const [courseNow, setCourseNow] = useState(null); // on course before the server confirms
-  const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id || null;
+  // Open on the rider on course, else the next to go, else one waiting for a jump-off,
+  // else the first in the order, so scored riders can always be corrected.
+  const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id
+    || order.find((r) => r.second_round_due)?.entry_id || order[0]?.entry_id || null;
   const row = order.find((r) => r.entry_id === selId) || null;
   const queue = useScoreQueue(reload);
   const queued = queuedEntries(queue.items, c.id);
