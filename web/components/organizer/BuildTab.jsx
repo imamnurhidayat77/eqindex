@@ -140,7 +140,41 @@ function Programme({ view, reload, sponsors }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const days = showDays(view.show.date_start, view.show.date_end);
-  const groups = programme(view.classes);
+  // Deleted rows leave the screen at once; the refresh confirms it.
+  const [gone, setGone] = useState(() => new Set());
+  const groups = programme(view.classes.filter((c) => !gone.has(c.id)));
+  const [picked, setPicked] = useState(() => new Set());
+  const [bulk, setBulk] = useState(null); // 'delete' | label of the running action
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const pickable = (c) => c.scored === 0 && c.status === 'scheduled';
+  const chosen = view.classes.filter((c) => picked.has(c.id) && pickable(c));
+  const togglePick = (ids) => setPicked((s) => {
+    const n = new Set(s);
+    const all = ids.every((id) => n.has(id));
+    ids.forEach((id) => (all ? n.delete(id) : n.add(id)));
+    return n;
+  });
+  const allPicked = (list) => { const ids = list.filter(pickable).map((c) => c.id); return ids.length > 0 && ids.every((id) => picked.has(id)); };
+
+  // One request per class (the server checks each one again); failures are listed, the rest still go through.
+  async function runBulk(label, list, fn, { hide = false } = {}) {
+    setBulk(label); setErr('');
+    if (hide) setGone((g) => new Set([...g, ...list.map((c) => c.id)]));
+    const results = await Promise.allSettled(list.map(fn));
+    const failed = list.filter((_, i) => results[i].status === 'rejected');
+    setPicked(new Set(failed.map((c) => c.id)));
+    if (failed.length) setErr(`${failed.length} of ${list.length} classes could not be changed: ${failed.map((c) => c.name).join(', ')}. ${results.find((r) => r.status === 'rejected').reason?.message || ''}`);
+    try { await reload(); } catch (e) { setErr(e.message); }
+    setGone(new Set());
+    setBulk(null); setConfirmBulk(false);
+  }
+  const bulkDelete = () => runBulk('delete', chosen, (c) => call(`${live.api}/classes/${c.id}`, { method: 'DELETE' }), { hide: true });
+  const bulkOnline = (on) => {
+    const list = on ? chosen.filter((c) => c.entry_fee_cents != null) : chosen;
+    if (on && list.length < chosen.length) setErr(`${chosen.length - list.length} classes have no entry fee yet and were left off`);
+    return runBulk(on ? 'on' : 'off', list, (c) => call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ entries_open: on }) }));
+  };
+  const bulkMove = (day) => day && runBulk('move', chosen, (c) => call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ class_date: day }) }));
 
   // Switches flip at once; the save and the show refresh run behind them.
   const [onlineNow, setOnlineNow] = useState({});
@@ -174,10 +208,26 @@ function Programme({ view, reload, sponsors }) {
         </div>
       </div>
       <Note err={err} />
+      {picked.size > 0 && (
+        <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-2 border border-line bg-card px-4 py-3 text-[14px]" role="toolbar" aria-label="Bulk actions">
+          <span className="mr-2 font-semibold text-white">{chosen.length} selected</span>
+          <button className={`${BTN} h-9 px-3 text-[13px]`} disabled={!!bulk || !chosen.length} onClick={() => bulkOnline(true)}>{bulk === 'on' ? 'Opening…' : 'Online entry on'}</button>
+          <button className={`${BTN} h-9 px-3 text-[13px]`} disabled={!!bulk || !chosen.length} onClick={() => bulkOnline(false)}>{bulk === 'off' ? 'Closing…' : 'Online entry off'}</button>
+          <select className={`${FIELD} h-9 w-auto text-[13px]`} aria-label="Move selected to day" value="" disabled={!!bulk || !chosen.length} onChange={(e) => bulkMove(e.target.value)}>
+            <option value="">{bulk === 'move' ? 'Moving…' : 'Move to day…'}</option>
+            {days.map((d) => <option key={d} value={d}>{fmtDay(d)}</option>)}
+          </select>
+          <button className="h-9 px-3 text-[13px] text-blood hover:underline cursor-pointer disabled:opacity-50" disabled={!!bulk || !chosen.length} onClick={() => setConfirmBulk(true)}>Delete selected</button>
+          <button className="ml-auto h-9 px-3 text-[13px] text-muted hover:text-white cursor-pointer" disabled={!!bulk} onClick={() => setPicked(new Set())}>Clear</button>
+        </div>
+      )}
       {!groups.length && <div className={CARD}><p className="py-6 text-center text-muted">No classes yet. Add the first one.</p></div>}
       {groups.map((d) => (
         <div key={d.day} className={CARD}>
-          <p className="eyebrow">{fmtDay(d.day)}{(d.day < view.show.date_start || d.day > view.show.date_end) && <span className="ml-2 text-blood">outside the show days</span>}</p>
+          <p className="eyebrow flex items-center gap-3">
+            <input type="checkbox" className="h-4 w-4 cursor-pointer accent-white" aria-label={`Select every class on ${fmtDay(d.day)}`}
+              checked={allPicked(d.rings.flatMap((r) => r.classes))} onChange={() => togglePick(d.rings.flatMap((r) => r.classes).filter(pickable).map((c) => c.id))} />
+            <span>{fmtDay(d.day)}{(d.day < view.show.date_start || d.day > view.show.date_end) && <span className="ml-2 text-blood">outside the show days</span>}</span></p>
           {d.rings.map((r) => (
             <div key={r.ring} className="mt-4">
               <p className="mb-1 text-[13px] font-semibold text-white">{r.ring}</p>
@@ -185,10 +235,11 @@ function Programme({ view, reload, sponsors }) {
                 <table className="w-full min-w-[860px] table-fixed border-collapse text-[14px]">
                   {/* Same column widths in every ring and day, so the tables line up. */}
                   <colgroup>
-                    <col className="w-[56px]" /><col className="w-[72px]" /><col /><col className="w-[112px]" /><col className="w-[72px]" /><col className="w-[112px]" /><col className="w-[270px]" />
+                    <col className="w-[36px]" /><col className="w-[56px]" /><col className="w-[72px]" /><col /><col className="w-[112px]" /><col className="w-[72px]" /><col className="w-[112px]" /><col className="w-[270px]" />
                   </colgroup>
                   <thead>
                     <tr className="text-left text-[12px] text-muted">
+                      <th className="py-2 pr-2"><input type="checkbox" className="h-4 w-4 cursor-pointer accent-white" aria-label={`Select every class in ${r.ring}`} checked={allPicked(r.classes)} onChange={() => togglePick(r.classes.filter(pickable).map((c) => c.id))} /></th>
                       <th className="py-2 pr-3 font-medium">No.</th><th className="py-2 pr-3 font-medium">Time</th><th className="py-2 pr-3 font-medium">Class</th>
                       <th className="py-2 pr-3 text-right font-medium">Fee</th><th className="py-2 pr-3 text-right font-medium">Riders</th>
                       <th className="py-2 pr-3 text-center font-medium">Online entry</th><th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
@@ -197,6 +248,7 @@ function Programme({ view, reload, sponsors }) {
                   <tbody>
                     {r.classes.map((c) => (
                       <tr key={c.id} className="border-t border-rowline align-middle">
+                        <td className="py-2.5 pr-2"><input type="checkbox" className="h-4 w-4 cursor-pointer accent-white disabled:cursor-not-allowed disabled:opacity-30" aria-label={`Select ${c.name}`} title={pickable(c) ? undefined : 'Scored or running classes cannot be changed in bulk'} disabled={!pickable(c)} checked={picked.has(c.id)} onChange={() => togglePick([c.id])} /></td>
                         <td className="py-2.5 pr-3 tabular-nums text-muted">{c.class_no ?? '—'}</td>
                         <td className={`py-2.5 pr-3 tabular-nums ${c.starts_at ? 'text-body' : 'text-blood'}`}>{c.starts_at || 'Set time'}</td>
                         <td className="py-2.5 pr-3">
@@ -223,6 +275,15 @@ function Programme({ view, reload, sponsors }) {
       ))}
       {importing && <ImportClasses show={view.show} series={series} sponsors={sponsors} onClose={() => setImporting(false)} onDone={reload} />}
       {editing && <ClassDialog show={view.show} days={days} series={series} sponsors={sponsors} editing={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
+      {confirmBulk && (() => {
+        const riders = chosen.reduce((n, c) => n + c.starters, 0);
+        const withRiders = chosen.filter((c) => c.starters > 0).length;
+        return (
+          <ConfirmDialog title={`Delete ${chosen.length} ${chosen.length === 1 ? 'class' : 'classes'}?`}
+            body={withRiders ? `${withRiders} of them already have riders (${riders} in total). Their entries stay, but they lose these classes. This cannot be undone.` : 'Nobody has entered these classes yet. This cannot be undone.'}
+            confirmLabel={`Delete ${chosen.length}`} busy={bulk === 'delete'} onCancel={() => setConfirmBulk(false)} onConfirm={bulkDelete} />
+        );
+      })()}
       {removing && (
         <ConfirmDialog title={`Delete ${removing.name}?`} body={removing.starters ? `${removing.starters} riders are on its start list. Their entries stay, but they lose this class.` : 'Nobody has entered it yet.'}
           confirmLabel="Delete class" busy={busy === removing.id} onCancel={() => setRemoving(null)} onConfirm={remove} />
