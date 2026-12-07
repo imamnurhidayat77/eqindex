@@ -68,7 +68,7 @@ function EventCard({ e, today }) {
           {st === 'live' && <Badges e={e} today={today} />}
         </div>
         {/* The title link stretches over the whole card (after:inset-0). */}
-        <Link href={hrefOf(e)} className="mt-1 block text-[16px] font-semibold leading-[1.3] tracking-tight text-white no-underline line-clamp-2 transition-colors group-hover:text-gold after:absolute after:inset-0 after:rounded-2xl after:content-['']">
+        <Link href={hrefOf(e)} className="mt-1 block text-[16px] font-semibold leading-[1.3] tracking-tight text-white no-underline line-clamp-2 transition-colors group-hover:underline underline-offset-4 decoration-1 after:absolute after:inset-0 after:rounded-2xl after:content-['']">
           {tidyName(e.name)}
         </Link>
         <div className="mt-1 truncate text-[13px] text-muted">{[e.venue || 'Venue TBC', e.region].filter(Boolean).join(' · ')}</div>
@@ -86,7 +86,7 @@ function EventRow({ e, today }) {
     <article className="group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-2 py-3.5 last:border-0 transition-colors hover:bg-white/[0.02]">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Link href={hrefOf(e)} className="font-semibold text-[14px] text-white no-underline hover:text-gold">{tidyName(e.name)}</Link>
+          <Link href={hrefOf(e)} className="font-semibold text-[14px] text-white no-underline hover:underline underline-offset-4">{tidyName(e.name)}</Link>
           <Badges e={e} today={today} />
         </div>
         <div className="mt-1 text-[13px] text-muted">
@@ -203,11 +203,11 @@ export default function EventViews() {
           <div className="mb-4 flex items-center justify-between">
             <button onClick={() => { setYm(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 })); setSel(null); }}
               aria-label="Previous month"
-              className="h-9 w-9 rounded-md border border-line bg-card2 text-body hover:text-gold hover:border-gold/50 transition-colors">←</button>
+              className="h-9 w-9 rounded-md border border-line bg-card2 text-body hover:text-white hover:border-muted transition-colors">←</button>
             <div className="font-display text-[18px] font-semibold">{MONTHS[ym.m]} {ym.y}</div>
             <button onClick={() => { setYm(({ y, m }) => (m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 })); setSel(null); }}
               aria-label="Next month"
-              className="h-9 w-9 rounded-md border border-line bg-card2 text-body hover:text-gold hover:border-gold/50 transition-colors">→</button>
+              className="h-9 w-9 rounded-md border border-line bg-card2 text-body hover:text-white hover:border-muted transition-colors">→</button>
           </div>
           <div className="grid grid-cols-7 overflow-hidden rounded-md border border-line">
             {WDAYS.map((w) => (
