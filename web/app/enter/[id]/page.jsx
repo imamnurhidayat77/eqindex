@@ -30,6 +30,7 @@ export default function ShowDetails() {
 
   const { settings, window: entryWindow, event } = data;
   const canEnter = data.classes.some((c) => c.open) && (entryWindow === 'open' || entryWindow === 'late');
+  const fees = data.classes.map((c) => classFee(c)).filter((f) => f > 0);
   const lateFee = entryWindow === 'late' ? settings?.late_fee_cents || 0 : 0;
   return (
     <div className="pb-4">
@@ -40,18 +41,26 @@ export default function ShowDetails() {
         <p role="status" className="mb-4 border border-ember/60 px-3 py-2 text-[13px] text-ember">Preview: this show is not published yet. Only you and your show team can see this page.</p>
       )}
       <ShowNotices notices={data.notices} />
-      <div className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-        {canEnter
-          ? <Link href={`/enter/${id}/new`} className={ENTER}>Enter this show</Link>
-          : <span className="inline-flex h-12 items-center border border-line px-5 text-[14px] text-muted">{entryWindow === 'soon' ? 'Entries are not open yet' : 'Entries are closed'}</span>}
-        <p role="status" className={`text-[14px] ${entryWindow === 'open' ? 'text-moss' : entryWindow === 'late' ? 'text-ember' : 'text-muted'}`}>
-          {entryWindow === 'soon' && `Entries open ${nzDateTime(settings.opens_at)}`}
-          {entryWindow === 'closed' && 'Entries are closed'}
-          {entryWindow === 'late' && `Entries closed ${nzDateTime(settings.closes_at)}. Late entries are taken${lateFee ? `, plus ${money(lateFee)} per class` : ''}.`}
-          {entryWindow === 'open' && (settings?.closes_at ? `Entries open until ${nzDateTime(settings.closes_at)}` : 'Entries open')}
-        </p>
-      </div>
-
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
+        <aside className="lg:sticky lg:top-24 lg:order-2">
+          <section className="border border-line bg-card p-5">
+            <p className="eyebrow mb-3">Entries</p>
+            <p role="status" className={`mb-4 text-[15px] font-semibold ${entryWindow === 'open' ? 'text-moss' : entryWindow === 'late' ? 'text-ember' : 'text-muted'}`}>
+              {entryWindow === 'soon' && `Open ${nzDateTime(settings.opens_at)}`}
+              {entryWindow === 'closed' && 'Entries are closed'}
+              {entryWindow === 'late' && `Closed ${nzDateTime(settings.closes_at)}. Late entries are taken${lateFee ? `, plus ${money(lateFee)} per class` : ''}.`}
+              {entryWindow === 'open' && (settings?.closes_at ? `Open until ${nzDateTime(settings.closes_at)}` : 'Open now')}
+            </p>
+            <dl className="mb-5 grid grid-cols-2 gap-y-3 text-[13px]">
+              <div><dt className="text-muted">Classes</dt><dd className="text-[15px] tabular-nums">{data.classes.length}</dd></div>
+              {fees.length > 0 && <div><dt className="text-muted">Fees</dt><dd className="text-[15px] tabular-nums">{money(Math.min(...fees))}{Math.max(...fees) !== Math.min(...fees) ? ` to ${money(Math.max(...fees))}` : ''}</dd></div>}
+            </dl>
+            {canEnter
+              ? <Link href={`/enter/${id}/new`} className={`${ENTER} w-full justify-center`}>Enter this show</Link>
+              : <span className="inline-flex h-12 w-full items-center justify-center border border-line px-5 text-[14px] text-muted">{entryWindow === 'soon' ? 'Entries are not open yet' : 'Entries are closed'}</span>}
+          </section>
+        </aside>
+        <div className="min-w-0 lg:order-1">
       {(settings?.info || settings?.contact_email || event.description || event.contact_phone) && (
         <section className={CARD}>
           <h2 className={`${H2} mb-1`}>From the organiser</h2>
@@ -116,7 +125,8 @@ export default function ShowDetails() {
 
       <SponsorStrip sponsors={data.sponsors} className={`${CARD}`} />
 
-      {canEnter && <div className="mt-2"><Link href={`/enter/${id}/new`} className={ENTER}>Enter this show</Link></div>}
+        </div>
+      </div>
     </div>
   );
 }
