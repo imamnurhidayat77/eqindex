@@ -1,0 +1,624 @@
+'use client';
+// Live scoring console for one class (pilot). Three tabs:
+//   Score       ring-side, tablet first: pick the rider, enter faults/time/
+//               status, save. A second save for the same round is a
+//               correction and needs a reason (the old score is kept).
+//   Start list  riders in start order, estimated times, delay control.
+//   Sign off    what still blocks sign-off, then lock the class and save it
+//               into the normal results (POST /admin/import, undo works).
+import Link from 'next/link';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BTN, BTN_PRIMARY, CARD, H1, H2, LINK } from '../../lib/admin-tokens';
+import { AREA, FIELD, FormField } from '../AdminForm';
+import { useAdminApi } from '../useAdminApi';
+import { useLiveConsole } from '../../lib/live-console';
+import Dropdown from '../Dropdown';
+import { ConfirmDialog } from '../Modal';
+import { PlacingsTable, Score, StatusBadge } from '../LiveBits';
+import { fmtDay } from '../../lib/dates';
+import { runImportChunks } from '../../lib/importRun';
+import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayText, money, move, parseStartList, toCents } from '../../lib/live.mjs';
+import Switch from '../Switch';
+
+const TABS = [['score', 'Score'], ['start', 'Start list & times'], ['signoff', 'Sign off']];
+// Other devices (a second scorer, the verifier) see changes this often.
+const REFRESH_MS = 8000;
+const QUICK_FAULTS = [0, 4, 8, 12];
+const DELAY_STEP = 5;
+const STATUSES = ['finished', 'eliminated', 'retired', 'withdrawn'];
+const TAB_BTN = 'h-10 rounded-md px-4 text-[14px] font-medium cursor-pointer transition-colors duration-150 ease-out';
+const BIG_BTN = 'h-12 min-w-12 rounded-lg border px-4 text-[16px] font-semibold tabular-nums cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold';
+const pick = (on) => (on ? 'border-gold bg-goldbg text-gold' : 'border-line bg-card2 text-body hover:border-faint/60');
+const newKey = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+
+export default function LiveClassConsole() {
+  const { id } = useParams();
+  const search = useSearchParams();
+  const router = useRouter();
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  const tab = TABS.some(([k]) => k === search.get('tab')) ? search.get('tab') : 'score';
+  const setTab = (k) => router.replace(`${live.href}/${id}${k === 'score' ? '' : `?tab=${k}`}`, { scroll: false });
+
+  const load = useCallback(async () => {
+    try { setData(await call(`${live.api}/classes/${id}`)); setErr(''); }
+    catch (e) { setErr(e.message); }
+  }, [id]);
+  useEffect(() => {
+    load();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [load]);
+
+  if (!data) {
+    return err ? <p role="alert" className="text-[13px] text-blood">{err}</p> : <p className="text-[13px] text-muted">Loading…</p>;
+  }
+  const c = data.class;
+  return (
+    <>
+      <Link href={live.href} className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← Live scoring</Link>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className={`${H1} [overflow-wrap:anywhere]`}>{c.name}</h1>
+          <p className="text-[13px] text-muted">
+            {data.event.name} · {fmtDay(c.class_date)}{c.ring ? ` · ${c.ring}` : ''}{c.starts_at ? ` · starts ${c.starts_at}` : ''}
+            {c.status !== 'official' && c.starts_at ? ` · ${delayText(c.delay_minutes)}` : ''}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <StatusBadge status={c.status} published={live.organizer || !!data.setup.published_at} />
+          <a className={`${LINK} text-[13px]`} href={`/live/${c.id}`} target="_blank" rel="noopener noreferrer">Public page ↗</a>
+        </div>
+      </div>
+      <div role="tablist" aria-label="Console sections" className="mb-5 inline-flex gap-1 rounded-lg border border-line bg-card p-1">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`${TAB_BTN} ${tab === k ? 'bg-card2 text-white' : 'text-muted hover:text-white'}`}>{label}</button>
+        ))}
+      </div>
+      {err && <p role="alert" className="mb-3 text-[13px] text-blood">Could not refresh: {err}</p>}
+      {tab === 'score' && <ScoreTab data={data} reload={load} />}
+      {tab === 'start' && <StartTab data={data} reload={load} />}
+      {tab === 'signoff' && <SignOffTab data={data} reload={load} />}
+    </>
+  );
+}
+
+// ---------------- Score ----------------
+
+function ScoreTab({ data, reload }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const c = data.class;
+  const locked = c.status === 'official';
+  const second = SECOND_ROUND[c.format];
+  const order = useMemo(() => [...data.rows].sort((a, b) => a.start_order - b.start_order), [data.rows]);
+  const [selected, setSelected] = useState(null);
+  const selId = selected || data.setup.current_entry_id || order.find((r) => r.state === 'to_go')?.entry_id || null;
+  const row = order.find((r) => r.entry_id === selId) || null;
+
+  async function choose(r) {
+    setSelected(r.entry_id);
+    if (locked || r.state === 'scratched') return;
+    // Tell the public page who is on course (no audit entry, see API).
+    await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ current_entry_id: r.entry_id }) }).catch(() => {});
+    reload();
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0">
+        {locked
+          ? <p className={`${CARD} text-[14px] text-muted`}>This class is signed off. Reopen it on the Sign off tab to correct a score.</p>
+          : row
+            ? <ScorePad key={`${row.entry_id}`} cls={c} row={row} second={second} onSaved={(next) => { setSelected(next); reload(); }} />
+            : <p className={`${CARD} text-[14px] text-muted`}>Add riders on the Start list tab first.</p>}
+        <section className={CARD}>
+          <h2 className={`${H2} mb-3`}>Provisional placings</h2>
+          <PlacingsTable rows={data.rows} format={c.format} secondLabel={second} compact />
+        </section>
+      </div>
+      <section className={`${CARD} lg:sticky lg:top-4 lg:self-start`} aria-label="Start order">
+        <h2 className={`${H2} mb-3`}>Start order</h2>
+        <ol className="-mx-2 max-h-[70vh] overflow-y-auto">
+          {order.map((r) => {
+            const on = r.entry_id === selId;
+            const isCurrent = r.entry_id === data.setup.current_entry_id;
+            return (
+              <li key={r.entry_id}>
+                <button onClick={() => choose(r)} aria-current={isCurrent ? 'true' : undefined}
+                  className={`flex w-full min-h-12 items-center gap-3 rounded-md px-2 py-2 text-left cursor-pointer transition-colors duration-150 ease-out ${on ? 'bg-card2' : 'hover:bg-white/[0.03]'} ${r.state === 'scratched' ? 'opacity-50' : ''}`}>
+                  <span className="w-7 shrink-0 text-right text-[13px] tabular-nums text-faint">{r.start_order}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[14px] font-semibold [overflow-wrap:anywhere] ${r.state === 'scratched' ? 'line-through' : ''}`}>{r.rider_name}</span>
+                    <span className="block text-[12px] text-muted [overflow-wrap:anywhere]">{r.horse_name}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-[12px]">
+                    {isCurrent && c.status !== 'official' && <span className="block font-semibold text-gold">On course</span>}
+                    {r.state === 'to_go' && !isCurrent && <span className="block tabular-nums text-faint">{r.est_time || ''}</span>}
+                    {r.state === 'scratched' && <span className="block text-faint">Scratched</span>}
+                    {(r.state === 'placed' || r.state === 'not_placed') && <Score s={r.r1} />}
+                    {r.r2 && <span className="block"><Score s={r.r2} dim /></span>}
+                    {r.second_round_due && <span className="block text-ember">{second} due</span>}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+// Entry pad for one rider. Remounts per rider (key), so nothing carries over.
+function ScorePad({ cls, row, second, onSaved }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const canSecond = !!second && row.state === 'placed' && row.r1?.status === 'finished' && (Number(row.r1.faults || 0) + Number(row.r1.time_faults || 0)) === 0;
+  const [round, setRound] = useState(canSecond && (row.second_round_due || row.r2) ? 'r2' : 'r1');
+  const existing = round === 'r1' ? row.r1 : row.r2;
+  const [faults, setFaults] = useState(existing?.status === 'finished' ? String(existing.faults ?? '') : '');
+  const [timeFaults, setTimeFaults] = useState(existing?.time_faults ? String(existing.time_faults) : '');
+  const [time, setTime] = useState(existing?.time_seconds != null ? String(existing.time_seconds) : '');
+  const [status, setStatus] = useState(existing?.status || 'finished');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const keyRef = useRef(newKey());
+  const timeRef = useRef(null);
+  const amending = !!existing;
+
+  function switchRound(r) {
+    const s = r === 'r1' ? row.r1 : row.r2;
+    setRound(r); setErr(''); setReason('');
+    setFaults(s?.status === 'finished' ? String(s.faults ?? '') : '');
+    setTimeFaults(s?.time_faults ? String(s.time_faults) : '');
+    setTime(s?.time_seconds != null ? String(s.time_seconds) : '');
+    setStatus(s?.status || 'finished');
+    keyRef.current = newKey();
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    setErr('');
+    if (status === 'finished' && faults === '') { setErr('Enter the faults (0 for a clear round)'); return; }
+    if (amending && reason.trim().length < 3) { setErr('This is a correction: give a short reason'); return; }
+    setBusy(true);
+    try {
+      await call(`${live.api}/classes/${cls.id}/scores`, {
+        method: 'POST',
+        body: JSON.stringify({
+          entry_id: row.entry_id, round, status, faults: status === 'finished' ? faults : null,
+          time_faults: timeFaults || 0, time_seconds: time || null, reason: amending ? reason : null, client_key: keyRef.current,
+        }),
+      });
+      // After a new first-round score the API moves "on course" on; follow it.
+      // Staying on this rider (correction, second round): the pad stays mounted, so reset it.
+      const stay = amending || round === 'r2';
+      if (stay) { setBusy(false); setReason(''); keyRef.current = newKey(); }
+      onSaved(stay ? row.entry_id : null);
+    } catch (x) {
+      setErr(x.message);
+      setBusy(false);
+    }
+  }
+
+  const finished = status === 'finished';
+  return (
+    <form onSubmit={save} className={`${CARD} space-y-5`} aria-label={`Score ${row.rider_name}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[12px] uppercase tracking-wide text-faint">No. {row.start_order}{row.est_time ? ` · est. ${row.est_time}` : ''}</p>
+          <p className="font-display text-[24px] font-semibold leading-tight [overflow-wrap:anywhere]">{row.rider_name}</p>
+          <p className="text-[16px] text-muted [overflow-wrap:anywhere]">{row.horse_name}</p>
+        </div>
+        {second && (
+          <div role="radiogroup" aria-label="Round" className="inline-flex gap-1 rounded-lg border border-line p-1">
+            <button type="button" role="radio" aria-checked={round === 'r1'} className={`${TAB_BTN} ${round === 'r1' ? 'bg-card2 text-white' : 'text-muted'}`} onClick={() => switchRound('r1')}>
+              {cls.format === 'two_phase' ? 'Phase I' : 'Round 1'}
+            </button>
+            <button type="button" role="radio" aria-checked={round === 'r2'} disabled={!canSecond}
+              className={`${TAB_BTN} ${round === 'r2' ? 'bg-card2 text-white' : 'text-muted'} disabled:opacity-40 disabled:cursor-not-allowed`} onClick={() => switchRound('r2')}>
+              {second}
+            </button>
+          </div>
+        )}
+      </div>
+      {row.state === 'scratched' && <p className="text-[14px] text-ember">Scratched. Put this rider back on the Start list tab to score them.</p>}
+      {amending && <p className="rounded-md border border-ember/40 bg-emberbg px-3 py-2 text-[13px] text-body">Already scored: <Score s={existing} />. Saving again is a correction, the old score stays in the history.</p>}
+
+      <fieldset>
+        <legend className="mb-2 text-[13px] font-medium">Result</legend>
+        <div className="flex flex-wrap gap-2">
+          {STATUSES.map((s) => (
+            <button key={s} type="button" aria-pressed={status === s} className={`${BIG_BTN} ${pick(status === s)}`} onClick={() => setStatus(s)}>{STATUS_LABEL[s]}</button>
+          ))}
+        </div>
+      </fieldset>
+
+      {finished && (
+        <>
+          <fieldset>
+            <legend className="mb-2 text-[13px] font-medium">Jumping faults</legend>
+            <div className="flex flex-wrap items-center gap-2">
+              {QUICK_FAULTS.map((f) => (
+                <button key={f} type="button" aria-pressed={faults === String(f)} className={`${BIG_BTN} ${pick(faults === String(f))}`}
+                  onClick={() => { setFaults(String(f)); timeRef.current?.focus(); }}>{f}</button>
+              ))}
+              <label className="flex items-center gap-2 text-[13px] text-muted">
+                Other
+                <input className={`${FIELD} h-12 w-24 text-[16px] tabular-nums`} inputMode="decimal" value={faults} onChange={(e) => setFaults(e.target.value)} aria-label="Jumping faults" />
+              </label>
+            </div>
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Time (seconds)">
+              <input ref={timeRef} className={`${FIELD} h-12 text-[18px] tabular-nums`} inputMode="decimal" value={time} onChange={(e) => setTime(e.target.value)} placeholder="72.45" />
+            </FormField>
+            <FormField label="Time faults" optional>
+              <input className={`${FIELD} h-12 text-[18px] tabular-nums`} inputMode="decimal" value={timeFaults} onChange={(e) => setTimeFaults(e.target.value)} placeholder="0" />
+            </FormField>
+          </div>
+        </>
+      )}
+
+      {amending && (
+        <FormField label="Reason for the correction" required>
+          <input className={`${FIELD} h-12 text-[15px]`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. time keeper read 72.45, not 74.25" />
+        </FormField>
+      )}
+      {err && <p role="alert" className="text-[14px] text-blood">{err}</p>}
+      <button className={`${BTN_PRIMARY} h-14 w-full text-[16px]`} disabled={busy || row.state === 'scratched'}>
+        {busy ? 'Saving…' : amending ? 'Save correction' : `Save ${round === 'r2' ? second : 'score'}`}
+      </button>
+    </form>
+  );
+}
+
+// ---------------- Start list & times ----------------
+
+function StartTab({ data, reload }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const c = data.class;
+  const locked = c.status === 'official';
+  const scored = useMemo(() => new Set(data.rows.filter((r) => r.r1 || r.r2).map((r) => r.entry_id)), [data.rows]);
+  const fromServer = () => [...data.rows].sort((a, b) => a.start_order - b.start_order)
+    .map((r) => ({ id: r.entry_id, rider_name: r.rider_name, horse_name: r.horse_name, scratched: r.state === 'scratched', est_time: r.est_time }));
+  const [list, setList] = useState(fromServer);
+  const [dirty, setDirty] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  // Follow the server while nothing is being edited here.
+  useEffect(() => { if (!dirty) setList(fromServer()); }, [data.rows]);
+  const edit = (next) => { setList(next); setDirty(true); setMsg(''); };
+  const update = (i, patch) => edit(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  function addPasted() {
+    const { rows, errors } = parseStartList(paste);
+    if (errors.length) { setErr(errors.join('. ')); return; }
+    setErr('');
+    edit([...list, ...rows.map((r) => ({ id: null, ...r, scratched: false }))]);
+    setPaste('');
+  }
+
+  async function draw() {
+    setBusy(true); setErr(''); setMsg('');
+    try {
+      await call(`${live.api}/classes/${c.id}/draw`, { method: 'POST' });
+      setMsg('Start order drawn.'); await reload();
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  }
+
+  async function saveList() {
+    setBusy(true); setErr('');
+    try {
+      await call(`${live.api}/classes/${c.id}/entries`, {
+        method: 'PUT', body: JSON.stringify({ entries: list.map(({ id, rider_name, horse_name, scratched }) => ({ id, rider_name, horse_name, scratched })) }),
+      });
+      setDirty(false); setMsg('Start list saved.');
+      await reload();
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  }
+
+  return (
+    <div>
+      <TimingCard data={data} reload={reload} locked={locked} />
+      <section className={CARD}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className={H2}>Start list ({list.filter((r) => !r.scratched).length} riders)</h2>
+          {!dirty && !locked && !scored.size && list.length > 1 && (
+            <button className={BTN} onClick={draw} disabled={busy}>Draw start order</button>
+          )}
+          {dirty && !locked && (
+            <div className="flex gap-2">
+              <button className={BTN} onClick={() => { setList(fromServer()); setDirty(false); }} disabled={busy}>Discard</button>
+              <button className={BTN_PRIMARY} onClick={saveList} disabled={busy}>{busy ? 'Saving…' : 'Save start list'}</button>
+            </div>
+          )}
+        </div>
+        {msg && <p role="status" className="mb-2 text-[13px] text-moss">{msg}</p>}
+        {err && <p role="alert" className="mb-2 text-[13px] text-blood">{err}</p>}
+        {!list.length && <p className="py-6 text-center text-[13px] text-muted">No riders yet. Paste the start list below.</p>}
+        <ol className="divide-y divide-rowline">
+          {list.map((r, i) => (
+            <li key={r.id || `new-${i}`} className={`flex flex-wrap items-center gap-2 py-2 md:flex-nowrap ${r.scratched ? 'opacity-60' : ''}`}>
+              <span className="w-7 text-right text-[13px] tabular-nums text-faint">{i + 1}</span>
+              <input className={`${FIELD} min-w-0 flex-1 basis-40`} value={r.rider_name} disabled={locked} onChange={(e) => update(i, { rider_name: e.target.value })} aria-label={`Rider ${i + 1}`} maxLength={120} />
+              <input className={`${FIELD} min-w-0 flex-1 basis-40`} value={r.horse_name} disabled={locked} onChange={(e) => update(i, { horse_name: e.target.value })} aria-label={`Horse ${i + 1}`} maxLength={120} />
+              <span className="w-12 shrink-0 text-[13px] tabular-nums text-muted">{dirty ? '' : (r.est_time || '')}</span>
+              {!locked && (
+                <span className="flex shrink-0 gap-1">
+                  <button className={`${BTN} px-2.5`} onClick={() => edit(move(list, i, -1))} disabled={i === 0} aria-label={`Move ${r.rider_name} up`}>↑</button>
+                  <button className={`${BTN} px-2.5`} onClick={() => edit(move(list, i, 1))} disabled={i === list.length - 1} aria-label={`Move ${r.rider_name} down`}>↓</button>
+                  <button className={BTN} onClick={() => update(i, { scratched: !r.scratched })}>{r.scratched ? 'Unscratch' : 'Scratch'}</button>
+                  {/* A scored rider can only be scratched: keep the slot so rows line up. */}
+                  <button className={`${BTN} ${scored.has(r.id) ? 'invisible' : ''}`} disabled={scored.has(r.id)} onClick={() => edit(list.filter((_, j) => j !== i))} aria-label={`Remove ${r.rider_name}`}>Remove</button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {!locked && (
+          <div className="mt-4 border-t border-line pt-4">
+            <FormField label="Add riders" hint='One per line: "Rider / Horse". A copied spreadsheet (rider, horse columns) works too.'>
+              <textarea className={`${AREA} min-h-[110px]`} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Ann Lee / Bo Peep\nTom Ray / Kahu'} />
+            </FormField>
+            <button className={`${BTN} mt-2`} onClick={addPasted} disabled={!paste.trim()}>Add to list</button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function TimingCard({ data, reload, locked }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const c = data.class;
+  const fee0 = data.setup.entry_fee_cents;
+  const [form, setForm] = useState({ starts_at: c.starts_at || '', interval_seconds: String(data.setup.interval_seconds), format: c.format, ring: c.ring || '', height_cm: c.height_cm ? String(c.height_cm) : '', entry_fee: fee0 == null ? '' : String(fee0 / 100), entries_open: data.setup.entries_open });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const toGo = data.rows.filter((r) => r.state === 'to_go').sort((a, b) => a.start_order - b.start_order);
+  const [syncEntry, setSyncEntry] = useState(data.setup.current_entry_id || toGo[0]?.entry_id || '');
+
+  async function patch(body, done) {
+    setBusy(true); setErr(''); setMsg('');
+    try {
+      await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      setMsg(done); await reload();
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  }
+  async function syncNow() {
+    setBusy(true); setErr(''); setMsg('');
+    try {
+      const d = await call(`${live.api}/classes/${c.id}/sync-delay`, { method: 'POST', body: JSON.stringify({ entry_id: syncEntry }) });
+      setMsg(`Times moved: ${delayText(d.delay_minutes).toLowerCase()}.`); await reload();
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="mb-6 grid gap-6 lg:grid-cols-2">
+      <section className={`${CARD} !mb-0`}>
+        <h2 className={H2}>Running late?</h2>
+        <p className="mb-3 text-[13px] text-muted">
+          {c.starts_at ? <>Times shift for every rider still to go. Now: <b className="text-body">{delayText(c.delay_minutes)}</b>.</> : 'Set the start time below first.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button className={BTN} disabled={busy || locked || !c.starts_at} onClick={() => patch({ delay_minutes: c.delay_minutes - DELAY_STEP }, 'Delay changed.')}>−{DELAY_STEP} min</button>
+          <button className={BTN} disabled={busy || locked || !c.starts_at} onClick={() => patch({ delay_minutes: c.delay_minutes + DELAY_STEP }, 'Delay changed.')}>+{DELAY_STEP} min</button>
+          <button className={BTN} disabled={busy || locked || !c.delay_minutes} onClick={() => patch({ delay_minutes: 0 }, 'Back on the published times.')}>Reset</button>
+        </div>
+        {toGo.length > 0 && c.starts_at && (
+          <div className="mt-4 flex flex-wrap items-end gap-2">
+            <FormField label="Starts now" hint="Moves every time so this rider's time is now.">
+              <Dropdown variant="input" value={syncEntry} ariaLabel="Rider starting now" searchable
+                options={toGo.map((r) => ({ value: r.entry_id, label: `${r.start_order}. ${r.rider_name}` }))} onSelect={(o) => setSyncEntry(o.value)} />
+            </FormField>
+            <button className={`${BTN} mb-[22px]`} disabled={busy || locked || !syncEntry} onClick={syncNow}>Match times to now</button>
+          </div>
+        )}
+      </section>
+      <section className={`${CARD} !mb-0`}>
+        <h2 className={`${H2} mb-3`}>Class setup</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="First rider starts" hint="NZ time">
+            <input type="time" className={FIELD} value={form.starts_at} disabled={locked} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
+          </FormField>
+          <FormField label="Seconds per rider">
+            <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} disabled={locked} onChange={(e) => setForm({ ...form, interval_seconds: e.target.value })} />
+          </FormField>
+          <FormField label="Ring" optional>
+            <input className={FIELD} value={form.ring} maxLength={60} disabled={locked} onChange={(e) => setForm({ ...form, ring: e.target.value })} />
+          </FormField>
+          <FormField label="Height (cm)" optional>
+            <input type="number" inputMode="numeric" min={50} max={200} className={FIELD} value={form.height_cm} disabled={locked} onChange={(e) => setForm({ ...form, height_cm: e.target.value })} />
+          </FormField>
+          <FormField label="Entry fee (NZ$)" optional hint="Per horse. Empty = no online entry.">
+            <input inputMode="decimal" className={FIELD} value={form.entry_fee} disabled={locked} onChange={(e) => setForm({ ...form, entry_fee: e.target.value })} placeholder="45" />
+          </FormField>
+          <FormField label="Online entries">
+            <span className="flex h-9 items-center gap-3 text-[13px] text-muted">
+              <Switch on={form.entries_open} onFlip={() => setForm({ ...form, entries_open: !form.entries_open })} label="Open for online entry" disabled={locked || !form.entry_fee.trim() || c.status !== 'scheduled'} />
+              {c.status !== 'scheduled' ? 'Closed: the class has started' : form.entries_open && form.entry_fee.trim() ? `Open at ${money(toCents(form.entry_fee))}` : 'Closed'}
+            </span>
+          </FormField>
+          <FormField label="Format" wide>
+            <Dropdown block variant="input" value={form.format} options={FORMAT_OPTIONS} ariaLabel="Format" disabled={locked} onSelect={(o) => setForm({ ...form, format: o.value })} />
+          </FormField>
+        </div>
+        <button className={`${BTN_PRIMARY} mt-4`} disabled={busy || locked}
+          onClick={() => {
+            const fee = toCents(form.entry_fee);
+            if (Number.isNaN(fee)) { setErr('Entry fee must be an amount in dollars, like 45'); return; }
+            const { entry_fee, ...rest } = form;
+            patch({ ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, starts_at: form.starts_at || null, ring: form.ring || null, height_cm: form.height_cm || null }, 'Class saved.');
+          }}>Save setup</button>
+        {msg && <p role="status" className="mt-2 text-[13px] text-moss">{msg}</p>}
+        {err && <p role="alert" className="mt-2 text-[13px] text-blood">{err}</p>}
+      </section>
+    </div>
+  );
+}
+
+// ---------------- Sign off ----------------
+
+const REVIEW_TEXT = {
+  open: 'Sent to EQIndex. The results go live once they are checked.',
+  published: 'Checked and published into the event results.',
+  discarded: 'EQIndex did not publish these placings. Contact EQIndex if that is unexpected.',
+};
+
+function SignOffTab({ data, reload }) {
+  const call = useAdminApi();
+  const live = useLiveConsole();
+  const c = data.class;
+  const official = c.status === 'official';
+  // An organiser's sign-off waits in Results review until EQIndex publishes it.
+  const review = data.review;
+  const published = !!data.setup.published_at;
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [seriesWarn, setSeriesWarn] = useState('');
+  const [reason, setReason] = useState('');
+  const amendments = data.history.filter((h) => h.reason);
+  const entryName = useMemo(() => new Map(data.rows.map((r) => [r.entry_id, r.rider_name])), [data.rows]);
+  // Score each correction replaced (history is oldest first).
+  const previous = useMemo(() => {
+    const last = new Map(), out = new Map();
+    for (const h of data.history) {
+      const k = `${h.entry_id}|${h.round}`;
+      if (last.has(k)) out.set(h.id, last.get(k));
+      last.set(k, h);
+    }
+    return out;
+  }, [data.history]);
+
+  // Save the official class into the results tables (same path as Results review).
+  async function publish(records, seriesAck = false) {
+    const batchId = newKey();
+    const out = await runImportChunks(call, records, {
+      dry: false, batchId, target: { event_id: data.event.id },
+      options: { update_existing: true, source: 'MANUAL' }, acks: { series_ack: seriesAck },
+    });
+    if (out.error) throw new Error(out.error);
+    const failed = out.rows.filter((r) => !r.ok);
+    if (failed.length) throw new Error(`${failed.length} row(s) were not saved: ${failed.map((r) => (r.errors || []).join(', ')).join('. ')}`);
+    await call(`${live.api}/classes/${c.id}/published`, { method: 'POST', body: JSON.stringify({ batch_id: batchId }) });
+  }
+
+  async function run(step, seriesAck = false) {
+    setBusy(step); setErr(''); setSeriesWarn('');
+    try {
+      const d = step === 'signoff'
+        ? await call(`${live.api}/classes/${c.id}/sign-off`, { method: 'POST' })
+        : await call(`${live.api}/classes/${c.id}/records`);
+      if (!live.organizer) await publish(d.records, seriesAck);
+    } catch (x) {
+      if (/series tag/.test(x.message)) setSeriesWarn(x.message);
+      else setErr(x.message);
+    }
+    setConfirm(false); setBusy('');
+    await reload();
+  }
+
+  async function reopen() {
+    setBusy('reopen'); setErr('');
+    try {
+      await call(`${live.api}/classes/${c.id}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) });
+      setReason('');
+      await reload();
+    } catch (x) { setErr(x.message); }
+    setBusy('');
+  }
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <section className={CARD}>
+        <h2 className={`${H2} mb-3`}>{official ? 'Official placings' : 'Placings to sign off'}</h2>
+        <PlacingsTable rows={data.rows} format={c.format} secondLabel={SECOND_ROUND[c.format]} />
+      </section>
+      <div className="space-y-6">
+        <section className={`${CARD} !mb-0`}>
+          <h2 className={H2}>Verify</h2>
+          {err && <p role="alert" className="mb-3 text-[13px] text-blood">{err}</p>}
+          {seriesWarn && (
+            <div role="alert" className="mb-3 rounded-md border border-ember/40 bg-emberbg px-3 py-2 text-[13px]">
+              <p>{seriesWarn}.</p>
+              <p className="mt-1 text-muted">Tag the series later in Events, Edit results, or publish now without one.</p>
+              <button className={`${BTN} mt-2`} disabled={!!busy} onClick={() => run('publish', true)}>Publish without series</button>
+            </div>
+          )}
+          {!official && data.blockers.length > 0 && (
+            <>
+              <p className="mb-2 text-[13px] text-muted">Not ready yet:</p>
+              <ul className="mb-3 list-disc space-y-1 pl-5 text-[13px]">{data.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
+            </>
+          )}
+          {!official && !data.blockers.length && (
+            <>
+              <p className="mb-3 text-[13px] text-muted">
+                Every rider is scored. Signing off locks the class and marks it Official on the live page.
+                {live.organizer ? ' EQIndex then checks the placings and publishes them into the results with points.' : ' It also saves the class into the results with points.'}
+              </p>
+              <button className={BTN_PRIMARY} disabled={!!busy} onClick={() => setConfirm(true)}>Sign off class</button>
+            </>
+          )}
+          {official && (
+            <>
+              <p className="mb-3 text-[13px] text-muted">Signed off by {(data.setup.signed_off_by || '').replace(/\s*<.*>$/, '')}{c.signed_off_at ? ` at ${new Date(c.signed_off_at).toLocaleTimeString('en-NZ', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit' })}` : ''}.</p>
+              {live.organizer
+                ? <p className={`text-[13px] ${review?.status === 'published' ? 'text-moss' : 'text-muted'}`}>{REVIEW_TEXT[review?.status] || REVIEW_TEXT.open}</p>
+                : published
+                ? <p className="text-[13px] text-moss">Saved into the results. <Link className={LINK} href={`/admin/events/${data.event.id}/results`}>Open event results</Link></p>
+                : <button className={BTN_PRIMARY} disabled={!!busy} onClick={() => run('publish')}>{busy === 'publish' ? 'Saving…' : 'Save into results'}</button>}
+            </>
+          )}
+        </section>
+        {official && (
+          <section className={`${CARD} !mb-0`}>
+            <h2 className={H2}>Reopen</h2>
+            <p className="mb-3 text-[13px] text-muted">For a correction after sign-off. The class goes back to provisional until it is signed off again, which updates the results.</p>
+            <FormField label="Reason" required>
+              <input className={FIELD} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. jury changed rider 12 to 4 faults" />
+            </FormField>
+            <button className={`${BTN} mt-3`} disabled={!!busy || reason.trim().length < 3} onClick={reopen}>{busy === 'reopen' ? 'Reopening…' : 'Reopen class'}</button>
+          </section>
+        )}
+        <section className={`${CARD} !mb-0`}>
+          <h2 className={H2}>Corrections ({amendments.length})</h2>
+          {!amendments.length && <p className="text-[13px] text-muted">No scores were corrected.</p>}
+          <ul className="divide-y divide-rowline text-[13px]">
+            {amendments.map((h) => (
+              <li key={h.id} className="py-2">
+                <b>{entryName.get(h.entry_id)}</b> {h.round === 'r2' ? SECOND_ROUND[c.format] : 'round 1'}: <Score s={previous.get(h.id)} dim /> → <Score s={h} />
+                <span className="block text-muted">{h.reason}</span>
+                <span className="block text-[12px] text-faint">{h.actor.replace(/\s*<.*>$/, '')} · {new Date(h.created_at).toLocaleTimeString('en-NZ', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit' })}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      {confirm && (
+        <ConfirmDialog title="Sign off this class?" danger={false} confirmLabel={busy ? 'Signing off…' : live.organizer ? 'Sign off' : 'Sign off and save results'} busy={!!busy}
+          body={live.organizer
+            ? 'The placings become official on the live page and scoring locks. EQIndex checks them before they go into the results. You can reopen with a reason if something is wrong.'
+            : 'The placings become official, scoring locks and the results are saved with points. You can reopen with a reason if something is wrong.'}
+          onCancel={() => setConfirm(false)} onConfirm={() => run('signoff')} />
+      )}
+    </div>
+  );
+}

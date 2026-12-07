@@ -3,7 +3,7 @@ import { usePathname } from 'next/navigation';
 
 // The admin console draws its own full-width shell (sidebar + content), so
 // the public header, footer and 1240px column step aside under /admin.
-const isConsole = (p) => p === '/admin' || (p || '').startsWith('/admin/');
+const isConsole = (p) => ['/admin', '/organizer'].some((root) => p === root || (p || '').startsWith(`${root}/`));
 
 export function PublicChrome({ children }) {
   return isConsole(usePathname()) ? null : children;

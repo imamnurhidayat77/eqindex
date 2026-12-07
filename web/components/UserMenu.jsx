@@ -68,6 +68,9 @@ export default function UserMenu() {
               <Link href="/admin/review" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
             </>
           )}
+          {user.role === 'ORGANIZER' && (
+            <Link href="/organizer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Organiser console</Link>
+          )}
           {user.role === 'PHOTOGRAPHER' && (
             <a href={`${BOSSMEDIA_URL}/studio`} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Media studio ↗</a>
           )}

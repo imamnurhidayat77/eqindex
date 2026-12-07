@@ -9,6 +9,8 @@ const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
+const { both, isOrganizerRoute, organizerGate, ORGANIZER_BASE } = require('../lib/liveAccess');
+const { cleanRecords } = require('../lib/resultDrafts');
 const { normName } = require('../lib/assist');
 const { equipeMeetingSections, equipeStartList } = require('../lib/equipe');
 const L = require('../lib/liveScoring');
@@ -25,6 +27,16 @@ const actorOf = (req) => `${req.authUser.name} <${req.authUser.id}>`.slice(0, 20
 
 function checkId(id) {
   if (!L.UUID_RE.test(String(id))) throw notFound();
+}
+
+// An organiser's signed-off class waits in Results review as a draft whose
+// file name ends with this tag, so the console can show where it stands.
+const draftTag = (id) => `[live ${id}]`;
+const draftName = (cls) => `Live scoring: ${String(cls.name).slice(0, 120)} ${draftTag(cls.id)}`;
+async function reviewDraft(db, id) {
+  const { rows } = await db.query(
+    `SELECT id, status FROM result_drafts WHERE filename LIKE '%' || $1 ORDER BY created_at DESC LIMIT 1`, [draftTag(id)]);
+  return rows[0] || null;
 }
 
 // Everything about one class: rows, current scores, history, placings.
@@ -136,21 +148,33 @@ module.exports = function mountLiveScoringRoutes(app) {
     res.json({ data: publicView(data) });
   }));
 
+  // ---------- organiser: own shows ----------
+  // Approved shows of the organiser's organization (pending ones stay hidden
+  // until an admin approves them). An admin sees every recent show.
+  app.get(`${ORGANIZER_BASE}/events`, organizerGate(), asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, name, venue, date_start::TEXT AS date_start, date_end::TEXT AS date_end FROM events
+        WHERE review_status IS NULL AND is_active IS NOT FALSE AND ($1::UUID IS NULL OR organizer_id = $1)
+        ORDER BY date_start DESC LIMIT 200`, [req.liveOrg]);
+    res.json({ data: rows });
+  }));
+
   // ---------- admin: classes ----------
-  app.get('/admin/live/classes', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'get', '/classes', null, asyncH(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT lc.id, lc.name, lc.ring, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at,
               lc.status, lc.format, lc.published_at, e.id AS event_id, e.name AS event_name,
               (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters
          FROM live_classes lc JOIN events e ON e.id = lc.event_id
-        ORDER BY lc.class_date DESC, lc.starts_at NULLS LAST, lc.name LIMIT 200`);
+        WHERE $1::UUID IS NULL OR e.organizer_id = $1
+        ORDER BY lc.class_date DESC, lc.starts_at NULLS LAST, lc.name LIMIT 200`, [req.liveOrg]);
     res.json({ data: rows });
   }));
 
-  app.post('/admin/live/classes', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'post', '/classes', null, asyncH(async (req, res) => {
     const v = L.cleanClass(req.body, { create: true });
-    const ev = await pool.query('SELECT id FROM events WHERE id = $1', [v.event_id]);
-    if (!ev.rows.length) throw refuse(400, 'That event does not exist');
+    const ev = await pool.query('SELECT organizer_id FROM events WHERE id = $1', [v.event_id]);
+    if (!ev.rows.length || (req.liveOrg && ev.rows[0].organizer_id !== req.liveOrg)) throw refuse(400, 'That event does not exist');
     const cols = Object.keys(v);
     const { rows } = await pool.query(
       `INSERT INTO live_classes (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
@@ -159,7 +183,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     res.status(201).json({ data: { id: rows[0].id } });
   }));
 
-  app.get('/admin/live/classes/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'get', '/classes/:id', 'class', asyncH(async (req, res) => {
     const data = await loadClass(pool, req.params.id);
     const { cls, history, ranked } = data;
     res.json({
@@ -172,11 +196,12 @@ module.exports = function mountLiveScoringRoutes(app) {
         },
         history,
         blockers: cls.status === 'official' ? [] : L.signOffBlockers(cls.format, ranked),
+        review: await reviewDraft(pool, cls.id),
       },
     });
   }));
 
-  app.patch('/admin/live/classes/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'patch', '/classes/:id', 'class', asyncH(async (req, res) => {
     const v = L.cleanClass(req.body);
     await inTx(async (client) => {
       const { cls, entries } = await loadClass(client, req.params.id, { lock: true });
@@ -197,7 +222,7 @@ module.exports = function mountLiveScoringRoutes(app) {
   }));
 
   // Delay that makes the given rider's estimated time "now" (NZ time).
-  app.post('/admin/live/classes/:id/sync-delay', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'post', '/classes/:id/sync-delay', 'class', asyncH(async (req, res) => {
     const entryId = String(req.body?.entry_id || '');
     const delay = await inTx(async (client) => {
       const { cls, entries } = await loadClass(client, req.params.id, { lock: true });
@@ -213,7 +238,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     res.json({ data: { delay_minutes: delay } });
   }));
 
-  app.delete('/admin/live/classes/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'delete', '/classes/:id', 'class', asyncH(async (req, res) => {
     await inTx(async (client) => {
       const { cls, history } = await loadClass(client, req.params.id, { lock: true });
       if (history.length) throw refuse(409, 'This class has scores, so it cannot be deleted');
@@ -226,7 +251,7 @@ module.exports = function mountLiveScoringRoutes(app) {
   // ---------- admin: start list ----------
   // Replace the start list. Order of the array = start order. Rows keep
   // their id; a rider with scores can be scratched or renamed, not removed.
-  app.put('/admin/live/classes/:id/entries', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'put', '/classes/:id/entries', 'class', asyncH(async (req, res) => {
     const list = L.cleanStartList(req.body);
     const sectionId = req.body?.external_section_id;
     if (sectionId !== undefined && sectionId !== null && !EQUIPE_ID_RE.test(String(sectionId))) throw refuse(400, 'Unknown Equipe class');
@@ -259,18 +284,18 @@ module.exports = function mountLiveScoringRoutes(app) {
     res.json({ data: { ok: true } });
   }));
 
-  app.get('/admin/live/equipe/meetings/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'get', '/equipe/meetings/:id', null, asyncH(async (req, res) => {
     if (!EQUIPE_ID_RE.test(req.params.id)) throw refuse(400, 'An Equipe meeting number is digits only (from online.equipe.com/shows/NUMBER)');
     res.json({ data: await equipe(() => equipeMeetingSections(req.params.id)) });
   }));
 
-  app.get('/admin/live/equipe/sections/:id', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'get', '/equipe/sections/:id', null, asyncH(async (req, res) => {
     if (!EQUIPE_ID_RE.test(req.params.id)) throw refuse(400, 'Unknown Equipe class');
     res.json({ data: await equipe(() => equipeStartList(req.params.id)) });
   }));
 
   // Random start order (the draw). Only before anyone is scored.
-  app.post('/admin/live/classes/:id/draw', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'post', '/classes/:id/draw', 'class', asyncH(async (req, res) => {
     await inTx(async (client) => {
       const { cls, entries, history } = await loadClass(client, req.params.id, { lock: true });
       if (cls.status === 'official') throw refuse(409, LOCKED);
@@ -284,7 +309,7 @@ module.exports = function mountLiveScoringRoutes(app) {
   }));
 
   // ---------- admin: scoring ----------
-  app.post('/admin/live/classes/:id/scores', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'post', '/classes/:id/scores', 'class', asyncH(async (req, res) => {
     const score = L.cleanScore(req.body);
     const out = await inTx(async (client) => {
       if (score.client_key) {
@@ -323,7 +348,7 @@ module.exports = function mountLiveScoringRoutes(app) {
   }));
 
   // ---------- admin: verify ----------
-  app.post('/admin/live/classes/:id/sign-off', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'post', '/classes/:id/sign-off', 'class', asyncH(async (req, res) => {
     const out = await inTx(async (client) => {
       const { cls, ranked } = await loadClass(client, req.params.id, { lock: true });
       if (cls.status === 'official') throw refuse(409, 'This class is already signed off');
@@ -332,9 +357,18 @@ module.exports = function mountLiveScoringRoutes(app) {
       await client.query(
         `UPDATE live_classes SET status = 'official', signed_off_by = $2, signed_off_at = NOW(), current_entry_id = NULL,
                 published_at = NULL, published_batch_id = NULL WHERE id = $1`, [cls.id, actorOf(req)]);
-      return { event_id: cls.event_id, records: L.officialRecords(cls, ranked) };
+      const records = L.officialRecords(cls, ranked);
+      // An organiser's sign-off goes to Results review; an admin publishes it from there.
+      if (isOrganizerRoute(req)) {
+        const draft = await client.query(
+          `INSERT INTO result_drafts (event_id, source, filename, records, created_by, created_by_name, updated_by_name)
+           VALUES ($1, 'ORGANISER', $2, $3, $4, $5, $5) RETURNING id`,
+          [cls.event_id, draftName(cls), JSON.stringify(cleanRecords(records)), req.authUser.id, req.authUser.name]);
+        return { event_id: cls.event_id, review_draft_id: draft.rows[0].id, rows: records.length };
+      }
+      return { event_id: cls.event_id, records };
     });
-    await audit(req, 'live.signoff', 'live_class', req.params.id, { rows: out.records.length });
+    await audit(req, 'live.signoff', 'live_class', req.params.id, { rows: out.rows ?? out.records.length, review_draft_id: out.review_draft_id });
     res.json({ data: out });
   }));
 
@@ -356,7 +390,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     res.json({ data: { ok: true } });
   }));
 
-  app.post('/admin/live/classes/:id/reopen', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'post', '/classes/:id/reopen', 'class', asyncH(async (req, res) => {
     const reason = String(req.body?.reason || '').trim();
     if (reason.length < 3) throw refuse(400, 'Give a reason for reopening the class');
     if (reason.length > 300) throw refuse(400, 'Reason is too long (max 300 characters)');
@@ -364,6 +398,8 @@ module.exports = function mountLiveScoringRoutes(app) {
     const { rowCount } = await pool.query(
       `UPDATE live_classes SET status = 'live', signed_off_by = NULL, signed_off_at = NULL WHERE id = $1 AND status = 'official'`, [req.params.id]);
     if (!rowCount) throw refuse(409, 'Only a signed-off class can be reopened');
+    // Results not yet published from review are out of date now: drop them.
+    await pool.query(`UPDATE result_drafts SET status = 'discarded' WHERE status = 'open' AND filename LIKE '%' || $1`, [draftTag(req.params.id)]);
     await audit(req, 'live.reopen', 'live_class', req.params.id, { reason });
     res.json({ data: { ok: true } });
   }));

@@ -9,7 +9,7 @@
 const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
-const { needRole } = require('../lib/auth');
+const { both } = require('../lib/liveAccess');
 const { throttled } = require('../lib/ratelimit');
 const { APP_URL } = require('../config');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
@@ -243,7 +243,7 @@ function mountEntryRoutes(app) {
   }));
 
   // Admin: entries of a show, newest first.
-  app.get('/admin/live/events/:id/entries', needRole('ADMIN'), asyncH(async (req, res) => {
+  both(app, 'get', '/events/:id/entries', 'event', asyncH(async (req, res) => {
     if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Show not found');
     const { rows } = await pool.query(
       `SELECT o.ref, o.status, o.rider_name, o.horse_name, o.email, o.phone, o.total_cents, o.paid_at, o.created_at,
