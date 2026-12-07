@@ -65,7 +65,11 @@ async function showClasses(db, id) {
             lc.current_entry_id, lc.signed_off_at, lc.published_at,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND le.scratched) AS scratched,
-            (SELECT COUNT(DISTINCT le.id)::INT FROM live_entries le JOIN live_scores ls ON ls.entry_id = le.id WHERE le.live_class_id = lc.id) AS scored,
+            (SELECT COUNT(DISTINCT x.entry_id)::INT FROM (
+               SELECT DISTINCT ON (ls.entry_id, ls.round) ls.entry_id, ls.status
+                 FROM live_scores ls JOIN live_entries le ON le.id = ls.entry_id WHERE le.live_class_id = lc.id
+                ORDER BY ls.entry_id, ls.round, ls.created_at DESC, ls.id DESC) x
+              WHERE x.status <> 'voided') AS scored, -- a removed score no longer counts
             (SELECT rd.status FROM result_drafts rd WHERE rd.filename LIKE '%[live ' || lc.id || ']' ORDER BY rd.created_at DESC LIMIT 1) AS review_status
        FROM live_classes lc WHERE lc.event_id = $1
       ORDER BY lc.class_date, lc.ring NULLS FIRST, lc.starts_at NULLS LAST, lc.class_no NULLS LAST, lc.name`, [id]);
