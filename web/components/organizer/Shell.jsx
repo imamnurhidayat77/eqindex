@@ -41,6 +41,7 @@ const ICON = {
   shows: 'M2.5 3.5h11v9h-11zM2.5 6.5h11M5.5 2v3M10.5 2v3',
   add: 'M8 3v10M3 8h10',
   live: 'M2 8h2l2-4 4 8 2-4h2',
+  scan: 'M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M2.5 8h11',
   back: 'M10 3.5 5.5 8l4.5 4.5',
   out: 'M6 2.5H3v11h3M10.5 5l3 3-3 3M13.5 8H6.5',
 };
@@ -70,6 +71,7 @@ function Sidebar({ user, show, onNavigate }) {
         <ul className="space-y-0.5">
           <li><Link href="/organizer" onClick={onNavigate} aria-current={path === '/organizer' ? 'page' : undefined} className={`${ITEM} ${itemTone(path === '/organizer')}`}><NavIcon d={ICON.shows} />Shows</Link></li>
           {!user.team_only && <li><Link href="/organizer/new" onClick={onNavigate} aria-current={path === '/organizer/new' ? 'page' : undefined} className={`${ITEM} ${itemTone(path === '/organizer/new')}`}><NavIcon d={ICON.add} />New show</Link></li>}
+          <li><Link href="/organizer/checkin" onClick={onNavigate} aria-current={path === '/organizer/checkin' ? 'page' : undefined} className={`${ITEM} ${itemTone(path === '/organizer/checkin')}`}><NavIcon d={ICON.scan} />Check in</Link></li>
           <li><a href="/live" target="_blank" rel="noopener noreferrer" className={`${ITEM} ${itemTone(false)}`}><NavIcon d={ICON.live} />Live page<span className="ml-auto text-[12px] text-faint">↗</span></a></li>
           {user.admin && <li><Link href="/admin/live" onClick={onNavigate} className={`${ITEM} ${itemTone(false)}`}><NavIcon d={ICON.shows} />Back to admin</Link></li>}
         </ul>

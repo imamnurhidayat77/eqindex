@@ -12,6 +12,8 @@ import { BTN, BTN_PRIMARY, CARD, H1 } from '../../../../lib/tokens';
 import { fmtDay } from '../../../../lib/dates';
 import { money, refundEstimate, refundLines } from '../../../../lib/live.mjs';
 import { FIELD } from '../../../../components/AdminForm';
+import { QrCode, TicketClasses, TicketItems } from '../../../../components/EntryTicket';
+import { checkinPath } from '../../../../lib/qr-svg.mjs';
 
 // Right after Stripe sends the rider back, the webhook may still be on its way.
 const CHECK_AFTER_RETURN_MS = 2500;
@@ -90,6 +92,24 @@ export default function EntryOrder() {
             ? <><b className="text-ember">Waiting for your bank transfer.</b> <span className="text-muted">Your places are held until {fmtWhen(o.bank.pay_by)}. You are on the start list once the show office sees your payment.</span></>
             : <><b className="text-ember">Not paid yet.</b> <span className="text-muted">{justPaid ? 'Checking your payment…' : 'Your entry counts once it is paid.'}</span></>}
       </div>
+      {paid && o.ticket && (
+        <section className={CARD} aria-labelledby="ticket-title">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <QrCode text={`${window.location.origin}${checkinPath(o.ref)}`} label={`Ticket QR code for entry ${o.ref}`} />
+            <div className="min-w-0">
+              <h2 id="ticket-title" className="text-[15px] font-semibold">Your ticket</h2>
+              <p className="mt-1 font-mono text-[22px] tracking-wide text-white">{o.ref}</p>
+              <p className="mt-1 [overflow-wrap:anywhere]">{o.rider_name} <span className="text-muted">riding</span> {o.horse_name}</p>
+              <p className="mt-2 text-[13px] text-muted">Show this code at the show office when you arrive. Staff scan it to check you in and hand over what you paid for. It holds your entry number only.</p>
+            </div>
+          </div>
+          <h3 className="mt-5 text-[13px] font-medium text-muted">Your starts</h3>
+          <TicketClasses classes={o.ticket.classes} />
+          <h3 className="mt-4 text-[13px] font-medium text-muted">Included</h3>
+          <TicketItems items={o.ticket.items} />
+          <p className="mt-3 text-[12px] text-faint">Start times are estimates and move if the ring runs late. The live page always has the latest.</p>
+        </section>
+      )}
       {byBank && (
         <section className={CARD}>
           <h2 className="mb-2 text-[15px] font-semibold">Pay by bank transfer</h2>
