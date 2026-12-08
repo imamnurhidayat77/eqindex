@@ -55,7 +55,7 @@ export default function Stallions() {
         <span className="ml-auto text-[12px] text-faint">Hover a column header for its definition</span>
       </div>
       <section className={CARD}>
-        <div className={`${TABLEWRAP} transition-opacity duration-150 ${loading && rows.length ? 'opacity-50' : ''}`} aria-busy={loading && rows.length > 0}>
+        <div className={`m-cards m-rank ${TABLEWRAP} transition-opacity duration-150 ${loading && rows.length ? 'opacity-50' : ''}`} aria-busy={loading && rows.length > 0}>
         <table className={TABLE}>
           <thead><tr>
             <th className={TH}>#</th><th className={TH}>Stallion</th>

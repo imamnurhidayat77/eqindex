@@ -49,7 +49,7 @@ export default function Riders() {
         <span className="ml-auto text-[12px] text-faint">Best-12 · min 20 rounds to rank · <Link href="/standings" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">Combination standings →</Link></span>
       </div>
       <section className={CARD}>
-        <div className="overflow-x-auto">
+        <div className="m-cards m-rank overflow-x-auto">
         <table className={TABLE}>
           <thead><tr><th className={TH}>Rank</th><th className={TH}>Rider</th>
             <th className={`${TH} ${NUM}`}>Rating</th><th className={`${TH} ${NUM}`}>Horses</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={TH} title="Last 20 rounds, 5 worst dropped">Form</th></tr></thead>

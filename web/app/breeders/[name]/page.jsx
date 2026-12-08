@@ -64,7 +64,7 @@ export default async function BreederProfile(props) {
           <h2 className="text-[15px] font-semibold">Division summary</h2>
           <p className="mb-3 mt-0.5 text-[13px] text-muted">Rounds and clears per division across all offspring.</p>
           <section className="mb-6 rounded-lg border border-line bg-card p-4">
-            <div className="overflow-x-auto">
+            <div className="m-cards overflow-x-auto">
             <table className="w-full border-collapse text-[13px]">
               <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
                 <th className="border-b border-line px-3 py-2.5 font-semibold"></th>
@@ -116,7 +116,7 @@ export default async function BreederProfile(props) {
         </>
       )}
       <section className={CARD}>
-        <div className="overflow-x-auto">
+        <div className="m-cards overflow-x-auto">
         <table className={TABLE}>
           <thead><tr><th className={TH}>Horse</th><th className={TH}>Sire × Dam</th><th className={TH}>Born</th><th className={`${TH} ${NUM}`}>Starts</th><th className={`${TH} ${NUM}`}>Wins</th></tr></thead>
           <tbody>

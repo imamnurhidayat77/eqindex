@@ -44,7 +44,7 @@ function ArenaTable({ arena }) {
         <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-body">{arena.ring || 'Main arena'}</h3>
         {start && <span className={LABEL}>{start} start</span>}
       </header>
-      <div className="overflow-x-auto">
+      <div className="m-cards m-rank overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-line text-left">

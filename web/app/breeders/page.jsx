@@ -55,7 +55,7 @@ export default function Breeders() {
         </div>
       </div>
       <section className={CARD}>
-        <div className="overflow-x-auto">
+        <div className="m-cards m-rank overflow-x-auto">
         <table className={TABLE}>
           <thead><tr><th className={TH}>#</th><th className={TH}>Breeder</th><th className={`${TH} ${NUM}`}>Horses</th><th className={`${TH} ${NUM}`}>Starts</th><th className={`${TH} ${NUM}`}>Wins</th><th className={`${TH} ${NUM}`}>Points</th></tr></thead>
           <tbody>

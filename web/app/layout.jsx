@@ -4,6 +4,7 @@ import site from './site.module.css';
 import Navbar, { NavSearch } from '../components/Navbar';
 import RouteProgress from '../components/RouteProgress';
 import SavingIndicator from '../components/SavingIndicator';
+import TableLabels from '../components/TableLabels';
 import { SeasonProvider } from '../components/global';
 import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
@@ -39,6 +40,7 @@ export default function RootLayout({ children }) {
       <body className={`${site.theme} bg-ink text-body text-sm font-sans antialiased min-h-screen flex flex-col`}>
         <RouteProgress />
         <SavingIndicator />
+        <TableLabels />
         <SeasonProvider>
         <AuthProvider>
         <PublicChrome>

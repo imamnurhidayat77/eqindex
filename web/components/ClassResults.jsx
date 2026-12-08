@@ -198,7 +198,7 @@ export default function ClassResults({ groups }) {
               const bestTime = finished
                 .map((r) => Number(r.time_seconds)).filter((t) => Number.isFinite(t));
               return (
-              <div className={`${TABLEWRAP} mt-3`}>
+              <div className={`m-cards m-rank ${TABLEWRAP} mt-3`}>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
                 {[
                   ['Rounds', String(g.rounds.length)],

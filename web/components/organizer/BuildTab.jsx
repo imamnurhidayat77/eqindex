@@ -242,7 +242,7 @@ function Programme({ view, reload, sponsors }) {
           {d.rings.map((r) => (
             <div key={r.ring} className="mt-4">
               <p className="mb-1 text-[13px] font-semibold text-white">{r.ring}</p>
-              <div className="overflow-x-auto">
+              <div className="m-cards overflow-x-auto">
                 <table className="w-full min-w-[860px] table-fixed border-collapse text-[14px]">
                   {/* Same column widths in every ring and day, so the tables line up. */}
                   <colgroup>
@@ -262,7 +262,7 @@ function Programme({ view, reload, sponsors }) {
                         <td className="py-2.5 pr-2"><input type="checkbox" className="h-4 w-4 cursor-pointer accent-white disabled:cursor-not-allowed disabled:opacity-30" aria-label={`Select ${c.name}`} title={pickable(c) ? undefined : 'Scored or running classes cannot be changed in bulk'} disabled={!pickable(c)} checked={picked.has(c.id)} onChange={() => togglePick([c.id])} /></td>
                         <td className="py-2.5 pr-3 tabular-nums text-muted">{c.class_no ?? '—'}</td>
                         <td className={`py-2.5 pr-3 tabular-nums ${c.starts_at ? 'text-body' : 'text-blood'}`}>{c.starts_at || 'Set time'}</td>
-                        <td className="py-2.5 pr-3">
+                        <td className="m-title py-2.5 pr-3">
                           <span className="text-white [overflow-wrap:anywhere]">{c.name}</span>
                           <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, seriesLabel(c.series_key, series), c.max_entries && `max ${c.max_entries}`, c.hc_allowed && 'HC', c.sponsor_name && `presented by ${c.sponsor_name}`, !c.sponsor_name && c.sponsor_price_cents != null && `looking for a sponsor, ${money(c.sponsor_price_cents)}`].filter(Boolean).join(' · ')}</span>
                         </td>
@@ -488,7 +488,7 @@ function ImportClasses({ show, series, sponsors, onClose, onDone }) {
           <p className="mt-5 text-[13px] text-muted">
             {file}: {good.length} ready{bad.length ? `, ${bad.length} with problems (skipped, fix them and import the file again)` : ''}.
           </p>
-          <div className="mt-2 max-h-[340px] overflow-auto border border-line">
+          <div className="m-cards mt-2 max-h-[340px] overflow-auto border border-line">
             <table className="w-full text-left text-[13px]">
               <thead className="sticky top-0 bg-card2 text-muted">
                 <tr><th className="px-3 py-2 font-medium">Row</th><th className="px-3 py-2 font-medium">Class</th><th className="px-3 py-2 font-medium">Day</th><th className="px-3 py-2 font-medium">Start</th><th className="px-3 py-2 font-medium">Fee</th><th className="px-3 py-2 font-medium">Check</th></tr>

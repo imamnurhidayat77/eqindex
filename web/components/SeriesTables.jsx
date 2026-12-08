@@ -25,6 +25,7 @@ export function SeriesStandingsTable({ table }) {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by rider or horse…"
           className={`${INP} w-[240px]`} />
       </div>
+      <div className="m-cards m-rank">
       <table className="w-full border-collapse text-[13px]">
         <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           <th className="border-b border-line px-3 py-2.5 font-semibold">#</th>
@@ -75,6 +76,7 @@ export function SeriesStandingsTable({ table }) {
           })}
         </tbody>
       </table>
+      </div>
     </>
   );
 }
@@ -89,6 +91,7 @@ export function SeriesMatrixTable({ table, evLabels, hasDropped }) {
       initialPerPage={15}
       colSpan={99}
       tableMinWidth="720px"
+      rank
       thead={
         <tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           <th className="border-b border-line px-3 py-2.5 font-semibold">#</th>
@@ -171,7 +174,7 @@ function RoundsTable({ lookups, dropFor, other, seriesKey }) {
   if (rows === null) return <p className="text-[12px] text-faint py-1">Loading…</p>;
   if (!visible.length) return <p className="text-[12px] text-faint py-1">No counting classes.</p>;
   return (
-    <div className="overflow-x-auto">
+    <div className="m-cards overflow-x-auto">
       <table className="w-full border-collapse text-[13px] min-w-[640px]">
         <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
           <th className="border-b border-line px-2 py-1.5 font-semibold">Class</th>
@@ -309,6 +312,7 @@ export function CategoryTable({ rows }) {
       placeholder="Filter by rider…"
       initialPerPage={15}
       colSpan={7}
+      rank
       thead={<tr>
         <th className={TH}>Rank</th><th className={TH}>Rider</th>
         <th className={`${TH} ${NUM}`}>Points</th><th className={`${TH} ${NUM}`}>Podiums</th>

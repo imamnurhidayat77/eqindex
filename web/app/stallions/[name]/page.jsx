@@ -84,7 +84,7 @@ export default async function StallionProfile(props) {
           <h2 className="text-[15px] font-semibold">Offspring</h2>
           <p className="text-[12px] text-faint">Points: clear 10, clear jump-off +5, 1st–5th +5 to +1, max 20 per round.</p>
         </div>
-        <div className={TABLEWRAP}>
+        <div className={`m-cards m-rank ${TABLEWRAP}`}>
         <table className={TABLE}>
           <thead><tr>
             <th className={`${TH} w-8 ${NUM}`}>#</th>

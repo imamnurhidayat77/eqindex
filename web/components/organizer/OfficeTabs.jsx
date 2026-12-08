@@ -191,7 +191,7 @@ function PrizeRows({ winners }) {
 function Table({ rows, head, empty }) {
   if (!rows.length) return <p className="py-4 text-muted">{empty}</p>;
   return (
-    <div className="overflow-x-auto">
+    <div className="m-cards overflow-x-auto">
       <table className="mt-3 w-full border-collapse text-[14px]">
         <thead><tr className="text-left text-[12px] text-muted">{head.map((h, i) => <th key={h} className={`py-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((r) => <tr key={r[0]} className="border-t border-rowline">{r.map((v, i) => <td key={i} className={`py-2.5 ${i ? 'text-right tabular-nums' : 'text-body'}`}>{v}</td>)}</tr>)}</tbody>

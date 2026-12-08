@@ -62,7 +62,7 @@ export default function AdminLiveShows() {
       {(msg.err || msg.ok) && <p role={msg.err ? 'alert' : 'status'} className={`mb-4 text-[13px] ${msg.err ? 'text-blood' : 'text-moss'}`}>{msg.err || msg.ok}</p>}
       <section className={CARD}>
         <h2 className={`${H2} sr-only`}>Shows</h2>
-        <div className={TABLEWRAP}>
+        <div className={`m-cards ${TABLEWRAP}`}>
           <table className={`${TABLE} min-w-[860px]`}>
             <thead>
               <tr>

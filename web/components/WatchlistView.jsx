@@ -91,7 +91,7 @@ function EventAthleteCard({ a, onUnwatch }) {
         <UnwatchBtn watchId={a.watchId} name={a.name} onUnwatch={onUnwatch} />
       </div>
       {open && (
-        <div className="mt-2 border-t border-rowline pt-2 overflow-x-auto">
+        <div className="mt-2 border-t border-rowline pt-2 m-cards overflow-x-auto">
           <table className="w-full border-collapse text-[13px] min-w-[640px]">
             <thead><tr className="text-left text-[13px] text-muted [&>th]:font-medium">
               <th className="border-b border-line px-2 py-1.5 font-semibold">Date</th>

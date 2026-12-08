@@ -70,3 +70,57 @@
 }
 .theme :global(*) { scrollbar-color: rgb(var(--c-line)) transparent; }
 .theme :global(tbody tr:hover) { background-color: rgba(255, 255, 255, 0.02); }
+
+/* Phones: a table inside a `.m-cards` wrapper shows each row as a card. The
+   first cell is the title, the rest sit side by side as small label-over-value
+   pairs (labels copied from the header by components/TableLabels.jsx).
+   Add `.m-rank` when the first column is a rank or # number. */
+@media (max-width: 639px) {
+  .theme :global(.m-cards table) { min-width: 0 !important; }
+  .theme :global(.m-cards thead) { display: none; }
+  .theme :global(.m-cards :is(table, tbody)) { display: block; }
+  .theme :global(.m-cards tbody tr) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 18px;
+    padding: 12px 2px;
+    border-bottom: 1px solid rgb(var(--c-rowline));
+  }
+  .theme :global(.m-cards tbody tr:last-child) { border-bottom: 0; }
+  .theme :global(.m-cards td:not(.hidden)) {
+    display: block;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left !important;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .theme :global(.m-cards td:empty) { display: none; }
+  .theme :global(.m-cards td[data-label]::before) {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: rgb(var(--c-faint));
+  }
+  /* Title: first cell, full width, no label. */
+  .theme :global(.m-cards td:first-child) { flex-basis: 100%; font-size: 15px; font-weight: 600; }
+  .theme :global(.m-cards td:first-child::before) { display: none; }
+  /* Rank tables: small number first, the name next to it is the title. */
+  .theme :global(.m-rank td:first-child) { flex-basis: auto; min-width: 1.5rem; font-size: 13px; }
+  .theme :global(.m-rank td:nth-child(2)) { flex: 1 1 calc(100% - 3.5rem); font-size: 15px; font-weight: 600; }
+  .theme :global(.m-rank td:nth-child(2)::before) { display: none; }
+  /* A leading select checkbox sits before the title, like a rank. */
+  .theme :global(.m-cards tr:has(> td:first-child > input[type='checkbox']:only-child) > td:first-child) { flex-basis: auto; }
+  .theme :global(.m-cards tr:has(> td:first-child > input[type='checkbox']:only-child) > td:nth-child(2)) { flex: 1 1 calc(100% - 3.5rem); font-size: 15px; font-weight: 600; }
+  .theme :global(.m-cards tr:has(> td:first-child > input[type='checkbox']:only-child) > td:nth-child(2)::before) { display: none; }
+  /* Or mark the title cell with .m-title: it moves to the top of the card. */
+  .theme :global(.m-cards tr:has(.m-title) td:first-child) { flex-basis: auto; font-size: inherit; font-weight: inherit; }
+  .theme :global(.m-cards tr:has(.m-title) td:first-child[data-label]::before) { display: block; }
+  .theme :global(.m-cards td.m-title) { order: -1; flex-basis: 100%; font-size: 15px; font-weight: 600; }
+  .theme :global(.m-cards td.m-title::before) { display: none; }
+}

@@ -15,6 +15,7 @@ import { INP } from '../lib/tokens';
 //   renderRow: (row, i) => <tr>…</tr>  (key must be set by caller)
 //   colSpan: colspan for the empty/loading row
 //   showSearch (default true), showPagination (default true)
+//   rank: first column is a rank number (phone cards show it before the title)
 export default function DataTable({
   rows = [],
   searchKeys = null,
@@ -29,6 +30,7 @@ export default function DataTable({
   showSearch = true,
   showPagination = true,
   tableMinWidth = null,
+  rank = false,
 }) {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
@@ -61,7 +63,7 @@ export default function DataTable({
           />
         </div>
       )}
-      <div className="overflow-x-auto">
+      <div className={`m-cards ${rank ? 'm-rank' : ''} overflow-x-auto`}>
         <table className="w-full border-collapse text-sm" style={tableMinWidth ? { minWidth: tableMinWidth } : undefined}>
           {thead && <thead>{thead}</thead>}
           <tbody>

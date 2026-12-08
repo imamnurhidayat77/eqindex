@@ -124,7 +124,7 @@ export default function Horses() {
         <FilterBar f={f} set={setF} seasons={opts.seasons} regions={opts.regions} arenas={opts.arenas} showMinStarts />
       )}
       <section className={CARD}>
-        <div className="overflow-x-auto">
+        <div className="m-cards m-rank overflow-x-auto">
         <table className={TABLE}>
           <thead><tr>
             <th className={TH}>Rank</th><th className={TH}>Horse</th><th className={`${TH} ${NUM}`}>Age</th>

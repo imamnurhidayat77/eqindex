@@ -81,7 +81,7 @@ export default function Events() {
       </div>
       <FilterBar f={f} set={setF} seasons={pools.seasons} regions={pools.regions} arenas={pools.arenas} showHeight={false} showMinStarts={false} />
       <section className={CARD}>
-        <div className="overflow-x-auto">
+        <div className="m-cards overflow-x-auto">
         <table className={TABLE}>
           <thead><tr><th className={TH}>Event</th><th className={TH}>Venue</th><th className={TH}>Dates</th><th className={TH}>Season</th><th className={TH}>Classes</th><th className={TH}>Rounds</th></tr></thead>
           <tbody>

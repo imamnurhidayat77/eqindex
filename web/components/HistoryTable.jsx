@@ -50,7 +50,7 @@ export default function HistoryTable({ rows, mode }) {
       renderRow={(r) => (
         <tr key={r.id} className="border-b border-line/50 last:border-0 hover:bg-white/[0.02]">
           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{fmtDate(r.class_date)}</td>
-          <td className="px-3 py-2.5 font-medium">{r.event_name}</td>
+          <td className="m-title px-3 py-2.5 font-medium">{r.event_name}</td>
           <td className="px-3 py-2.5 text-body">{r.class_name}</td>
           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{r.height_cm ? `${(num(r.height_cm) / 100).toFixed(2)}m` : '—'}</td>
           <td className="whitespace-nowrap px-3 py-2.5">

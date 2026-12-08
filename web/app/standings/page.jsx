@@ -177,7 +177,7 @@ export default function Standings() {
       )}
       {open !== null && (
       <section className={CARD}>
-        <div className={TABLEWRAP}>
+        <div className={`m-cards m-rank ${TABLEWRAP}`}>
         <table className={TABLE}>
           <thead><tr><th className={TH}>Rank</th><th className={TH}>Combination</th>
             <th className={`${TH} ${NUM}`}>{metric === 'clear' ? 'Clear %' : 'Avg'}</th><th className={`${TH} ${NUM}`}>Rounds</th>

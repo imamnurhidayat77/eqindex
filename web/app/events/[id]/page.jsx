@@ -176,7 +176,7 @@ export default async function EventDetail(props) {
       <h2 className={H2}>Top horses</h2>
       <p className={SUB}>Best placed horses at this show, one round each.</p>
       <section className={CARD}>
-        <div className={TABLEWRAP}>
+        <div className={`m-cards m-rank ${TABLEWRAP}`}>
         <table className={TABLE}>
           <thead><tr><th className={TH}>Rank</th><th className={TH}>Horse</th><th className={TH}>Rider</th><th className={TH}>Height</th><th className={`${TH} ${NUM}`}>Jump faults</th><th className={`${TH} ${NUM}`}>Time</th><th className={TH}>Placing</th></tr></thead>
           <tbody>
@@ -199,7 +199,7 @@ export default async function EventDetail(props) {
       <h2 className={H2}>Top riders</h2>
       <p className={SUB}>Riders with the highest clear rate at this show.</p>
       <section className={CARD}>
-        <div className={TABLEWRAP}>
+        <div className={`m-cards m-rank ${TABLEWRAP}`}>
         <table className={TABLE}>
           <thead><tr><th className={TH}>Rank</th><th className={TH}>Rider</th><th className={`${TH} ${NUM}`}>Horses</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={`${TH} ${NUM}`}>Clear %</th><th className={`${TH} ${NUM}`}>Avg faults</th></tr></thead>
           <tbody>
