@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY src ./src
+COPY scripts/demo-eqevents-plan.js ./scripts/
 # Manrope TTFs (src/lib/fonts) so the logo bake uses the same letterforms
 # as the website preview instead of the image's fallback sans-serif.
 RUN apt-get update && apt-get install -y --no-install-recommends fontconfig \

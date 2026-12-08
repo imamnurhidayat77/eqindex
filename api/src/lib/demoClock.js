@@ -2,7 +2,9 @@
 // Only rows of the event marked external_show_id 'eqevents-demo', day 2 of that
 // show, are touched: real shows, the World Cup Final and its demo entries are not.
 // Off switch: env DEMO_CLOCK=off. No demo show in the database means no work.
-const P = require('../../scripts/demo-eqevents-plan.js');
+// Loaded lazily and guarded: if the plan file is missing the API must still start.
+let P = null;
+try { P = require('../../scripts/demo-eqevents-plan.js'); } catch { /* demo clock stays off */ }
 
 const nzNow = () => {
   const t = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
@@ -13,6 +15,7 @@ const nzNow = () => {
 
 // q: anything with .query (pool or client). Returns null when there is nothing to do.
 async function retimeDemoShow(q, now = nzNow(), step = 10) {
+  if (!P) return null;
   const ev = (await q.query(
     `SELECT id, (date_start + 1)::TEXT AS demo_day FROM events WHERE source = 'MANUAL' AND external_show_id = $1 LIMIT 1`,
     [P.DEMO_SHOW_ID])).rows[0];
