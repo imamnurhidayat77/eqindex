@@ -32,7 +32,6 @@ export default function ShowDetails() {
 
   const { settings, window: entryWindow, event } = data;
   const canEnter = data.classes.some((c) => c.open) && (entryWindow === 'open' || entryWindow === 'late');
-  const fees = data.classes.map((c) => classFee(c)).filter((f) => f > 0);
   const lateFee = entryWindow === 'late' ? settings?.late_fee_cents || 0 : 0;
   return (
     <div className="pb-4">
@@ -47,16 +46,12 @@ export default function ShowDetails() {
         <aside className="lg:sticky lg:top-24 lg:order-2">
           <section className="border border-line bg-card p-5">
             <p className="eyebrow mb-3">Entries</p>
-            <p role="status" className={`mb-4 text-[15px] font-semibold ${entryWindow === 'open' ? 'text-moss' : entryWindow === 'late' ? 'text-ember' : 'text-muted'}`}>
+            <p role="status" className={`mb-5 text-[15px] font-semibold ${entryWindow === 'open' ? 'text-moss' : entryWindow === 'late' ? 'text-ember' : 'text-muted'}`}>
               {entryWindow === 'soon' && `Open ${nzDateTime(settings.opens_at)}`}
               {entryWindow === 'closed' && 'Entries are closed'}
               {entryWindow === 'late' && `Closed ${nzDateTime(settings.closes_at)}. Late entries are taken${lateFee ? `, plus ${money(lateFee)} per class` : ''}.`}
               {entryWindow === 'open' && (settings?.closes_at ? `Open until ${nzDateTime(settings.closes_at)}` : 'Open now')}
             </p>
-            <dl className="mb-5 grid grid-cols-2 gap-y-3 text-[13px]">
-              <div><dt className="text-muted">Classes</dt><dd className="text-[15px] tabular-nums">{data.classes.length}</dd></div>
-              {fees.length > 0 && <div><dt className="text-muted">Fees</dt><dd className="text-[15px] tabular-nums">{money(Math.min(...fees))}{Math.max(...fees) !== Math.min(...fees) ? ` to ${money(Math.max(...fees))}` : ''}</dd></div>}
-            </dl>
             {canEnter
               ? <Link href={`/enter/${id}/new`} className={`${ENTER} w-full justify-center`}>Enter this show</Link>
               : <span className="inline-flex h-12 w-full items-center justify-center border border-line px-5 text-[14px] text-muted">{entryWindow === 'soon' ? 'Entries are not open yet' : 'Entries are closed'}</span>}
