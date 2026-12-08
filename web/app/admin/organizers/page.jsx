@@ -25,7 +25,7 @@ export default function AdminOrganizers() {
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  // Entry payments: EQIndex's default fee, a fee per organiser, the demo switch.
+  // Entry payments: EQEvents' default fee, a fee per organiser, the demo switch.
   const [pay, setPay] = useState(null); // { fee, card } as typed
   const [fees, setFees] = useState({}); // organiser id -> typed override
   async function loadPay() {
@@ -121,7 +121,7 @@ export default function AdminOrganizers() {
 
       <section className={CARD}>
         <h2 className={H2}>Requests</h2>
-        <p className="text-muted text-[13px] mb-4">People who asked to become an organiser. They need an EQIndex account with the same email first.</p>
+        <p className="text-muted text-[13px] mb-4">People who asked to become an organiser. They need an EQEvents account with the same email first.</p>
         {loading ? <AdminCardsSk n={1} /> : !requests.length ? <p className={EMPTY}>No open organiser requests.</p> : (
           <div className="flex flex-col gap-3">
             {requests.map((r) => (
@@ -143,15 +143,15 @@ export default function AdminOrganizers() {
 
       <section className={CARD}>
         <h2 className={H2}>Entry payments</h2>
-        <p className="text-muted text-[13px] mb-4">Card entries are paid to each organiser's own Stripe account, EQIndex never holds the money. The fee below is EQIndex's cut of each card entry (not of bank transfers). Each organiser can have their own fee in the table below.</p>
+        <p className="text-muted text-[13px] mb-4">Card entries are paid to each organiser's own Stripe account, EQEvents never holds the money. The fee below is EQEvents' cut of each card entry (not of bank transfers). Each organiser can have their own fee in the table below.</p>
         {!pay ? <AdminCardsSk n={1} /> : (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
             <label className="flex flex-col gap-2"><span className={LABEL}>Default fee (% of the entry total)</span>
               <input className={`${FIELD} w-32`} inputMode="decimal" value={pay.fee} onChange={(e) => setPay((p) => ({ ...p, fee: e.target.value }))} placeholder="0" /></label>
-            <div className="flex flex-col gap-2"><span className={LABEL}>Demo: let the EQIndex Stripe account take cards</span>
+            <div className="flex flex-col gap-2"><span className={LABEL}>Demo: let the EQEvents Stripe account take cards</span>
               <span className="flex h-9 items-center gap-3 text-[13px] text-muted">
                 <Switch on={pay.card} onFlip={() => setPay((p) => ({ ...p, card: !p.card }))} label="Platform account takes cards for organisers without Stripe" />
-                {pay.card ? 'On: money goes to the EQIndex account. Demos only.' : 'Off: cards only for organisers who connected Stripe.'}
+                {pay.card ? 'On: money goes to the EQEvents account. Demos only.' : 'Off: cards only for organisers who connected Stripe.'}
               </span></div>
             <button className={BTN_PRIMARY} disabled={busy === 'pay'} onClick={savePay}>{busy === 'pay' ? 'Saving…' : 'Save'}</button>
           </div>

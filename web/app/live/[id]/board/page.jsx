@@ -128,7 +128,7 @@ export default function Scoreboard() {
           )}
         </section>
       </main>
-      <footer className="px-[3vw] pb-[1vw] text-right text-[1vw] text-neutral-600">EQIndex live · placings are provisional until the class is signed off</footer>
+      <footer className="px-[3vw] pb-[1vw] text-right text-[1vw] text-neutral-600">EQEvents live · placings are provisional until the class is signed off</footer>
     </div>
   );
 }

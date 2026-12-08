@@ -5,7 +5,7 @@ import { CARD, LINK } from '../../lib/admin-tokens';
 import { H1 } from '../../lib/tokens';
 import Shell from '../../components/organizer/Shell';
 
-export const metadata = { title: { default: 'Organiser', template: '%s · Organiser · EQIndex' } };
+export const metadata = { title: { default: 'Organiser', template: '%s · Organiser · EQEvents' } };
 
 // Who may open the console: the API answers /organizer/live/me for show
 // organisers, their team (scorer, verifier, entry secretary) and admins.
@@ -20,7 +20,7 @@ async function consoleAccess() {
     const access = await fetch(`${API}/organizer/live/me`, { headers, cache: 'no-store' });
     if (!access.ok) return { user, ok: false };
     const who = (await access.json()).data || {};
-    const org = who.organizer?.name || (who.admin ? 'EQIndex admin' : 'Show team');
+    const org = who.organizer?.name || (who.admin ? 'EQEvents admin' : 'Show team');
     return { user: { name: user.name, email: user.email, org_name: org, admin: !!who.admin, team_only: !who.admin && !who.organizer }, ok: true };
   } catch {
     return { user: null, ok: false };
@@ -42,7 +42,7 @@ export default async function OrganizerLayout({ children }) {
           </p>
           <p className="mt-3 text-[14px] text-muted">
             {!user && <><Link className={LINK} href="/login?next=/organizer">Log in</Link>{' · '}</>}
-            Want to run a show? <Link className={LINK} href="/contact">Ask EQIndex for an organiser account</Link>.
+            Want to run a show? <Link className={LINK} href="/register/organizer">Ask for an organiser account</Link>.
           </p>
         </section>
       </div>

@@ -7,7 +7,7 @@ export const SHOW_TABS = [
   ['overview', 'Overview'], ['build', 'Build'], ['entries', 'Entries'], ['communications', 'Communications'],
   ['run', 'Run event'], ['results', 'Results'], ['finance', 'Finance'], ['close', 'Close'],
 ];
-export const STATE_LABEL = { draft: 'Draft', published: 'Published', hidden: 'Hidden by EQIndex', closed: 'Closed' };
+export const STATE_LABEL = { draft: 'Draft', published: 'Published', hidden: 'Hidden by EQEvents', closed: 'Closed' };
 export const ROLE_LABEL = { scorer: 'Scorer', verifier: 'Verifier', entries: 'Entry secretary' };
 export const METHOD_LABEL = { stripe: 'Card (online)', cash: 'Cash', bank: 'Bank transfer', free: 'Free' };
 

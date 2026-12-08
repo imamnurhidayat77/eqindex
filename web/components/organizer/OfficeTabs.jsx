@@ -166,7 +166,7 @@ export function FinanceTab({ view }) {
               : <p className="py-2 text-[13px] text-muted">No placings yet.</p>}
           </div>
         )) : <p className="py-4 text-muted">No prize money set. Add it per class under Build.</p>}
-        <p className="mt-3 text-[12px] text-faint">Tied riders share the money of the places they cover. Pay winners yourself, outside EQIndex.</p>
+        <p className="mt-3 text-[12px] text-faint">Tied riders share the money of the places they cover. Pay winners yourself, outside EQEvents.</p>
       </div>
     </>
   );

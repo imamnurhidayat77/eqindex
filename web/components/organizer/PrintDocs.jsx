@@ -126,7 +126,7 @@ function Sheet({ doc, show, d }) {
       {doc === 'sheets' && <SheetTable rows={rows} second={second} />}
       {doc === 'results' && <ResultTable rows={d.rows} second={second} />}
       <footer className="mt-4 flex justify-between border-t border-black/40 pt-2 text-[10px]">
-        <span>EQIndex · printed {new Date().toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland', dateStyle: 'medium', timeStyle: 'short' })}</span>
+        <span>EQEvents · printed {new Date().toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland', dateStyle: 'medium', timeStyle: 'short' })}</span>
         {doc === 'sheets' && <span>Judge: ______________________ Signed: ______________</span>}
       </footer>
     </article>

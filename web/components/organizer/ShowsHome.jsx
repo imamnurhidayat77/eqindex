@@ -38,7 +38,7 @@ export default function ShowsHome() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="eyebrow">{me?.organizer?.name || (me?.admin ? 'EQIndex admin' : 'Show team')}</p>
+          <p className="eyebrow">{me?.organizer?.name || (me?.admin ? 'EQEvents admin' : 'Show team')}</p>
           <h1 className={`mt-4 ${H1} text-white`}>Your shows.</h1>
           <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
             One place per show, from the first draft to the official results: build the programme, take entries,

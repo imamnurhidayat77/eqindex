@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth, safeNext } from '../../components/auth';
 import AuthShell, { FIELD, INPUT_H, SUBMIT, ERROR_BOX } from '../../components/AuthShell';
 import { H1, INP, BTN, BTN_PRIMARY, LINK } from '../../lib/tokens';
+import { SITE_NAME } from '../../lib/products';
 
 // An explicit ?next= wins. Without one, admins land on the admin dashboard,
 // show organisers on their organiser console, everyone else on the home page.
@@ -99,7 +100,7 @@ function LoginForm() {
       <AuthShell>
         <p className="eyebrow">Two-step check</p>
         <h1 className={`${H1} mt-3`}>Enter your code</h1>
-        <p className="mb-7 text-sm leading-relaxed text-muted">Open your authenticator app and type the 6-digit code for EQIndex.</p>
+        <p className="mb-7 text-sm leading-relaxed text-muted">Open your authenticator app and type the 6-digit code for {SITE_NAME}.</p>
         <form onSubmit={submitCode} className="flex flex-col gap-5">
           <label className={FIELD}>Authenticator code
             <input className={`${INP} ${INPUT_H} tracking-[0.3em] tabular-nums`} required autoFocus inputMode="numeric"
@@ -147,7 +148,7 @@ function LoginForm() {
         </button>
       </form>
       <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
-        New to EQIndex?{' '}
+        New to {SITE_NAME}?{' '}
         <Link className={LINK} href={asked ? `/register?next=${encodeURIComponent(asked)}` : '/register'}>Create an account</Link>
       </p>
     </AuthShell>

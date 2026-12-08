@@ -554,7 +554,7 @@ function Team({ view, reload }) {
   }
   return (
     <section id="team" className="mt-4 scroll-mt-24">
-      <SectionHead step={5} title="Team and scoring" text="Each person signs in with their own EQIndex account, no shared logins. Scorers record faults and times. Verifiers check the class and sign it off as official." />
+      <SectionHead step={5} title="Team and scoring" text="Each person signs in with their own EQEvents account, no shared logins. Scorers record faults and times. Verifiers check the class and sign it off as official." />
       <div className={CARD}>
         {confirmDialog}
         <div className="flex items-start gap-4">
@@ -581,7 +581,7 @@ function Team({ view, reload }) {
           ))}
         </ul>
         <form onSubmit={add} className="mt-5 flex flex-wrap items-end gap-3">
-          <FormField label="Their EQIndex email" className="min-w-[240px] flex-1">
+          <FormField label="Their EQEvents email" className="min-w-[240px] flex-1">
             <input type="email" className={FIELD} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="scorer@example.com" required />
           </FormField>
           <FormField label="Role">

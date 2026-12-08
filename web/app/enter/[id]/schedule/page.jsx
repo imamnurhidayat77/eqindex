@@ -125,7 +125,7 @@ export default function ShowSchedule() {
           <DateBox label="Entries open" value={settings.opens_at ? longDate(settings.opens_at) : 'Now'} />
           <DateBox label="Entries close" value={settings.closes_at ? longDate(settings.closes_at) : 'When classes fill'}
             sub={settings.closes_at ? 'Unless classes fill before.' : undefined} />
-          <DateBox label="Enter on EQIndex" value={<Link href={`/enter/${id}`} className="underline decoration-line underline-offset-4">Enter online</Link>}
+          <DateBox label="Enter on EQEvents" value={<Link href={`/enter/${id}`} className="underline decoration-line underline-offset-4">Enter online</Link>}
             sub="Pay by card or bank transfer." />
         </div>
       )}

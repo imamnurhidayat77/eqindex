@@ -183,7 +183,7 @@ export default function EntrySetup({ eventId, onSaved }) {
         </section>
         <section className="min-w-0 border-t border-line pt-5 order-3">
           <h3 className={`${H2} mb-1`}>Scratching and refunds</h3>
-        <p className="mb-3 text-[13px] text-muted">Riders see this on the entry form. When you scratch a paid rider, the console works out the credit due. You pay it back yourself, outside EQIndex.</p>
+        <p className="mb-3 text-[13px] text-muted">Riders see this on the entry form. When you scratch a paid rider, the console works out the credit due. You pay it back yourself, outside EQEvents.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Refund before entries close (%)">
             <input type="number" inputMode="numeric" min={0} max={100} className={FIELD} value={form.refund_before} onChange={set('refund_before')} />
@@ -202,7 +202,7 @@ export default function EntrySetup({ eventId, onSaved }) {
         </section>
         <section className="min-w-0 border-t border-line pt-5 order-5 xl:col-span-2" id="payments">
           <h3 className={`${H2} mb-1`}>How riders pay</h3>
-          <p className="mb-3 text-[13px] text-muted">Card payments go straight to your own Stripe account, EQIndex never holds the money. Bank transfers you tick off yourself when they arrive.</p>
+          <p className="mb-3 text-[13px] text-muted">Card payments go straight to your own Stripe account, EQEvents never holds the money. Bank transfers you tick off yourself when they arrive.</p>
           <div className="grid gap-x-10 gap-y-6 xl:grid-cols-2">
             <div className="min-w-0">
               <span className="flex items-center gap-3 text-[13px] font-semibold text-body">

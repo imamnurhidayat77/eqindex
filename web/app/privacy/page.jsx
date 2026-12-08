@@ -1,11 +1,12 @@
 import { CARD, H1, H2, MUT, SUB } from '../../lib/tokens';
+import { SITE_NAME } from '../../lib/products';
 export default function Privacy() {
   return (
     <>
       <h1 className={H1}>Privacy</h1>
-      <p className={SUB}>How EQIndex handles data.</p>
+      <p className={SUB}>How {SITE_NAME} handles data.</p>
       <section className={CARD}>
-        <p>Competition results shown on EQIndex are sporting records already made
+        <p>Competition results shown on {SITE_NAME} are sporting records already made
         public by event organisers. Personal data is limited to names and
         regions as they appear in published results.</p>
         <p className={MUT}>Private stable records (training, health) are visible

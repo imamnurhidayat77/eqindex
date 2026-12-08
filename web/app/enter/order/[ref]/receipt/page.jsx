@@ -92,7 +92,7 @@ export default function Receipt() {
           {taxInvoice && <p className="flex justify-between text-neutral-600"><span>GST included (15%)</span><span>{nzd(inv.gst_cents)}</span></p>}
         </div>
         <p className="mt-10 text-[12px] text-neutral-500">
-          {taxInvoice ? 'All amounts are in New Zealand dollars and include GST.' : 'All amounts are in New Zealand dollars.'} Entries via EQIndex.
+          {taxInvoice ? 'All amounts are in New Zealand dollars and include GST.' : 'All amounts are in New Zealand dollars.'} Entries via EQEvents.
         </p>
       </article>
     </main>
