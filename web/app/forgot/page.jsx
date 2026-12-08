@@ -45,7 +45,7 @@ export default function ForgotPage() {
       ) : (
         <>
           <p className="mb-7 text-sm leading-relaxed text-muted">
-            Enter the email you signed up with. EQIndex and Boss Media use the same login.
+            Enter the email you signed up with. EQIndex, EQEvents and EQMedia use the same login.
           </p>
           <form onSubmit={submit} className="flex flex-col gap-5">
             <label className={FIELD}>Email address

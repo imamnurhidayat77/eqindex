@@ -21,7 +21,7 @@ export default function MediaDoorway({
     <section className={CARD}>
       <h2 className="text-[15px] font-semibold">Photos and video</h2>
       <p className="mt-0.5 mb-3 text-[13px] text-muted">
-        Photos are sold on Boss Media, where you can also order a video reel.
+        Photos are sold on EQMedia, where you can also order a video reel.
       </p>
       <div className="flex flex-wrap gap-2">
         <a href={photosHref} target="_blank" rel="noreferrer" className={`${BTN} no-underline`}>

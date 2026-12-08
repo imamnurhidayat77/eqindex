@@ -37,7 +37,7 @@ async function EventWall({ event, kind }) {
       <p className={SUB}>
         {[event.venue, event.date_start && fmtDay(event.date_start)].filter(Boolean).join(' · ') || 'Event photos'} — watermarked previews.{' '}
         <a href={`${BOSSMEDIA_URL}/photos`} target="_blank" rel="noreferrer" className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">
-          View and buy full resolution on Boss Media →
+          View and buy full resolution on EQMedia →
         </a>
       </p>
       {!rows.length ? (

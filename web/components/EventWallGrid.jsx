@@ -168,7 +168,7 @@ export default function EventWallGrid({ initialRows = [], eventId, kind }) {
                   <div className="text-[11px] text-faint truncate">{x.class_name || ''}</div>
                   <div className="mt-auto flex items-center justify-between pt-1">
                     <span className="text-[11px] text-faint">{x.kind === 'reel' ? 'Video' : 'Photo'}</span>
-                    <span className="text-[11px] text-faint">Boss Media ↗</span>
+                    <span className="text-[11px] text-faint">EQMedia ↗</span>
                   </div>
                 </div>
               </a>

@@ -33,7 +33,7 @@ export default function PhotoStrip({ query, title = 'Photos', moreHref = '/photo
         {shown.map((x) => {
           const caption = [x.horse, x.rider].filter(Boolean).join(' × ') || x.other_people || x.event_name || 'Untagged';
           return (
-            <a key={x.id} href={bossPhotoUrl(x.id)} target="_blank" rel="noreferrer" aria-label={`${caption} — opens on Boss Media`}
+            <a key={x.id} href={bossPhotoUrl(x.id)} target="_blank" rel="noreferrer" aria-label={`${caption} — opens on EQMedia`}
               className="group flex flex-col rounded-lg border border-line bg-card overflow-hidden no-underline hover:border-muted/60 transition-colors">
               <div className="relative aspect-[4/3] bg-card2 flex items-center justify-center overflow-hidden">
                 {x.thumb_url || x.preview_url
@@ -55,7 +55,7 @@ export default function PhotoStrip({ query, title = 'Photos', moreHref = '/photo
                 <div className="text-[13px] font-semibold text-white truncate group-hover:text-gold transition">{caption}</div>
                 <div className="mt-auto flex items-center justify-between pt-0.5">
                   <span className="text-[11px] text-faint">{x.kind === 'reel' ? 'Video' : 'Photo'}</span>
-                  <span className="text-[11px] text-faint">Boss Media ↗</span>
+                  <span className="text-[11px] text-faint">EQMedia ↗</span>
                 </div>
               </div>
             </a>
