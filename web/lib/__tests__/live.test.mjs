@@ -133,19 +133,26 @@ test('schedule: prize line in dollars like Equipe, arena start from its earliest
   assert.equal(arenaStart([{ starts_at: null }]), '');
 });
 
-import { groupLiveClasses, liveShows, matchesRider } from '../live.mjs';
+import { groupByShow, liveLabelKey, LIVE_LABELS, matchesRider } from '../live.mjs';
 
-test('groupLiveClasses: live first, then coming up, then finished; empty groups dropped', () => {
-  const rows = [{ id: 1, status: 'official' }, { id: 2, status: 'scheduled' }, { id: 3, status: 'live' }, { id: 4, status: 'scheduled' }];
-  const g = groupLiveClasses(rows);
-  assert.deepEqual(g.map((x) => x.key), ['live', 'scheduled', 'official']);
-  assert.deepEqual(g[1].rows.map((r) => r.id), [2, 4]);
-  assert.deepEqual(groupLiveClasses([{ id: 9, status: 'official' }]).map((x) => x.key), ['official']);
+test('groupByShow: one list per show by day, a show with a live class first', () => {
+  const rows = [
+    { id: 1, event_id: 'a', event_name: 'A', class_date: '2027-01-22', status: 'official' },
+    { id: 2, event_id: 'a', event_name: 'A', class_date: '2027-01-23', status: 'scheduled' },
+    { id: 3, event_id: 'b', event_name: 'B', class_date: '2027-01-23', status: 'live' },
+    { id: 4, event_id: 'a', event_name: 'A', class_date: '2027-01-23', status: 'scheduled' },
+  ];
+  const g = groupByShow(rows);
+  assert.deepEqual(g.map((s) => s.id), ['b', 'a']);
+  const a = g[1];
+  assert.deepEqual(a.days.map((d) => [d.date, d.rows.map((r) => r.id)]), [['2027-01-22', [1]], ['2027-01-23', [2, 4]]]);
 });
 
-test('liveShows lists each show once', () => {
-  assert.deepEqual(liveShows([{ event_id: 'a', event_name: 'A' }, { event_id: 'b', event_name: 'B' }, { event_id: 'a', event_name: 'A' }]),
-    [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
+test('class labels use Charles words', () => {
+  assert.equal(LIVE_LABELS[liveLabelKey('live')], 'Live');
+  assert.equal(LIVE_LABELS[liveLabelKey('official')], 'Completed');
+  assert.equal(LIVE_LABELS[liveLabelKey('scheduled')], 'Coming Soon');
+  assert.equal(LIVE_LABELS[liveLabelKey('anything')], 'Coming Soon');
 });
 
 test('matchesRider: every word must match rider or horse, any case', () => {

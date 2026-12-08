@@ -203,23 +203,24 @@ export function mergeShows(fixtures, entryShows, liveClasses, count = 6) {
 export const opensLater = (s, now = Date.now()) => !!s.entry?.opens_at && new Date(s.entry.opens_at).getTime() > now;
 
 
-// Live index: classes in three groups so a visitor sees what is happening first.
-// Within a group: by day, then first-rider time. Rows arrive sorted that way.
-export const LIVE_GROUPS = [
-  { key: 'live', title: 'Live now', hint: 'Scores are coming in.' },
-  { key: 'scheduled', title: 'Coming up', hint: 'Start times can move if a class runs late.' },
-  { key: 'official', title: 'Finished', hint: 'Signed off by the officials.' },
-];
-export function groupLiveClasses(rows) {
-  return LIVE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => (r.status === 'live' || r.status === 'official' ? r.status : 'scheduled') === g.key) }))
-    .filter((g) => g.rows.length);
-}
+// Live index (Charles 2026-12-08): every class of a show in one list, each marked
+// Live (underway), Completed (finished) or Coming Soon (before the start).
+export const LIVE_LABELS = { live: 'Live', official: 'Completed', scheduled: 'Coming Soon' };
+export const liveLabelKey = (status) => (status === 'live' || status === 'official' ? status : 'scheduled');
 
-// Shows that have classes on the live index, in order of first appearance.
-export function liveShows(rows) {
-  const seen = new Map();
-  for (const r of rows) if (!seen.has(r.event_id)) seen.set(r.event_id, r.event_name);
-  return [...seen].map(([id, name]) => ({ id, name }));
+// Shows with their classes by day, in the order the API sends them (day, then
+// first-rider time). A show with a class live now comes first.
+export function groupByShow(rows) {
+  const shows = [];
+  for (const r of rows) {
+    let show = shows.find((s) => s.id === r.event_id);
+    if (!show) { show = { id: r.event_id, name: r.event_name, days: [], live: 0 }; shows.push(show); }
+    let day = show.days[show.days.length - 1];
+    if (!day || day.date !== r.class_date) { day = { date: r.class_date, rows: [] }; show.days.push(day); }
+    day.rows.push(r);
+    if (r.status === 'live') show.live += 1;
+  }
+  return shows.sort((a, b) => (b.live > 0) - (a.live > 0));
 }
 
 // "Find a rider": keeps rows whose rider or horse name contains every typed word.

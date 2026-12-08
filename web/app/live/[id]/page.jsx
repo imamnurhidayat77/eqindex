@@ -74,7 +74,7 @@ export default function LiveClass() {
 
       <div role="status" className={`mb-6 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-[14px] ${official ? 'border-moss/40 bg-greenbg' : c.status === 'live' ? 'border-blood/40 bg-redbg' : 'border-line bg-card'}`}>
         <b className={official ? 'text-moss' : c.status === 'live' ? 'text-blood' : 'text-body'}>
-          {official ? 'OFFICIAL' : c.status === 'live' ? 'LIVE · PROVISIONAL' : `SCHEDULED${c.starts_at ? ` · first rider ${c.starts_at}` : ''}`}
+          {official ? 'COMPLETED' : c.status === 'live' ? 'LIVE' : `COMING SOON${c.starts_at ? ` · first rider ${c.starts_at}` : ''}`}
         </b>
         <span className="text-muted">
           {official ? <>Results signed off by the officials. <Link className="underline decoration-line underline-offset-4" href={hrefFor(`/events/${data.event.slug || data.event.id}`)}>Event results</Link></> : 'Placings can change until the class is signed off.'}
