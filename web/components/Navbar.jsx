@@ -84,9 +84,11 @@ export default function Navbar() {
             {item.label}
           </Link>
         ))}
-        {SISTER_SITES.map((site, i) => (
-          <a key={site.href} href={site.href} className={`${linkCls(false)}${i === 0 ? ' border-l border-line ml-1 pl-4' : ''}`}>{site.label} <span aria-hidden="true">↗</span></a>
-        ))}
+        {!!SISTER_SITES.length && (
+          <span className="flex items-center gap-2 border-l border-line ml-2 pl-4">
+            {SISTER_SITES.map((site) => <SisterLink key={site.href} site={site} />)}
+          </span>
+        )}
       </nav>
       <button
         className={`${narrow} inline-flex items-center justify-center bg-card border border-line rounded-lg text-body w-10 h-10`}
@@ -118,12 +120,28 @@ export default function Navbar() {
               </Link>
             );
           })}
-          {SISTER_SITES.map((site) => (
-            <a key={site.href} href={site.href} className="no-underline text-[15px] py-3 border-b border-line/50 last:border-0 text-muted">{site.label} <span aria-hidden="true">↗</span></a>
-          ))}
+          {!!SISTER_SITES.length && (
+            <div className="flex flex-wrap gap-2 py-3">
+              {SISTER_SITES.map((site) => <SisterLink key={site.href} site={site} />)}
+            </div>
+          )}
         </div>
       )}
     </span>
+  );
+}
+
+// Sister site as a small outlined chip with its wordmark ("EQ" white, tail
+// gold), so it reads as a different site and not as one more tab.
+function SisterLink({ site }) {
+  return (
+    <a
+      href={site.href}
+      className="inline-flex items-center gap-1.5 h-9 px-3 border border-white/30 text-[14px] font-semibold tracking-[-0.02em] no-underline whitespace-nowrap transition-[border-color,background-color,transform] duration-150 ease-out hover:border-white hover:bg-white/[0.06] active:scale-[0.97] motion-reduce:active:scale-100"
+    >
+      <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{site.label.slice(2)}</span></span>
+      <span aria-hidden="true" className="text-white/60 text-[12px]">↗</span>
+    </a>
   );
 }
 
