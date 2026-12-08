@@ -109,7 +109,7 @@ export default function RingMode() {
   if (!view.can.score) return <Note err="Only the show's scorers can use Ring mode." />;
 
   return (
-    <div className="mx-auto max-w-[720px]">
+    <div className="mx-auto max-w-[1100px]">
       <div className="flex items-center justify-between gap-3">
         <p className="eyebrow">Ring mode</p>
         <Link href={`/organizer/shows/${id}?tab=run`} className="text-[13px] text-muted no-underline hover:text-white">All classes</Link>
