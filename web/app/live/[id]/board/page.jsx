@@ -8,8 +8,15 @@ import { API } from '../../../../lib/api';
 import { POLL_MS, SECOND_ROUND, faultsText, timeText } from '../../../../lib/live.mjs';
 import { logoSrc } from '../../../../lib/sponsors.mjs';
 
-const TOP = 6;
+const TOP = 5; // fits a 16:9 screen with the Next block
 const NEXT = 3;
+
+// Two lines for a narrow column: "4 faults" over "67.64s".
+function resultLines(s) {
+  if (!s) return ['', ''];
+  const f = faultsText(s), t = timeText(s);
+  return s.status !== 'finished' ? [f, ''] : [`${f} ${f === '1' ? 'fault' : 'faults'}`, t ? `${t}s` : ''];
+}
 
 function result(s) {
   if (!s) return '';
@@ -55,6 +62,8 @@ export default function Scoreboard() {
   const cur = d.current;
   const curIdx = cur ? order.findIndex((r) => r.entry_id === cur.entry_id) : order.length;
   const last = order.slice(0, curIdx).reverse().find((r) => r.r1 || r.r2) || null;
+  const starters = order.filter((r) => r.state !== 'scratched').length;
+  const ridden = order.filter((r) => r.r1 || r.r2).length;
   const logo = logoSrc(d.sponsor?.logo_url);
   const official = c.status === 'official';
 
@@ -82,7 +91,7 @@ export default function Scoreboard() {
                 <>
                   <p className="mt-[0.6vw] text-[6vw] font-semibold leading-[1.02] tracking-[-0.04em] [overflow-wrap:anywhere]">{r.rider_name}</p>
                   <p className="mt-[0.4vw] text-[3.4vw] leading-tight text-neutral-300 [overflow-wrap:anywhere]">{r.horse_name}</p>
-                  <p className="mt-[0.8vw] text-[1.8vw] text-neutral-400">No. {r.start_order}{official && r.r2 ? ` · ${second} ${result(r.r2)}` : ''}</p>
+                  <p className="mt-[0.8vw] text-[1.8vw] text-neutral-400">No. {r.start_order}{!official && starters ? ` · ${ridden} of ${starters} ridden` : ''}{official && r.r2 ? ` · ${second} ${result(r.r2)}` : ''}</p>
                 </>
               );
             })()}
@@ -104,13 +113,16 @@ export default function Scoreboard() {
           <p className="text-[1.4vw] uppercase tracking-[0.12em] text-neutral-400">{official ? 'Results' : 'Leaderboard'}</p>
           <ol className="mt-[0.8vw] divide-y divide-neutral-800">
             {placed.map((r) => (
-              <li key={r.entry_id} className="grid grid-cols-[3vw_minmax(0,1fr)_auto] items-baseline gap-[1vw] py-[0.8vw]">
+              <li key={r.entry_id} className="grid grid-cols-[3vw_minmax(0,1fr)_auto] items-baseline gap-[1vw] py-[0.5vw]">
                 <span className={`text-[2.2vw] font-semibold tabular-nums ${r.place === 1 ? 'text-[#D8B55E]' : 'text-neutral-400'}`}>{r.place}</span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[1.9vw] font-semibold leading-tight">{r.rider_name}</span>
-                  <span className="block truncate text-[1.4vw] text-neutral-400">{r.horse_name}</span>
+                  <span className="block text-[1.9vw] font-semibold leading-tight [overflow-wrap:anywhere]">{r.rider_name}</span>
+                  <span className="block truncate pb-[0.15vw] text-[1.4vw] leading-snug text-neutral-400">{r.horse_name}</span>
                 </span>
-                <span className="text-right text-[1.6vw] tabular-nums text-neutral-200">{result(r.r2 || r.r1)}</span>
+                <span className="text-right tabular-nums">
+                  <span className="block text-[1.7vw] font-semibold leading-tight text-neutral-100">{resultLines(r.r2 || r.r1)[0]}</span>
+                  <span className="block text-[1.4vw] leading-snug text-neutral-400">{resultLines(r.r2 || r.r1)[1]}</span>
+                </span>
               </li>
             ))}
             {!placed.length && <li className="py-[1vw] text-[1.8vw] text-neutral-500">No scores yet</li>}
@@ -120,7 +132,7 @@ export default function Scoreboard() {
               <p className="text-[1.2vw] uppercase tracking-[0.12em] text-neutral-500">Next</p>
               {d.on_deck.slice(0, NEXT).map((r) => (
                 <p key={r.entry_id} className="mt-[0.3vw] flex justify-between gap-[1vw] text-[1.6vw] leading-[1.35]">
-                  <span className="truncate"><b className="font-semibold">{r.rider_name}</b> <span className="text-neutral-400">· {r.horse_name}</span></span>
+                  <span className="truncate pb-[0.1vw]"><b className="font-semibold">{r.rider_name}</b> <span className="text-neutral-400">· {r.horse_name}</span></span>
                   <span className="shrink-0 tabular-nums text-neutral-400">{r.est_time ? `~${r.est_time}` : ''}</span>
                 </p>
               ))}
