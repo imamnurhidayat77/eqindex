@@ -86,9 +86,14 @@ async function addHelp(c, eventId, orgId, firstDay) {
   const classes = (await c.query('SELECT id, name, sponsor_id, sponsor_price_cents FROM live_classes WHERE event_id = $1 ORDER BY class_no', [eventId])).rows;
   let sort = 0;
   for (const sp of P.SPONSORS) {
-    const id = (await c.query(
-      `INSERT INTO show_sponsors (organizer_id, event_id, name, link_url, deal_text, contact) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-      [orgId, eventId, sp.name, sp.link_url, sp.deal_text, sp.contact])).rows[0].id;
+    // One logo-library row per sponsor for the organiser, shared by both shows.
+    // The row of the other demo show is reused; a real sponsor of that name is left alone and skipped.
+    const found = (await c.query(
+      `SELECT id, contact FROM show_sponsors WHERE organizer_id = $1 AND active AND lower(name) = lower($2) ORDER BY created_at LIMIT 1`, [orgId, sp.name])).rows[0];
+    if (found && !String(found.contact || '').endsWith('@example.com')) continue;
+    const id = found ? found.id : (await c.query(
+      `INSERT INTO show_sponsors (organizer_id, name, link_url, deal_text, contact) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [orgId, sp.name, sp.link_url, sp.deal_text, sp.contact])).rows[0].id;
     await c.query('INSERT INTO event_sponsors (event_id, sponsor_id, tier, sort) VALUES ($1,$2,$3,$4)', [eventId, id, sp.tier, sort++]);
     out.sponsors += 1;
   }
@@ -120,14 +125,22 @@ async function addHelp(c, eventId, orgId, firstDay) {
   return out;
 }
 
+// Library rows the seed made: a demo sponsor name with an @example.com contact (any organiser or show).
+// Rows of real sponsors are never touched. Their show links and class sponsors go with them.
+async function clearDemoSponsors(c) {
+  const names = P.SPONSORS.map((x) => x.name.toLowerCase());
+  return (await c.query(`DELETE FROM show_sponsors WHERE lower(name) = ANY($1::TEXT[]) AND contact LIKE '%@example.com'`, [names])).rowCount;
+}
+
 // Demo help rows in the real show: found by @example.com, the demo note and the demo prices.
 async function clearRealHelp(c) {
   if (!(await hasTable(c, 'volunteer_jobs'))) return {};
   const q = async (sql) => (await c.query(sql, [REAL_SHOW_ID])).rowCount;
+  // (sponsor library rows are cleared below, after the jobs and enquiries)
   return {
     volunteer_jobs: await q(`DELETE FROM volunteer_jobs WHERE event_id = $1 AND note = '${P.HELP_NOTE}'`),
     sponsor_enquiries: await q(`DELETE FROM sponsor_enquiries WHERE event_id = $1 AND email LIKE '%@example.com'`),
-    show_sponsors: await q(`DELETE FROM show_sponsors WHERE event_id = $1 AND contact LIKE '%@example.com'`),
+    show_sponsors: await clearDemoSponsors(c),
     priced_classes: await q(`UPDATE live_classes SET sponsor_price_cents = NULL WHERE event_id = $1 AND sponsor_id IS NULL
                                AND sponsor_price_cents IN (${P.SPONSOR_ASKS.map(([, v]) => v).join(',')})`),
   };
@@ -167,7 +180,7 @@ async function fillRealShow(c, today) {
   });
   const ids = Object.fromEntries(open.map((x) => [x.class_no, x.id]));
   await insertOrders(c, ev.id, plan, ids, stablingRow?.id || null, stablingRow?.price_cents || 0, true);
-  const org = (await c.query('SELECT organizer_id FROM events WHERE id = $1', [ev.id])).rows[0].organizer_id;
+  const org = (await c.query('SELECT organizer_id FROM events WHERE id = $1', [ev.id])).rows[0].organizer_id || (await organiserId(c));
   plan.help = await addHelp(c, ev.id, org, ev.date_start);
   return plan;
 }
@@ -237,6 +250,9 @@ async function seed(c, demoDay) {
     const removed = await removeDemo(c, ev);
     console.log(`removed earlier demo show ${ev.id} (${ev.date_start}):`, removed);
   }
+  // Earlier demo entries, jobs and sponsors in the World Cup Final go before anything is added.
+  const cleared = await clearRealShow(c);
+  if (cleared.entry_orders) console.log('removed earlier demo entries from the World Cup Final:', cleared);
 
   const season = Number(plan.firstDay.slice(5, 7)) >= 8
     ? `${plan.firstDay.slice(0, 4)}-${Number(plan.firstDay.slice(0, 4)) + 1}`
@@ -326,8 +342,6 @@ async function seed(c, demoDay) {
   made.summary = await counts(c, eventId);
 
   // Condition 2: the real World Cup Final, still to come.
-  const cleared = await clearRealShow(c);
-  if (cleared.entry_orders) console.log('removed earlier demo entries from the World Cup Final:', cleared);
   const wc = await fillRealShow(c, nzToday());
   made.world_cup_final = wc ? {
     event_id: REAL_SHOW_ID, orders: wc.orders.length, paid: wc.orders.filter((o) => o.status === 'paid').length,
