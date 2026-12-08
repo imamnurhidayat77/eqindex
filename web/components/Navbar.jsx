@@ -10,6 +10,7 @@ import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 import { EQEVENTS, PRODUCT_NAMES, crossUrl, currentProduct, onSite, otherProduct, productOf, productUrls } from '../lib/products';
+import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
 // Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
 // While /auth/me is still loading, show the app nav when the visitor is
@@ -27,6 +28,13 @@ function useLandingHidden() {
 const PRODUCT = currentProduct();
 const OTHER = otherProduct(PRODUCT);
 const OTHER_URL = OTHER ? crossUrl(productUrls()[OTHER], '/') : '';
+
+// Sister sites at the end of the nav: the other product (split deploys
+// only) and EQMedia, the photo and merch shop (Charles 2026-12-08).
+const SISTER_SITES = [
+  OTHER_URL && { href: OTHER_URL, label: PRODUCT_NAMES[OTHER] },
+  { href: BOSSMEDIA_URL, label: MEDIA_NAME },
+].filter(Boolean);
 
 // Flat interest-group tabs. On a split deploy each site keeps its own tabs
 // (lib/products.js) and links to the other site at the end.
@@ -76,9 +84,9 @@ export default function Navbar() {
             {item.label}
           </Link>
         ))}
-        {OTHER_URL && (
-          <a href={OTHER_URL} className={`${linkCls(false)} border-l border-line ml-1 pl-4`}>{PRODUCT_NAMES[OTHER]} <span aria-hidden="true">↗</span></a>
-        )}
+        {SISTER_SITES.map((site, i) => (
+          <a key={site.href} href={site.href} className={`${linkCls(false)}${i === 0 ? ' border-l border-line ml-1 pl-4' : ''}`}>{site.label} <span aria-hidden="true">↗</span></a>
+        ))}
       </nav>
       <button
         className={`${narrow} inline-flex items-center justify-center bg-card border border-line rounded-lg text-body w-10 h-10`}
@@ -110,9 +118,9 @@ export default function Navbar() {
               </Link>
             );
           })}
-          {OTHER_URL && (
-            <a href={OTHER_URL} className="no-underline text-[15px] py-3 text-muted">{PRODUCT_NAMES[OTHER]} <span aria-hidden="true">↗</span></a>
-          )}
+          {SISTER_SITES.map((site) => (
+            <a key={site.href} href={site.href} className="no-underline text-[15px] py-3 border-b border-line/50 last:border-0 text-muted">{site.label} <span aria-hidden="true">↗</span></a>
+          ))}
         </div>
       )}
     </span>

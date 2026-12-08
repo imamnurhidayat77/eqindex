@@ -8,6 +8,7 @@ import { SeasonProvider } from '../components/global';
 import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
 import { PublicChrome, MainArea } from '../components/SiteChrome';
+import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 import { BRAND_TAIL, EQEVENTS, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
 
 const EVENTS_SITE = currentProduct() === EQEVENTS;
@@ -70,6 +71,7 @@ export default function RootLayout({ children }) {
               <Link className="text-muted no-underline" href="/terms">Terms</Link>
               <Link className="text-muted no-underline" href={hrefFor('/glossary')}>Glossary</Link>
               <Link className="text-muted no-underline" href="/contact">Contact</Link>
+              <a className="text-muted no-underline" href={BOSSMEDIA_URL}>{MEDIA_NAME} <span aria-hidden="true">↗</span></a>
             </nav>
           </div>
         </footer>

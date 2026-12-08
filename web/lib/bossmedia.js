@@ -1,6 +1,11 @@
-// Boss Media is the shop: EQIndex shows photos, buying happens there.
+// The photo shop (built as Boss Media, now branded EQMedia, Charles
+// 2026-12-08): EQIndex shows photos, buying happens there.
 // Every photo/reel link in this app points out — nothing is sold here.
-export const BOSSMEDIA_URL = (process.env.NEXT_PUBLIC_BOSSMEDIA_URL || 'https://bossmedia.nz').replace(/\/+$/, '');
+export const MEDIA_NAME = 'EQMedia';
+// Current live shop. bossmedia.nz is not live yet, so a Vercel project
+// without NEXT_PUBLIC_BOSSMEDIA_URL (EQEvents) linked to a dead site.
+const DEFAULT_MEDIA_URL = 'https://eqindex-t7do.vercel.app';
+export const BOSSMEDIA_URL = (process.env.NEXT_PUBLIC_BOSSMEDIA_URL || DEFAULT_MEDIA_URL).replace(/\/+$/, '');
 
 export const bossPhotoUrl = (id) => `${BOSSMEDIA_URL}/p/${encodeURIComponent(id)}`;
 
