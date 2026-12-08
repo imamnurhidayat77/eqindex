@@ -1,7 +1,7 @@
 // Unit: organiser console helpers (programme grouping, entry filters, CSV).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd, refundableOf, parsePrizes, prizesText, gstOf, byClassNumber } from '../organizer.mjs';
+import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd, refundableOf, parsePrizes, prizesText, gstOf, filterClasses } from '../organizer.mjs';
 
 test('nzd shows zero as an amount', () => {
   assert.equal(nzd(0), 'NZ$0.00');
@@ -66,8 +66,14 @@ test('GST inside an inclusive amount is 3/23', () => {
   assert.equal(gstOf(0), 0);
 });
 
-test('byClassNumber: live first, then class number, unnumbered last', () => {
-  const c = (class_no, starts_at, status = 'upcoming') => ({ class_no, starts_at, status });
-  const out = [c(4, '08:00'), c(1, '09:00'), c(null, '07:00'), c(2, '10:00', 'live')].sort(byClassNumber).map((x) => x.class_no);
-  assert.deepEqual(out, [2, 1, 4, null]);
+test('filterClasses: text matches number, name or ring; status narrows further', () => {
+  const list = [
+    { class_no: 1, name: 'Open Horse 1.20m', ring: 'Trinity Arena', status: 'official' },
+    { class_no: 12, name: 'Open Pony 1.15m', ring: 'Flicket Arena', status: 'live' },
+  ];
+  assert.equal(filterClasses(list, '', '').length, 2);
+  assert.deepEqual(filterClasses(list, 'pony', '').map((c) => c.class_no), [12]);
+  assert.deepEqual(filterClasses(list, 'trinity', '').map((c) => c.class_no), [1]);
+  assert.deepEqual(filterClasses(list, '12', 'live').map((c) => c.class_no), [12]);
+  assert.equal(filterClasses(list, '', 'scheduled').length, 0);
 });

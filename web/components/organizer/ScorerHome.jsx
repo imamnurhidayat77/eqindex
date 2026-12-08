@@ -4,11 +4,12 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { CARD, EMPTY } from '../../lib/admin-tokens';
+import { FIELD } from '../AdminForm';
 import { H1, BTN_PRIMARY } from '../../lib/tokens';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import { fmtDay, fmtRange } from '../../lib/dates';
-import { ROLE_LABEL, byClassNumber } from '../../lib/organizer.mjs';
+import { ROLE_LABEL, filterClasses } from '../../lib/organizer.mjs';
 
 const STATUS = { live: ['Live', 'text-gold'], scheduled: ['To come', 'text-muted'], official: ['Signed off', 'text-moss'] };
 const GO = `${BTN_PRIMARY} inline-flex h-11 items-center px-5 text-[14px] no-underline`;
@@ -18,6 +19,8 @@ export default function ScorerHome({ me }) {
   const live = useLiveConsole();
   const [classes, setClasses] = useState(null);
   const [err, setErr] = useState('');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
   // The chosen show lives in ?show= so the browser back button returns to the list.
   const [showId, setShowId] = useState('');
   useEffect(() => {
@@ -51,14 +54,14 @@ export default function ScorerHome({ me }) {
   }, [classes]);
   const show = shows.find((s) => s.id === showId);
   const days = useMemo(() => {
-    const open = (classes || []).filter((c) => c.event_id === showId).filter((c) => c.status !== 'official' || c.class_date >= new Date().toISOString().slice(0, 10));
+    const open = filterClasses(classes, query, status).filter((c) => c.event_id === showId).filter((c) => c.status !== 'official' || c.class_date >= new Date().toISOString().slice(0, 10));
     const byDay = new Map();
     for (const c of open) (byDay.get(c.class_date) || byDay.set(c.class_date, []).get(c.class_date)).push(c);
-    // Nearest day first, live classes first within a day, then by class number.
+    // Nearest day first, live classes first within a day, then by start time.
     return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, list]) => [
-      day, list.sort(byClassNumber),
+      day, list.sort((a, b) => (b.status === 'live') - (a.status === 'live') || (a.starts_at || '').localeCompare(b.starts_at || '')),
     ]);
-  }, [classes, showId]);
+  }, [classes, showId, query, status]);
 
   return (
     <>
@@ -90,7 +93,18 @@ export default function ScorerHome({ me }) {
           ))}
         </ul>
       )}
-      {show && days.length === 0 && <div className={`${CARD} mt-8`}><p className={EMPTY}>No classes to score in this show.</p></div>}
+      {show && (
+        <div className="mt-8 flex flex-wrap gap-3">
+          <input className={`${FIELD} w-full max-w-md`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search class number, name or ring" aria-label="Search classes" />
+          <select className={FIELD} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
+            <option value="">All classes</option>
+            <option value="live">Live</option>
+            <option value="scheduled">To come</option>
+            <option value="official">Signed off</option>
+          </select>
+        </div>
+      )}
+      {show && days.length === 0 && <div className={`${CARD} mt-8`}><p className={EMPTY}>{query || status ? 'No classes match your search.' : 'No classes to score in this show.'}</p></div>}
       {show && days.map(([day, list]) => (
         <section key={day} className="mt-10">
           <h2 className="eyebrow mb-4">{fmtDay(day)}</h2>

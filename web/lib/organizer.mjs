@@ -83,8 +83,12 @@ export function ringsOn(classes, day) {
   return [...seen].map(([key, name]) => ({ key, name }));
 }
 
-// Scorer list for one day: live classes on top, then by class number (unnumbered last), then start time.
-export const byClassNumber = (a, b) => (b.status === 'live') - (a.status === 'live') || (a.class_no ?? 999) - (b.class_no ?? 999) || bySchedule(a, b);
+// Scorer list filter: free text over number, name and ring, plus an optional status.
+export function filterClasses(classes, query, status) {
+  const q = String(query || '').trim().toLowerCase();
+  return (classes || []).filter((c) => (!status || c.status === status)
+    && (!q || `${c.class_no ?? ''} ${c.name || ''} ${c.ring || ''}`.toLowerCase().includes(q)));
+}
 
 // The classes in one ring on one day, in running order.
 export const ringClasses = (classes, day, key) => (classes || []).filter((c) => c.class_date === day && ringKey(c) === key).sort(bySchedule);
