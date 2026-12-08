@@ -10,7 +10,7 @@ const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
 const { needUser } = require('../lib/auth');
-const { both, loadAccess, allowed, showById } = require('../lib/liveAccess');
+const { both, loadAccess, allowed, showById, canShow } = require('../lib/liveAccess');
 const { throttled } = require('../lib/ratelimit');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
@@ -19,6 +19,7 @@ const {
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
 const { listOf: showDocumentsOf } = require('./showDocuments');
+const T = require('../lib/entryTicket');
 const PS = require('../lib/platformSettings');
 const { sendEntryConfirmation, sendStartTimes, sendRiderPaid } = require('../lib/entryNotify');
 
@@ -533,7 +534,8 @@ function mountEntryRoutes(app) {
       'SELECT e.name, g.name AS organizer_name FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1', [o.event_id])).rows[0];
     const { settings, pay } = await showSetup(pool, o.event_id, { all: true });
     res.set('Cache-Control', 'private, no-store');
-    res.json({ data: publicOrder(o, ev?.name, settings, ev?.organizer_name, pay, await cartOf(pool, o)) });
+    const ticket = o.status === 'paid' ? await T.loadTicket(pool, o) : null;
+    res.json({ data: { ...publicOrder(o, ev?.name, settings, ev?.organizer_name, pay, await cartOf(pool, o)), ticket } });
   }));
 
   app.post('/entries/orders/:ref/pay', asyncH(async (req, res) => {
@@ -846,6 +848,48 @@ function mountEntryRoutes(app) {
     await audit(req, 'entry.move', 'entry_order', o.id, { ref: o.ref, from, to });
     res.json({ data: { ok: true } });
   }), 'entries');
+
+  // Show day: staff scan the ticket QR (the order ref) and check the rider
+  // in, then hand over each paid extra once. Only people who manage entries
+  // of that show see it; any other ref answers the same 404 as a missing one.
+  async function staffTicket(req) {
+    const o = await orderByRef(pool, String(req.params.ref || '').toUpperCase());
+    if (!o || !(await canShow(req, o.event_id, 'entries'))) throw refuse(404, 'No entry with that number in your shows');
+    return o;
+  }
+  async function ticketView(o) {
+    const ev = (await pool.query('SELECT name FROM events WHERE id = $1', [o.event_id])).rows[0];
+    return {
+      ref: o.ref, status: o.status, event_id: o.event_id, event_name: ev?.name || null, rider_name: o.rider_name, horse_name: o.horse_name,
+      total_cents: o.total_cents, method: o.payment_method || null, ...(await T.loadTicket(pool, o)),
+    };
+  }
+  both(app, 'get', '/checkin/:ref', null, asyncH(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: await ticketView(await staffTicket(req)) });
+  }));
+  both(app, 'post', '/checkin/:ref', null, asyncH(async (req, res) => {
+    const o = await staffTicket(req);
+    if (o.status !== 'paid') throw refuse(409, o.status === 'pending' ? 'This entry is not paid yet' : 'This entry is cancelled');
+    const item = T.cleanItem(req.body?.item, o.extras);
+    const done = await pool.query(
+      'INSERT INTO entry_checkins (order_id, item, checked_by) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING item', [o.id, item, req.authUser.id]);
+    if (!done.rowCount) {
+      const was = (await pool.query('SELECT checked_at FROM entry_checkins WHERE order_id = $1 AND item = $2', [o.id, item])).rows[0];
+      const name = item === T.ARRIVAL ? 'This rider' : o.extras.find((x) => x.id === item)?.name || 'This item';
+      throw refuse(409, T.usedMessage(name, was?.checked_at || new Date()));
+    }
+    await audit(req, 'entry.checkin', 'entry_order', o.id, { ref: o.ref, item });
+    res.json({ data: await ticketView(o) });
+  }));
+  // Undo a check-in tapped by mistake.
+  both(app, 'delete', '/checkin/:ref/:item', null, asyncH(async (req, res) => {
+    const o = await staffTicket(req);
+    const item = T.cleanItem(req.params.item, o.extras);
+    const gone = await pool.query('DELETE FROM entry_checkins WHERE order_id = $1 AND item = $2', [o.id, item]);
+    if (gone.rowCount) await audit(req, 'entry.checkin.undo', 'entry_order', o.id, { ref: o.ref, item });
+    res.json({ data: await ticketView(o) });
+  }));
 }
 
 module.exports = mountEntryRoutes;
