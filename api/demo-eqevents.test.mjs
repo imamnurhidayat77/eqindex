@@ -102,3 +102,14 @@ test('sponsor and volunteer demo rows are findable by cleanup and fit the migrat
   assert.equal(jobs[0].job_date, '2026-12-08');
   assert.ok(P.ENQUIRIES.every((e) => ['new', 'contacted', 'agreed', 'declined'].includes(e.status)));
 });
+
+test('anchorShift puts the live class just before now and keeps the day inside the clock', () => {
+  const live = P.PROGRAMME.find((c) => c.class_no === P.LIVE_CLASS_NO);
+  const { shift, clamped } = P.anchorShift(17 * 60 + 24);
+  assert.equal(clamped, false);
+  const at = P.toMinutes(live.starts_at) + shift;
+  assert.ok(at < 17 * 60 + 24 && at > 17 * 60 + 24 - 30);
+  assert.equal(P.anchorShift(3 * 60).clamped, true);
+  const plan = P.buildPlan('2026-12-09', { shiftMinutes: shift });
+  assert.equal(plan.classes.find((c) => c.class_no === P.LIVE_CLASS_NO).starts_at, P.hhmm(at));
+});

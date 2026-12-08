@@ -5,6 +5,9 @@
 //    entries and start lists. Its classes, dates and own entries stay as they are.
 //
 //   node scripts/demo-eqevents.js seed --date 2026-12-09   (date = presentation day, NZ)
+//     Seeding for today: the live class started about 15 minutes ago and the rest
+//     follow from there, so run it shortly before presenting. --fixed-times keeps the
+//     programme clock (live class at 13:00) instead.
 //   node scripts/demo-eqevents.js status
 //   node scripts/demo-eqevents.js cleanup
 //
@@ -37,6 +40,12 @@ const BACKUP_DIR = path.join(__dirname, '../../backup-demo-eqevents');
 const NZ = "AT TIME ZONE 'Pacific/Auckland'";
 
 const nzToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
+// NZ clock now, in minutes after midnight.
+const nzNowMinutes = () => {
+  const t = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return Number(t.hour) * 60 + Number(t.minute);
+};
 
 async function findDemo(c) {
   return (await c.query(
@@ -242,8 +251,11 @@ async function nameClashes(c, plan) {
   return [...r.rows.map((x) => `rider ${x.name}`), ...h.rows.map((x) => `horse ${x.name}`)];
 }
 
-async function seed(c, demoDay) {
-  const plan = P.buildPlan(demoDay);
+async function seed(c, demoDay, { fixedTimes = false } = {}) {
+  // Seeding for today: the live class started a few minutes ago, whatever the clock says.
+  const anchored = !fixedTimes && demoDay === nzToday() ? P.anchorShift(nzNowMinutes()) : null;
+  if (anchored) console.log(`times anchored to now (${anchored.shift >= 0 ? '+' : ''}${anchored.shift} min)${anchored.clamped ? ', limited to stay inside the day' : ''}`);
+  const plan = P.buildPlan(demoDay, { shiftMinutes: anchored ? anchored.shift : 0 });
   const clashes = await nameClashes(c, plan);
   // A real rider or horse must never get made-up results on a public page.
   if (clashes.length) throw new Error(`these demo names belong to real EQIndex riders or horses, rename them in demo-eqevents-plan.js: ${clashes.join(', ')}`);
@@ -354,10 +366,28 @@ async function seed(c, demoDay) {
   return made;
 }
 
+// Move the demo day of the Summer Show to the NZ clock. Nothing is deleted or recreated, so ids and open tabs stay valid.
+async function retime(c) {
+  const [ev] = await findDemo(c);
+  if (!ev) throw new Error('no demo show, run seed first');
+  const demoDay = (await c.query(`SELECT (date_start + 1)::TEXT AS d FROM events WHERE id = $1`, [ev.id])).rows[0].d;
+  if (demoDay !== nzToday()) throw new Error(`the demo day is ${demoDay} but today in NZ is ${nzToday()}, run seed --date ${nzToday()} instead`);
+  const { shift, clamped } = P.anchorShift(nzNowMinutes());
+  let n = 0;
+  for (const p of P.PROGRAMME.filter((x) => x.day === 1 && x.starts_at)) {
+    n += (await c.query(`UPDATE live_classes SET starts_at = $1 WHERE event_id = $2 AND class_no = $3 AND class_date = $4`,
+      [P.hhmm(P.toMinutes(p.starts_at) + shift), ev.id, p.class_no, demoDay])).rowCount;
+  }
+  return { event_id: ev.id, demo_day: demoDay, shift_minutes: shift, clamped, classes_moved: n };
+}
+
 async function main() {
-  const [cmd, flag, value] = process.argv.slice(2);
-  if (!['seed', 'status', 'cleanup'].includes(cmd)) {
-    console.error('usage: node scripts/demo-eqevents.js seed [--date YYYY-MM-DD] | status | cleanup');
+  const args = process.argv.slice(2);
+  const cmd = args[0];
+  const date = args.includes('--date') ? args[args.indexOf('--date') + 1] : null;
+  const fixedTimes = args.includes('--fixed-times');
+  if (!['seed', 'status', 'cleanup', 'retime'].includes(cmd)) {
+    console.error('usage: node scripts/demo-eqevents.js seed [--date YYYY-MM-DD] [--fixed-times] | retime | status | cleanup');
     process.exit(1);
   }
   const url = process.env.DATABASE_URL;
@@ -375,7 +405,9 @@ async function main() {
     await c.query('BEGIN');
     let out;
     if (cmd === 'seed') {
-      out = await seed(c, flag === '--date' ? value : nzToday());
+      out = await seed(c, date || nzToday(), { fixedTimes });
+    } else if (cmd === 'retime') {
+      out = await retime(c);
     } else {
       out = { removed: [] };
       for (const ev of await findDemo(c)) out.removed.push({ id: ev.id, name: ev.name, rows: await removeDemo(c, ev) });
@@ -390,6 +422,8 @@ async function main() {
       const wc = out.world_cup_final;
       console.log(wc ? `World Cup Final: ${wc.orders} demo entries (${wc.paid} paid), ${wc.starts} starts added` : 'World Cup Final: nothing added');
       console.log('sponsors and volunteers: Summer Show', JSON.stringify(out.help), '| World Cup Final', JSON.stringify(wc?.help));
+    } else if (cmd === 'retime') {
+      console.log(`times moved to now (+${out.shift_minutes} min${out.clamped ? ', clamped' : ''}), ${out.classes_moved} classes`);
     } else console.log('removed:', JSON.stringify(out.removed, null, 1));
     console.log(`ids saved in ${file}`);
   } catch (e) {

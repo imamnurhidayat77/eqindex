@@ -166,6 +166,19 @@ const clear = (s) => s.status === 'finished' && s.faults === 0 && s.time_faults 
 
 // demoDay = the presentation day (YYYY-MM-DD, NZ). The show runs from the
 // day before to the day after.
+// Minutes to move every demo-day class so the live class looks like it started
+// a few minutes before now: the riders already scored plus one. nowMinutes is
+// the NZ clock (minutes after midnight). Kept inside the day: the first class
+// cannot start before 00:00 and the last must start by 23:00.
+function anchorShift(nowMinutes) {
+  const live = PROGRAMME.find((c) => c.class_no === LIVE_CLASS_NO);
+  const interval = live.height_cm >= 135 ? 150 : 120;
+  const wanted = nowMinutes - Math.ceil(LIVE_SCORED * interval / 60 + 1) - toMinutes(live.starts_at);
+  const day = PROGRAMME.filter((c) => c.day === 1).map((c) => toMinutes(c.starts_at));
+  const shift = Math.max(-Math.min(...day), Math.min(23 * 60 - Math.max(...day), wanted));
+  return { shift, clamped: shift !== wanted };
+}
+
 // Pool of a class from its name (who may enter it).
 function poolOf(name) {
   if (/pony/i.test(name)) return 'pony';
@@ -179,6 +192,7 @@ function poolOf(name) {
 // opts.startAfter: { class_no: last start_order already in the class }.
 // opts.ordersBefore: YYYY-MM-DD, entries were made before this day (default demoDay).
 // opts.stablingCents: price of the required stabling extra (0 = none).
+// opts.shiftMinutes: move the demo-day classes (from anchorShift).
 // opts.allScheduled: a show still to come (entries and start lists, no scores).
 function buildPlan(demoDay, opts = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(demoDay)) || Number.isNaN(Date.parse(`${demoDay}T00:00:00Z`))) {
@@ -190,7 +204,12 @@ function buildPlan(demoDay, opts = {}) {
   const perDay = new Map(); // `${pairIndex}|${day}` -> classes that day
   const busy = new Map(); // `${rider or horse}|${day}` -> start times (minutes) already given
 
-  const programme = (opts.programme || PROGRAMME).map((p) => ({ ...p, pool: p.pool || poolOf(p.name) }));
+  const shift = Math.round(opts.shiftMinutes || 0);
+  // Demo-day classes move together by `shift` minutes (see anchorShift).
+  const programme = (opts.programme || PROGRAMME).map((p) => ({
+    ...p, pool: p.pool || poolOf(p.name),
+    starts_at: p.day === 1 && shift && p.starts_at ? hhmm(toMinutes(p.starts_at) + shift) : p.starts_at,
+  }));
   const startAfter = opts.startAfter || {};
   const ordersBefore = opts.ordersBefore && opts.ordersBefore < demoDay ? opts.ordersBefore : demoDay;
   const stabling = opts.stablingCents ?? STABLING_CENTS;
@@ -324,6 +343,6 @@ const jobsFor = (firstDay) => JOBS.map((j) => ({
 
 module.exports = {
   SPONSORS, SPONSOR_ASKS, ENQUIRIES, JOBS, jobsFor,
-  buildPlan, eligible, clear, poolOf, classState, PROGRAMME, LIVE_CLASS_NO, DEMO_SHOW_ID, DEMO_EVENT_ID, REF_PREFIX, ACTOR,
-  STABLING_CENTS, ARENA_1, ARENA_2, local, addDays,
+  buildPlan, anchorShift, eligible, clear, poolOf, classState, PROGRAMME, LIVE_CLASS_NO, DEMO_SHOW_ID, DEMO_EVENT_ID, REF_PREFIX, ACTOR,
+  STABLING_CENTS, ARENA_1, ARENA_2, local, addDays, hhmm, toMinutes,
 };
