@@ -88,3 +88,17 @@ test('no rider starts twice within the console clash gap, in either show', () =>
     assert.deepEqual(O.riderClashes(classes, entries), []);
   }
 });
+
+test('sponsor and volunteer demo rows are findable by cleanup and fit the migration 152 limits', () => {
+  assert.ok(P.SPONSORS.every((s) => /@example\.com$/.test(s.contact) && s.contact.length <= 160 && (!s.deal_text || s.deal_text.length <= 300)));
+  assert.ok(P.SPONSOR_ASKS.every(([, cents]) => cents % 1000 === 500));
+  const jobs = P.jobsFor('2026-12-08');
+  assert.equal(jobs.length, 4);
+  for (const j of jobs) {
+    assert.ok(j.signups.length <= j.needed && j.title.length <= 80 && j.reward.length <= 160);
+    assert.ok(j.signups.every((s) => /@example\.com$/.test(s.email)));
+  }
+  assert.ok(jobs.some((j) => j.signups.length === 0) && jobs.some((j) => j.signups.length > 0));
+  assert.equal(jobs[0].job_date, '2026-12-08');
+  assert.ok(P.ENQUIRIES.every((e) => ['new', 'contacted', 'agreed', 'declined'].includes(e.status)));
+});

@@ -294,7 +294,36 @@ function buildPlan(demoDay, opts = {}) {
   };
 }
 
+// ---- Sponsors and volunteers (migration 152) ----
+// Contacts and sign-ups use @example.com: that is also how cleanup finds them
+// in the real World Cup Final. Prices end in 500 for the same reason.
+const HELP_NOTE = 'Demo data';
+const SPONSORS = [
+  { name: 'Southern Cross Saddlery', tier: 'naming', link_url: 'https://example.com/saddlery', deal_text: '15% off all rugs and saddle pads for riders at this show.', contact: 'Hannah Pryce, hannah@example.com' },
+  { name: 'Ridgeline Equine Vets', tier: 'major', link_url: 'https://example.com/vets', deal_text: 'Free health check for every horse stabled at the show.', contact: 'Dr Sam Ellery, 021 555 0142, sam@example.com' },
+  { name: 'Tui Valley Feeds', tier: 'supporter', link_url: 'https://example.com/feeds', deal_text: 'Buy 5 bags, get the 6th free. Show the entry confirmation at the stand.', contact: 'Rob Matheson, rob@example.com' },
+  { name: 'Harbour Farm Supplies', tier: 'supporter', link_url: 'https://example.com/farm', deal_text: null, contact: 'orders@example.com' },
+];
+// Class names that get a sponsor price: the first match of each, no sponsor yet.
+const SPONSOR_ASKS = [['Open Horse 1.20m', 24500], ['Open Horse 1.35m Championship', 39500], ['Open Horse 1.45m Grand Prix', 149500]];
+const JOBS = [
+  { title: 'Parking attendant', day: 0, starts: '07:00', ends: '10:00', needed: 2, reward: 'Free entry to the riders BBQ', signups: ['Jess Whitaker', 'Leo Brandt'] },
+  { title: 'Gate steward', day: 0, starts: '08:00', ends: '12:00', needed: 4, reward: 'Lunch and a show cap', signups: ['Tamsin Rowe', 'Callum Fitch'] },
+  { title: 'Ring crew', day: 1, starts: '08:00', ends: '15:00', needed: 6, reward: '$40 fuel voucher', signups: ['Ngaire Pohatu', 'Dylan Crowe', 'Mel Ashby', 'Owen Tait'] },
+  { title: 'Riders BBQ helper', day: 1, starts: '17:00', ends: '20:00', needed: 3, reward: 'BBQ dinner and a drink', signups: [] },
+];
+const ENQUIRIES = [
+  { business: 'Kauri Coast Motors', name: 'Dean Harlow', offer_cents: 20000, class_name: 'Open Horse 1.20m', message: 'We would like to put our name on a class. Can you send details?', status: 'new' },
+  { business: 'Pearl Bay Accountants', name: 'Priya Nair', offer_cents: null, class_name: null, message: 'Interested in sponsoring the whole show next season.', status: 'contacted' },
+];
+const slug = (t) => t.toLowerCase().replace(/[^a-z]+/g, '.').replace(/^\.|\.$/g, '');
+const jobsFor = (firstDay) => JOBS.map((j) => ({
+  ...j, job_date: addDays(firstDay, j.day),
+  signups: j.signups.map((name) => ({ name, email: `${slug(name)}@${DEMO_EMAIL_DOMAIN}` })),
+}));
+
 module.exports = {
+  SPONSORS, SPONSOR_ASKS, ENQUIRIES, HELP_NOTE, jobsFor,
   buildPlan, eligible, clear, poolOf, classState, PROGRAMME, LIVE_CLASS_NO, DEMO_SHOW_ID, DEMO_EVENT_ID, REF_PREFIX, ACTOR,
   STABLING_CENTS, ARENA_1, ARENA_2, local, addDays,
 };

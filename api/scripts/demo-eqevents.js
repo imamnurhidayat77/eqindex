@@ -76,6 +76,63 @@ async function removeDemo(c, ev) {
   return n;
 }
 
+const hasTable = async (c, name) => (await c.query('SELECT to_regclass($1) AS t', [`public.${name}`])).rows[0].t !== null;
+
+// Sponsor deals, classes open for sponsorship, volunteer jobs and sign-ups
+// (migration 152). Skipped, with a note, where that migration is not applied yet.
+async function addHelp(c, eventId, orgId, firstDay) {
+  if (!(await hasTable(c, 'volunteer_jobs'))) { console.warn('note: migration 152 is not applied, sponsors and volunteers skipped'); return null; }
+  const out = { sponsors: 0, priced_classes: 0, jobs: 0, signups: 0, enquiries: 0 };
+  const classes = (await c.query('SELECT id, name, sponsor_id, sponsor_price_cents FROM live_classes WHERE event_id = $1 ORDER BY class_no', [eventId])).rows;
+  let sort = 0;
+  for (const sp of P.SPONSORS) {
+    const id = (await c.query(
+      `INSERT INTO show_sponsors (organizer_id, event_id, name, link_url, deal_text, contact) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+      [orgId, eventId, sp.name, sp.link_url, sp.deal_text, sp.contact])).rows[0].id;
+    await c.query('INSERT INTO event_sponsors (event_id, sponsor_id, tier, sort) VALUES ($1,$2,$3,$4)', [eventId, id, sp.tier, sort++]);
+    out.sponsors += 1;
+  }
+  const asked = [];
+  for (const [name, cents] of P.SPONSOR_ASKS) {
+    const cls = classes.find((x) => x.name.startsWith(name) && !x.sponsor_id && x.sponsor_price_cents == null && !asked.includes(x.id));
+    if (!cls) continue;
+    await c.query('UPDATE live_classes SET sponsor_price_cents = $2 WHERE id = $1', [cls.id, cents]);
+    asked.push(cls.id);
+    out.priced_classes += 1;
+  }
+  for (const e of P.ENQUIRIES) {
+    const cls = e.class_name && classes.find((x) => x.name.startsWith(e.class_name));
+    await c.query(
+      `INSERT INTO sponsor_enquiries (event_id, live_class_id, class_name, business, name, email, offer_cents, message, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [eventId, cls ? cls.id : null, cls ? cls.name : null, e.business, e.name, `${e.name.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`, e.offer_cents, e.message, e.status]);
+    out.enquiries += 1;
+  }
+  for (const j of P.jobsFor(firstDay)) {
+    const id = (await c.query(
+      `INSERT INTO volunteer_jobs (event_id, title, job_date, starts_at, ends_at, people_needed, reward, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [eventId, j.title, j.job_date, j.starts, j.ends, j.needed, j.reward, P.HELP_NOTE])).rows[0].id;
+    out.jobs += 1;
+    for (const s of j.signups) {
+      await c.query('INSERT INTO volunteer_signups (job_id, event_id, name, email) VALUES ($1,$2,$3,$4)', [id, eventId, s.name, s.email]);
+      out.signups += 1;
+    }
+  }
+  return out;
+}
+
+// Demo help rows in the real show: found by @example.com, the demo note and the demo prices.
+async function clearRealHelp(c) {
+  if (!(await hasTable(c, 'volunteer_jobs'))) return {};
+  const q = async (sql) => (await c.query(sql, [REAL_SHOW_ID])).rowCount;
+  return {
+    volunteer_jobs: await q(`DELETE FROM volunteer_jobs WHERE event_id = $1 AND note = '${P.HELP_NOTE}'`),
+    sponsor_enquiries: await q(`DELETE FROM sponsor_enquiries WHERE event_id = $1 AND email LIKE '%@example.com'`),
+    show_sponsors: await q(`DELETE FROM show_sponsors WHERE event_id = $1 AND contact LIKE '%@example.com'`),
+    priced_classes: await q(`UPDATE live_classes SET sponsor_price_cents = NULL WHERE event_id = $1 AND sponsor_id IS NULL
+                               AND sponsor_price_cents IN (${P.SPONSOR_ASKS.map(([, v]) => v).join(',')})`),
+  };
+}
+
 // Demo rows in the real show: EN-DM orders and the starts they paid for.
 async function clearRealShow(c) {
   const orders = `SELECT id FROM entry_orders WHERE event_id = $1 AND ref LIKE '${P.REF_PREFIX}%'`;
@@ -86,7 +143,7 @@ async function clearRealShow(c) {
   await c.query('ALTER TABLE live_scores ENABLE TRIGGER live_scores_immutable_trg');
   const starts = await c.query(`DELETE FROM live_entries WHERE id IN (${entries})`, [REAL_SHOW_ID]);
   const gone = await c.query(`DELETE FROM entry_orders WHERE event_id = $1 AND ref LIKE '${P.REF_PREFIX}%'`, [REAL_SHOW_ID]);
-  return { entry_orders: gone.rowCount, live_entries: starts.rowCount, live_scores: scores.rowCount };
+  return { entry_orders: gone.rowCount, live_entries: starts.rowCount, live_scores: scores.rowCount, ...(await clearRealHelp(c)) };
 }
 
 // Fill the real show (still to come) with paid demo entries and start lists.
@@ -110,6 +167,8 @@ async function fillRealShow(c, today) {
   });
   const ids = Object.fromEntries(open.map((x) => [x.class_no, x.id]));
   await insertOrders(c, ev.id, plan, ids, stablingRow?.id || null, stablingRow?.price_cents || 0, true);
+  const org = (await c.query('SELECT organizer_id FROM events WHERE id = $1', [ev.id])).rows[0].organizer_id;
+  plan.help = await addHelp(c, ev.id, org, ev.date_start);
   return plan;
 }
 
@@ -263,6 +322,7 @@ async function seed(c, demoDay) {
        ($1, 'Arena 1 is running about 10 minutes behind this afternoon.', false, 'Show office', NOW() - INTERVAL '20 minutes'),
        ($1, 'Grand Prix course walk tomorrow at 12:00 in Arena 1.', false, 'Show office', NOW() - INTERVAL '3 hours')`, [eventId]);
 
+  made.help = await addHelp(c, eventId, org, plan.firstDay);
   made.summary = await counts(c, eventId);
 
   // Condition 2: the real World Cup Final, still to come.
@@ -271,7 +331,7 @@ async function seed(c, demoDay) {
   const wc = await fillRealShow(c, nzToday());
   made.world_cup_final = wc ? {
     event_id: REAL_SHOW_ID, orders: wc.orders.length, paid: wc.orders.filter((o) => o.status === 'paid').length,
-    starts: wc.classes.reduce((n, x) => n + x.entries.length, 0), refs: wc.orders.map((o) => o.ref),
+    starts: wc.classes.reduce((n, x) => n + x.entries.length, 0), refs: wc.orders.map((o) => o.ref), help: wc.help,
   } : null;
   return made;
 }
@@ -311,6 +371,7 @@ async function main() {
       console.log(`demo show ${out.event_id} for ${out.demo_day}:`, JSON.stringify(out.summary, null, 1));
       const wc = out.world_cup_final;
       console.log(wc ? `World Cup Final: ${wc.orders} demo entries (${wc.paid} paid), ${wc.starts} starts added` : 'World Cup Final: nothing added');
+      console.log('sponsors and volunteers: Summer Show', JSON.stringify(out.help), '| World Cup Final', JSON.stringify(wc?.help));
     } else console.log('removed:', JSON.stringify(out.removed, null, 1));
     console.log(`ids saved in ${file}`);
   } catch (e) {
