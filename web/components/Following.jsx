@@ -11,6 +11,8 @@ import { fmtDay } from '../lib/dates';
 import { FOLLOW_EVENT, MAX_FOLLOW, followAlerts, followQuery, isFollowing, readFollows, toggleFollow } from '../lib/follow.mjs';
 import { Score } from './LiveBits';
 import { hrefFor } from '../lib/products';
+import Combobox from './Combobox';
+import { useNameLookup } from './useNameLookup';
 
 const POLL_MS = 30000;
 const NOTIFY_KEY = 'eq-follow-notify';
@@ -36,6 +38,21 @@ export function FollowStar({ kind = 'rider', name }) {
       className={`ml-1.5 inline-flex size-6 items-center justify-center align-[-3px] text-[15px] leading-none cursor-pointer transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.9] motion-reduce:active:scale-100 ${on ? 'text-white' : 'text-faint hover:text-white'}`}>
       {on ? '★' : '☆'}
     </button>
+  );
+}
+
+// Name box for the Following form: riders or horses in this week's start
+// lists first, then EQIndex names. Picking a name follows it at once; any
+// other name can still be typed and followed with the button.
+function NameSearch({ kind, value, onChange, onPick }) {
+  const live = useNameLookup(kind, value, '/live/names');
+  const known = useNameLookup(kind, value);
+  const label = kind === 'rider' ? 'Rider name' : 'Horse name';
+  return (
+    <Combobox value={value} onChange={onChange} onSelect={(o) => onPick(o.label)} ariaLabel={label} placeholder={`Search ${kind === 'rider' ? 'riders' : 'horses'}`}
+      maxLength={120} className="min-w-[10rem] flex-1" inputClassName="!rounded-none !bg-transparent !text-[16px] sm:!text-[13px]"
+      pinned={live.length ? { title: 'In start lists this week', options: live } : undefined}
+      options={known} restTitle="EQIndex" />
   );
 }
 
@@ -85,12 +102,12 @@ export function FollowingPanel() {
     const p = await Notification.requestPermission();
     if (p === 'granted') { localStorage.setItem(NOTIFY_KEY, '1'); setNotify(true); }
   }
-  function add(e) {
-    e.preventDefault();
-    if (name.trim().length < 2) return;
-    if (!isFollowing(list, kind, name)) toggleFollow(kind, name);
+  function follow(n) {
+    if (n.trim().length < 2) return;
+    if (!isFollowing(list, kind, n)) toggleFollow(kind, n);
     setName('');
   }
+  function add(e) { e.preventDefault(); follow(name); }
 
   return (
     <section className={CARD} aria-labelledby="following-h">
@@ -114,8 +131,7 @@ export function FollowingPanel() {
           className="h-9 border border-line bg-transparent px-2 text-[16px] text-body sm:text-[13px]">
           <option value="rider">Rider</option><option value="horse">Horse</option>
         </select>
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={kind === 'rider' ? 'Rider name' : 'Horse name'}
-          aria-label={kind === 'rider' ? 'Rider name' : 'Horse name'} className="h-9 min-w-[10rem] flex-1 border border-line bg-transparent px-3 text-[16px] text-white placeholder:text-faint sm:text-[13px]" />
+        <NameSearch kind={kind} value={name} onChange={setName} onPick={follow} />
         <button className="h-9 border border-line px-3 text-[13px] text-body hover:text-white cursor-pointer disabled:opacity-50" disabled={name.trim().length < 2 || list.length >= MAX_FOLLOW}>Follow</button>
       </form>
 

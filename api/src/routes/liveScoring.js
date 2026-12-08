@@ -16,6 +16,7 @@ const { suggestSeriesKey } = require('../lib/seriesKeys');
 const { equipeMeetingSections, equipeStartList } = require('../lib/equipe');
 const L = require('../lib/liveScoring');
 const SP = require('../lib/showSponsors');
+const { throttled } = require('../lib/ratelimit');
 
 const notFound = () => Object.assign(new Error('Live class not found'), { status: 404 });
 const refuse = (status, message) => Object.assign(new Error(message), { status });
@@ -158,6 +159,10 @@ async function equipe(fn) {
 }
 
 const MAX_FOLLOW = 20;
+const NAME_MIN = 2;
+const NAME_MAX = 60;
+const NAME_ROWS = 8;
+const NAME_PER_10_MIN = 600;
 const SPEAKER_NEXT = 4;
 
 // Entries with a score that still stands (a removed score does not count).
@@ -208,6 +213,26 @@ module.exports = function mountLiveScoringRoutes(app) {
     out.sort((a, b) => `${a.class_date}${a.est_time || '99'}`.localeCompare(`${b.class_date}${b.est_time || '99'}`));
     res.set('Cache-Control', 'no-store');
     res.json({ data: out });
+  }));
+
+  // Name suggestions for the Following box: riders or horses in a start list
+  // shown on /live (same days). Names only, the same names /live already shows.
+  // The box adds EQIndex names from /entries/lookup under these.
+  app.get('/live/names', asyncH(async (req, res) => {
+    const type = req.query.type;
+    const q = String(req.query.q || '').trim();
+    res.set('Cache-Control', 'no-store');
+    if (!['rider', 'horse'].includes(type) || q.length < NAME_MIN || q.length > NAME_MAX) return res.json({ data: [] });
+    if (await throttled(pool, req.ip || 'x', 'live-names', NAME_PER_10_MIN)) throw refuse(429, 'Too many searches, wait a few minutes');
+    const col = type === 'rider' ? 'le.rider_name' : 'le.horse_name';
+    const { rows } = await pool.query(
+      `SELECT MIN(trim(${col})) AS name FROM live_entries le JOIN live_classes lc ON lc.id = le.live_class_id JOIN events e ON e.id = lc.event_id
+        WHERE e.is_active IS NOT FALSE AND NOT le.scratched AND ${col} ILIKE $3
+          AND lc.class_date BETWEEN (NOW() AT TIME ZONE 'Pacific/Auckland')::DATE - $1::INT AND (NOW() AT TIME ZONE 'Pacific/Auckland')::DATE + $2::INT
+        GROUP BY lower(regexp_replace(trim(${col}), '\\s+', ' ', 'g'))
+        ORDER BY (lower(MIN(trim(${col}))) LIKE lower($4) || '%') DESC, MIN(trim(${col})) LIMIT ${NAME_ROWS}`,
+      [PUBLIC_DAYS_BACK, PUBLIC_DAYS_AHEAD, `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, q]);
+    res.json({ data: rows });
   }));
 
   app.get('/live/classes/:id', asyncH(async (req, res) => {

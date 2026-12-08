@@ -14,6 +14,7 @@ import { rankOptions, highlightParts, isNewValue } from '../lib/combobox.mjs';
 // options: [{ value, label, meta? }], meta is shown on the right (e.g. "12 horses").
 // pinned: optional { title, options } shown first under its own heading
 //   (e.g. the suggested breeder); each option may carry a `hint` line.
+// restTitle: heading over the other options when pinned rows show.
 // allowCreate: offer “Create …” when the text matches no option.
 // onSelect(option): after a row is picked; a created value has { created: true }.
 // inputClassName: extra classes for the text box (e.g. a taller touch size).
@@ -25,7 +26,7 @@ const MIN_WIDTH = 240;
 
 export default function Combobox({
   value, onChange, options = [], pinned, allowCreate = false, onSelect,
-  placeholder, ariaLabel, disabled = false, maxLength, className = '', inputClassName = '', createLabel = 'Create',
+  placeholder, ariaLabel, restTitle = 'All', disabled = false, maxLength, className = '', inputClassName = '', createLabel = 'Create',
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -137,7 +138,7 @@ export default function Combobox({
             {items.map((o, i) => (
               <li key={`${o.created ? 'new' : o.value}-${i}`} role="presentation">
                 {i === 0 && pinnedCount > 0 && <Heading>{pinned.title}</Heading>}
-                {i === pinnedCount && pinnedCount > 0 && rows.length > 0 && <Heading divider>All</Heading>}
+                {i === pinnedCount && pinnedCount > 0 && rows.length > 0 && <Heading divider>{restTitle}</Heading>}
                 {o.created && i > 0 && <div className="my-1 border-t border-line" />}
                 <div
                   id={optionId(i)} role="option" aria-selected={i === active}
