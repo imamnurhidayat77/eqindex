@@ -385,8 +385,10 @@ const CAP_RAYS = {
   'side-left': { origin: [-1.2, 0.34, -0.12], dir: [1, -0.1, 0], wFrac: 0.24 },
   'side-right': { origin: [1.2, 0.34, -0.12], dir: [-1, -0.1, 0], wFrac: 0.24 },
   // Rear crown curves tight: the patch needs extra clearance (0.02) or
-  // its edges sink into the crown (clipped logo).
-  back: { origin: [0, 0.68, -1.2], dir: [0, -0.3, 1], wFrac: 0.34, eps: 0.02 },
+  // its edges sink into the crown (clipped logo). Aimed low on the back
+  // panel, just above the strap opening like a real cap back print (aimed
+  // at y 0.68 it sat up by the top button, Charles 2026-12-08).
+  back: { origin: [0, 0.42, -1.2], dir: [0, -0.12, 1], wFrac: 0.34, eps: 0.02 },
 };
 
 const _ray = new THREE.Raycaster();
