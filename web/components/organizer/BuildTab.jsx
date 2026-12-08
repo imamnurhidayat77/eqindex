@@ -18,8 +18,7 @@ import { FORMAT_OPTIONS, money, toCents } from '../../lib/live.mjs';
 import { ROLE_LABEL, csvName, programme, showDays, parsePrizes, prizesText } from '../../lib/organizer.mjs';
 import { classTemplate, readClassCsv } from '../../lib/class-import.mjs';
 import { Note, SECTION_TITLE, downloadCsv } from './bits';
-import ShowSponsors from './ShowSponsors';
-import SponsorEnquiries from './SponsorEnquiries';
+import { SPONSORS_CHANGED } from './SponsorsTab';
 import ShowDocuments from './ShowDocuments';
 import { useConfirm } from '../useConfirm';
 
@@ -30,10 +29,14 @@ const DEFAULT_INTERVAL = 120;
 export default function BuildTab({ view, reload }) {
   const call = useAdminApi();
   const live = useLiveConsole();
-  // Sponsor library + this show's line-up: the Sponsors block and the class dialog share it.
+  // Sponsor library for the class dialog (managed in the Sponsors tab, which says when it changes).
   const [sponsors, setSponsors] = useState(null);
   const loadSponsors = async () => setSponsors(await call(`${live.api}/shows/${view.show.id}/sponsors`).catch(() => ({ library: [], show: [] })));
-  useEffect(() => { loadSponsors(); }, [view.show.id]);
+  useEffect(() => {
+    loadSponsors();
+    window.addEventListener(SPONSORS_CHANGED, loadSponsors);
+    return () => window.removeEventListener(SPONSORS_CHANGED, loadSponsors);
+  }, [view.show.id]);
   // Files riders open from the entry page.
   const [docs, setDocs] = useState(null);
   const loadDocs = async () => setDocs(await call(`${live.api}/shows/${view.show.id}/documents`).catch(() => []));
@@ -50,8 +53,6 @@ export default function BuildTab({ view, reload }) {
         ))}
       </nav>
       <Basics view={view} reload={reload} />
-      <ShowSponsors showId={view.show.id} data={sponsors} reload={loadSponsors} canManage={!!view.can?.manage} />
-      <SponsorEnquiries showId={view.show.id} canManage={!!view.can?.manage} />
       <ShowDocuments showId={view.show.id} docs={docs} reload={loadDocs} canManage={!!view.can?.manage} />
       <Programme view={view} reload={reload} sponsors={sponsors?.library || []} />
       <section id="money" className="scroll-mt-24">
@@ -378,7 +379,7 @@ function ClassDialog({ show, days, series, sponsors, editing, onClose, onSaved }
             options={[{ value: '', label: 'Detect from the class name' }, { value: 'none', label: 'Not a series class' }, ...series.map((x) => ({ value: x.key, label: x.name }))]}
             onSelect={(o) => setForm((f) => ({ ...f, series_key: o.value }))} />
         </FormField>
-        <FormField label="Class sponsor" optional hint="Shown as “presented by” under the class name. Add logos under Sponsors." wide>
+        <FormField label="Class sponsor" optional hint="Shown as “presented by” under the class name. Add logos in the Sponsors tab." wide>
           <Dropdown block searchable variant="input" value={form.sponsor_id} ariaLabel="Class sponsor"
             options={[{ value: '', label: 'No sponsor' }, ...sponsors.map((x) => ({ value: x.id, label: x.name }))]}
             onSelect={(o) => setForm((f) => ({ ...f, sponsor_id: o.value }))} />

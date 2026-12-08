@@ -1,7 +1,7 @@
 'use client';
 // A show's sponsor page: who sponsors it and their deals for riders, classes
 // still looking for a sponsor, and a form for a business to make an offer.
-// The offer lands in the organiser console (Build > Sponsor enquiries).
+// The offer lands in the organiser console (Sponsors tab).
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';

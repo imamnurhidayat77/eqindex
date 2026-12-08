@@ -1,5 +1,5 @@
 'use client';
-// Build > Sponsors: this show's sponsors by level, and the organiser's logo
+// Sponsors tab: this show's sponsors by level, and the organiser's logo
 // library (kept across shows, like Equipe's sponsor logos). Level changes and
 // adding or taking a sponsor off the show save at once.
 import { useState } from 'react';

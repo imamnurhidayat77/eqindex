@@ -1,5 +1,5 @@
 'use client';
-// Build > Sponsor enquiries: businesses that asked to sponsor the show or a
+// Sponsors tab > Sponsor enquiries: businesses that asked to sponsor the show or a
 // class from the public sponsor page (/enter/[id]/sponsor). The organiser
 // calls them and tracks where each one is. A status change shows at once.
 import { useEffect, useState } from 'react';
