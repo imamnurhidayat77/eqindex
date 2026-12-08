@@ -32,7 +32,7 @@ const ORGANISER_EMAIL = 'takapoto@eqindex.co.nz';
 const REAL_SHOW_ID = '87bcf907-b285-4243-9cb8-8f57b08dcccb'; // Takapoto World Cup Final: only EN-DM rows are added or removed
 const TEAM = [['scorer@eqindex.co.nz', 'scorer'], ['verifier@eqindex.co.nz', 'verifier'], ['secretary@eqindex.co.nz', 'entries']];
 const SHOW_NAME = 'Takapoto Summer Show';
-const DESCRIPTION = 'Demo show with sample riders, horses and scores for the EQEvents presentation. Not a real event.';
+const DESCRIPTION = 'Three days of show jumping at Takapoto Estate on two sand arenas, from 1.00m to the 1.45m Grand Prix.';
 const BACKUP_DIR = path.join(__dirname, '../../backup-demo-eqevents');
 const NZ = "AT TIME ZONE 'Pacific/Auckland'";
 
@@ -114,8 +114,8 @@ async function addHelp(c, eventId, orgId, firstDay) {
   }
   for (const j of P.jobsFor(firstDay)) {
     const id = (await c.query(
-      `INSERT INTO volunteer_jobs (event_id, title, job_date, starts_at, ends_at, people_needed, reward, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [eventId, j.title, j.job_date, j.starts, j.ends, j.needed, j.reward, P.HELP_NOTE])).rows[0].id;
+      `INSERT INTO volunteer_jobs (event_id, title, job_date, starts_at, ends_at, people_needed, reward) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [eventId, j.title, j.job_date, j.starts, j.ends, j.needed, j.reward])).rows[0].id;
     out.jobs += 1;
     for (const s of j.signups) {
       await c.query('INSERT INTO volunteer_signups (job_id, event_id, name, email) VALUES ($1,$2,$3,$4)', [id, eventId, s.name, s.email]);
@@ -138,7 +138,11 @@ async function clearRealHelp(c) {
   const q = async (sql) => (await c.query(sql, [REAL_SHOW_ID])).rowCount;
   // (sponsor library rows are cleared below, after the jobs and enquiries)
   return {
-    volunteer_jobs: await q(`DELETE FROM volunteer_jobs WHERE event_id = $1 AND note = '${P.HELP_NOTE}'`),
+    // No visible marker on a job: found by its demo title and reward text together.
+    volunteer_jobs: (await c.query(
+      `DELETE FROM volunteer_jobs v USING (SELECT unnest($2::TEXT[]) AS title, unnest($3::TEXT[]) AS reward) d
+        WHERE v.event_id = $1 AND v.title = d.title AND v.reward = d.reward`,
+      [REAL_SHOW_ID, P.JOBS.map((j) => j.title), P.JOBS.map((j) => j.reward)])).rowCount,
     sponsor_enquiries: await q(`DELETE FROM sponsor_enquiries WHERE event_id = $1 AND email LIKE '%@example.com'`),
     show_sponsors: await clearDemoSponsors(c),
     priced_classes: await q(`UPDATE live_classes SET sponsor_price_cents = NULL WHERE event_id = $1 AND sponsor_id IS NULL
@@ -193,7 +197,7 @@ async function insertOrders(c, eventId, plan, classIds, stablingId, stablingCent
       `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, total_cents, status, source, payment_method,
                                  paid_at, confirmed_at, created_at, note)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,($12::TIMESTAMP ${NZ}),($12::TIMESTAMP ${NZ}),
-               COALESCE(($8::TIMESTAMP ${NZ}), NOW() - make_interval(hours => $13::INT)),'Demo entry')
+               COALESCE(($8::TIMESTAMP ${NZ}), NOW() - make_interval(hours => $13::INT)),NULL)
        RETURNING id`,
       [o.ref, crypto.randomBytes(24).toString('hex'), eventId, o.rider_name, o.horse_name, o.email, o.total_cents,
         o.created_local || null, o.status, o.source, o.payment_method, o.paid_local || null, o.pending_hours_ago || 0])).rows[0].id;
@@ -273,7 +277,7 @@ async function seed(c, demoDay) {
      VALUES ($1, ($2::TIMESTAMP ${NZ}), ($3::TIMESTAMP ${NZ}), $4, $5, 1000, true, true, 'Takapoto Estate (demo)', '00-0000-0000000-00',
              'Use your entry ref as the reference.', 3)`,
     [eventId, plan.entryWindow.opens_local, plan.entryWindow.closes_local,
-      'Three days of jumping on two sand arenas. Stabling is required for every horse. This is a demo show.', ORGANISER_EMAIL]);
+      'Three days of jumping on two sand arenas. Stabling is required for every horse.', ORGANISER_EMAIL]);
   const stabling = (await c.query(
     `INSERT INTO entry_extras (event_id, name, note, price_cents, required, sort) VALUES ($1, 'Stabling', 'Per horse, whole show', $2, true, 0) RETURNING id`,
     [eventId, P.STABLING_CENTS])).rows[0].id;
@@ -330,7 +334,7 @@ async function seed(c, demoDay) {
   for (const [email, role] of TEAM) {
     const u = (await c.query('SELECT id FROM users WHERE lower(email) = $1', [email])).rows[0];
     if (!u) { console.warn(`note: no account ${email}, not added to the team`); continue; }
-    await c.query(`INSERT INTO show_team (event_id, user_id, role, added_by) VALUES ($1,$2,$3,'demo seed') ON CONFLICT DO NOTHING`, [eventId, u.id, role]);
+    await c.query(`INSERT INTO show_team (event_id, user_id, role, added_by) VALUES ($1,$2,$3,'Show office') ON CONFLICT DO NOTHING`, [eventId, u.id, role]);
     made.team.push(`${email} (${role})`);
   }
   await c.query(

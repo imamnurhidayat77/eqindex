@@ -10,7 +10,7 @@ const DEMO_EVENT_ID = 'takapoto-summer-show';
 const REF_PREFIX = 'EN-DM';
 const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEMO_EMAIL_DOMAIN = 'example.com'; // reserved domain, never delivered
-const ACTOR = 'Demo scorer';
+const ACTOR = 'Takapoto scorer';
 const STABLING_CENTS = 15000;
 const ALLOWED_SECONDS = 76;
 
@@ -296,8 +296,8 @@ function buildPlan(demoDay, opts = {}) {
 
 // ---- Sponsors and volunteers (migration 152) ----
 // Contacts and sign-ups use @example.com: that is also how cleanup finds them
-// in the real World Cup Final. Prices end in 500 for the same reason.
-const HELP_NOTE = 'Demo data';
+// in the real World Cup Final, jobs by title plus reward text, prices end in 500.
+// Nothing here says "demo" in a column people can see.
 const SPONSORS = [
   { name: 'Southern Cross Saddlery', tier: 'naming', link_url: 'https://example.com/saddlery', deal_text: '15% off all rugs and saddle pads for riders at this show.', contact: 'Hannah Pryce, hannah@example.com' },
   { name: 'Ridgeline Equine Vets', tier: 'major', link_url: 'https://example.com/vets', deal_text: 'Free health check for every horse stabled at the show.', contact: 'Dr Sam Ellery, 021 555 0142, sam@example.com' },
@@ -323,7 +323,7 @@ const jobsFor = (firstDay) => JOBS.map((j) => ({
 }));
 
 module.exports = {
-  SPONSORS, SPONSOR_ASKS, ENQUIRIES, HELP_NOTE, jobsFor,
+  SPONSORS, SPONSOR_ASKS, ENQUIRIES, JOBS, jobsFor,
   buildPlan, eligible, clear, poolOf, classState, PROGRAMME, LIVE_CLASS_NO, DEMO_SHOW_ID, DEMO_EVENT_ID, REF_PREFIX, ACTOR,
   STABLING_CENTS, ARENA_1, ARENA_2, local, addDays,
 };
