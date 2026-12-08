@@ -19,6 +19,7 @@ import { ROLE_LABEL, csvName, programme, showDays, parsePrizes, prizesText } fro
 import { classTemplate, readClassCsv } from '../../lib/class-import.mjs';
 import { Note, SECTION_TITLE, downloadCsv } from './bits';
 import ShowSponsors from './ShowSponsors';
+import SponsorEnquiries from './SponsorEnquiries';
 import ShowDocuments from './ShowDocuments';
 import { useConfirm } from '../useConfirm';
 
@@ -50,6 +51,7 @@ export default function BuildTab({ view, reload }) {
       </nav>
       <Basics view={view} reload={reload} />
       <ShowSponsors showId={view.show.id} data={sponsors} reload={loadSponsors} canManage={!!view.can?.manage} />
+      <SponsorEnquiries showId={view.show.id} canManage={!!view.can?.manage} />
       <ShowDocuments showId={view.show.id} docs={docs} reload={loadDocs} canManage={!!view.can?.manage} />
       <Programme view={view} reload={reload} sponsors={sponsors?.library || []} />
       <section id="money" className="scroll-mt-24">
@@ -127,12 +129,12 @@ function Basics({ view, reload }) {
 
 // ---------------- Programme ----------------
 
-const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '', hc_allowed: false, hc_fee: '', sponsor_id: '', prizes: '', article: '', note: '' };
+const EMPTY_CLASS = { name: '', class_no: '', class_date: '', ring: '', starts_at: '', height_cm: '', format: 'none', interval_seconds: String(DEFAULT_INTERVAL), entry_fee: '', max_entries: '', entries_open: false, series_key: '', hc_allowed: false, hc_fee: '', sponsor_id: '', sponsor_price: '', prizes: '', article: '', note: '' };
 const formOf = (c) => ({
   name: c.name, class_no: c.class_no ?? '', class_date: c.class_date, ring: c.ring || '', starts_at: c.starts_at || '',
   height_cm: c.height_cm ?? '', format: c.format, interval_seconds: String(c.interval_seconds || DEFAULT_INTERVAL),
   entry_fee: c.entry_fee_cents == null ? '' : String(c.entry_fee_cents / 100), max_entries: c.max_entries ?? '', entries_open: !!c.entries_open, series_key: c.series_key || '',
-  hc_allowed: !!c.hc_allowed, hc_fee: c.hc_fee_cents == null ? '' : String(c.hc_fee_cents / 100), sponsor_id: c.sponsor_id || '',
+  hc_allowed: !!c.hc_allowed, hc_fee: c.hc_fee_cents == null ? '' : String(c.hc_fee_cents / 100), sponsor_id: c.sponsor_id || '', sponsor_price: c.sponsor_price_cents == null ? '' : String(c.sponsor_price_cents / 100),
   prizes: prizesText(c.prize_cents), article: c.article || '', note: c.note || '',
 });
 
@@ -261,7 +263,7 @@ function Programme({ view, reload, sponsors }) {
                         <td className={`py-2.5 pr-3 tabular-nums ${c.starts_at ? 'text-body' : 'text-blood'}`}>{c.starts_at || 'Set time'}</td>
                         <td className="py-2.5 pr-3">
                           <span className="text-white [overflow-wrap:anywhere]">{c.name}</span>
-                          <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, seriesLabel(c.series_key, series), c.max_entries && `max ${c.max_entries}`, c.hc_allowed && 'HC', c.sponsor_name && `presented by ${c.sponsor_name}`].filter(Boolean).join(' · ')}</span>
+                          <span className="block text-[12px] text-muted">{[c.height_cm && `${c.height_cm}cm`, FORMAT_OPTIONS.find((f) => f.value === c.format)?.label, seriesLabel(c.series_key, series), c.max_entries && `max ${c.max_entries}`, c.hc_allowed && 'HC', c.sponsor_name && `presented by ${c.sponsor_name}`, !c.sponsor_name && c.sponsor_price_cents != null && `looking for a sponsor, ${money(c.sponsor_price_cents)}`].filter(Boolean).join(' · ')}</span>
                         </td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.entry_fee_cents == null ? <span className="text-faint">—</span> : money(c.entry_fee_cents)}</td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{c.starters}</td>
@@ -319,9 +321,11 @@ function ClassDialog({ show, days, series, sponsors, editing, onClose, onSaved }
       if (Number.isNaN(hcFee)) throw new Error('HC fee must be an amount in dollars, like 45, or empty');
       const prizes = parsePrizes(form.prizes);
       if (Number.isNaN(prizes)) throw new Error('Prize money must be amounts in dollars per place, like 500, 300, 200');
-      const { entry_fee, hc_fee, prizes: _p, ...rest } = form;
+      const sponsorPrice = toCents(form.sponsor_price);
+      if (Number.isNaN(sponsorPrice)) throw new Error('Sponsorship price must be an amount in dollars, like 250, or empty');
+      const { entry_fee, hc_fee, prizes: _p, sponsor_price: _s, ...rest } = form;
       const body = {
-        ...rest, prize_cents: prizes, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, hc_fee_cents: hcFee, sponsor_id: form.sponsor_id || null,
+        ...rest, sponsor_price_cents: sponsorPrice, prize_cents: prizes, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, hc_fee_cents: hcFee, sponsor_id: form.sponsor_id || null,
         height_cm: form.height_cm || null, ring: form.ring || null, starts_at: form.starts_at || null, class_no: form.class_no || null, max_entries: form.max_entries || null,
       };
       // A running class keeps its scoring set-up (spec 6.1: no accidental disruption).
@@ -379,6 +383,11 @@ function ClassDialog({ show, days, series, sponsors, editing, onClose, onSaved }
             options={[{ value: '', label: 'No sponsor' }, ...sponsors.map((x) => ({ value: x.id, label: x.name }))]}
             onSelect={(o) => setForm((f) => ({ ...f, sponsor_id: o.value }))} />
         </FormField>
+        {!form.sponsor_id && (
+          <FormField label="Looking for a sponsor (NZ$)" optional hint="Asking price. The class shows on the show's sponsor page and businesses can make an offer." wide>
+            <input inputMode="decimal" className={FIELD} value={form.sponsor_price} onChange={set('sponsor_price')} placeholder="250" />
+          </FormField>
+        )}
         <FormField label="Seconds per rider" required hint="120 = a rider every 2 minutes.">
           <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} onChange={set('interval_seconds')} />
         </FormField>

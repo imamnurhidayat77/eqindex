@@ -77,6 +77,7 @@ export default function ShowSponsors({ showId, data, reload, canManage }) {
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-semibold text-white [overflow-wrap:anywhere]">{s.name}</span>
                 <span className="block text-[12px] text-faint [overflow-wrap:anywhere]">{s.link_url ? s.link_url.replace(/^https?:\/\//, '') : 'No website'}</span>
+                {s.deal_text && <span className="mt-0.5 block text-[12px] text-moss [overflow-wrap:anywhere]">Deal: {s.deal_text}</span>}
               </span>
               {canManage ? (
                 <>
@@ -125,7 +126,7 @@ export default function ShowSponsors({ showId, data, reload, canManage }) {
 // New sponsor (added to this show too) or edit one: name, website, logo.
 function SponsorDialog({ base, sponsor, onClose, onSaved }) {
   const call = useAdminApi();
-  const [form, setForm] = useState({ name: sponsor?.name || '', link_url: sponsor?.link_url || '', tier: 'supporter' });
+  const [form, setForm] = useState({ name: sponsor?.name || '', link_url: sponsor?.link_url || '', deal_text: sponsor?.deal_text || '', contact: sponsor?.contact || '', tier: 'supporter' });
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -136,6 +137,7 @@ function SponsorDialog({ base, sponsor, onClose, onSaved }) {
     setBusy(true); setErr('');
     const fd = new FormData();
     fd.set('name', form.name); fd.set('link_url', form.link_url);
+    fd.set('deal_text', form.deal_text); fd.set('contact', form.contact);
     if (!sponsor) fd.set('tier', form.tier);
     if (file) fd.set('logo', file);
     try {
@@ -156,6 +158,12 @@ function SponsorDialog({ base, sponsor, onClose, onSaved }) {
         </FormField>
         <FormField label="Website" optional>
           <input className={FIELD} value={form.link_url} maxLength={300} onChange={(e) => setForm({ ...form, link_url: e.target.value })} placeholder="example.co.nz" inputMode="url" />
+        </FormField>
+        <FormField label="Show deal" optional hint="An offer for riders and visitors at this show. Shown on the show's sponsor page.">
+          <input className={FIELD} value={form.deal_text} maxLength={300} onChange={(e) => setForm({ ...form, deal_text: e.target.value })} placeholder="10% off feed for riders at this show" />
+        </FormField>
+        <FormField label="Contact" optional hint="Public. Who riders talk to about the deal.">
+          <input className={FIELD} value={form.contact} maxLength={160} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="Sam, 021 555 0123, sam@example.co.nz" />
         </FormField>
         {!sponsor && (
           <FormField label="Level">

@@ -12,6 +12,7 @@ import { fmtDay, fmtRange } from '../../../lib/dates';
 import { docKind, fileSize } from '../../../lib/documents.mjs';
 import { classFee, dayArenas, money, nzDateTime } from '../../../lib/live.mjs';
 
+const INVOLVE = 'flex min-h-11 items-center justify-between gap-3 border-t border-rowline text-[14px] text-body no-underline transition-colors duration-150 ease-out first-of-type:border-t-0 hover:text-white';
 const ENTER = `${BTN_PRIMARY} inline-flex h-12 items-center px-7 text-[15px] no-underline`;
 
 const dayCount = (day) => day.arenas.reduce((n, a) => n + a.rows.length, 0);
@@ -56,6 +57,11 @@ export default function ShowDetails() {
               ? <Link href={`/enter/${id}/new`} className={`${ENTER} w-full justify-center`}>Enter this show</Link>
               : <span className="inline-flex h-12 w-full items-center justify-center border border-line px-5 text-[14px] text-muted">{entryWindow === 'soon' ? 'Entries are not open yet' : 'Entries are closed'}</span>}
           </section>
+          <nav aria-label="Get involved" className="mt-4 border border-line bg-card p-5">
+            <p className="eyebrow mb-2">Get involved</p>
+            <Link href={`/enter/${id}/sponsor`} className={INVOLVE}>Sponsor this show<span aria-hidden="true">→</span></Link>
+            <Link href={`/enter/${id}/volunteer`} className={INVOLVE}>Volunteer at this show<span aria-hidden="true">→</span></Link>
+          </nav>
         </aside>
         <div className="min-w-0 lg:order-1">
       {(settings?.info || settings?.contact_email || event.description || event.contact_phone) && (

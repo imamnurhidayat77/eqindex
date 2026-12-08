@@ -18,9 +18,9 @@ const readLogo = (req, res) => new Promise((ok, no) => upload.single('logo')(req
 
 async function library(eventId) {
   const { rows } = await pool.query(
-    `SELECT s.id, s.name, s.link_url, s.logo IS NOT NULL AS has_logo, s.logo_updated_at FROM show_sponsors s
+    `SELECT s.id, s.name, s.link_url, s.deal_text, s.contact, s.logo IS NOT NULL AS has_logo, s.logo_updated_at FROM show_sponsors s
       WHERE ${P.LIBRARY_WHERE} ORDER BY lower(s.name)`, [eventId]);
-  return rows.map((s) => ({ id: s.id, name: s.name, link_url: s.link_url, logo_url: P.logoUrl(s) }));
+  return rows.map((s) => ({ id: s.id, name: s.name, link_url: s.link_url, deal_text: s.deal_text, contact: s.contact, logo_url: P.logoUrl(s) }));
 }
 
 async function ownSponsor(eventId, sponsorId) {
@@ -54,9 +54,10 @@ module.exports = function mountShowSponsorRoutes(app) {
     const ev = (await pool.query('SELECT organizer_id FROM events WHERE id = $1', [req.params.id])).rows[0];
     const tier = P.TIERS.includes(req.body?.tier) ? req.body.tier : null;
     const id = (await pool.query(
-      `INSERT INTO show_sponsors (organizer_id, event_id, name, link_url, logo, logo_mime, logo_updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $5::BYTEA IS NULL THEN NULL ELSE NOW() END) RETURNING id`,
-      [ev.organizer_id, ev.organizer_id ? null : req.params.id, v.name, v.link_url ?? null, mime ? req.file.buffer : null, mime])).rows[0].id;
+      `INSERT INTO show_sponsors (organizer_id, event_id, name, link_url, logo, logo_mime, logo_updated_at, deal_text, contact)
+       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $5::BYTEA IS NULL THEN NULL ELSE NOW() END, $7, $8) RETURNING id`,
+      [ev.organizer_id, ev.organizer_id ? null : req.params.id, v.name, v.link_url ?? null, mime ? req.file.buffer : null, mime,
+        v.deal_text ?? null, v.contact ?? null])).rows[0].id;
     if (tier) {
       await pool.query(
         `INSERT INTO event_sponsors (event_id, sponsor_id, tier, sort)

@@ -851,3 +851,4 @@ function mountEntryRoutes(app) {
 module.exports = mountEntryRoutes;
 module.exports.markEntryPaid = markEntryPaid;
 module.exports.showNotices = showNotices;
+module.exports.canPreview = canPreview;

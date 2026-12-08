@@ -4,7 +4,7 @@
 
 // Lifecycle tabs, in the order of ESNZ spec 6.1.
 export const SHOW_TABS = [
-  ['overview', 'Overview'], ['build', 'Build'], ['entries', 'Entries'], ['communications', 'Communications'],
+  ['overview', 'Overview'], ['build', 'Build'], ['entries', 'Entries'], ['communications', 'Communications'], ['volunteers', 'Volunteers'],
   ['run', 'Run event'], ['results', 'Results'], ['finance', 'Finance'], ['close', 'Close'],
 ];
 export const STATE_LABEL = { draft: 'Draft', published: 'Published', hidden: 'Hidden by EQEvents', closed: 'Closed' };

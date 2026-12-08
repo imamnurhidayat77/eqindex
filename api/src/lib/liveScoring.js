@@ -303,6 +303,11 @@ function cleanClass(body, { create = false } = {}) {
     if (!blank(b.sponsor_id) && !UUID_RE.test(String(b.sponsor_id))) throw new LiveInputError('Unknown sponsor');
     out.sponsor_id = blank(b.sponsor_id) ? null : String(b.sponsor_id);
   }
+  // Open for sponsorship at this price while the class has no sponsor (blank = not offered).
+  if ('sponsor_price_cents' in b) {
+    const f = number(b.sponsor_price_cents, 'Sponsorship price', { max: 10000000 });
+    out.sponsor_price_cents = f === null ? null : Math.round(f);
+  }
   if ('hc_fee_cents' in b) {
     const f = number(b.hc_fee_cents, 'HC fee', { max: 100000 });
     out.hc_fee_cents = f === null ? null : Math.round(f);

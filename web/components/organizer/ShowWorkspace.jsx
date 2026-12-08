@@ -1,6 +1,6 @@
 'use client';
 // One show, one workspace (ESNZ spec 6.1): lifecycle tabs Overview, Build,
-// Entries, Communications, Run event, Results, Finance, Close, and the build
+// Entries, Communications, Volunteers, Run event, Results, Finance, Close, and the build
 // checklist beside every tab so the organiser always sees what is missing
 // and what comes next. Each person sees the tabs their role allows.
 import Link from 'next/link';
@@ -18,9 +18,10 @@ import BuildTab from './BuildTab';
 import EntriesTab from './EntriesTab';
 import { CommsTab, FinanceTab, CloseTab } from './OfficeTabs';
 import { RunTab, ResultsTab } from './RunTabs';
+import VolunteersTab from './VolunteersTab';
 
 // Which tabs each ability opens. view = everyone on the show.
-const TAB_NEEDS = { overview: 'view', build: 'manage', entries: 'entries', communications: 'manage', run: 'view', results: 'view', finance: 'manage', close: 'manage' };
+const TAB_NEEDS = { overview: 'view', build: 'manage', entries: 'entries', communications: 'manage', volunteers: 'manage', run: 'view', results: 'view', finance: 'manage', close: 'manage' };
 // What the sidebar shows for the open show.
 export const shellShow = (view, id) => ({ id, name: view.show.name, state: view.show.state, steps: view.steps, tabs: SHOW_TABS.filter(([k]) => view.can[TAB_NEEDS[k]]) });
 const TAB_BTN = 'whitespace-nowrap border-b-2 px-1 pb-3 pt-1 text-[14px] font-medium cursor-pointer transition-colors duration-150 ease-out';
@@ -95,7 +96,7 @@ export default function ShowWorkspace() {
   );
 }
 
-const PANELS = { overview: OverviewTab, build: BuildTab, entries: EntriesTab, communications: CommsTab, run: RunTab, results: ResultsTab, finance: FinanceTab, close: CloseTab };
+const PANELS = { overview: OverviewTab, build: BuildTab, entries: EntriesTab, communications: CommsTab, volunteers: VolunteersTab, run: RunTab, results: ResultsTab, finance: FinanceTab, close: CloseTab };
 
 function WorkspaceSkeleton() {
   return (

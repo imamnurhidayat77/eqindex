@@ -60,7 +60,7 @@ async function loadShow(db, id) {
 async function showClasses(db, id) {
   const { rows } = await db.query(
     `SELECT lc.id, lc.name, lc.class_no, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at, lc.ring,
-            lc.height_cm, lc.format, lc.series_key, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.hc_allowed, lc.hc_fee_cents, lc.sponsor_id, lc.prize_cents, lc.article, lc.note, lc.interval_seconds, lc.delay_minutes,
+            lc.height_cm, lc.format, lc.series_key, lc.status, lc.entries_open, lc.entry_fee_cents, lc.max_entries, lc.hc_allowed, lc.hc_fee_cents, lc.sponsor_id, lc.sponsor_price_cents, lc.prize_cents, lc.article, lc.note, lc.interval_seconds, lc.delay_minutes,
             (SELECT sp.name FROM show_sponsors sp WHERE sp.id = lc.sponsor_id) AS sponsor_name,
             lc.current_entry_id, lc.signed_off_at, lc.published_at,
             (SELECT COUNT(*)::INT FROM live_entries le WHERE le.live_class_id = lc.id AND NOT le.scratched) AS starters,

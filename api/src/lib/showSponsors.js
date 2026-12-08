@@ -6,6 +6,8 @@ const TIERS = ['naming', 'major', 'supporter'];
 const LOGO_MIMES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_LOGO_BYTES = 500 * 1024;
 const MAX_SHOW_SPONSORS = 40;
+const MAX_DEAL = 300;
+const MAX_CONTACT = 160;
 
 // Sponsor name and website from the console. A website typed without
 // https:// gets it, so "takapoto.co.nz" works.
@@ -23,6 +25,14 @@ function cleanSponsor(body, { create = false } = {}) {
     if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
     if (url && (url.length > 300 || !/^https?:\/\/[^\s/$.?#][^\s]*\.[^\s]{2,}/i.test(url))) throw new LiveInputError('Website must be a web address like takapoto.co.nz');
     out.link_url = url || null;
+  }
+  // The sponsor's offer to riders ("10% off feed for riders at this show") and
+  // how to reach them, shown on the show's sponsor page.
+  for (const [k, label, max] of [['deal_text', 'Show deal', MAX_DEAL], ['contact', 'Contact', MAX_CONTACT]]) {
+    if (!(k in b)) continue;
+    const t = String(b[k] ?? '').trim().replace(/\s+/g, ' ');
+    if (t.length > max) throw new LiveInputError(`${label} is too long (max ${max} characters)`);
+    out[k] = t || null;
   }
   return out;
 }
@@ -58,12 +68,12 @@ const LIBRARY_WHERE = `s.active AND (s.organizer_id = (SELECT organizer_id FROM 
   OR (s.event_id = $1 AND (SELECT organizer_id FROM events WHERE id = $1) IS NULL))`;
 
 const logoUrl = (s) => (s.has_logo ? `/show-sponsors/${s.id}/logo?v=${new Date(s.logo_updated_at).getTime()}` : null);
-const publicSponsor = (s) => ({ name: s.name, link_url: s.link_url, logo_url: logoUrl(s), tier: s.tier });
+const publicSponsor = (s) => ({ name: s.name, link_url: s.link_url, logo_url: logoUrl(s), tier: s.tier, deal_text: s.deal_text || null, contact: s.contact || null });
 
 // A show's sponsors for public pages, naming first.
 async function showSponsorsOf(db, eventId) {
   const { rows } = await db.query(
-    `SELECT s.id, s.name, s.link_url, s.logo IS NOT NULL AS has_logo, s.logo_updated_at, es.tier
+    `SELECT s.id, s.name, s.link_url, s.deal_text, s.contact, s.logo IS NOT NULL AS has_logo, s.logo_updated_at, es.tier
        FROM event_sponsors es JOIN show_sponsors s ON s.id = es.sponsor_id
       WHERE es.event_id = $1 AND s.active
       ORDER BY array_position(ARRAY['naming','major','supporter'], es.tier), es.sort`, [eventId]);
@@ -74,7 +84,7 @@ async function showSponsorsOf(db, eventId) {
 async function classSponsorOf(db, sponsorId) {
   if (!sponsorId) return null;
   const { rows } = await db.query(
-    'SELECT id, name, link_url, logo IS NOT NULL AS has_logo, logo_updated_at FROM show_sponsors WHERE id = $1', [sponsorId]);
+    'SELECT id, name, link_url, deal_text, contact, logo IS NOT NULL AS has_logo, logo_updated_at FROM show_sponsors WHERE id = $1', [sponsorId]);
   return rows[0] ? publicSponsor(rows[0]) : null;
 }
 
