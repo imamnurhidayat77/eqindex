@@ -8,7 +8,7 @@ import { H1, BTN_PRIMARY } from '../../lib/tokens';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import { fmtDay, fmtRange } from '../../lib/dates';
-import { ROLE_LABEL } from '../../lib/organizer.mjs';
+import { ROLE_LABEL, byClassNumber } from '../../lib/organizer.mjs';
 
 const STATUS = { live: ['Live', 'text-gold'], scheduled: ['To come', 'text-muted'], official: ['Signed off', 'text-moss'] };
 const GO = `${BTN_PRIMARY} inline-flex h-11 items-center px-5 text-[14px] no-underline`;
@@ -54,9 +54,9 @@ export default function ScorerHome({ me }) {
     const open = (classes || []).filter((c) => c.event_id === showId).filter((c) => c.status !== 'official' || c.class_date >= new Date().toISOString().slice(0, 10));
     const byDay = new Map();
     for (const c of open) (byDay.get(c.class_date) || byDay.set(c.class_date, []).get(c.class_date)).push(c);
-    // Nearest day first, live classes first within a day, then by start time.
+    // Nearest day first, live classes first within a day, then by class number.
     return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, list]) => [
-      day, list.sort((a, b) => (b.status === 'live') - (a.status === 'live') || (a.starts_at || '').localeCompare(b.starts_at || '')),
+      day, list.sort(byClassNumber),
     ]);
   }, [classes, showId]);
 
