@@ -1,6 +1,6 @@
 'use client';
 // What a scorer or verifier sees first: their shows, then the classes of the chosen show
-// (live ones on top), each one tap from the scoring form. No show building tools.
+// (in start-time order), each one tap from the scoring form. No show building tools.
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { CARD, EMPTY } from '../../lib/admin-tokens';
@@ -57,9 +57,9 @@ export default function ScorerHome({ me }) {
     const open = filterClasses(classes, query, status).filter((c) => c.event_id === showId).filter((c) => c.status !== 'official' || c.class_date >= new Date().toISOString().slice(0, 10));
     const byDay = new Map();
     for (const c of open) (byDay.get(c.class_date) || byDay.set(c.class_date, []).get(c.class_date)).push(c);
-    // Nearest day first, live classes first within a day, then by start time.
+    // Nearest day first, by start time within a day.
     return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, list]) => [
-      day, list.sort((a, b) => (b.status === 'live') - (a.status === 'live') || (a.starts_at || '').localeCompare(b.starts_at || '')),
+      day, list.sort((a, b) => (a.starts_at || '99:99').localeCompare(b.starts_at || '99:99') || (a.class_no ?? 999) - (b.class_no ?? 999)),
     ]);
   }, [classes, showId, query, status]);
 
@@ -68,7 +68,7 @@ export default function ScorerHome({ me }) {
       <p className="eyebrow">{roles}</p>
       {show && <button type="button" onClick={() => pick('')} className="mt-4 text-[13px] text-muted hover:text-white">← All shows</button>}
       <h1 className={`mt-4 ${H1} text-white [overflow-wrap:anywhere]`}>{show ? show.name : 'Your shows.'}</h1>
-      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{show ? 'Pick a class to score riders and jump-offs. Live classes are on top.' : 'Pick the show you are working at.'}</p>
+      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{show ? 'Pick a class to score riders and jump-offs. Classes run in start-time order.' : 'Pick the show you are working at.'}</p>
       {show && rolesAt(show.id).has('scorer') && (
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href={`/organizer/shows/${show.id}/ring`} className={GO}>Open Ring mode</Link>
