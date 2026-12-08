@@ -19,8 +19,7 @@ import { useConfirm } from '../useConfirm';
 import { PlacingsTable, Score, StatusBadge } from '../LiveBits';
 import { fmtDay } from '../../lib/dates';
 import { runImportChunks } from '../../lib/importRun';
-import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, moveAmong, moveTo, parseStartList, toCents } from '../../lib/live.mjs';
-import Switch from '../Switch';
+import { FORMAT_OPTIONS, SECOND_ROUND, STATUS_LABEL, delayShort, delayText, shiftTime, money, move, moveAmong, moveTo, parseStartList } from '../../lib/live.mjs';
 import { enqueue, isOffline } from '../../lib/score-queue.mjs';
 import { QueueBar, queuedEntries, useScoreQueue } from './ScoreQueue';
 import { chooseTimer, connectTimer, timerSupported, useTimer } from './TimerLink';
@@ -98,7 +97,7 @@ export default function LiveClassConsole() {
       {tab === 'score' && <ScoreTab data={data} reload={load} />}
       {tab === 'start' && !data.can?.manage && data.can?.score && c.status !== 'official' && (
         <p role="note" className="mb-4 max-w-3xl rounded-md border border-line bg-card px-4 py-3 text-[13px] text-muted">
-          You can shift the times with Delay and move or scratch riders who have not gone yet. Class setup, adding and removing riders are done by the show organiser.
+          You can shift the times with Delay and move or scratch riders who have not gone yet. The class details, adding and removing riders are done by the show organiser.
         </p>
       )}
       {tab === 'start' && <StartTab data={data} reload={load} />}
@@ -629,7 +628,7 @@ function DelayCard({ data, reload, locked }) {
 
       {noStart ? (
         <p className="mt-4 rounded-md border border-line bg-card2 p-3 text-[13px] text-muted">
-          Add the first rider&apos;s start time in Class setup, then you can shift it here.
+          Add the first rider&apos;s start time in Build &gt; Programme, then you can shift it here.
         </p>
       ) : (
         <>
@@ -708,73 +707,66 @@ function useRiderClashes(eventId, classId, version) {
 }
 
 function TimingCard({ data, reload, locked }) {
-  // A scorer may shift times (Delay) but not change the class set-up.
-  const setupLocked = locked || !data.can?.manage;
+  return (
+    <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
+      <DelayCard data={data} reload={reload} locked={locked} />
+      <PaceCard data={data} reload={reload} locked={locked} />
+    </div>
+  );
+}
+
+// On the day only the pace changes here (a scorer may set it too). Everything
+// else about the class is edited once, in Build > Programme.
+function PaceCard({ data, reload, locked }) {
   const call = useAdminApi();
   const live = useLiveConsole();
   const c = data.class;
-  const fee0 = data.setup.entry_fee_cents;
-  const [form, setForm] = useState({ starts_at: c.starts_at || '', interval_seconds: String(data.setup.interval_seconds), format: c.format, ring: c.ring || '', height_cm: c.height_cm ? String(c.height_cm) : '', entry_fee: fee0 == null ? '' : String(fee0 / 100), entries_open: data.setup.entries_open, class_no: c.class_no == null ? '' : String(c.class_no), max_entries: data.setup.max_entries == null ? '' : String(data.setup.max_entries) });
+  const saved = String(data.setup.interval_seconds);
+  const [secs, setSecs] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  useEffect(() => { setSecs(saved); }, [saved]);
+  const fee = data.setup.entry_fee_cents;
+  const facts = [
+    ['Ring', c.ring || 'Main arena'],
+    ['Height', c.height_cm ? `${c.height_cm} cm` : '—'],
+    ['Format', FORMAT_OPTIONS.find((f) => f.value === c.format)?.label || '—'],
+    ['Entry fee', fee == null ? 'No online entry' : `${money(fee)}${data.setup.entries_open ? ', open' : ', closed'}`],
+  ];
 
-  async function patch(body, done) {
+  async function save() {
     setBusy(true); setErr(''); setMsg('');
     try {
-      await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify(body) });
-      setMsg(done); await reload();
+      await call(`${live.api}/classes/${c.id}`, { method: 'PATCH', body: JSON.stringify({ interval_seconds: secs }) });
+      setMsg('Pace saved. Estimated times moved.'); await reload();
     } catch (x) { setErr(x.message); }
     setBusy(false);
   }
   return (
-    <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
-      <DelayCard data={data} reload={reload} locked={locked} />
-      <section className={`${CARD} !mb-0`}>
-        <h2 className={`${H2} mb-3`}>Class setup</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="First rider starts" hint="NZ time">
-            <input type="time" className={FIELD} value={form.starts_at} disabled={setupLocked} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
-          </FormField>
-          <FormField label="Seconds per rider">
-            <input type="number" inputMode="numeric" min={15} max={1800} className={FIELD} value={form.interval_seconds} disabled={setupLocked} onChange={(e) => setForm({ ...form, interval_seconds: e.target.value })} />
-          </FormField>
-          <FormField label="Ring" optional>
-            <input className={FIELD} value={form.ring} maxLength={60} disabled={setupLocked} onChange={(e) => setForm({ ...form, ring: e.target.value })} />
-          </FormField>
-          <FormField label="Height (cm)" optional>
-            <input type="number" inputMode="numeric" min={50} max={200} className={FIELD} value={form.height_cm} disabled={setupLocked} onChange={(e) => setForm({ ...form, height_cm: e.target.value })} />
-          </FormField>
-          <FormField label="Class number" optional>
-            <input type="number" inputMode="numeric" min={1} max={999} className={FIELD} value={form.class_no} disabled={setupLocked} onChange={(e) => setForm({ ...form, class_no: e.target.value })} />
-          </FormField>
-          <FormField label="Place limit" optional hint="Online entry closes when it is reached. Empty = no limit.">
-            <input type="number" inputMode="numeric" min={1} max={500} className={FIELD} value={form.max_entries} disabled={setupLocked} onChange={(e) => setForm({ ...form, max_entries: e.target.value })} />
-          </FormField>
-          <FormField label="Entry fee (NZ$)" optional hint="Per horse. Empty = no online entry.">
-            <input inputMode="decimal" className={FIELD} value={form.entry_fee} disabled={setupLocked} onChange={(e) => setForm({ ...form, entry_fee: e.target.value })} placeholder="45" />
-          </FormField>
-          <FormField label="Online entries">
-            <span className="flex h-9 items-center gap-3 text-[13px] text-muted">
-              <Switch on={form.entries_open} onFlip={() => setForm({ ...form, entries_open: !form.entries_open })} label="Open for online entry" disabled={setupLocked || !form.entry_fee.trim() || c.status !== 'scheduled'} />
-              {c.status !== 'scheduled' ? 'Closed: the class has started' : form.entries_open && form.entry_fee.trim() ? `Open at ${money(toCents(form.entry_fee))}` : 'Closed'}
-            </span>
-          </FormField>
-          <FormField label="Format" wide>
-            <Dropdown block variant="input" value={form.format} options={FORMAT_OPTIONS} ariaLabel="Format" disabled={setupLocked} onSelect={(o) => setForm({ ...form, format: o.value })} />
-          </FormField>
-        </div>
-        <button className={`${BTN_PRIMARY} mt-4`} disabled={busy || setupLocked}
-          onClick={() => {
-            const fee = toCents(form.entry_fee);
-            if (Number.isNaN(fee)) { setErr('Entry fee must be an amount in dollars, like 45'); return; }
-            const { entry_fee, ...rest } = form;
-            patch({ ...rest, entry_fee_cents: fee, entries_open: fee !== null && form.entries_open, starts_at: form.starts_at || null, ring: form.ring || null, height_cm: form.height_cm || null, class_no: form.class_no || null, max_entries: form.max_entries || null }, 'Class saved.');
-          }}>Save setup</button>
-        {msg && <p role="status" className="mt-2 text-[13px] text-moss">{msg}</p>}
-        {err && <p role="alert" className="mt-2 text-[13px] text-blood">{err}</p>}
-      </section>
-    </div>
+    <section className={`${CARD} !mb-0`} aria-labelledby="pace-h">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 id="pace-h" className={H2}>Pace</h2>
+        {data.can?.manage && (
+          <a href={`/organizer/shows/${data.event.id}?tab=build#programme`} className="text-[13px] text-body underline decoration-line underline-offset-4 hover:text-white">Edit class in Programme</a>
+        )}
+      </div>
+      <div className="mt-3">
+        <FormField label="Seconds per rider" hint="120 = a rider every 2 minutes. Times of riders still to go follow it.">
+          <span className="flex items-center gap-3">
+            <input type="number" inputMode="numeric" min={15} max={1800} className={`${FIELD} w-32`} value={secs} disabled={locked} onChange={(e) => setSecs(e.target.value)} />
+            <button type="button" className={BTN_PRIMARY} disabled={locked || busy || secs === saved} onClick={save}>{busy ? 'Saving…' : 'Save pace'}</button>
+          </span>
+        </FormField>
+      </div>
+      {msg && <p role="status" className="text-[13px] text-moss">{msg}</p>}
+      {err && <p role="alert" className="text-[13px] text-blood">{err}</p>}
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-4 text-[13px]">
+        {facts.map(([k, v]) => (
+          <div key={k} className="min-w-0"><dt className="text-muted">{k}</dt><dd className="mt-0.5 text-body [overflow-wrap:anywhere]">{v}</dd></div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
