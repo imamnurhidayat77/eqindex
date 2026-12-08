@@ -1,7 +1,7 @@
 // Unit: organiser console helpers (programme grouping, entry filters, CSV).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd, refundableOf, parsePrizes, prizesText, gstOf } from '../organizer.mjs';
+import { programme, filterEntries, entryCounts, nextStep, toCsv, csvName, nzd, refundableOf, parsePrizes, prizesText, gstOf, shortClassName, unpaidFirst, unpaidSummary } from '../organizer.mjs';
 
 test('nzd shows zero as an amount', () => {
   assert.equal(nzd(0), 'NZ$0.00');
@@ -64,4 +64,25 @@ test('prize money text <-> cents', () => {
 test('GST inside an inclusive amount is 3/23', () => {
   assert.equal(gstOf(11500), 1500);
   assert.equal(gstOf(0), 0);
+});
+
+test('a class chip drops the rules article and the series note', () => {
+  assert.equal(shortClassName('Open Horse 1.20m, Art. 238.2.1'), 'Open Horse 1.20m');
+  assert.equal(shortClassName('7 year old horses 1.30m, Special 2 Phase, Art. 274.2.5.1 (Non ESNZ Series, plus Style Prize)'), '7 year old horses 1.30m, Special 2 Phase');
+  assert.equal(shortClassName('Young Rider 1.35m, Art. 238.2.2 (Non ESNZ Series)'), 'Young Rider 1.35m');
+  assert.equal(shortClassName('1.10m Speed'), '1.10m Speed');
+  assert.equal(shortClassName('(Special)'), '(Special)');
+});
+
+test('entries waiting for payment come first and are summed', () => {
+  const orders = [
+    { ref: 'a', status: 'paid', total_cents: 4000 },
+    { ref: 'b', status: 'pending', total_cents: 26000 },
+    { ref: 'c', status: 'cancelled', total_cents: 1000 },
+    { ref: 'd', status: 'pending', total_cents: 27500 },
+  ];
+  assert.deepEqual(unpaidFirst(orders).map((o) => o.ref), ['b', 'd', 'a', 'c']);
+  assert.deepEqual(unpaidSummary(orders), { count: 2, cents: 53500 });
+  assert.deepEqual(unpaidSummary(null), { count: 0, cents: 0 });
+  assert.equal(orders[0].ref, 'a'); // the list itself is not reordered in place
 });

@@ -4,7 +4,7 @@
 // bank, cancel an unpaid entry, scratch from a class, move to another class)
 // and a CSV export. Paid entries are on the start lists already.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BTN, BTN_PRIMARY, CARD } from '../../lib/admin-tokens';
+import { BTN, BTN_DANGER, BTN_PRIMARY, CARD } from '../../lib/admin-tokens';
 import { AREA, FIELD, FormField } from '../AdminForm';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
@@ -12,7 +12,7 @@ import Dropdown from '../Dropdown';
 import Modal, { BTN_OUTLINE, ConfirmDialog } from '../Modal';
 import { fmtDay, nzDateTime } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
-import { METHOD_LABEL, csvName, entryCounts, filterEntries, programme, refundableOf, toCsv } from '../../lib/organizer.mjs';
+import { METHOD_LABEL, csvName, entryCounts, filterEntries, nzd, programme, refundableOf, shortClassName, toCsv, unpaidFirst, unpaidSummary } from '../../lib/organizer.mjs';
 import { Note, downloadCsv } from './bits';
 
 const FILTERS = [['all', 'All'], ['paid', 'Paid'], ['unpaid', 'Not paid'], ['office', 'Office'], ['cancelled', 'Cancelled']];
@@ -49,8 +49,13 @@ export default function EntriesTab({ view, reload }) {
     finally { setBusy(''); }
   }
 
-  const shown = useMemo(() => filterEntries(orders, filter, q), [orders, filter, q]);
+  // Entries waiting for payment lead the full list: the office has to act on them.
+  const shown = useMemo(() => {
+    const list = filterEntries(orders, filter, q);
+    return filter === 'all' ? unpaidFirst(list) : list;
+  }, [orders, filter, q]);
   const counts = entryCounts(orders);
+  const waiting = useMemo(() => unpaidSummary(orders), [orders]);
 
   function exportCsv() {
     const csv = toCsv([
@@ -80,6 +85,12 @@ export default function EntriesTab({ view, reload }) {
           <button className={`${BTN_PRIMARY} h-10 px-5 text-[14px]`} onClick={() => setAdding(true)}>Add entry</button>
         </div>
       </div>
+      {waiting.count > 0 && filter !== 'unpaid' && (
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-ember/60 px-4 py-3 text-[14px]">
+          <span className="text-ember">{waiting.count} {waiting.count === 1 ? 'entry is' : 'entries are'} waiting for payment, {nzd(waiting.cents)} in total.</span>
+          <button type="button" className="text-[13px] text-body underline decoration-line underline-offset-4 hover:text-white cursor-pointer" onClick={() => { setFilter('unpaid'); setQ(''); }}>Show them</button>
+        </div>
+      )}
       <input className={`${FIELD} mt-4 w-full max-w-md`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rider, horse, email or entry number" aria-label="Search entries" />
       <div className="mt-3"><Note ok={msg.ok} err={msg.err} /></div>
 
@@ -106,7 +117,7 @@ export default function EntriesTab({ view, reload }) {
               <ul className="mt-3 flex flex-wrap gap-2">
                 {o.classes.map((c) => (
                   <li key={c.id} className={`flex items-center gap-2 border px-2.5 py-1 text-[13px] ${c.scratched ? 'border-line text-faint' : 'border-line text-body'}`}>
-                    <span className={c.scratched ? 'line-through' : ''}>{c.class_no ? `${c.class_no}. ` : ''}{c.name}{c.hc ? ' (HC)' : ''}{c.late ? <span className="ml-1 text-ember">late</span> : null}{c.start_order && !c.scratched ? <span className="ml-1 text-faint no-underline">#{c.start_order}</span> : null}</span>
+                    <span title={c.name} className={c.scratched ? 'line-through' : ''}>{c.class_no ? `${c.class_no}. ` : ''}{shortClassName(c.name)}{c.hc ? ' (HC)' : ''}{c.late ? <span className="ml-1 text-ember">late</span> : null}{c.start_order && !c.scratched ? <span className="ml-1 text-faint no-underline">#{c.start_order}</span> : null}</span>
                     {c.scratched && c.refund_due_cents != null && <span className="text-[12px] text-ember">credit {money(c.refund_due_cents)}</span>}
                     {o.status !== 'cancelled' && !c.scored && (
                       <span className="flex gap-2 no-underline [text-decoration:none]">
@@ -116,25 +127,13 @@ export default function EntriesTab({ view, reload }) {
                             {busy === `${o.ref}${c.id}` ? (c.scratched ? 'Restoring…' : 'Scratching…') : c.scratched ? 'Restore' : 'Scratch'}
                           </button>
                         )}
-                        {!c.scratched && <button className="text-[12px] text-muted hover:text-white cursor-pointer" onClick={() => setMoving({ o, from: c })}>Move</button>}
                       </span>
                     )}
                   </li>
                 ))}
                 {o.extras.map((x) => <li key={x.name} className="border border-dashed border-line px-2.5 py-1 text-[13px] text-muted">{x.name}</li>)}
               </ul>
-              {o.status === 'paid' && (refundableOf(o) > 0 || o.refunded_cents > 0) && (
-                <div className="mt-3 flex flex-wrap items-center gap-4 text-[13px]">
-                  {o.refunded_cents > 0 && <span className="text-moss">Refunded {money(o.refunded_cents)}</span>}
-                  {refundableOf(o) > 0 && <button className={ACTION} onClick={() => setRefunding(o)}>Refund {money(refundableOf(o))}</button>}
-                </div>
-              )}
-              {o.status === 'pending' && (
-                <div className="mt-3 flex gap-4">
-                  <button className={ACTION} onClick={() => setPaying(o)}>Mark paid</button>
-                  <button className={`${ACTION} text-muted hover:text-blood`} onClick={() => setCancelling(o)}>Cancel entry</button>
-                </div>
-              )}
+              <OrderActions o={o} busy={busy} setPaying={setPaying} setCancelling={setCancelling} setRefunding={setRefunding} setMoving={setMoving} />
             </li>
           ))}
         </ul>
@@ -151,8 +150,33 @@ export default function EntriesTab({ view, reload }) {
       {refunding && <RefundDialog o={refunding} busy={busy === `r${refunding.ref}`} onClose={() => setRefunding(null)}
         onRefund={async (body) => { if (await act(`r${refunding.ref}`, `${refunding.ref}/refund`, body, `Refund of ${money(body.amount_cents)} recorded for ${refunding.ref}.`)) setRefunding(null); }} />}
       {moving && <MoveDialog view={view} moving={moving} busy={busy === 'move'} onClose={() => setMoving(null)}
-        onMove={async (to) => { if (await act('move', `${moving.o.ref}/move`, { from_class_id: moving.from.id, to_class_id: to }, 'Moved. The rider goes to the end of the new start list.')) setMoving(null); }} />}
+        onMove={async (fromId, to) => { if (await act('move', `${moving.o.ref}/move`, { from_class_id: fromId, to_class_id: to }, 'Moved. The rider goes to the end of the new start list.')) setMoving(null); }} />}
     </>
+  );
+}
+
+// Classes of an order that can still go to another class.
+const movableClasses = (o) => (o.status === 'cancelled' ? [] : o.classes.filter((c) => !c.scratched && !c.scored));
+
+// The office actions of one entry, once per entry (not once per class chip).
+function OrderActions({ o, busy, setPaying, setCancelling, setRefunding, setMoving }) {
+  const movable = movableClasses(o);
+  const pending = o.status === 'pending';
+  const refundable = o.status === 'paid' ? refundableOf(o) : 0;
+  const refunded = o.status === 'paid' && o.refunded_cents > 0;
+  if (!pending && !refundable && !refunded && !movable.length) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+      {pending && <button type="button" className={`${BTN_PRIMARY} !px-3 !py-1.5`} onClick={() => setPaying(o)}>Mark paid</button>}
+      {pending && <button type="button" className={`${BTN_DANGER} !px-3 !py-1.5 !text-[13px]`} onClick={() => setCancelling(o)}>Cancel entry</button>}
+      {refunded && <span className="text-moss">Refunded {money(o.refunded_cents)}</span>}
+      {refundable > 0 && <button type="button" className={ACTION} onClick={() => setRefunding(o)}>Refund {money(refundable)}</button>}
+      {movable.length > 0 && (
+        <button type="button" className={ACTION} disabled={!!busy} onClick={() => setMoving({ o, from: movable.length === 1 ? movable[0] : null })}>
+          {movable.length === 1 ? 'Move to another class' : 'Move a class'}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -216,16 +240,26 @@ function PayDialog({ o, busy, onClose, onPay }) {
 }
 
 function MoveDialog({ view, moving, busy, onClose, onMove }) {
+  const [fromId, setFromId] = useState(moving.from?.id || '');
+  const from = moving.o.classes.find((c) => c.id === fromId);
+  const fromOptions = movableClasses(moving.o).map((c) => ({ value: c.id, label: `${c.class_no ? `${c.class_no}. ` : ''}${shortClassName(c.name)}` }));
   const taken = new Set(moving.o.classes.map((c) => c.id));
   const options = view.classes.filter((c) => !taken.has(c.id) && c.status !== 'official')
     .map((c) => ({ value: c.id, label: `${fmtDay(c.class_date)} · ${c.class_no ? `${c.class_no}. ` : ''}${c.name}` }));
   const [to, setTo] = useState('');
   return (
-    <Modal title={`Move ${moving.o.rider_name}`} sub={`From ${moving.from.name}. The fee already paid stays as it is.`} onClose={onClose}
+    <Modal title={`Move ${moving.o.rider_name}`} sub={`${moving.o.horse_name}. The fee already paid stays as it is.`} onClose={onClose}
       footer={<>
         <button type="button" className={BTN_OUTLINE} onClick={onClose} disabled={busy}>Cancel</button>
-        <button type="button" className={BTN_PRIMARY} onClick={() => onMove(to)} disabled={busy || !to}>{busy ? 'Moving…' : 'Move'}</button>
+        <button type="button" className={BTN_PRIMARY} onClick={() => onMove(from.id, to)} disabled={busy || !to || !from}>{busy ? 'Moving…' : 'Move'}</button>
       </>}>
+      {!moving.from && (
+        <div className="mb-4">
+          <FormField label="Move which class">
+            <Dropdown block variant="input" value={fromId} placeholder="Pick a class" ariaLabel="Class to move" options={fromOptions} onSelect={(o) => setFromId(o.value)} />
+          </FormField>
+        </div>
+      )}
       <FormField label="Move to">
         <Dropdown block searchable variant="input" value={to} placeholder="Pick a class" ariaLabel="Class to move to" options={options} onSelect={(o) => setTo(o.value)} />
       </FormField>

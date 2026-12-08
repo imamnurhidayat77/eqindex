@@ -40,6 +40,31 @@ export function filterEntries(orders, filter = 'all', q = '') {
   });
 }
 
+// A class name short enough for a chip: the rules article and the series note
+// go ("Open Horse 1.20m, Art. 238.2.1" -> "Open Horse 1.20m"). The full name
+// stays in the chip's title and in the CSV.
+export function shortClassName(name) {
+  const t = String(name || '')
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/,?\s*Art\.?\s*[\d.]+/gi, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[,\s]+$/, '')
+    .trim();
+  return t || String(name || '');
+}
+
+// Entries still waiting for payment first (the office has to act on them), the
+// rest keep their order. Cancelled entries are not waiting for anything.
+export function unpaidFirst(orders) {
+  return [...(orders || [])].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
+}
+
+// How many entries wait for payment and how much money that is.
+export function unpaidSummary(orders) {
+  const waiting = (orders || []).filter((o) => o.status === 'pending');
+  return { count: waiting.length, cents: waiting.reduce((n, o) => n + (o.total_cents || 0), 0) };
+}
+
 export function entryCounts(orders) {
   const c = { all: 0, paid: 0, unpaid: 0, office: 0, cancelled: 0 };
   for (const o of orders || []) {
