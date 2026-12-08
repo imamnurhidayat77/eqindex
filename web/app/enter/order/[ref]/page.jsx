@@ -101,6 +101,7 @@ export default function EntryOrder() {
               <p className="mt-1 font-mono text-[22px] tracking-wide text-white">{o.ref}</p>
               <p className="mt-1 [overflow-wrap:anywhere]">{o.rider_name} <span className="text-muted">riding</span> {o.horse_name}</p>
               <p className="mt-2 text-[13px] text-muted">Show this code at the show office when you arrive. Staff scan it to check you in and hand over what you paid for. It holds your entry number only.</p>
+              <Link className={`${BTN} mt-3 inline-flex h-10 items-center no-underline`} href={`/enter/order/${encodeURIComponent(o.ref)}/ticket${q}`}>Download ticket (PDF)</Link>
             </div>
           </div>
           <h3 className="mt-5 text-[13px] font-medium text-muted">Your starts</h3>
