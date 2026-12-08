@@ -15,6 +15,7 @@ import { money } from '../../lib/live.mjs';
 import { METHOD_LABEL, csvName, entryCounts, filterEntries, nzd, programme, refundableOf, shortClassName, toCsv, unpaidFirst, unpaidSummary } from '../../lib/organizer.mjs';
 import { Note, downloadCsv } from './bits';
 
+const PAGE = 50;
 const FILTERS = [['all', 'All'], ['paid', 'Paid'], ['unpaid', 'Not paid'], ['office', 'Office'], ['cancelled', 'Cancelled']];
 const PAY_OPTIONS = [['cash', 'Cash'], ['bank', 'Bank transfer'], ['free', 'Free (waived)']];
 const ACTION = 'text-[13px] text-body hover:text-white cursor-pointer disabled:opacity-50';
@@ -54,6 +55,8 @@ export default function EntriesTab({ view, reload }) {
     const list = filterEntries(orders, filter, q);
     return filter === 'all' ? unpaidFirst(list) : list;
   }, [orders, filter, q]);
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => { setLimit(PAGE); }, [filter, q]);
   const counts = entryCounts(orders);
   const waiting = useMemo(() => unpaidSummary(orders), [orders]);
 
@@ -99,7 +102,7 @@ export default function EntriesTab({ view, reload }) {
         {orders?.length === 0 && <p className="p-8 text-center text-muted">No entries yet. Online entries appear here as riders pay, office entries when you add them.</p>}
         {orders?.length > 0 && !shown.length && <p className="p-8 text-center text-muted">No entries match.</p>}
         <ul className="divide-y divide-line">
-          {shown.map((o) => (
+          {shown.slice(0, limit).map((o) => (
             <li key={o.ref} className="px-5 py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -137,6 +140,12 @@ export default function EntriesTab({ view, reload }) {
             </li>
           ))}
         </ul>
+        {shown.length > limit && (
+          <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-muted">
+            <span className="tabular-nums">Showing {limit} of {shown.length}</span>
+            <button type="button" className={BTN} onClick={() => setLimit((n) => n + PAGE)}>Show 50 more</button>
+          </div>
+        )}
       </div>
 
       {adding && <OfficeEntry view={view} onClose={() => setAdding(false)} onSaved={async (ref) => { setAdding(false); setMsg({ ok: `Entry ${ref} added.` }); await load(); reload(); }} />}
