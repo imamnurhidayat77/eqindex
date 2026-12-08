@@ -367,18 +367,11 @@ async function seed(c, demoDay, { fixedTimes = false } = {}) {
 }
 
 // Move the demo day of the Summer Show to the NZ clock. Nothing is deleted or recreated, so ids and open tabs stay valid.
+// (The API does the same by itself every few minutes, see src/lib/demoClock.js.)
 async function retime(c) {
-  const [ev] = await findDemo(c);
-  if (!ev) throw new Error('no demo show, run seed first');
-  const demoDay = (await c.query(`SELECT (date_start + 1)::TEXT AS d FROM events WHERE id = $1`, [ev.id])).rows[0].d;
-  if (demoDay !== nzToday()) throw new Error(`the demo day is ${demoDay} but today in NZ is ${nzToday()}, run seed --date ${nzToday()} instead`);
-  const { shift, clamped } = P.anchorShift(nzNowMinutes());
-  let n = 0;
-  for (const p of P.PROGRAMME.filter((x) => x.day === 1 && x.starts_at)) {
-    n += (await c.query(`UPDATE live_classes SET starts_at = $1 WHERE event_id = $2 AND class_no = $3 AND class_date = $4`,
-      [P.hhmm(P.toMinutes(p.starts_at) + shift), ev.id, p.class_no, demoDay])).rowCount;
-  }
-  return { event_id: ev.id, demo_day: demoDay, shift_minutes: shift, clamped, classes_moved: n };
+  const r = await require('../src/lib/demoClock').retimeDemoShow(c, { today: nzToday(), minutes: nzNowMinutes() }, 1);
+  if (!r) throw new Error(`no demo show for today in NZ (${nzToday()}), run seed --date ${nzToday()}`);
+  return r;
 }
 
 async function main() {

@@ -62,6 +62,7 @@ function createApp() {
   mountSocialRoutes(app);
   mountInboundRoutes(app);
   mountMerchRoutes(app);
+  app.use(require('./lib/demoClock').demoClock(require('./db')));
   mountLiveScoringRoutes(app);
   mountEntryRoutes(app);
   mountOrganiserShowRoutes(app);
