@@ -1,5 +1,8 @@
-// EQEvents demo show for presentations: a full Takapoto show with fictional
-// riders, paid entries, start lists, one class live and finished classes.
+// EQEvents demo data for presentations, two conditions:
+// 1. "Takapoto Summer Show" (separate demo show around --date): one class
+//    live, finished classes with results, classes still to come.
+// 2. The real Takapoto World Cup Final (still to come): filled with demo
+//    entries and start lists. Its classes, dates and own entries stay as they are.
 //
 //   node scripts/demo-eqevents.js seed --date 2026-12-09   (date = presentation day, NZ)
 //   node scripts/demo-eqevents.js status
@@ -26,7 +29,7 @@ const { Client } = require('pg');
 const P = require('./demo-eqevents-plan');
 
 const ORGANISER_EMAIL = 'takapoto@eqindex.co.nz';
-const REAL_SHOW_ID = '87bcf907-b285-4243-9cb8-8f57b08dcccb'; // Takapoto World Cup Final: organiser fallback only, never written
+const REAL_SHOW_ID = '87bcf907-b285-4243-9cb8-8f57b08dcccb'; // Takapoto World Cup Final: only EN-DM rows are added or removed
 const TEAM = [['scorer@eqindex.co.nz', 'scorer'], ['verifier@eqindex.co.nz', 'verifier'], ['secretary@eqindex.co.nz', 'entries']];
 const SHOW_NAME = 'Takapoto Summer Show';
 const DESCRIPTION = 'Demo show with sample riders, horses and scores for the EQEvents presentation. Not a real event.';
@@ -71,6 +74,77 @@ async function removeDemo(c, ev) {
   await c.query('DELETE FROM entry_orders WHERE event_id = $1', [ev.id]); // order classes, extras, refunds cascade
   await c.query('DELETE FROM events WHERE id = $1', [ev.id]); // classes, settings, extras, state, team, notices, sponsors cascade
   return n;
+}
+
+// Demo rows in the real show: EN-DM orders and the starts they paid for.
+async function clearRealShow(c) {
+  const orders = `SELECT id FROM entry_orders WHERE event_id = $1 AND ref LIKE '${P.REF_PREFIX}%'`;
+  const entries = `SELECT id FROM live_entries WHERE entry_order_id IN (${orders})`;
+  await c.query('UPDATE live_classes SET current_entry_id = NULL WHERE event_id = $1 AND current_entry_id IN (' + entries + ')', [REAL_SHOW_ID]);
+  await c.query('ALTER TABLE live_scores DISABLE TRIGGER live_scores_immutable_trg');
+  const scores = await c.query(`DELETE FROM live_scores WHERE entry_id IN (${entries})`, [REAL_SHOW_ID]);
+  await c.query('ALTER TABLE live_scores ENABLE TRIGGER live_scores_immutable_trg');
+  const starts = await c.query(`DELETE FROM live_entries WHERE id IN (${entries})`, [REAL_SHOW_ID]);
+  const gone = await c.query(`DELETE FROM entry_orders WHERE event_id = $1 AND ref LIKE '${P.REF_PREFIX}%'`, [REAL_SHOW_ID]);
+  return { entry_orders: gone.rowCount, live_entries: starts.rowCount, live_scores: scores.rowCount };
+}
+
+// Fill the real show (still to come) with paid demo entries and start lists.
+async function fillRealShow(c, today) {
+  const ev = (await c.query('SELECT id, date_start::TEXT AS date_start FROM events WHERE id = $1', [REAL_SHOW_ID])).rows[0];
+  if (!ev) { console.warn('note: Takapoto World Cup Final not found, skipped'); return null; }
+  const rows = (await c.query(
+    `SELECT lc.id, lc.class_no, lc.name, lc.class_date::TEXT AS class_date, to_char(lc.starts_at, 'HH24:MI') AS starts_at, lc.ring,
+            lc.height_cm, lc.format, lc.entry_fee_cents, lc.interval_seconds, lc.status,
+            (SELECT COALESCE(MAX(start_order), 0) FROM live_entries le WHERE le.live_class_id = lc.id)::INT AS last_start
+       FROM live_classes lc WHERE lc.event_id = $1 AND lc.class_no IS NOT NULL ORDER BY lc.class_no`, [ev.id])).rows;
+  const open = rows.filter((x) => x.status === 'scheduled');
+  if (!open.length) return null;
+  const dayOf = (d) => Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${ev.date_start}T00:00:00Z`)) / 86400000);
+  const stablingRow = (await c.query(
+    `SELECT id, price_cents FROM entry_extras WHERE event_id = $1 AND active AND required ORDER BY sort LIMIT 1`, [ev.id])).rows[0];
+  const plan = P.buildPlan(P.addDays(ev.date_start, 1), {
+    allScheduled: true, ordersBefore: today, stablingCents: stablingRow ? stablingRow.price_cents : 0,
+    programme: open.map((x) => ({ ...x, day: dayOf(x.class_date), entry_fee_cents: x.entry_fee_cents || 0 })),
+    startAfter: Object.fromEntries(open.map((x) => [x.class_no, x.last_start])),
+  });
+  const ids = Object.fromEntries(open.map((x) => [x.class_no, x.id]));
+  await insertOrders(c, ev.id, plan, ids, stablingRow?.id || null, stablingRow?.price_cents || 0, true);
+  return plan;
+}
+
+// Entry orders + their class lines, extras and (paid ones) the starts.
+async function insertOrders(c, eventId, plan, classIds, stablingId, stablingCents, withStarts) {
+  const made = {};
+  for (const o of plan.orders) {
+    const id = (await c.query(
+      `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, total_cents, status, source, payment_method,
+                                 paid_at, confirmed_at, created_at, note)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,($12::TIMESTAMP ${NZ}),($12::TIMESTAMP ${NZ}),
+               COALESCE(($8::TIMESTAMP ${NZ}), NOW() - make_interval(hours => $13::INT)),'Demo entry')
+       RETURNING id`,
+      [o.ref, crypto.randomBytes(24).toString('hex'), eventId, o.rider_name, o.horse_name, o.email, o.total_cents,
+        o.created_local || null, o.status, o.source, o.payment_method, o.paid_local || null, o.pending_hours_ago || 0])).rows[0].id;
+    made[o.ref] = id;
+    for (const no of o.classes) {
+      const cls = plan.classes.find((x) => x.class_no === no);
+      await c.query('INSERT INTO entry_order_classes (order_id, live_class_id, fee_cents) VALUES ($1,$2,$3)', [id, classIds[no], cls.entry_fee_cents]);
+    }
+    if (stablingId) {
+      await c.query('INSERT INTO entry_order_extras (order_id, extra_id, name, price_cents) VALUES ($1,$2,$3,$4)', [id, stablingId, 'Stabling', stablingCents]);
+    }
+  }
+  if (withStarts) {
+    for (const cls of plan.classes) {
+      for (const e of cls.entries) {
+        const pair = plan.pairs[e.pair];
+        await c.query(
+          `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, scratched, entry_order_id) VALUES ($1,$2,$3,$4,$5,$6)`,
+          [classIds[cls.class_no], e.start_order, pair.rider, pair.horse, e.scratched, made[e.order_ref]]);
+      }
+    }
+  }
+  return made;
 }
 
 async function organiserId(c) {
@@ -169,26 +243,11 @@ async function seed(c, demoDay) {
   }
 
   // Entry orders (paid ones linked to their starts, pending ones hold a place).
-  for (const o of plan.orders) {
-    const id = (await c.query(
-      `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, total_cents, status, source, payment_method,
-                                 paid_at, confirmed_at, created_at, note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$9,$10,$11,($12::TIMESTAMP ${NZ}),($12::TIMESTAMP ${NZ}),
-               COALESCE(($8::TIMESTAMP ${NZ}), NOW() - make_interval(hours => $13::INT)),'Demo entry')
-       RETURNING id`,
-      [o.ref, crypto.randomBytes(24).toString('hex'), eventId, o.rider_name, o.horse_name, o.email, o.total_cents,
-        o.created_local || null, o.status, o.source, o.payment_method, o.paid_local || null, o.pending_hours_ago || 0])).rows[0].id;
-    made.orders[o.ref] = id;
-    for (const no of o.classes) {
-      const cls = plan.classes.find((x) => x.class_no === no);
-      await c.query('INSERT INTO entry_order_classes (order_id, live_class_id, fee_cents) VALUES ($1,$2,$3)', [id, classIds[no], cls.entry_fee_cents]);
-    }
-    await c.query(`INSERT INTO entry_order_extras (order_id, extra_id, name, price_cents) VALUES ($1,$2,'Stabling',$3)`, [id, stabling, P.STABLING_CENTS]);
-    if (o.pair !== null) {
-      await c.query(
-        `UPDATE live_entries SET entry_order_id = $1 WHERE live_class_id = ANY($2::UUID[]) AND rider_name = $3 AND horse_name = $4`,
-        [id, o.classes.map((no) => classIds[no]), o.rider_name, o.horse_name]);
-    }
+  made.orders = await insertOrders(c, eventId, plan, classIds, stabling, P.STABLING_CENTS, false);
+  for (const o of plan.orders.filter((x) => x.pair !== null)) {
+    await c.query(
+      `UPDATE live_entries SET entry_order_id = $1 WHERE live_class_id = ANY($2::UUID[]) AND rider_name = $3 AND horse_name = $4`,
+      [made.orders[o.ref], o.classes.map((no) => classIds[no]), o.rider_name, o.horse_name]);
   }
 
   // Team accounts that exist (demo logins), and two notices for the live page.
@@ -205,6 +264,15 @@ async function seed(c, demoDay) {
        ($1, 'Grand Prix course walk tomorrow at 12:00 in Arena 1.', false, 'Show office', NOW() - INTERVAL '3 hours')`, [eventId]);
 
   made.summary = await counts(c, eventId);
+
+  // Condition 2: the real World Cup Final, still to come.
+  const cleared = await clearRealShow(c);
+  if (cleared.entry_orders) console.log('removed earlier demo entries from the World Cup Final:', cleared);
+  const wc = await fillRealShow(c, nzToday());
+  made.world_cup_final = wc ? {
+    event_id: REAL_SHOW_ID, orders: wc.orders.length, paid: wc.orders.filter((o) => o.status === 'paid').length,
+    starts: wc.classes.reduce((n, x) => n + x.entries.length, 0), refs: wc.orders.map((o) => o.ref),
+  } : null;
   return made;
 }
 
@@ -222,6 +290,8 @@ async function main() {
       const shows = await findDemo(c);
       if (!shows.length) console.log('no demo show in the database');
       for (const ev of shows) console.log(ev.id, ev.name, ev.date_start, await counts(c, ev.id));
+      const wc = (await c.query(`SELECT COUNT(*)::INT n FROM entry_orders WHERE event_id = $1 AND ref LIKE '${P.REF_PREFIX}%'`, [REAL_SHOW_ID])).rows[0].n;
+      console.log(`World Cup Final: ${wc} demo entry orders`);
       return;
     }
     await c.query('BEGIN');
@@ -231,12 +301,17 @@ async function main() {
     } else {
       out = { removed: [] };
       for (const ev of await findDemo(c)) out.removed.push({ id: ev.id, name: ev.name, rows: await removeDemo(c, ev) });
+      out.removed.push({ id: REAL_SHOW_ID, name: 'Takapoto World Cup Final (demo entries only)', rows: await clearRealShow(c) });
     }
     await c.query('COMMIT');
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
     const file = path.join(BACKUP_DIR, `${cmd}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
     fs.writeFileSync(file, JSON.stringify(out, null, 2));
-    console.log(cmd === 'seed' ? `demo show ${out.event_id} for ${out.demo_day}:` : 'removed:', JSON.stringify(cmd === 'seed' ? out.summary : out.removed, null, 1));
+    if (cmd === 'seed') {
+      console.log(`demo show ${out.event_id} for ${out.demo_day}:`, JSON.stringify(out.summary, null, 1));
+      const wc = out.world_cup_final;
+      console.log(wc ? `World Cup Final: ${wc.orders} demo entries (${wc.paid} paid), ${wc.starts} starts added` : 'World Cup Final: nothing added');
+    } else console.log('removed:', JSON.stringify(out.removed, null, 1));
     console.log(`ids saved in ${file}`);
   } catch (e) {
     await c.query('ROLLBACK').catch(() => {});
@@ -248,4 +323,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { seed, removeDemo, counts, findDemo };
+module.exports = { seed, removeDemo, counts, findDemo, clearRealShow, fillRealShow };

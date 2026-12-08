@@ -64,3 +64,14 @@ test('orders: demo refs and emails, totals add up, paid ones match the start lis
 test('rejects a bad date', () => {
   assert.throws(() => P.buildPlan('9 Dec'), /YYYY-MM-DD/);
 });
+
+test('a show still to come: entries and start lists after the riders already in, no scores', () => {
+  const programme = P.PROGRAMME.map(({ pool, ...c }) => c);
+  const wc = P.buildPlan('2027-01-23', { allScheduled: true, programme, startAfter: { 27: 8 }, ordersBefore: '2026-12-08', stablingCents: 15000 });
+  assert.ok(wc.classes.every((c) => c.state === 'scheduled' && c.entries.every((e) => !e.r1)));
+  const c27 = wc.classes.find((c) => c.class_no === 27);
+  assert.ok(c27.entries.every((e) => e.start_order > 8));
+  assert.ok(wc.orders.every((o) => !o.created_local || o.created_local < '2026-12-08'));
+  assert.equal(P.poolOf('Open Pony 1.15m'), 'pony');
+  assert.equal(P.poolOf('6 year old horses 1.20m, Special 2 Phase'), 'yh6');
+});

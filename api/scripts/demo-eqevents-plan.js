@@ -164,19 +164,38 @@ const clear = (s) => s.status === 'finished' && s.faults === 0 && s.time_faults 
 
 // demoDay = the presentation day (YYYY-MM-DD, NZ). The show runs from the
 // day before to the day after.
-function buildPlan(demoDay) {
+// Pool of a class from its name (who may enter it).
+function poolOf(name) {
+  if (/pony/i.test(name)) return 'pony';
+  const age = /\b([567]) ?year ?old\b/i.exec(name);
+  return age ? `yh${age[1]}` : 'horse';
+}
+
+// demoDay: the day the show is "running" (day 1 of 0..2).
+// opts.programme: classes to fill ({ class_no, day, starts_at, ring, name,
+//   height_cm, format, entry_fee_cents, interval_seconds? }), default PROGRAMME.
+// opts.startAfter: { class_no: last start_order already in the class }.
+// opts.ordersBefore: YYYY-MM-DD, entries were made before this day (default demoDay).
+// opts.stablingCents: price of the required stabling extra (0 = none).
+// opts.allScheduled: a show still to come (entries and start lists, no scores).
+function buildPlan(demoDay, opts = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(demoDay)) || Number.isNaN(Date.parse(`${demoDay}T00:00:00Z`))) {
     throw new Error('demo day must be YYYY-MM-DD');
   }
-  const r = rng(Number(demoDay.replace(/-/g, '')));
+  const r = rng(Number(demoDay.replace(/-/g, '')) + (opts.allScheduled ? 1 : 0));
   const firstDay = addDays(demoDay, -1);
   const pairs = combos(r);
   const perDay = new Map(); // `${pairIndex}|${day}` -> classes that day
 
-  const classes = PROGRAMME.map((p) => {
+  const programme = (opts.programme || PROGRAMME).map((p) => ({ ...p, pool: p.pool || poolOf(p.name) }));
+  const startAfter = opts.startAfter || {};
+  const ordersBefore = opts.ordersBefore && opts.ordersBefore < demoDay ? opts.ordersBefore : demoDay;
+  const stabling = opts.stablingCents ?? STABLING_CENTS;
+  const classes = programme.map((p) => {
     const date = addDays(firstDay, p.day);
-    const state = classState(p);
-    const interval = p.height_cm >= 135 ? 150 : p.pool === 'pony' ? 105 : 120;
+    const state = opts.allScheduled ? 'scheduled' : classState(p);
+    const interval = p.interval_seconds || (p.height_cm >= 135 ? 150 : p.pool === 'pony' ? 105 : 120);
+    const offset = startAfter[p.class_no] || 0;
     const want = p.pool === 'horse' ? r.int(10, 15) : r.int(6, 7);
     const picked = [];
     for (const i of r.shuffle(pairs.map((_, k) => k))) {
@@ -189,10 +208,10 @@ function buildPlan(demoDay) {
       perDay.set(key, (perDay.get(key) || 0) + 1);
     }
     const scratchOne = picked.length > 6 && r.next() < 0.5;
-    const entries = picked.map((pair, k) => ({ pair, start_order: k + 1, scratched: scratchOne && k === picked.length - 3 }));
+    const entries = picked.map((pair, k) => ({ pair, start_order: offset + k + 1, scratched: scratchOne && k === picked.length - 3 }));
 
     // Scores: every starter of an official class, the first LIVE_SCORED of the live one.
-    const start = toMinutes(p.starts_at) + (DELAYED[p.class_no] || 0);
+    const start = toMinutes(p.starts_at || '08:00') + (DELAYED[p.class_no] || 0) + offset * (interval / 60);
     let slot = 0, scoredLive = 0, current = null;
     for (const e of entries) {
       if (e.scratched) continue;
@@ -236,9 +255,9 @@ function buildPlan(demoDay) {
     orders.push({
       ref: makeRef(), pair: i, rider_name: pair.rider, horse_name: pair.horse, email: emailOf(pair.rider),
       status: 'paid', source: method === 'cash' ? 'office' : 'online', payment_method: method,
-      created_local: local(demoDay, createdMins), paid_local: local(demoDay, paidMins),
+      created_local: local(ordersBefore, createdMins), paid_local: local(ordersBefore, paidMins),
       classes: mine.map((c) => c.class_no),
-      total_cents: mine.reduce((s, c) => s + c.entry_fee_cents, 0) + STABLING_CENTS,
+      total_cents: mine.reduce((s, c) => s + c.entry_fee_cents, 0) + stabling,
     });
   });
   // A few late entries for the last day still waiting on a bank transfer:
@@ -254,7 +273,7 @@ function buildPlan(demoDay) {
     orders.push({
       ref: makeRef(), pair: null, rider_name: pair.rider, horse_name: pair.horse, email: emailOf(pair.rider),
       status: 'pending', source: 'online', payment_method: 'bank', pending_hours_ago: r.int(4, 20),
-      classes: mine.map((c) => c.class_no), total_cents: mine.reduce((s, c) => s + c.entry_fee_cents, 0) + STABLING_CENTS,
+      classes: mine.map((c) => c.class_no), total_cents: mine.reduce((s, c) => s + c.entry_fee_cents, 0) + stabling,
     });
   }
   const byPair = new Map(orders.filter((o) => o.pair !== null).map((o) => [o.pair, o.ref]));
@@ -267,6 +286,6 @@ function buildPlan(demoDay) {
 }
 
 module.exports = {
-  buildPlan, eligible, clear, PROGRAMME, LIVE_CLASS_NO, DEMO_SHOW_ID, DEMO_EVENT_ID, REF_PREFIX, ACTOR,
+  buildPlan, eligible, clear, poolOf, classState, PROGRAMME, LIVE_CLASS_NO, DEMO_SHOW_ID, DEMO_EVENT_ID, REF_PREFIX, ACTOR,
   STABLING_CENTS, ARENA_1, ARENA_2, local, addDays,
 };
