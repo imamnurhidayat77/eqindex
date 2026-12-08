@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const P = require('./scripts/demo-eqevents-plan.js');
 const L = require('./src/lib/liveScoring.js');
+const O = require('./src/lib/showOffice.js');
 
 const plan = P.buildPlan('2026-12-09');
 
@@ -74,4 +75,16 @@ test('a show still to come: entries and start lists after the riders already in,
   assert.ok(wc.orders.every((o) => !o.created_local || o.created_local < '2026-12-08'));
   assert.equal(P.poolOf('Open Pony 1.15m'), 'pony');
   assert.equal(P.poolOf('6 year old horses 1.20m, Special 2 Phase'), 'yh6');
+});
+
+test('no rider starts twice within the console clash gap, in either show', () => {
+  const programme = P.PROGRAMME.map(({ pool, ...c }) => c);
+  const shows = [plan, P.buildPlan('2027-01-23', { allScheduled: true, programme, ordersBefore: '2026-12-08' })];
+  for (const show of shows) {
+    const classes = show.classes.map((c) => ({ ...c, id: String(c.class_no), status: 'scheduled' }));
+    const entries = show.classes.flatMap((c) => c.entries.map((e) => ({
+      id: `${c.class_no}-${e.start_order}`, live_class_id: String(c.class_no), start_order: e.start_order, scratched: e.scratched,
+      rider_name: show.pairs[e.pair].rider, horse_name: show.pairs[e.pair].horse })));
+    assert.deepEqual(O.riderClashes(classes, entries), []);
+  }
 });

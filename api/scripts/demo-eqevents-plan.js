@@ -56,6 +56,7 @@ const PROGRAMME = [
 const LIVE_CLASS_NO = 10;
 const DEMO_DAY_OFFICIAL = new Set([7, 8, 9, 13, 14, 15, 16]);
 const LIVE_SCORED = 7;
+const MIN_GAP_MIN = 15; // more than the 10 minutes the console warns about, room for a scratch
 const MAX_PER_DAY = 3; // classes one horse jumps in a day // riders already done in the live class
 const DELAYED = { 11: 10 }; // class_no -> minutes behind
 
@@ -85,6 +86,7 @@ const HORSES = [
   'Kaiteriteri Kiss', 'Mangrove Mist', 'Shingle Creek', 'Taupata Thunder', 'Velvet Kahikatea', 'Wairere Wish',
   'Arrowtown Ace', 'Breakwater Bay', 'Canterbury Comet', 'Dunstan Dancer', 'Estuary Echo', 'Foxglove Fern',
   'Gannet Point', 'Hokitika Hero', 'Inlet Image', 'Juniper Jazz',
+  'Kapiti Knight', 'Lakeside Legend', 'Marlborough Mist', 'Nelson Noble', 'Otago Outlaw', 'Piha Prince', 'Queenstown Quest', 'Rangitoto Ruby',
 ];
 const YOUNG_HORSES = {
   yh5: ['Kaimai Junior', 'Little Totara', 'Sunrise Kiwa', 'Breeze Of Hope', 'Rata Bloom', 'Tiny Tornado', 'Sandspit Sonny'],
@@ -124,7 +126,7 @@ const emailOf = (name) => `${name.toLowerCase().replace(/[^a-z]+/g, '.').replace
 function combos(r) {
   const out = [];
   // The top end needs a field for the Grand Prix and the World Cup class.
-  const levels = [145, 145, 135, 130, 125, 120, 115, 110, 105, 100, 145, 135];
+  const levels = [145, 145, 135, 135, 130, 125, 120, 115, 110, 105, 100, 120];
   HORSES.forEach((horse, i) => {
     out.push({ rider: RIDERS[i % RIDERS.length], horse, pool: 'horse', level: levels[i % levels.length] });
   });
@@ -186,6 +188,7 @@ function buildPlan(demoDay, opts = {}) {
   const firstDay = addDays(demoDay, -1);
   const pairs = combos(r);
   const perDay = new Map(); // `${pairIndex}|${day}` -> classes that day
+  const busy = new Map(); // `${rider or horse}|${day}` -> start times (minutes) already given
 
   const programme = (opts.programme || PROGRAMME).map((p) => ({ ...p, pool: p.pool || poolOf(p.name) }));
   const startAfter = opts.startAfter || {};
@@ -198,14 +201,20 @@ function buildPlan(demoDay, opts = {}) {
     const offset = startAfter[p.class_no] || 0;
     const want = p.pool === 'horse' ? r.int(10, 15) : r.int(6, 7);
     const picked = [];
+    const firstSlot = toMinutes(p.starts_at || '08:00') + offset * (interval / 60);
     for (const i of r.shuffle(pairs.map((_, k) => k))) {
       if (picked.length >= want) break;
       const key = `${i}|${p.day}`;
       if (!eligible(p, pairs[i]) || (perDay.get(key) || 0) >= MAX_PER_DAY) continue;
       // One rider rides one horse per class unless the field is short.
       if (picked.some((k) => pairs[k].rider === pairs[i].rider)) continue;
+      // Nobody (rider or horse) starts twice within MIN_GAP_MIN on one day.
+      const at = firstSlot + picked.length * (interval / 60);
+      const marks = [`${pairs[i].rider}|${p.day}`, `${pairs[i].horse}|${p.day}`];
+      if (marks.some((m) => (busy.get(m) || []).some((t) => Math.abs(t - at) < MIN_GAP_MIN))) continue;
       picked.push(i);
       perDay.set(key, (perDay.get(key) || 0) + 1);
+      for (const m of marks) busy.set(m, [...(busy.get(m) || []), at]);
     }
     const scratchOne = picked.length > 6 && r.next() < 0.5;
     const entries = picked.map((pair, k) => ({ pair, start_order: offset + k + 1, scratched: scratchOne && k === picked.length - 3 }));
