@@ -1,3 +1,20 @@
 /* Phone header has room for four actions: favourites moves into the menu
    so the bell fits without pushing the menu button off screen. */
 @media (max-width: 900px) { .hideOnPhone { display: none !important; } }
+
+/* EQIndex + EQEvents sister-site chips (Charles 2026-12-08), same look as
+   the chips in the web/ header: square outline, "EQ" white, tail gold. */
+.sister { display: flex; gap: 8px; margin-right: 28px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid rgba(255,255,255,.3); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; transition: border-color 150ms ease, background-color 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+.chip:active { transform: scale(.97); }
+.tail { color: #FFD700; }
+.arrow { color: rgba(255,255,255,.6); font-size: 11px; }
+@media (hover: hover) and (pointer: fine) { .chip:hover { border-color: #fff; background: rgba(255,255,255,.06); } }
+@media (prefers-reduced-motion: reduce) { .chip:active { transform: none; } }
+/* Below 1100px the header bar has no room (it overflowed with them), so the
+   chips live in the footer there, and in the site menu on phones. */
+@media (max-width: 1100px) { .sister { display: none; } }
+.footerSister { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.menuSister { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.menuSister + nav { margin-top: 32px; }
+.menuSister .chip { height: 42px; padding: 0 16px; font-size: 16px; }

@@ -63,6 +63,26 @@ const NAV = [
   ['/merch', 'Merchandise', 'merch'],
 ];
 
+// Sister sites (Charles 2026-12-08). NEXT_PUBLIC_* must be spelled out in
+// full for Next to inline them, so a new domain is only an env change.
+const SISTER_SITES = [
+  ['EQ', 'Index', (process.env.NEXT_PUBLIC_EQINDEX_URL || 'https://eqindex.vercel.app').replace(/\/+$/, '')],
+  ['EQ', 'Events', (process.env.NEXT_PUBLIC_EQEVENTS_URL || 'https://eqevents.vercel.app').replace(/\/+$/, '')],
+];
+
+function SisterChips({ className }) {
+  return (
+    <div className={className}>
+      {SISTER_SITES.map(([head, tail, href]) => (
+        <a key={href} href={href} className={hdr.chip}>
+          <span>{head}<span className={hdr.tail}>{tail}</span></span>
+          <span className={hdr.arrow} aria-hidden="true">↗</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -144,6 +164,7 @@ export function SiteHeader() {
             <Link key={href} href={href} aria-current={active === key ? 'page' : undefined}>{label}</Link>
           ))}
         </nav>
+        <SisterChips className={hdr.sister} />
         <div className="header-actions">
           {me && (
             <Link href="/favourites" className={`icon-button ${hdr.hideOnPhone}`} aria-label="View favourites">
@@ -195,6 +216,7 @@ export function SiteHeader() {
               <Icon name="close" size={24} />
             </button>
           </div>
+          <SisterChips className={hdr.menuSister} />
           <nav>
             {[...NAV.map(([href, label]) => ({ href, label })),
               ...(studio ? [{ href: '/studio', label: `My Studio · ${(me?.name || '').split(' ')[0] || 'photo'}` }] : []),
@@ -231,6 +253,7 @@ export function SiteFooter() {
           <a href="https://instagram.com/bossmedia.nz" target="_blank" rel="noreferrer" aria-label="Boss Media on Instagram"><Icon name="instagram" size={18} /></a>
           <a href="https://www.facebook.com/BossMediaNZ/" target="_blank" rel="noreferrer" aria-label="Boss Media on Facebook"><Icon name="facebook" size={18} /></a>
         </div>
+        <SisterChips className={hdr.footerSister} />
       </div>
       <div className={`footer-links ${footer.links}`}>
         <div>
