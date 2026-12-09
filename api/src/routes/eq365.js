@@ -1,0 +1,453 @@
+// EQ365 marketplace (Charles 2026-12-09, migration 154). Rules and pricing:
+// lib/eq365.js. Public: catalogue, product page, card checkout for gear and
+// supplements, enquiries for EQX horses (never paid here). Admin: products,
+// photos, categories, orders, enquiries.
+// Paid by: the Stripe webhook (routes/media.js calls markEq365Paid).
+const multer = require('multer');
+const pool = require('../db');
+const { asyncH } = require('../lib/async');
+const { audit } = require('../lib/audit');
+const { needRole } = require('../lib/auth');
+const { throttled } = require('../lib/ratelimit');
+const { sendMail, emailConfigured } = require('../lib/mailer');
+const { adminEmails } = require('../lib/orderNotify');
+const { pickEntryBase } = require('../lib/entries');
+const { EQ365_URL, WEB_ORIGINS, APP_URL } = require('../config');
+const mediaStore = require('../lib/mediaStore');
+const E = require('../lib/eq365');
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+const IMAGE_MAX_BYTES = 12 * 1024 * 1024;
+const IMAGE_MAX_PX = 1600;
+const PAGE_MAX = 48;
+const SORTS = {
+  new: 'p.featured DESC, p.created_at DESC',
+  'price-asc': 'p.price_cents ASC NULLS LAST, p.created_at DESC',
+  'price-desc': 'p.price_cents DESC NULLS LAST, p.created_at DESC',
+};
+
+const refuse = (status, message) => Object.assign(new Error(message), { status });
+
+const stripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) throw refuse(503, 'Card payments are not available yet, try again later');
+  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+};
+
+// Shop images live in the public bucket (previews/eq365/...), the URL is
+// built at read time so a CDN change needs no data change.
+function imageUrl(key) {
+  try { return mediaStore.publicUrlOrPassthrough(key); } catch { return null; }
+}
+
+// What a shopper sees. Seller email stays private: enquiries go through us.
+function shopProduct(p) {
+  return {
+    id: p.id, slug: p.slug, market: p.market, title: p.title, summary: p.summary, description: p.description,
+    brand: p.brand, condition: p.condition, sale_mode: p.sale_mode, price_cents: p.price_cents,
+    shipping_cents: p.shipping_cents, in_stock: p.stock === null || p.stock > 0, stock: p.stock,
+    listing_type: p.listing_type, details: p.details || {}, seller_name: p.seller_name, region: p.region,
+    images: (p.images || []).map(imageUrl).filter(Boolean), featured: p.featured, status: p.status,
+    category: p.category_slug ? { slug: p.category_slug, name: p.category_name } : null,
+    horse: p.horse_id ? { id: p.horse_id, name: p.horse_name } : null,
+    created_at: p.created_at,
+  };
+}
+
+const PRODUCT_SQL = `SELECT p.*, c.slug AS category_slug, c.name AS category_name, h.name AS horse_name
+  FROM eq365_products p LEFT JOIN eq365_categories c ON c.id = p.category_id LEFT JOIN horses h ON h.id = p.horse_id`;
+
+function siteBase(req) {
+  const raw = (req && (req.headers.origin || req.headers.referer)) || '';
+  return pickEntryBase(raw, { eventsUrl: EQ365_URL, webOrigins: WEB_ORIGINS, appUrl: APP_URL });
+}
+const orderLink = (base, o) => `${base}/eq365/orders/${o.ref}?t=${o.token}`;
+
+function orderView(o) {
+  return {
+    ref: o.ref, status: o.status, buyer_name: o.buyer_name, buyer_email: o.buyer_email, buyer_phone: o.buyer_phone,
+    address: o.address, lines: o.lines, subtotal_cents: o.subtotal_cents, shipping_cents: o.shipping_cents,
+    total_cents: o.total_cents, tracking: o.tracking, paid_at: o.paid_at, shipped_at: o.shipped_at, created_at: o.created_at,
+  };
+}
+
+// Best effort: an order or enquiry never fails because email is down.
+async function mail(to, subject, lines) {
+  if (!to || (Array.isArray(to) && !to.length) || !emailConfigured()) return;
+  const text = lines.join('\n\n');
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222">${lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`;
+  await sendMail({ to, subject, text, html }).catch((e) => console.error('[eq365.mail]', e.message));
+}
+
+const orderSummary = (o) => o.lines.map((l) => `${l.qty} x ${l.title} (${E.nzd(l.unit_cents)})`).join('\n');
+
+// checkout.session.completed for an EQ365 order. Idempotent: only a pending
+// order whose amount matches moves to paid, and stock drops once.
+async function markEq365Paid(req, session) {
+  const ref = String(session.metadata?.eq365_order_ref || '').toUpperCase();
+  if (!E.REF_RE.test(ref) || session.payment_status !== 'paid') return false;
+  const client = await pool.connect();
+  let o;
+  try {
+    await client.query('BEGIN');
+    o = (await client.query('SELECT * FROM eq365_orders WHERE ref = $1 FOR UPDATE', [ref])).rows[0];
+    const reject = async (reason) => { await client.query('ROLLBACK'); audit(req, 'stripe.webhook.rejected', 'eq365_order', o?.id || null, { ref, reason, session: session.id }); return false; };
+    if (!o || o.status !== 'pending') { await client.query('ROLLBACK'); return false; }
+    if (session.amount_total !== o.total_cents) return reject('amount_mismatch');
+    if (o.stripe_session_id && session.id !== o.stripe_session_id) return reject('session_mismatch');
+    await client.query(
+      `UPDATE eq365_orders SET status = 'paid', paid_at = NOW(), updated_at = NOW(), stripe_session_id = $2, stripe_payment_intent = $3 WHERE id = $1`,
+      [o.id, session.id, session.payment_intent || null]);
+    // Stock never goes below zero: an oversold item shows up in admin as 0.
+    for (const l of o.lines) {
+      await client.query(
+        `UPDATE eq365_products SET stock = GREATEST(0, stock - $2), updated_at = NOW(),
+           status = CASE WHEN stock IS NOT NULL AND stock - $2 <= 0 THEN 'sold' ELSE status END
+         WHERE id = $1 AND stock IS NOT NULL`, [l.product_id, l.qty]);
+    }
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+  audit(req, 'eq365.order.paid', 'eq365_order', o.id, { ref, total_cents: o.total_cents, session: session.id });
+  const base = siteBase(null);
+  await mail(o.buyer_email, `EQ365 order ${ref} is paid`, [
+    `Hi ${o.buyer_name},`, `Thanks for your order. We have your payment of ${E.nzd(o.total_cents)}.`, orderSummary(o),
+    `We will email you when it ships. Your order: ${orderLink(base, o)}`]);
+  await mail(await adminEmails(), `EQ365 order ${ref} paid (${E.nzd(o.total_cents)})`, [
+    `${o.buyer_name} (${o.buyer_email}) paid ${E.nzd(o.total_cents)}.`, orderSummary(o), `Ship it from Admin > EQ365 > Orders.`]);
+  return true;
+}
+
+module.exports = function mountEq365Routes(app) {
+  // ---- Public catalogue ----
+  app.get('/api/eq365/categories', asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT c.market, c.slug, c.name,
+         (SELECT COUNT(*)::INT FROM eq365_products p WHERE p.category_id = c.id AND p.status = 'live') AS live
+       FROM eq365_categories c WHERE c.active ORDER BY c.market, c.sort, c.name`);
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json({ data: rows });
+  }));
+
+  // ?market= &category= &q= &condition= &type= &sort=new|price-asc|price-desc &featured=1 &limit= &offset=
+  app.get('/api/eq365/products', asyncH(async (req, res) => {
+    const q = req.query;
+    const where = [`p.status IN ('live', 'sold')`];
+    const params = [];
+    const add = (sql, v) => { params.push(v); where.push(sql.replace('?', `$${params.length}`)); };
+    if (E.MARKETS.includes(q.market)) add('p.market = ?', q.market);
+    if (q.category) add('c.slug = ?', String(q.category).slice(0, 60));
+    if (['new', 'used'].includes(q.condition)) add('p.condition = ?', q.condition);
+    if (E.LISTING_TYPES.includes(q.type)) add('p.listing_type = ?', q.type);
+    if (q.featured === '1') where.push('p.featured');
+    if (q.q) add(`(p.title ILIKE ? OR p.brand ILIKE $${params.length + 1} OR p.summary ILIKE $${params.length + 1})`, `%${String(q.q).trim().slice(0, 80).replace(/[%_\\]/g, '\\$&')}%`);
+    const limit = Math.min(PAGE_MAX, Math.max(1, Number(q.limit) || 24));
+    const offset = Math.max(0, Number(q.offset) || 0);
+    const sql = `${PRODUCT_SQL} WHERE ${where.join(' AND ')}`;
+    const [rows, total] = await Promise.all([
+      pool.query(`${sql} ORDER BY (p.status = 'sold'), ${SORTS[q.sort] || SORTS.new} LIMIT ${limit} OFFSET ${offset}`, params),
+      pool.query(`SELECT COUNT(*)::INT AS n FROM eq365_products p LEFT JOIN eq365_categories c ON c.id = p.category_id WHERE ${where.join(' AND ')}`, params),
+    ]);
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    res.json({ data: rows.rows.map(shopProduct), total: total.rows[0].n });
+  }));
+
+  app.get('/api/eq365/products/:slug', asyncH(async (req, res) => {
+    const p = (await pool.query(`${PRODUCT_SQL} WHERE p.slug = $1 AND p.status IN ('live', 'sold')`, [String(req.params.slug).slice(0, 90)])).rows[0];
+    if (!p) return res.status(404).json({ error: 'This item is not listed any more' });
+    res.json({ data: shopProduct(p) });
+  }));
+
+  // Cart refresh: current price and stock for the ids in a cart.
+  app.post('/api/eq365/cart', asyncH(async (req, res) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter((id) => UUID_RE.test(id)).slice(0, 20);
+    if (!ids.length) return res.json({ data: [] });
+    const { rows } = await pool.query(`${PRODUCT_SQL} WHERE p.id = ANY($1::UUID[])`, [ids]);
+    res.json({ data: rows.map(shopProduct) });
+  }));
+
+  // ---- Checkout (gear and supplements) ----
+  app.post('/api/eq365/orders', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip, 'eq365-order', 10)) return res.status(429).json({ error: 'Too many tries, please wait a few minutes' });
+    let order, priced;
+    try {
+      order = E.cleanOrder(req.body);
+      const ids = order.lines.map((l) => l.product_id);
+      const { rows } = await pool.query('SELECT id, title, status, sale_mode, price_cents, shipping_cents, stock FROM eq365_products WHERE id = ANY($1::UUID[])', [ids]);
+      priced = E.priceOrder(order.lines, rows);
+    } catch (e) {
+      if (e instanceof E.Eq365InputError) return res.status(400).json({ error: e.message });
+      throw e;
+    }
+    const pay = stripe();
+    const ref = E.newRef();
+    const token = E.newToken();
+    const ins = (await pool.query(
+      `INSERT INTO eq365_orders (ref, token, buyer_user_id, buyer_name, buyer_email, buyer_phone, address, lines, subtotal_cents, shipping_cents, total_cents)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [ref, token, req.authUser?.id || null, order.buyer_name, order.buyer_email, order.buyer_phone,
+        JSON.stringify(order.address), JSON.stringify(priced.lines), priced.subtotal_cents, priced.shipping_cents, priced.total_cents])).rows[0];
+    const back = orderLink(siteBase(req), ins);
+    const lineItems = priced.lines.map((l) => ({
+      price_data: { currency: 'nzd', product_data: { name: l.title.slice(0, 120) }, unit_amount: l.unit_cents }, quantity: l.qty,
+    }));
+    if (priced.shipping_cents > 0) {
+      lineItems.push({ price_data: { currency: 'nzd', product_data: { name: 'Delivery (NZ)' }, unit_amount: priced.shipping_cents }, quantity: 1 });
+    }
+    const session = await pay.checkout.sessions.create({
+      mode: 'payment',
+      customer_email: order.buyer_email,
+      line_items: lineItems,
+      success_url: `${back}&paid=1`,
+      cancel_url: back,
+      metadata: { eq365_order_ref: ref },
+      payment_intent_data: { metadata: { eq365_order_ref: ref } },
+    }, { idempotencyKey: `eq365-${ins.id}` });
+    await pool.query('UPDATE eq365_orders SET stripe_session_id = $2 WHERE id = $1', [ins.id, session.id]);
+    audit(req, 'eq365.order.create', 'eq365_order', ins.id, { ref, total_cents: priced.total_cents });
+    res.status(201).json({ data: { ref, url: session.url } });
+  }));
+
+  // Buyer's order page: ref + the token from the email or the checkout return.
+  app.get('/api/eq365/orders/:ref', asyncH(async (req, res) => {
+    const ref = String(req.params.ref || '').toUpperCase();
+    const o = E.REF_RE.test(ref) ? (await pool.query('SELECT * FROM eq365_orders WHERE ref = $1', [ref])).rows[0] : null;
+    if (!o || !E.tokenMatches(req.query.t, o.token)) return res.status(404).json({ error: 'Order not found' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ data: orderView(o) });
+  }));
+
+  // Back from Stripe before the webhook arrived: ask Stripe directly.
+  app.post('/api/eq365/orders/:ref/confirm', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip, 'eq365-confirm', 30)) return res.status(429).json({ error: 'Too many tries, please wait a few minutes' });
+    const ref = String(req.params.ref || '').toUpperCase();
+    const o = E.REF_RE.test(ref) ? (await pool.query('SELECT * FROM eq365_orders WHERE ref = $1', [ref])).rows[0] : null;
+    if (!o || !E.tokenMatches(req.body?.t, o.token)) return res.status(404).json({ error: 'Order not found' });
+    if (o.status === 'pending' && o.stripe_session_id) {
+      const session = await stripe().checkout.sessions.retrieve(o.stripe_session_id);
+      await markEq365Paid(req, session);
+    }
+    const now = (await pool.query('SELECT * FROM eq365_orders WHERE id = $1', [o.id])).rows[0];
+    res.json({ data: orderView(now) });
+  }));
+
+  // ---- Enquiries (EQX horses, and any item set to "Contact seller") ----
+  app.post('/api/eq365/products/:id/enquiries', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip, 'eq365-enquiry', 10)) return res.status(429).json({ error: 'Too many messages, please wait a few minutes' });
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'This item is not listed any more' });
+    const p = (await pool.query(`SELECT id, title, seller_name, seller_email FROM eq365_products WHERE id = $1 AND status = 'live'`, [req.params.id])).rows[0];
+    if (!p) return res.status(404).json({ error: 'This item is not listed any more' });
+    let e;
+    try { e = E.cleanEnquiry(req.body); } catch (err) {
+      if (err instanceof E.Eq365InputError) return res.status(400).json({ error: err.message });
+      throw err;
+    }
+    const ins = (await pool.query(
+      'INSERT INTO eq365_enquiries (product_id, name, email, phone, message) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+      [p.id, e.name, e.email, e.phone, e.message])).rows[0];
+    const lines = [`New enquiry about "${p.title}" on EQ365.`, `From: ${e.name} <${e.email}>${e.phone ? `, ${e.phone}` : ''}`, e.message,
+      'Reply straight to the buyer by email.'];
+    await mail(p.seller_email || await adminEmails(), `EQ365 enquiry: ${p.title}`, lines);
+    res.status(201).json({ data: { id: ins.id } });
+  }));
+
+  // ---- Admin ----
+  const admin = needRole('ADMIN');
+  const adminJson = (res) => res.setHeader('Cache-Control', 'private, no-store');
+
+  app.get('/admin/eq365/overview', admin, asyncH(async (req, res) => {
+    const one = async (sql) => (await pool.query(sql)).rows[0];
+    const [products, orders, enquiries] = await Promise.all([
+      one(`SELECT COUNT(*) FILTER (WHERE status = 'live')::INT AS live, COUNT(*) FILTER (WHERE status = 'draft')::INT AS draft,
+             COUNT(*) FILTER (WHERE status = 'live' AND stock = 0)::INT AS sold_out,
+             COUNT(*) FILTER (WHERE status = 'live' AND stock BETWEEN 1 AND 2)::INT AS low_stock FROM eq365_products`),
+      one(`SELECT COUNT(*) FILTER (WHERE status = 'paid')::INT AS to_ship,
+             COALESCE(SUM(total_cents) FILTER (WHERE status IN ('paid', 'shipped') AND paid_at > NOW() - INTERVAL '30 days'), 0)::INT AS sales_30d,
+             COUNT(*) FILTER (WHERE status IN ('paid', 'shipped') AND paid_at > NOW() - INTERVAL '30 days')::INT AS orders_30d FROM eq365_orders`),
+      one(`SELECT COUNT(*) FILTER (WHERE status = 'new')::INT AS new FROM eq365_enquiries`),
+    ]);
+    adminJson(res);
+    res.json({ data: { products, orders, enquiries } });
+  }));
+
+  app.get('/admin/eq365/products', admin, asyncH(async (req, res) => {
+    const { rows } = await pool.query(`${PRODUCT_SQL} ORDER BY p.updated_at DESC LIMIT 1000`);
+    adminJson(res);
+    res.json({ data: rows.map((p) => ({ ...shopProduct(p), category_id: p.category_id, seller_email: p.seller_email, image_keys: p.images, updated_at: p.updated_at })) });
+  }));
+
+  app.get('/admin/eq365/products/:id', admin, asyncH(async (req, res) => {
+    const p = UUID_RE.test(req.params.id) ? (await pool.query(`${PRODUCT_SQL} WHERE p.id = $1`, [req.params.id])).rows[0] : null;
+    if (!p) return res.status(404).json({ error: 'Product not found' });
+    adminJson(res);
+    res.json({ data: { ...shopProduct(p), category_id: p.category_id, horse_id: p.horse_id, seller_email: p.seller_email, image_keys: p.images } });
+  }));
+
+  async function saveProduct(req, res, id) {
+    let p;
+    try { p = E.cleanProduct(req.body); } catch (e) {
+      if (e instanceof E.Eq365InputError) return res.status(400).json({ error: e.message });
+      throw e;
+    }
+    if (p.category_id) {
+      const c = UUID_RE.test(p.category_id) && (await pool.query('SELECT market FROM eq365_categories WHERE id = $1', [p.category_id])).rows[0];
+      if (!c || c.market !== p.market) return res.status(400).json({ error: 'Pick a category from the same marketplace' });
+    }
+    if (p.horse_id && !(UUID_RE.test(p.horse_id) && (await pool.query('SELECT 1 FROM horses WHERE id = $1', [p.horse_id])).rowCount)) {
+      return res.status(400).json({ error: 'That EQIndex horse was not found' });
+    }
+    const cols = ['slug', 'market', 'category_id', 'title', 'summary', 'description', 'brand', 'condition', 'sale_mode', 'price_cents',
+      'shipping_cents', 'stock', 'listing_type', 'horse_id', 'details', 'seller_name', 'seller_email', 'region', 'featured', 'status'];
+    const vals = cols.map((c) => (c === 'details' ? JSON.stringify(p.details) : p[c]));
+    try {
+      const row = id
+        ? (await pool.query(`UPDATE eq365_products SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE id = $1 RETURNING id`, [id, ...vals])).rows[0]
+        : (await pool.query(`INSERT INTO eq365_products (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`, vals)).rows[0];
+      if (!row) return res.status(404).json({ error: 'Product not found' });
+      audit(req, id ? 'eq365.product.edit' : 'eq365.product.create', 'eq365_product', row.id, { title: p.title, status: p.status, price_cents: p.price_cents });
+      const out = (await pool.query(`${PRODUCT_SQL} WHERE p.id = $1`, [row.id])).rows[0];
+      res.status(id ? 200 : 201).json({ data: { ...shopProduct(out), category_id: out.category_id, seller_email: out.seller_email, image_keys: out.images } });
+    } catch (e) {
+      if (e.code === '23505') return res.status(409).json({ error: 'Another product already uses that web address, change the title or slug' });
+      throw e;
+    }
+  }
+
+  app.post('/admin/eq365/products', admin, asyncH((req, res) => saveProduct(req, res, null)));
+  app.put('/admin/eq365/products/:id', admin, asyncH((req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Product not found' });
+    return saveProduct(req, res, req.params.id);
+  }));
+
+  // Photos: re-encoded (no camera metadata, max 1600px) into the public bucket.
+  const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMAGE_MAX_BYTES, files: 1 } });
+  app.post('/admin/eq365/products/:id/images', admin, imageUpload.single('image'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Product not found' });
+    const p = (await pool.query('SELECT id, images FROM eq365_products WHERE id = $1', [req.params.id])).rows[0];
+    if (!p) return res.status(404).json({ error: 'Product not found' });
+    if (p.images.length >= E.MAX_IMAGES) return res.status(400).json({ error: `At most ${E.MAX_IMAGES} photos per product` });
+    const f = req.file;
+    if (!f?.buffer?.length) return res.status(400).json({ error: 'Choose a JPEG, PNG or WebP photo up to 12 MB' });
+    const { fileTypeFromBuffer } = await import('file-type');
+    const real = (await fileTypeFromBuffer(f.buffer).catch(() => null))?.mime || '';
+    if (!IMAGE_MIMES.includes(real)) return res.status(400).json({ error: 'That file is not a JPEG, PNG or WebP photo' });
+    let out;
+    try {
+      out = await require('sharp')(f.buffer).rotate().resize({ width: IMAGE_MAX_PX, height: IMAGE_MAX_PX, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+    } catch { return res.status(400).json({ error: 'That photo could not be read' }); }
+    const key = mediaStore.keyFor('previews', `eq365-${p.id}`, require('node:crypto').randomUUID(), 'jpg');
+    try { await mediaStore.putBuffer(key, out, 'image/jpeg'); } catch {
+      return res.status(502).json({ error: 'Photo storage is unavailable, try again shortly' });
+    }
+    const row = (await pool.query(
+      `UPDATE eq365_products SET images = array_append(images, $2), updated_at = NOW() WHERE id = $1 AND cardinality(images) < $3 RETURNING images`,
+      [p.id, key, E.MAX_IMAGES])).rows[0];
+    if (!row) { await mediaStore.deleteKeys([key]); return res.status(400).json({ error: `At most ${E.MAX_IMAGES} photos per product` }); }
+    audit(req, 'eq365.product.photo', 'eq365_product', p.id, { key });
+    res.status(201).json({ data: { image_keys: row.images, images: row.images.map(imageUrl) } });
+  }));
+
+  // Reorder or remove photos: send the keys to keep, first one is the cover.
+  app.put('/admin/eq365/products/:id/images', admin, asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Product not found' });
+    const p = (await pool.query('SELECT id, images FROM eq365_products WHERE id = $1', [req.params.id])).rows[0];
+    if (!p) return res.status(404).json({ error: 'Product not found' });
+    const keep = (Array.isArray(req.body?.keys) ? req.body.keys : []).map(String).filter((k) => p.images.includes(k));
+    const keepSet = new Set(keep);
+    const gone = p.images.filter((k) => !keepSet.has(k));
+    await pool.query('UPDATE eq365_products SET images = $2, updated_at = NOW() WHERE id = $1', [p.id, [...keepSet]]);
+    if (gone.length) await mediaStore.deleteKeys(gone).catch(() => {});
+    audit(req, 'eq365.product.photos', 'eq365_product', p.id, { kept: keepSet.size, removed: gone.length });
+    res.json({ data: { image_keys: [...keepSet], images: [...keepSet].map(imageUrl) } });
+  }));
+
+  app.get('/admin/eq365/categories', admin, asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT c.*, (SELECT COUNT(*)::INT FROM eq365_products p WHERE p.category_id = c.id) AS products
+       FROM eq365_categories c ORDER BY c.market, c.sort, c.name`);
+    adminJson(res);
+    res.json({ data: rows });
+  }));
+
+  async function saveCategory(req, res, id) {
+    let c;
+    try { c = E.cleanCategory(req.body); } catch (e) {
+      if (e instanceof E.Eq365InputError) return res.status(400).json({ error: e.message });
+      throw e;
+    }
+    try {
+      const row = id
+        ? (await pool.query('UPDATE eq365_categories SET market = $2, slug = $3, name = $4, sort = $5, active = $6 WHERE id = $1 RETURNING *', [id, c.market, c.slug, c.name, c.sort, c.active])).rows[0]
+        : (await pool.query('INSERT INTO eq365_categories (market, slug, name, sort, active) VALUES ($1,$2,$3,$4,$5) RETURNING *', [c.market, c.slug, c.name, c.sort, c.active])).rows[0];
+      if (!row) return res.status(404).json({ error: 'Category not found' });
+      audit(req, id ? 'eq365.category.edit' : 'eq365.category.create', 'eq365_category', row.id, c);
+      res.status(id ? 200 : 201).json({ data: row });
+    } catch (e) {
+      if (e.code === '23505') return res.status(409).json({ error: 'That marketplace already has a category with this name' });
+      throw e;
+    }
+  }
+  app.post('/admin/eq365/categories', admin, asyncH((req, res) => saveCategory(req, res, null)));
+  app.put('/admin/eq365/categories/:id', admin, asyncH((req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Category not found' });
+    return saveCategory(req, res, req.params.id);
+  }));
+
+  app.get('/admin/eq365/orders', admin, asyncH(async (req, res) => {
+    const status = E.ORDER_STATUSES.includes(req.query.status) ? req.query.status : null;
+    const { rows } = await pool.query(
+      `SELECT * FROM eq365_orders WHERE $1::TEXT IS NULL OR status = $1 ORDER BY created_at DESC LIMIT 500`, [status]);
+    adminJson(res);
+    res.json({ data: rows.map((o) => ({ ...orderView(o), admin_note: o.admin_note })) });
+  }));
+
+  // Ship (with tracking) or cancel. Shipping emails the buyer. A paid order
+  // cancelled here is refunded in the Stripe dashboard.
+  app.post('/admin/eq365/orders/:ref/status', admin, asyncH(async (req, res) => {
+    const ref = String(req.params.ref || '').toUpperCase();
+    const o = E.REF_RE.test(ref) ? (await pool.query('SELECT * FROM eq365_orders WHERE ref = $1', [ref])).rows[0] : null;
+    if (!o) return res.status(404).json({ error: 'Order not found' });
+    const to = String(req.body?.status || '');
+    if (!E.nextOrderStatus(o.status, to)) return res.status(409).json({ error: `A ${o.status} order cannot be marked ${to}` });
+    const tracking = String(req.body?.tracking || '').trim().slice(0, 200) || null;
+    const note = String(req.body?.note || '').trim().slice(0, 500) || null;
+    const row = (await pool.query(
+      `UPDATE eq365_orders SET status = $2, tracking = COALESCE($3, tracking), admin_note = COALESCE($4, admin_note),
+         shipped_at = CASE WHEN $2 = 'shipped' THEN NOW() ELSE shipped_at END, updated_at = NOW()
+       WHERE id = $1 AND status = $5 RETURNING *`, [o.id, to, tracking, note, o.status])).rows[0];
+    if (!row) return res.status(409).json({ error: 'The order changed, reload and try again' });
+    audit(req, `eq365.order.${to}`, 'eq365_order', o.id, { ref, tracking, note });
+    if (to === 'shipped') {
+      await mail(o.buyer_email, `EQ365 order ${ref} is on its way`, [
+        `Hi ${o.buyer_name},`, 'Your order has shipped.', tracking ? `Tracking: ${tracking}` : '', `Your order: ${orderLink(siteBase(req), o)}`].filter(Boolean));
+    }
+    res.json({ data: { ...orderView(row), admin_note: row.admin_note } });
+  }));
+
+  app.get('/admin/eq365/enquiries', admin, asyncH(async (req, res) => {
+    const status = E.ENQUIRY_STATUSES.includes(req.query.status) ? req.query.status : null;
+    const { rows } = await pool.query(
+      `SELECT e.*, p.title AS product_title, p.slug AS product_slug, p.market, p.seller_name
+       FROM eq365_enquiries e JOIN eq365_products p ON p.id = e.product_id
+       WHERE $1::TEXT IS NULL OR e.status = $1 ORDER BY e.created_at DESC LIMIT 500`, [status]);
+    adminJson(res);
+    res.json({ data: rows });
+  }));
+
+  app.post('/admin/eq365/enquiries/:id/status', admin, asyncH(async (req, res) => {
+    const to = String(req.body?.status || '');
+    if (!UUID_RE.test(req.params.id) || !E.ENQUIRY_STATUSES.includes(to)) return res.status(400).json({ error: 'Unknown enquiry or status' });
+    const row = (await pool.query('UPDATE eq365_enquiries SET status = $2 WHERE id = $1 RETURNING *', [req.params.id, to])).rows[0];
+    if (!row) return res.status(404).json({ error: 'Enquiry not found' });
+    audit(req, 'eq365.enquiry.status', 'eq365_enquiry', row.id, { status: to });
+    res.json({ data: row });
+  }));
+};
+
+module.exports.markEq365Paid = markEq365Paid;

@@ -1,0 +1,182 @@
+// EQ365 marketplace (Charles 2026-12-09): validation and pricing, no DB, so
+// every rule here is unit tested (eq365.test.mjs). Routes: routes/eq365.js.
+const crypto = require('node:crypto');
+const { EMAIL_RE } = require('./auth');
+
+const MARKETS = ['market', 'supplements', 'x'];
+const STATUSES = ['draft', 'live', 'sold', 'archived'];
+const LISTING_TYPES = ['sale', 'lease', 'syndicate', 'embryo'];
+const ORDER_STATUSES = ['pending', 'paid', 'shipped', 'cancelled'];
+const ENQUIRY_STATUSES = ['new', 'replied', 'closed'];
+const MAX_IMAGES = 8;
+const MAX_LINES = 20;
+const MAX_QTY = 20;
+const MAX_PRICE_CENTS = 10_000_000; // NZ$100,000 per item
+// EQX listing facts a buyer scans for, stored in products.details.
+const HORSE_DETAILS = ['age', 'height', 'sex', 'breed', 'level', 'sire', 'dam'];
+
+class Eq365InputError extends Error {}
+const fail = (msg) => { throw new Eq365InputError(msg); };
+
+const text = (v, max) => {
+  const t = String(v ?? '').trim();
+  return t ? t.slice(0, max) : null;
+};
+const required = (v, max, label) => text(v, max) || fail(`${label} is required`);
+
+const slugify = (s, max = 90) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max).replace(/-+$/, '');
+
+// Whole cents from a cents number, or null when blank.
+function cents(v, label, max = MAX_PRICE_CENTS) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > max) fail(`${label} must be a whole number of cents between 0 and ${max}`);
+  return n;
+}
+
+function wholeOrNull(v, label, max) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > max) fail(`${label} must be a whole number from 0 to ${max}`);
+  return n;
+}
+
+const oneOf = (v, list, label) => (list.includes(v) ? v : fail(`${label} must be one of ${list.join(', ')}`));
+
+// A product as the admin saved it. EQX horses are never sold by card.
+function cleanProduct(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const market = oneOf(b.market, MARKETS, 'Marketplace');
+  const title = required(b.title, 120, 'Title');
+  const saleMode = market === 'x' ? 'enquire' : oneOf(b.sale_mode || 'buy', ['buy', 'enquire'], 'Sale mode');
+  const price = cents(b.price_cents, 'Price');
+  if (saleMode === 'buy' && price === null) fail('A product sold by card needs a price');
+  if (saleMode === 'buy' && price < 50) fail('Card payments start at NZ$0.50');
+  const sellerEmail = text(b.seller_email, 200);
+  if (sellerEmail && !EMAIL_RE.test(sellerEmail.toLowerCase())) fail('Seller email is not a valid email address');
+  const details = {};
+  if (market === 'x') {
+    for (const k of HORSE_DETAILS) {
+      const v = text(b.details?.[k], 80);
+      if (v) details[k] = v;
+    }
+  }
+  return {
+    market,
+    slug: slugify(b.slug || title) || fail('Title needs letters or numbers'),
+    category_id: text(b.category_id, 40),
+    title,
+    summary: text(b.summary, 200),
+    description: text(b.description, 8000),
+    brand: text(b.brand, 80),
+    condition: market === 'x' ? null : (b.condition ? oneOf(b.condition, ['new', 'used'], 'Condition') : null),
+    sale_mode: saleMode,
+    price_cents: price,
+    shipping_cents: market === 'x' ? 0 : (cents(b.shipping_cents, 'Delivery', 100000) ?? 0),
+    stock: saleMode === 'buy' ? wholeOrNull(b.stock, 'Stock', 100000) : null,
+    listing_type: market === 'x' ? oneOf(b.listing_type || 'sale', LISTING_TYPES, 'Listing type') : null,
+    horse_id: market === 'x' ? text(b.horse_id, 40) : null,
+    details,
+    seller_name: text(b.seller_name, 100),
+    seller_email: sellerEmail ? sellerEmail.toLowerCase() : null,
+    region: text(b.region, 60),
+    featured: b.featured === true,
+    status: oneOf(b.status || 'draft', STATUSES, 'Status'),
+  };
+}
+
+function cleanCategory(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const name = required(b.name, 60, 'Category name');
+  return {
+    market: oneOf(b.market, MARKETS, 'Marketplace'),
+    name,
+    slug: slugify(b.slug || name, 60) || fail('Category name needs letters or numbers'),
+    sort: wholeOrNull(b.sort, 'Order', 1000) ?? 0,
+    active: b.active !== false,
+  };
+}
+
+// Checkout form: who pays, where it goes, what is in the cart.
+function cleanOrder(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 200);
+  if (!EMAIL_RE.test(email)) fail('Add a valid email address');
+  const a = b.address && typeof b.address === 'object' ? b.address : {};
+  const address = {
+    line1: required(a.line1, 120, 'Street address'),
+    line2: text(a.line2, 120),
+    city: required(a.city, 60, 'Town or city'),
+    postcode: text(a.postcode, 10) || fail('Postcode is required'),
+    country: 'NZ',
+  };
+  if (!/^\d{4}$/.test(address.postcode)) fail('Postcode must be 4 digits');
+  const raw = Array.isArray(b.lines) ? b.lines : [];
+  if (!raw.length) fail('Your cart is empty');
+  if (raw.length > MAX_LINES) fail(`At most ${MAX_LINES} different items per order`);
+  const qtyById = new Map();
+  for (const l of raw) {
+    const id = String(l?.product_id || '');
+    const qty = Number(l?.qty);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) fail('Your cart has an item that no longer exists');
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) fail(`Quantity must be 1 to ${MAX_QTY}`);
+    qtyById.set(id, Math.min(MAX_QTY, (qtyById.get(id) || 0) + qty));
+  }
+  return {
+    buyer_name: required(b.name, 100, 'Name'),
+    buyer_email: email,
+    buyer_phone: text(b.phone, 40),
+    address,
+    lines: [...qtyById].map(([product_id, qty]) => ({ product_id, qty })),
+  };
+}
+
+// Prices come from the database rows, never from the browser. Delivery is
+// the highest delivery fee in the cart (one parcel). Returns the snapshot
+// stored on the order, or throws with a message the buyer can act on.
+function priceOrder(lines, products) {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const out = lines.map(({ product_id, qty }) => {
+    const p = byId.get(product_id);
+    if (!p || p.status !== 'live' || p.sale_mode !== 'buy') fail('An item in your cart is no longer for sale');
+    if (p.stock !== null && p.stock !== undefined && qty > p.stock) {
+      fail(p.stock === 0 ? `${p.title} is sold out` : `Only ${p.stock} of ${p.title} left`);
+    }
+    return { product_id, title: p.title, unit_cents: p.price_cents, qty };
+  });
+  const subtotal = out.reduce((s, l) => s + l.unit_cents * l.qty, 0);
+  const shipping = Math.max(0, ...lines.map((l) => Number(byId.get(l.product_id).shipping_cents) || 0));
+  return { lines: out, subtotal_cents: subtotal, shipping_cents: shipping, total_cents: subtotal + shipping };
+}
+
+function cleanEnquiry(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 200);
+  if (!EMAIL_RE.test(email)) fail('Add a valid email address');
+  return { name: required(b.name, 100, 'Name'), email, phone: text(b.phone, 40), message: required(b.message, 2000, 'Message') };
+}
+
+// Order references read aloud on the phone: no 0/O or 1/I.
+const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newRef = () => `EQ-${Array.from(crypto.randomBytes(6), (x) => REF_CHARS[x % REF_CHARS.length]).join('')}`;
+const REF_RE = /^EQ-[A-Z2-9]{6}$/;
+const newToken = () => crypto.randomBytes(24).toString('base64url');
+function tokenMatches(given, stored) {
+  const a = Buffer.from(String(given || '')), b = Buffer.from(String(stored || ''));
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+
+// Admin order moves: paid -> shipped, pending or paid -> cancelled.
+function nextOrderStatus(from, to) {
+  const allowed = { pending: ['cancelled'], paid: ['shipped', 'cancelled'], shipped: [], cancelled: [] };
+  return (allowed[from] || []).includes(to);
+}
+
+const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
+
+module.exports = {
+  MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, MAX_IMAGES, HORSE_DETAILS,
+  Eq365InputError, cleanProduct, cleanCategory, cleanOrder, priceOrder, cleanEnquiry,
+  slugify, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
+};

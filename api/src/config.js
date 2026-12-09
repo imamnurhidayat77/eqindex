@@ -27,6 +27,9 @@ module.exports = {
   // Stripe return and organiser link goes there. Unset = the web origin the
   // request came from (one combined site).
   EVENTS_URL: (process.env.EVENTS_URL || '').trim().replace(/\/+$/, ''),
+  // EQ365 marketplace site (Charles 2026-12-09). Unset = the web origin the
+  // buyer came from (the /eq365 pages are served by every web site).
+  EQ365_URL: (process.env.EQ365_URL || '').trim().replace(/\/+$/, ''),
   // Who gets order and sale alerts (comma separated). Empty = every ADMIN user.
   ORDER_ALERT_EMAILS: (process.env.ORDER_ALERT_EMAILS || '').split(',').map((s) => s.trim().toLowerCase())
     .filter((s) => EMAIL_RE.test(s)),

@@ -1,0 +1,82 @@
+// Unit: EQ365 marketplace rules (src/lib/eq365.js). No DB.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const E = require('./src/lib/eq365.js');
+
+const ID1 = '11111111-1111-4111-8111-111111111111';
+const ID2 = '22222222-2222-4222-8222-222222222222';
+
+test('cleanProduct: gear sold by card needs a price, slug from title', () => {
+  const p = E.cleanProduct({ market: 'market', title: 'Prestige X-Jump 17" Saddle', price_cents: 250000, stock: '2', condition: 'used' });
+  assert.equal(p.slug, 'prestige-x-jump-17-saddle');
+  assert.equal(p.sale_mode, 'buy');
+  assert.equal(p.stock, 2);
+  assert.equal(p.status, 'draft');
+  assert.throws(() => E.cleanProduct({ market: 'market', title: 'No price' }), /needs a price/);
+  assert.throws(() => E.cleanProduct({ market: 'market', title: 'Too cheap', price_cents: 10 }), /0.50/);
+  assert.throws(() => E.cleanProduct({ market: 'market', title: 'Bad', price_cents: 1.5 }), /whole number/);
+  assert.throws(() => E.cleanProduct({ market: 'shop', title: 'x', price_cents: 100 }), /Marketplace/);
+});
+
+test('cleanProduct: EQX horses are always enquiries, keep only known details', () => {
+  const p = E.cleanProduct({ market: 'x', title: 'Smart 7yo mare', sale_mode: 'buy', price_cents: null, stock: 3,
+    listing_type: 'lease', details: { age: '7', height: '16.2hh', secret: 'x' }, seller_email: 'Owner@Example.com' });
+  assert.equal(p.sale_mode, 'enquire');
+  assert.equal(p.stock, null);
+  assert.equal(p.listing_type, 'lease');
+  assert.deepEqual(p.details, { age: '7', height: '16.2hh' });
+  assert.equal(p.seller_email, 'owner@example.com');
+  assert.throws(() => E.cleanProduct({ market: 'x', title: 'x', listing_type: 'auction' }), /Listing type/);
+});
+
+const order = { name: 'Sam', email: 'Sam@Example.com', address: { line1: '1 Main Rd', city: 'Taupo', postcode: '3330' },
+  lines: [{ product_id: ID1, qty: 1 }, { product_id: ID1, qty: 2 }, { product_id: ID2, qty: 1 }] };
+
+test('cleanOrder: merges repeat lines, checks address and cart', () => {
+  const o = E.cleanOrder(order);
+  assert.equal(o.buyer_email, 'sam@example.com');
+  assert.deepEqual(o.lines, [{ product_id: ID1, qty: 3 }, { product_id: ID2, qty: 1 }]);
+  assert.throws(() => E.cleanOrder({ ...order, lines: [] }), /empty/);
+  assert.throws(() => E.cleanOrder({ ...order, address: { ...order.address, postcode: '33' } }), /4 digits/);
+  assert.throws(() => E.cleanOrder({ ...order, lines: [{ product_id: 'x', qty: 1 }] }), /no longer exists/);
+  assert.throws(() => E.cleanOrder({ ...order, lines: [{ product_id: ID1, qty: 0 }] }), /Quantity/);
+});
+
+test('priceOrder: database prices, one delivery fee, stock and status checked', () => {
+  const rows = [
+    { id: ID1, title: 'Rug', status: 'live', sale_mode: 'buy', price_cents: 10000, shipping_cents: 1500, stock: 5 },
+    { id: ID2, title: 'Boots', status: 'live', sale_mode: 'buy', price_cents: 2500, shipping_cents: 900, stock: null },
+  ];
+  const lines = [{ product_id: ID1, qty: 3 }, { product_id: ID2, qty: 1 }];
+  const p = E.priceOrder(lines, rows);
+  assert.equal(p.subtotal_cents, 32500);
+  assert.equal(p.shipping_cents, 1500);
+  assert.equal(p.total_cents, 34000);
+  assert.deepEqual(p.lines[0], { product_id: ID1, title: 'Rug', unit_cents: 10000, qty: 3 });
+  assert.throws(() => E.priceOrder([{ product_id: ID1, qty: 6 }], rows), /Only 5 of Rug left/);
+  assert.throws(() => E.priceOrder([{ product_id: ID1, qty: 1 }], [{ ...rows[0], stock: 0 }]), /sold out/);
+  assert.throws(() => E.priceOrder([{ product_id: ID1, qty: 1 }], [{ ...rows[0], status: 'draft' }]), /no longer for sale/);
+  assert.throws(() => E.priceOrder([{ product_id: ID1, qty: 1 }], [{ ...rows[0], sale_mode: 'enquire' }]), /no longer for sale/);
+});
+
+test('order refs, tokens and status moves', () => {
+  assert.match(E.newRef(), E.REF_RE);
+  const t = E.newToken();
+  assert.ok(E.tokenMatches(t, t));
+  assert.ok(!E.tokenMatches('', ''));
+  assert.ok(!E.tokenMatches(t, `${t}x`));
+  assert.ok(E.nextOrderStatus('paid', 'shipped'));
+  assert.ok(E.nextOrderStatus('pending', 'cancelled'));
+  assert.ok(!E.nextOrderStatus('pending', 'shipped'));
+  assert.ok(!E.nextOrderStatus('shipped', 'cancelled'));
+});
+
+test('cleanEnquiry and cleanCategory', () => {
+  assert.throws(() => E.cleanEnquiry({ name: 'A', email: 'bad', message: 'hi' }), /email/);
+  assert.equal(E.cleanEnquiry({ name: 'A', email: 'a@b.co', message: ' hi ' }).message, 'hi');
+  assert.deepEqual(E.cleanCategory({ market: 'supplements', name: 'Hoof & Coat' }),
+    { market: 'supplements', name: 'Hoof & Coat', slug: 'hoof-coat', sort: 0, active: true });
+});
