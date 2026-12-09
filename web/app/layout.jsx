@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import './globals.css';
 import site from './site.module.css';
-import Navbar, { NavSearch } from '../components/Navbar';
+import Navbar, { HeaderTools, SiteBrand } from '../components/Navbar';
 import RouteProgress from '../components/RouteProgress';
 import SavingIndicator from '../components/SavingIndicator';
 import TableLabels from '../components/TableLabels';
@@ -13,7 +13,6 @@ import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 import { BRAND_TAIL, EQ365, EQEVENTS, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
 
 const PRODUCT = currentProduct();
-const EVENTS_SITE = PRODUCT === EQEVENTS;
 const SITE_URL = productUrls()[PRODUCT];
 
 // Tab title, search description and footer line per site.
@@ -56,13 +55,10 @@ export default function RootLayout({ children }) {
         <PublicChrome>
         <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-8 h-[72px]">
-            <Link href="/" aria-label={`${SITE_NAME} home`} className="flex items-center gap-2 no-underline font-semibold text-[18px] tracking-[-0.03em] whitespace-nowrap">
-              <span className="text-[#FFD700] border-[1.5px] border-[#FFD700] rounded-full w-[24px] h-[24px] inline-flex items-center justify-center text-[13px]" aria-hidden="true">✕</span>
-              <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{BRAND_TAIL}</span></span>
-            </Link>
+            <SiteBrand />
             <Navbar />
             <div className="flex-1" />
-            {!EVENTS_SITE && PRODUCT !== EQ365 && <NavSearch />}
+            <HeaderTools />
             <UserMenu />
           </div>
         </header>

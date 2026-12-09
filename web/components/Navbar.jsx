@@ -9,7 +9,8 @@ import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
-import { EQ365, EQEVENTS, currentProduct, onSite, productOf, sisterSites } from '../lib/products';
+import { BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, onSite, productOf, productUrls, sisterSites } from '../lib/products';
+import { CartButton, SHOP_NAV, ShopSearch } from './eq365/ShopHeader';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
 // Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
@@ -58,6 +59,26 @@ const ALL_NAV = [
   { href: '/account', label: 'My entries', match: (p) => p.startsWith('/account'), only: EQEVENTS },
 ];
 
+// EQ365 pages wear the shop's own header (brand, marketplace tabs, cart),
+// also while the shop is served under EQIndex/EQEvents before it has its domain.
+const isShopPath = (p) => p === '/eq365' || p.startsWith('/eq365/');
+export function useShopHeader() {
+  const pathname = usePathname() || '/';
+  return isShopPath(pathname) || (PRODUCT === EQ365 && !pathname.startsWith('/admin'));
+}
+
+// From the shop: the other two products (their own site when it has a URL,
+// else this deploy when it serves them) and EQMedia.
+const homeHere = { [EQINDEX]: '/', [EQEVENTS]: '/enter' };
+const SHOP_SISTERS = [
+  ...[EQINDEX, EQEVENTS].map((p) => {
+    const url = productUrls()[p];
+    const href = url ? crossUrl(url, '/') : !PRODUCT || PRODUCT === p ? homeHere[p] : null;
+    return { href, label: PRODUCT_NAMES[p] };
+  }).filter((s) => s.href),
+  { href: BOSSMEDIA_URL, label: MEDIA_NAME },
+];
+
 export const NAV = ALL_NAV.filter((item) => (item.only ? item.only === PRODUCT : onSite(productOf(item.href), PRODUCT)));
 
 // Tabs a visitor without an account can open (everything else asks to log in).
@@ -68,10 +89,12 @@ export default function Navbar() {
   const visitor = useLandingHidden();
   const [open, setOpen] = useState(false);
   const menuRef = useDismiss(open, () => setOpen(false));
-  const items = visitor ? PUBLIC_NAV : NAV;
+  const shop = useShopHeader();
+  const items = shop ? SHOP_NAV : visitor ? PUBLIC_NAV : NAV;
+  const sisters = shop ? SHOP_SISTERS : SISTER_SITES;
   // A few tabs plus three sister chips fit from 1024px, the full EQIndex set
   // needs 1440px. Narrower screens get the menu button (chips are in it).
-  const few = visitor || PRODUCT === EQEVENTS || PRODUCT === EQ365;
+  const few = shop || visitor || PRODUCT === EQEVENTS || PRODUCT === EQ365;
   const wide = few ? 'hidden lg:flex' : 'hidden min-[1440px]:flex';
   const narrow = few ? 'lg:hidden' : 'min-[1440px]:hidden';
   const linkCls = (active) =>
@@ -86,9 +109,9 @@ export default function Navbar() {
             {item.label}
           </Link>
         ))}
-        {!!SISTER_SITES.length && (
+        {!!sisters.length && (
           <span className="flex items-center gap-2 border-l border-line ml-2 pl-4">
-            {SISTER_SITES.map((site) => <SisterLink key={site.href} site={site} />)}
+            {sisters.map((site) => <SisterLink key={site.href} site={site} />)}
           </span>
         )}
       </nav>
@@ -102,7 +125,11 @@ export default function Navbar() {
       </button>
       {open && (
         <div className={`absolute top-[72px] left-0 right-0 ${narrow} bg-navbg border-b border-line px-7 py-2 flex flex-col max-h-[70vh] overflow-y-auto`}>
-          {!visitor && (
+          {shop ? (
+            <div className="py-2 border-b border-line/50">
+              <ShopSearch mobile onGo={() => setOpen(false)} />
+            </div>
+          ) : !visitor && (
             <div className="py-2 border-b border-line/50">
               <NavSearch mobile onGo={() => setOpen(false)} />
             </div>
@@ -122,15 +149,36 @@ export default function Navbar() {
               </Link>
             );
           })}
-          {!!SISTER_SITES.length && (
+          {!!sisters.length && (
             <div className="flex flex-wrap gap-2 py-3">
-              {SISTER_SITES.map((site) => <SisterLink key={site.href} site={site} />)}
+              {sisters.map((site) => <SisterLink key={site.href} site={site} />)}
             </div>
           )}
         </div>
       )}
     </span>
   );
+}
+
+// Wordmark at the start of the header: this site's, or EQ365's on shop pages.
+export function SiteBrand() {
+  const shop = useShopHeader();
+  const name = shop ? PRODUCT_NAMES[EQ365] : SITE_NAME;
+  const tail = shop ? name.slice(2) : BRAND_TAIL;
+  const home = shop && PRODUCT !== EQ365 ? '/eq365' : '/';
+  return (
+    <Link href={home} aria-label={`${name} home`} className="flex items-center gap-2 no-underline font-semibold text-[18px] tracking-[-0.03em] whitespace-nowrap">
+      <span className="text-[#FFD700] border-[1.5px] border-[#FFD700] rounded-full w-[24px] h-[24px] inline-flex items-center justify-center text-[13px]" aria-hidden="true">✕</span>
+      <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{tail}</span></span>
+    </Link>
+  );
+}
+
+// Right side of the header before the user menu: the shop's search and cart
+// on shop pages, the horse/rider/event search on EQIndex, nothing on EQEvents.
+export function HeaderTools() {
+  if (useShopHeader()) return <><ShopSearch /><CartButton /></>;
+  return PRODUCT === EQEVENTS || PRODUCT === EQ365 ? null : <NavSearch />;
 }
 
 // Sister site as a small outlined chip with its wordmark ("EQ" white, tail

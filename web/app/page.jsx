@@ -1,7 +1,6 @@
 import EventViews from '../components/EventViews';
 import UpcomingShows from '../components/UpcomingShows';
 import EventsHome from '../components/EventsHome';
-import ShopBar from '../components/eq365/ShopBar';
 import ShopHome from '../components/eq365/ShopHome';
 import { EQ365, EQEVENTS, EQINDEX, currentProduct } from '../lib/products';
 
@@ -11,7 +10,7 @@ import { EQ365, EQEVENTS, EQINDEX, currentProduct } from '../lib/products';
 export default function Home() {
   const product = currentProduct();
   if (product === EQEVENTS) return <EventsHome />;
-  if (product === EQ365) return <><ShopBar /><ShopHome /></>;
+  if (product === EQ365) return <ShopHome />;
   return (
     <div className="flex flex-col gap-10">
       <h1 className="sr-only">{product === EQINDEX ? 'EQIndex: show jumping results' : 'EQIndex: shows to enter and results'}</h1>
