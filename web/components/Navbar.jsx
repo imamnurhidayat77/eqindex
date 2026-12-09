@@ -136,11 +136,10 @@ export default function Navbar() {
         <>
           <nav aria-label="Main" className={`${wide} flex-1 min-w-0 items-center gap-1`}>
             <PriorityTabs items={entries} pathname={pathname} linkCls={linkCls} />
-            {/* Other EQ sites as quiet text, so they don't compete with the tabs. */}
             {!!sisters.length && (
-              <span className="flex shrink-0 items-center gap-1 border-l border-line ml-2 pl-3">
-                <span className="hidden xl:flex items-center gap-1">
-                  {sisters.map((site) => <SisterLink key={site.href} site={site} arrow={false} quiet />)}
+              <span className="flex shrink-0 items-center gap-2 border-l border-line ml-2 pl-4">
+                <span className="hidden xl:flex items-center gap-2">
+                  {sisters.map((site) => <SisterLink key={site.href} site={site} arrow={false} />)}
                 </span>
                 <SisterMenu sites={sisters} className="xl:hidden" />
               </span>
@@ -303,16 +302,7 @@ export function HeaderTools() {
 
 // Sister site as a small outlined chip with its wordmark ("EQ" white, tail
 // gold), so it reads as a different site and not as one more tab.
-// quiet: plain grey wordmark, for the EQIndex/EQEvents header.
-export function SisterLink({ site, arrow = true, quiet = false }) {
-  if (quiet) {
-    return (
-      <a href={site.href}
-        className="group inline-flex h-9 items-center px-2 text-[13px] font-semibold tracking-[-0.02em] text-white/50 no-underline whitespace-nowrap transition-colors duration-150 hover:text-white">
-        EQ<span className="transition-colors duration-150 group-hover:text-[#FFD700]">{site.label.slice(2)}</span>
-      </a>
-    );
-  }
+export function SisterLink({ site, arrow = true }) {
   return (
     <a
       href={site.href}
