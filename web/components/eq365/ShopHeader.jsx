@@ -33,6 +33,15 @@ export function ShopSearch({ mobile = false, onGo = null }) {
   );
 }
 
+export function SavedLink() {
+  return (
+    <Link href="/eq365/saved" aria-label="Saved listings"
+      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-body no-underline transition-[color,transform] duration-150 ease-out hover:text-white active:scale-[0.97] motion-reduce:active:scale-100">
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></svg>
+    </Link>
+  );
+}
+
 export function CartButton() {
   const { cart } = useCart();
   const n = cartCount(cart);

@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 import { BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, onSite, productOf, productUrls, sisterSites } from '../lib/products';
-import { CartButton, SHOP_NAV, ShopSearch } from './eq365/ShopHeader';
+import { CartButton, SHOP_NAV, SavedLink, ShopSearch } from './eq365/ShopHeader';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
 // Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
@@ -177,7 +177,7 @@ export function SiteBrand() {
 // Right side of the header before the user menu: the shop's search and cart
 // on shop pages, the horse/rider/event search on EQIndex, nothing on EQEvents.
 export function HeaderTools() {
-  if (useShopHeader()) return <><ShopSearch /><CartButton /></>;
+  if (useShopHeader()) return <><ShopSearch /><SavedLink /><CartButton /></>;
   return PRODUCT === EQEVENTS || PRODUCT === EQ365 ? null : <NavSearch />;
 }
 

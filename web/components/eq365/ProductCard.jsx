@@ -5,6 +5,7 @@ import { LISTING_TYPES, horseFacts, isSponsorDeal, marketOf, priceLabel } from '
 import { hrefFor } from '../../lib/products';
 import { badge, BADGE } from '../../lib/tokens';
 import AdminIcon from '../AdminIcon';
+import SaveButton from './SaveButton';
 
 export function ProductPhoto({ p, className = '' }) {
   const src = p.images?.[0];
@@ -48,6 +49,7 @@ export default function ProductCard({ p }) {
         </span>
       </Link>
       {p.horse?.id && <EqindexRecord horse={p.horse} />}
+      <SaveButton p={p} className="absolute right-3 top-3 z-10" />
     </li>
   );
 }

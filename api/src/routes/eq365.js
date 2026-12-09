@@ -7,7 +7,7 @@ const multer = require('multer');
 const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { audit } = require('../lib/audit');
-const { needRole } = require('../lib/auth');
+const { needRole, needUser } = require('../lib/auth');
 const { throttled } = require('../lib/ratelimit');
 const { sendMail, emailConfigured } = require('../lib/mailer');
 const { adminEmails } = require('../lib/orderNotify');
@@ -309,6 +309,34 @@ module.exports = function mountEq365Routes(app) {
       `${what} on EQ365.`, `From: ${e.name} <${e.email}>${e.phone ? `, ${e.phone}` : ''}`,
       e.extra.horse ? `Horse: ${e.extra.horse}` : '', e.message, 'Reply straight to them by email.'].filter(Boolean));
     res.status(201).json({ data: { id: ins.id } });
+  }));
+
+  // ---- Saved listings (signed-in users; scope always from the session) ----
+  app.get('/api/eq365/saved', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    const { rows } = await pool.query(
+      `${PRODUCT_SQL} JOIN eq365_saves s ON s.product_id = p.id AND s.user_id = $1
+       WHERE p.status IN ('live', 'sold') ORDER BY s.created_at DESC LIMIT 200`, [uid]);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ data: rows.map(shopProduct) });
+  }));
+
+  app.put('/api/eq365/saved/:id', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'This item is not listed any more' });
+    const ins = await pool.query(
+      `INSERT INTO eq365_saves (user_id, product_id) SELECT $1, id FROM eq365_products WHERE id = $2 AND status IN ('live', 'sold')
+       ON CONFLICT DO NOTHING`, [uid, req.params.id]);
+    if (!ins.rowCount && !(await pool.query('SELECT 1 FROM eq365_saves WHERE user_id = $1 AND product_id = $2', [uid, req.params.id])).rowCount) {
+      return res.status(404).json({ error: 'This item is not listed any more' });
+    }
+    res.json({ data: { saved: true } });
+  }));
+
+  app.delete('/api/eq365/saved/:id', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (UUID_RE.test(req.params.id)) await pool.query('DELETE FROM eq365_saves WHERE user_id = $1 AND product_id = $2', [uid, req.params.id]);
+    res.json({ data: { saved: false } });
   }));
 
   // ---- Admin ----

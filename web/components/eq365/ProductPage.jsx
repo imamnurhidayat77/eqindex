@@ -9,6 +9,7 @@ import { BTN, BTN_PRIMARY } from '../../lib/tokens';
 import AskExpert from './AskExpert';
 import ContactForm from './ContactForm';
 import { ProductReviews } from './Reviews';
+import SaveButton from './SaveButton';
 import { ProductFacts, ProductPhoto } from './ProductCard';
 import { shopGet, shopPost } from './shopApi';
 import { useCart } from './useCart';
@@ -107,7 +108,10 @@ export default function ProductPage({ slug }) {
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-2">
             <ProductFacts p={p} />
-            <h1 className="font-display text-[28px] font-semibold leading-tight tracking-tight text-white md:text-[34px] [overflow-wrap:anywhere]">{p.title}</h1>
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="min-w-0 font-display text-[28px] font-semibold leading-tight tracking-tight text-white md:text-[34px] [overflow-wrap:anywhere]">{p.title}</h1>
+              <SaveButton p={p} className="mt-1 shrink-0" />
+            </div>
             {p.summary && <p className="text-[15px] text-muted">{p.summary}</p>}
             <p className="font-display text-[28px] font-semibold tracking-tight text-white">{priceLabel(p)}</p>
           </div>
