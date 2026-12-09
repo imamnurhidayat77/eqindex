@@ -9,14 +9,15 @@ const E = require('./src/lib/eq365.js');
 const ID1 = '11111111-1111-4111-8111-111111111111';
 const ID2 = '22222222-2222-4222-8222-222222222222';
 
-test('cleanProduct: gear sold by card needs a price, slug from title', () => {
-  const p = E.cleanProduct({ market: 'market', title: 'Prestige X-Jump 17" Saddle', price_cents: 250000, stock: '2', condition: 'used' });
+test('cleanProduct: tack is second-hand, enquiry only, needs a price, slug from title', () => {
+  const p = E.cleanProduct({ market: 'market', title: 'Prestige X-Jump 17" Saddle', price_cents: 250000, stock: '2', condition: 'new', sale_mode: 'buy' });
   assert.equal(p.slug, 'prestige-x-jump-17-saddle');
-  assert.equal(p.sale_mode, 'buy');
-  assert.equal(p.stock, 2);
+  assert.equal(p.sale_mode, 'enquire');
+  assert.equal(p.condition, 'used');
+  assert.equal(p.stock, null);
   assert.equal(p.status, 'draft');
-  assert.throws(() => E.cleanProduct({ market: 'market', title: 'No price' }), /needs a price/);
-  assert.throws(() => E.cleanProduct({ market: 'market', title: 'Too cheap', price_cents: 10 }), /0.50/);
+  assert.throws(() => E.cleanProduct({ market: 'market', title: 'No price' }), /Add a price/);
+  assert.throws(() => E.cleanProduct({ market: 'supplements', title: 'Joint powder', price_cents: 5000 }), /Marketplace/);
   assert.throws(() => E.cleanProduct({ market: 'market', title: 'Bad', price_cents: 1.5 }), /whole number/);
   assert.throws(() => E.cleanProduct({ market: 'shop', title: 'x', price_cents: 100 }), /Marketplace/);
 });
@@ -77,26 +78,31 @@ test('order refs, tokens and status moves', () => {
 test('cleanEnquiry and cleanCategory', () => {
   assert.throws(() => E.cleanEnquiry({ name: 'A', email: 'bad', message: 'hi' }), /email/);
   assert.equal(E.cleanEnquiry({ name: 'A', email: 'a@b.co', message: ' hi ' }).message, 'hi');
-  assert.deepEqual(E.cleanCategory({ market: 'supplements', name: 'Hoof & Coat' }),
-    { market: 'supplements', name: 'Hoof & Coat', slug: 'hoof-coat', sort: 0, active: true });
+  assert.deepEqual(E.cleanCategory({ market: 'market', name: 'Hoof & Coat' }),
+    { market: 'market', name: 'Hoof & Coat', slug: 'hoof-coat', sort: 0, active: true });
 });
 
-test('cleanKindEnquiry: expert keeps optional horse details, seller says what they sell', () => {
-  const x = E.cleanKindEnquiry({ kind: 'expert', name: 'Mia', email: 'mia@example.com', message: 'Best joint supplement for a 16yo?', horse: ' 16yo TB gelding ' });
-  assert.equal(x.kind, 'expert');
-  assert.deepEqual(x.extra, { horse: '16yo TB gelding' });
-  assert.deepEqual(E.cleanKindEnquiry({ kind: 'expert', name: 'Mia', email: 'mia@example.com', message: 'Hi' }).extra, {});
-  const s = E.cleanKindEnquiry({ kind: 'seller', name: 'Tom', email: 'tom@example.com', message: 'Two saddles', selling: 'gear' });
-  assert.deepEqual(s.extra, { selling: 'gear' });
-  assert.throws(() => E.cleanKindEnquiry({ kind: 'seller', name: 'Tom', email: 'tom@example.com', message: 'x', selling: 'car' }), /sell/);
-  assert.throws(() => E.cleanKindEnquiry({ kind: 'product', name: 'Tom', email: 'tom@example.com', message: 'x' }), /Enquiry type/);
+test('cleanHorseListing: EQX status from the allowlist, price optional, name required', () => {
+  const h = E.cleanHorseListing({ listing_type: 'lease', price_cents: '450000', description: ' Kind mare ', seller_name: ' Kate ' });
+  assert.deepEqual(h, { listing_type: 'lease', price_cents: 450000, description: 'Kind mare', region: null, seller_name: 'Kate' });
+  assert.equal(E.cleanHorseListing({ listing_type: 'syndicate', seller_name: 'Kate' }).price_cents, null);
+  assert.throws(() => E.cleanHorseListing({ listing_type: 'embryo', seller_name: 'Kate' }), /Status/);
+  assert.throws(() => E.cleanHorseListing({ listing_type: 'sale' }), /Your name/);
 });
 
-test('cleanProduct: horses for sale or lease need a price, syndicates and embryos may not', () => {
-  assert.throws(() => E.cleanProduct({ market: 'x', title: 'Mare', listing_type: 'sale' }), /for sale needs a price/);
-  assert.throws(() => E.cleanProduct({ market: 'x', title: 'Mare', listing_type: 'lease' }), /for lease needs a price/);
-  assert.equal(E.cleanProduct({ market: 'x', title: 'Share', listing_type: 'syndicate' }).price_cents, null);
-  assert.equal(E.cleanProduct({ market: 'x', title: 'Embryo', listing_type: 'embryo' }).price_cents, null);
+test('cleanTackListing: second-hand tack needs title, description, region and a price', () => {
+  const ok = { title: 'GP saddle 17"', description: 'Used one season', price_cents: 120000, region: 'Waikato', seller_name: 'Sam' };
+  assert.equal(E.cleanTackListing(ok).price_cents, 120000);
+  assert.throws(() => E.cleanTackListing({ ...ok, price_cents: 50 }), /at least NZ\$1/);
+  assert.throws(() => E.cleanTackListing({ ...ok, price_cents: '' }), /at least NZ\$1/);
+  assert.throws(() => E.cleanTackListing({ ...ok, region: ' ' }), /Region/);
+});
+
+test('member listings: only admins and verified horse owners skip review', () => {
+  assert.equal(E.memberStartStatus({ isAdmin: true }), 'live');
+  assert.equal(E.memberStartStatus({ isHorseOwner: true }), 'live');
+  assert.equal(E.memberStartStatus({}), 'draft');
+  assert.match(E.memberSlug('Kiwi Gold — for sale!'), /^kiwi-gold-for-sale-[0-9a-f]{6}$/);
 });
 
 test('cleanVideoUrl: YouTube and Vimeo only, stored canonical', () => {

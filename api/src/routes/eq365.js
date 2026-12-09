@@ -165,7 +165,7 @@ module.exports = function mountEq365Routes(app) {
 
   app.get('/api/eq365/categories', asyncH(async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT c.market, c.slug, c.name,
+      `SELECT c.id, c.market, c.slug, c.name,
          (SELECT COUNT(*)::INT FROM eq365_products p WHERE p.category_id = c.id AND p.status = 'live') AS live
        FROM eq365_categories c WHERE c.active ORDER BY c.market, c.sort, c.name`);
     res.setHeader('Cache-Control', 'public, max-age=60');
@@ -297,11 +297,11 @@ module.exports = function mountEq365Routes(app) {
     res.json({ data: { ...orderView(now), reviews: await orderReviews(o.id) } });
   }));
 
-  // ---- Enquiries (EQX horses, and any item set to "Contact seller") ----
+  // ---- Enquiries: the buyer messages the seller (every listing) ----
   app.post('/api/eq365/products/:id/enquiries', asyncH(async (req, res) => {
     if (await throttled(pool, req.ip, 'eq365-enquiry', 10)) return res.status(429).json({ error: 'Too many messages, please wait a few minutes' });
     if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'This item is not listed any more' });
-    const p = (await pool.query(`SELECT id, title, seller_name, seller_email FROM eq365_products WHERE id = $1 AND status = 'live'`, [req.params.id])).rows[0];
+    const p = (await pool.query(`SELECT id, market, title, seller_name, seller_email FROM eq365_products WHERE id = $1 AND status = 'live'`, [req.params.id])).rows[0];
     if (!p) return res.status(404).json({ error: 'This item is not listed any more' });
     let e;
     try { e = E.cleanEnquiry(req.body); } catch (err) {
@@ -311,30 +311,10 @@ module.exports = function mountEq365Routes(app) {
     const ins = (await pool.query(
       'INSERT INTO eq365_enquiries (product_id, name, email, phone, message) VALUES ($1,$2,$3,$4,$5) RETURNING id',
       [p.id, e.name, e.email, e.phone, e.message])).rows[0];
-    const lines = [`New enquiry about "${p.title}" on EQ365.`, `From: ${e.name} <${e.email}>${e.phone ? `, ${e.phone}` : ''}`, e.message,
+    const site = p.market === 'x' ? 'EQX' : 'EQ365';
+    const lines = [`New enquiry about "${p.title}" on ${site}.`, `From: ${e.name} <${e.email}>${e.phone ? `, ${e.phone}` : ''}`, e.message,
       'Reply straight to the buyer by email.'];
-    await mail(p.seller_email || await adminEmails(), `EQ365 enquiry: ${p.title}`, lines);
-    res.status(201).json({ data: { id: ins.id } });
-  }));
-
-  // Ask an expert (EQSupplements) and Sell with EQ365: to the EQ365 team.
-  // An expert question asked from a supplement page keeps that product.
-  app.post('/api/eq365/enquiries', asyncH(async (req, res) => {
-    if (await throttled(pool, req.ip, 'eq365-enquiry', 10)) return res.status(429).json({ error: 'Too many messages, please wait a few minutes' });
-    let e;
-    try { e = E.cleanKindEnquiry(req.body); } catch (err) {
-      if (err instanceof E.Eq365InputError) return res.status(400).json({ error: err.message });
-      throw err;
-    }
-    const pid = e.kind === 'expert' && UUID_RE.test(String(req.body?.product_id || '')) ? req.body.product_id : null;
-    const p = pid ? (await pool.query(`SELECT id, title FROM eq365_products WHERE id = $1 AND status = 'live'`, [pid])).rows[0] : null;
-    const ins = (await pool.query(
-      'INSERT INTO eq365_enquiries (kind, product_id, name, email, phone, message, extra) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-      [e.kind, p?.id || null, e.name, e.email, e.phone, e.message, JSON.stringify(e.extra)])).rows[0];
-    const what = e.kind === 'expert' ? `Expert question${p ? ` about "${p.title}"` : ''}` : `Seller request (${e.extra.selling})`;
-    await mail(await adminEmails(), `EQ365 ${what}`, [
-      `${what} on EQ365.`, `From: ${e.name} <${e.email}>${e.phone ? `, ${e.phone}` : ''}`,
-      e.extra.horse ? `Horse: ${e.extra.horse}` : '', e.message, 'Reply straight to them by email.'].filter(Boolean));
+    await mail(p.seller_email || await adminEmails(), `${site} enquiry: ${p.title}`, lines);
     res.status(201).json({ data: { id: ins.id } });
   }));
 
@@ -372,17 +352,15 @@ module.exports = function mountEq365Routes(app) {
 
   app.get('/admin/eq365/overview', admin, asyncH(async (req, res) => {
     const one = async (sql) => (await pool.query(sql)).rows[0];
-    const [products, orders, enquiries] = await Promise.all([
-      one(`SELECT COUNT(*) FILTER (WHERE status = 'live')::INT AS live, COUNT(*) FILTER (WHERE status = 'draft')::INT AS draft,
-             COUNT(*) FILTER (WHERE status = 'live' AND stock = 0)::INT AS sold_out,
-             COUNT(*) FILTER (WHERE status = 'live' AND stock BETWEEN 1 AND 2)::INT AS low_stock FROM eq365_products`),
-      one(`SELECT COUNT(*) FILTER (WHERE status = 'paid')::INT AS to_ship,
-             COALESCE(SUM(total_cents) FILTER (WHERE status IN ('paid', 'shipped') AND paid_at > NOW() - INTERVAL '30 days'), 0)::INT AS sales_30d,
-             COUNT(*) FILTER (WHERE status IN ('paid', 'shipped') AND paid_at > NOW() - INTERVAL '30 days')::INT AS orders_30d FROM eq365_orders`),
+    const [products, enquiries] = await Promise.all([
+      one(`SELECT COUNT(*) FILTER (WHERE status = 'live')::INT AS live,
+             COUNT(*) FILTER (WHERE status = 'draft' AND submitted_by IS NOT NULL)::INT AS waiting,
+             COUNT(*) FILTER (WHERE status = 'sold' AND updated_at > NOW() - INTERVAL '30 days')::INT AS sold_30d
+           FROM eq365_products WHERE market = 'market'`),
       one(`SELECT COUNT(*) FILTER (WHERE status = 'new')::INT AS new FROM eq365_enquiries`),
     ]);
     adminJson(res);
-    res.json({ data: { products, orders, enquiries } });
+    res.json({ data: { products, enquiries } });
   }));
 
   app.get('/admin/eq365/products', admin, asyncH(async (req, res) => {
@@ -435,12 +413,10 @@ module.exports = function mountEq365Routes(app) {
   }));
 
   // Photos: re-encoded (no camera metadata, max 1600px) into the public bucket.
+  // Shared by the admin editor and members' own listings (findListing scopes it).
   const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMAGE_MAX_BYTES, files: 1 } });
-  app.post('/admin/eq365/products/:id/images', admin, imageUpload.single('image'), asyncH(async (req, res) => {
-    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Product not found' });
-    const p = (await pool.query('SELECT id, images FROM eq365_products WHERE id = $1', [req.params.id])).rows[0];
-    if (!p) return res.status(404).json({ error: 'Product not found' });
-    if (p.images.length >= E.MAX_IMAGES) return res.status(400).json({ error: `At most ${E.MAX_IMAGES} photos per product` });
+  async function addPhoto(req, res, p) {
+    if (p.images.length >= E.MAX_IMAGES) return res.status(400).json({ error: `At most ${E.MAX_IMAGES} photos per listing` });
     const f = req.file;
     if (!f?.buffer?.length) return res.status(400).json({ error: 'Choose a JPEG, PNG or WebP photo up to 12 MB' });
     const { fileTypeFromBuffer } = await import('file-type');
@@ -458,16 +434,13 @@ module.exports = function mountEq365Routes(app) {
     const row = (await pool.query(
       `UPDATE eq365_products SET images = array_append(images, $2), updated_at = NOW() WHERE id = $1 AND cardinality(images) < $3 RETURNING images`,
       [p.id, key, E.MAX_IMAGES])).rows[0];
-    if (!row) { await mediaStore.deleteKeys([key]); return res.status(400).json({ error: `At most ${E.MAX_IMAGES} photos per product` }); }
+    if (!row) { await mediaStore.deleteKeys([key]); return res.status(400).json({ error: `At most ${E.MAX_IMAGES} photos per listing` }); }
     audit(req, 'eq365.product.photo', 'eq365_product', p.id, { key });
     res.status(201).json({ data: { image_keys: row.images, images: row.images.map(imageUrl) } });
-  }));
+  }
 
   // Reorder or remove photos: send the keys to keep, first one is the cover.
-  app.put('/admin/eq365/products/:id/images', admin, asyncH(async (req, res) => {
-    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Product not found' });
-    const p = (await pool.query('SELECT id, images FROM eq365_products WHERE id = $1', [req.params.id])).rows[0];
-    if (!p) return res.status(404).json({ error: 'Product not found' });
+  async function keepPhotos(req, res, p) {
     const keep = (Array.isArray(req.body?.keys) ? req.body.keys : []).map(String).filter((k) => p.images.includes(k));
     const keepSet = new Set(keep);
     const gone = p.images.filter((k) => !keepSet.has(k));
@@ -475,6 +448,20 @@ module.exports = function mountEq365Routes(app) {
     if (gone.length) await mediaStore.deleteKeys(gone).catch(() => {});
     audit(req, 'eq365.product.photos', 'eq365_product', p.id, { kept: keepSet.size, removed: gone.length });
     res.json({ data: { image_keys: [...keepSet], images: [...keepSet].map(imageUrl) } });
+  }
+
+  const adminListing = async (req, res) => {
+    const p = UUID_RE.test(req.params.id) ? (await pool.query('SELECT id, images FROM eq365_products WHERE id = $1', [req.params.id])).rows[0] : null;
+    if (!p) res.status(404).json({ error: 'Product not found' });
+    return p;
+  };
+  app.post('/admin/eq365/products/:id/images', admin, imageUpload.single('image'), asyncH(async (req, res) => {
+    const p = await adminListing(req, res);
+    if (p) await addPhoto(req, res, p);
+  }));
+  app.put('/admin/eq365/products/:id/images', admin, asyncH(async (req, res) => {
+    const p = await adminListing(req, res);
+    if (p) await keepPhotos(req, res, p);
   }));
 
   app.get('/admin/eq365/categories', admin, asyncH(async (req, res) => {
@@ -643,6 +630,217 @@ module.exports = function mountEq365Routes(app) {
     if (!row) return res.status(404).json({ error: 'Enquiry not found' });
     audit(req, 'eq365.enquiry.status', 'eq365_enquiry', row.id, { status: to });
     res.json({ data: row });
+  }));
+  // ---- Member listings (migration 157) ----
+  // EQX: a member marks an EQIndex horse for sale, lease or syndication.
+  // EQ365: a member posts second-hand tack. Both wait for an admin unless
+  // posted by an admin (or, on EQX, the horse's verified owner). Scope is
+  // always the session user, never an id from the request.
+  const memberView = (p) => ({
+    ...shopProduct(p), image_keys: p.images, horse_slug: p.horse_slug || null, category_id: p.category_id,
+  });
+  const MEMBER_SQL = `SELECT p.*, c.slug AS category_slug, c.name AS category_name, h.name AS horse_name, h.slug AS horse_slug, ${SELLER_SLUG_SQL} AS seller_slug
+    FROM eq365_products p LEFT JOIN eq365_categories c ON c.id = p.category_id LEFT JOIN horses h ON h.id = p.horse_id`;
+  const inputError = (res, e) => {
+    if (e instanceof E.Eq365InputError) { res.status(400).json({ error: e.message }); return true; }
+    throw e;
+  };
+  // Site base for links in emails: the site the request came from.
+  const originBase = (req) => pickEntryBase((req.headers.origin || req.headers.referer) || '', { webOrigins: WEB_ORIGINS, appUrl: APP_URL });
+  const listingLink = (base, p) => (p.market === 'x' ? `${base}/horses/${p.horse_slug || p.horse_id}` : `${base}/eq365/p/${p.slug}`);
+
+  async function tellAdminsNew(req, p) {
+    if (p.status !== 'draft') return;
+    const site = p.market === 'x' ? 'EQX' : 'EQ365';
+    await mail(await adminEmails(), `${site} listing waiting for review: ${p.title}`, [
+      `${p.seller_name} posted "${p.title}" on ${site}. It stays hidden until an admin approves it.`,
+      `Review it in Admin > ${p.market === 'x' ? 'EQX listings' : 'EQ365 > Listings'}.`]);
+  }
+
+  // Public: which horses have a live EQX status, for the icon next to names.
+  app.get('/api/eqx/marks', asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT horse_id, listing_type FROM eq365_products WHERE market = 'x' AND status = 'live' AND horse_id IS NOT NULL`);
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json({ data: Object.fromEntries(rows.map((r) => [r.horse_id, r.listing_type])) });
+  }));
+
+  // Public: the EQX page, every live horse with its EQIndex record. ?type= &limit= &offset=
+  app.get('/api/eqx/listings', asyncH(async (req, res) => {
+    const type = E.EQX_TYPES.includes(req.query.type) ? req.query.type : null;
+    const limit = Math.min(PAGE_MAX, Math.max(1, Number(req.query.limit) || 24));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const where = `p.market = 'x' AND p.status = 'live' AND ($1::TEXT IS NULL OR p.listing_type = $1)`;
+    const [rows, total] = await Promise.all([
+      pool.query(
+        `SELECT p.id, p.listing_type, p.price_cents, p.region, p.description, p.seller_name, p.created_at,
+           h.id AS horse_id, h.name AS horse_name, h.slug AS horse_slug, h.age, h.gender, h.sire, h.dam,
+           s.starts, s.clears, s.clear_pct, s.wins, s.last_start
+         FROM eq365_products p JOIN horses h ON h.id = p.horse_id
+         LEFT JOIN LATERAL (SELECT * FROM horse_stats WHERE horse_id = h.id) s ON TRUE
+         WHERE ${where} ORDER BY p.created_at DESC LIMIT ${limit} OFFSET ${offset}`, [type]),
+      pool.query(`SELECT COUNT(*)::INT AS n FROM eq365_products p JOIN horses h ON h.id = p.horse_id WHERE ${where}`, [type]),
+    ]);
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    res.json({ data: rows.rows, total: total.rows[0].n });
+  }));
+
+  // One horse: its live listing (public) and, for the member who posted it,
+  // their own open listing even while it waits for review.
+  app.get('/api/eqx/horses/:horseId', asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.horseId)) return res.status(404).json({ error: 'Horse not found' });
+    const { rows } = await pool.query(
+      `${MEMBER_SQL} WHERE p.market = 'x' AND p.horse_id = $1 AND p.status IN ('draft', 'live')`, [req.params.horseId]);
+    const open = rows[0] || null;
+    const uid = req.authUser?.id || null;
+    const mine = open && uid && (open.submitted_by === uid || req.authUser.role === 'ADMIN');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ data: {
+      listing: open?.status === 'live' ? shopProduct(open) : null,
+      mine: mine ? memberView(open) : null,
+      // Someone else's listing (even one waiting for review) blocks a second one.
+      can_list: !open || !!mine,
+    } });
+  }));
+
+  // List a horse on EQX, or change your own listing's status, price or text.
+  app.post('/api/eqx/horses/:horseId', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (await throttled(pool, `${uid}`, 'member-listing', 20)) return res.status(429).json({ error: 'Too many changes, please wait a few minutes' });
+    if (!UUID_RE.test(req.params.horseId)) return res.status(404).json({ error: 'Horse not found' });
+    let v;
+    try { v = E.cleanHorseListing(req.body); } catch (e) { if (inputError(res, e)) return; }
+    const horse = (await pool.query('SELECT id, name, slug, owner_id FROM horses WHERE id = $1', [req.params.horseId])).rows[0];
+    if (!horse) return res.status(404).json({ error: 'Horse not found' });
+    const isAdmin = req.authUser.role === 'ADMIN';
+    const open = (await pool.query(
+      `SELECT id, submitted_by FROM eq365_products WHERE market = 'x' AND horse_id = $1 AND status IN ('draft', 'live')`, [horse.id])).rows[0];
+    if (open && open.submitted_by !== uid && !isAdmin) return res.status(409).json({ error: 'This horse is already on EQX' });
+    let id;
+    try {
+      if (open) {
+        id = open.id;
+        await pool.query(
+          `UPDATE eq365_products SET listing_type = $2, price_cents = $3, description = $4, region = $5, seller_name = $6, updated_at = NOW() WHERE id = $1`,
+          [id, v.listing_type, v.price_cents, v.description, v.region, v.seller_name]);
+      } else {
+        const email = (await pool.query('SELECT email FROM users WHERE id = $1', [uid])).rows[0]?.email || null;
+        const status = E.memberStartStatus({ isAdmin, isHorseOwner: horse.owner_id === uid });
+        id = (await pool.query(
+          `INSERT INTO eq365_products (slug, market, title, sale_mode, listing_type, price_cents, description, region, seller_name, seller_email, horse_id, status, submitted_by)
+           VALUES ($1, 'x', $2, 'enquire', $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+          [E.memberSlug(horse.name), horse.name.slice(0, 120), v.listing_type, v.price_cents, v.description, v.region, v.seller_name, email, horse.id, status, uid])).rows[0].id;
+      }
+    } catch (e) {
+      if (e.code === '23505') return res.status(409).json({ error: 'This horse is already on EQX' });
+      throw e;
+    }
+    const row = (await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [id])).rows[0];
+    audit(req, open ? 'eqx.listing.edit' : 'eqx.listing.create', 'eq365_product', id, { horse_id: horse.id, listing_type: v.listing_type, status: row.status });
+    if (!open) await tellAdminsNew(req, row);
+    res.status(open ? 200 : 201).json({ data: memberView(row) });
+  }));
+
+  // A member's own listing, or 404 (also for someone else's).
+  async function ownListing(req, res) {
+    const uid = needUser(req, res); if (!uid) return null;
+    const p = UUID_RE.test(req.params.id)
+      ? (await pool.query(`${MEMBER_SQL} WHERE p.id = $1 AND p.submitted_by = $2`, [req.params.id, uid])).rows[0] : null;
+    if (!p) res.status(404).json({ error: 'Listing not found' });
+    return p;
+  }
+
+  app.get('/api/my-listings', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    const { rows } = await pool.query(
+      `${MEMBER_SQL} WHERE p.submitted_by = $1 AND p.status <> 'archived' ORDER BY p.created_at DESC LIMIT 100`, [uid]);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ data: rows.map(memberView) });
+  }));
+
+  // Post second-hand tack on EQ365.
+  async function cleanTackFor(res, body) {
+    let v;
+    try { v = E.cleanTackListing(body); } catch (e) { if (inputError(res, e)) return null; }
+    if (v.category_id) {
+      const c = UUID_RE.test(v.category_id) && (await pool.query(`SELECT 1 FROM eq365_categories WHERE id = $1 AND market = 'market' AND active`, [v.category_id])).rowCount;
+      if (!c) { res.status(400).json({ error: 'Pick one of the listed categories' }); return null; }
+    }
+    return v;
+  }
+  app.post('/api/my-listings', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (await throttled(pool, `${uid}`, 'member-listing', 20)) return res.status(429).json({ error: 'Too many changes, please wait a few minutes' });
+    const v = await cleanTackFor(res, req.body); if (!v) return;
+    const email = (await pool.query('SELECT email FROM users WHERE id = $1', [uid])).rows[0]?.email || null;
+    const status = E.memberStartStatus({ isAdmin: req.authUser.role === 'ADMIN' });
+    const id = (await pool.query(
+      `INSERT INTO eq365_products (slug, market, category_id, title, brand, description, condition, sale_mode, price_cents, region, seller_name, seller_email, status, submitted_by)
+       VALUES ($1, 'market', $2, $3, $4, $5, 'used', 'enquire', $6, $7, $8, $9, $10, $11) RETURNING id`,
+      [E.memberSlug(v.title), v.category_id, v.title, v.brand, v.description, v.price_cents, v.region, v.seller_name, email, status, uid])).rows[0].id;
+    const row = (await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [id])).rows[0];
+    audit(req, 'eq365.listing.create', 'eq365_product', id, { title: v.title, status });
+    await tellAdminsNew(req, row);
+    res.status(201).json({ data: memberView(row) });
+  }));
+
+  app.put('/api/my-listings/:id', asyncH(async (req, res) => {
+    const p = await ownListing(req, res); if (!p) return;
+    if (p.market !== 'market') return res.status(400).json({ error: 'Change a horse listing from its EQIndex page' });
+    const v = await cleanTackFor(res, req.body); if (!v) return;
+    await pool.query(
+      `UPDATE eq365_products SET category_id = $2, title = $3, brand = $4, description = $5, price_cents = $6, region = $7, seller_name = $8, updated_at = NOW() WHERE id = $1`,
+      [p.id, v.category_id, v.title, v.brand, v.description, v.price_cents, v.region, v.seller_name]);
+    audit(req, 'eq365.listing.edit', 'eq365_product', p.id, { title: v.title });
+    res.json({ data: memberView((await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [p.id])).rows[0]) });
+  }));
+
+  // Take your own listing down: sold, or withdrawn (archived).
+  app.post('/api/my-listings/:id/close', asyncH(async (req, res) => {
+    const p = await ownListing(req, res); if (!p) return;
+    const to = String(req.body?.status || '');
+    if (!E.MEMBER_CLOSE.includes(to)) return res.status(400).json({ error: 'Choose sold or withdraw' });
+    await pool.query('UPDATE eq365_products SET status = $2, updated_at = NOW() WHERE id = $1', [p.id, to]);
+    audit(req, 'eq365.listing.close', 'eq365_product', p.id, { status: to });
+    res.json({ data: { ok: true, status: to } });
+  }));
+
+  // Signed in before the upload is even read.
+  const signedIn = (req, res, next) => (req.authUser ? next() : res.status(401).json({ error: 'login required' }));
+  app.post('/api/my-listings/:id/images', signedIn, imageUpload.single('image'), asyncH(async (req, res) => {
+    const p = await ownListing(req, res);
+    if (p) await addPhoto(req, res, p);
+  }));
+  app.put('/api/my-listings/:id/images', asyncH(async (req, res) => {
+    const p = await ownListing(req, res);
+    if (p) await keepPhotos(req, res, p);
+  }));
+
+  // Admin review queue: member listings by marketplace and status.
+  app.get('/admin/member-listings', admin, asyncH(async (req, res) => {
+    const market = E.MARKETS.includes(req.query.market) ? req.query.market : null;
+    const status = E.STATUSES.includes(req.query.status) ? req.query.status : null;
+    const { rows } = await pool.query(
+      `${MEMBER_SQL} WHERE p.submitted_by IS NOT NULL AND ($1::TEXT IS NULL OR p.market = $1) AND ($2::TEXT IS NULL OR p.status = $2)
+       ORDER BY (p.status = 'draft') DESC, p.created_at DESC LIMIT 500`, [market, status]);
+    adminJson(res);
+    res.json({ data: rows.map((p) => ({ ...memberView(p), seller_email: p.seller_email })) });
+  }));
+
+  // Approve (live) or turn down (archived) a member listing; the member hears by email.
+  app.post('/admin/member-listings/:id/decision', admin, asyncH(async (req, res) => {
+    const to = String(req.body?.status || '');
+    if (!UUID_RE.test(req.params.id) || !['live', 'archived'].includes(to)) return res.status(400).json({ error: 'Unknown listing or decision' });
+    const row = (await pool.query(
+      `UPDATE eq365_products SET status = $2, updated_at = NOW() WHERE id = $1 AND submitted_by IS NOT NULL RETURNING id`, [req.params.id, to])).rows[0];
+    if (!row) return res.status(404).json({ error: 'Listing not found' });
+    const p = (await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [row.id])).rows[0];
+    audit(req, 'eq365.listing.decision', 'eq365_product', p.id, { status: to, market: p.market });
+    const site = p.market === 'x' ? 'EQX' : 'EQ365';
+    await mail(p.seller_email, to === 'live' ? `Your ${site} listing is live` : `Your ${site} listing was not approved`, to === 'live'
+      ? [`Hi ${p.seller_name},`, `"${p.title}" is now live on ${site}. Buyers message you by email.`, listingLink(originBase(req), p)]
+      : [`Hi ${p.seller_name},`, `"${p.title}" was not approved for ${site}. Reply to this email if you think that is a mistake.`]);
+    res.json({ data: memberView(p) });
   }));
 };
 

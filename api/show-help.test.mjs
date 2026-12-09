@@ -44,6 +44,9 @@ test('a sign-up names the job, spots left never go below zero', () => {
 test('a sponsor carries a show deal and contact, a class can be offered for sponsorship', () => {
   assert.deepEqual(SP.cleanSponsor({ deal_text: ' 10% off  feed ', contact: '' }), { deal_text: '10% off feed', contact: null });
   assert.throws(() => SP.cleanSponsor({ deal_text: 'x'.repeat(301) }), /too long/);
+  // EQMarket (migration 158): about line and season deal, same rules.
+  assert.deepEqual(SP.cleanSponsor({ about: ' Feed  mill ', season_deal: '' }), { about: 'Feed mill', season_deal: null });
+  assert.throws(() => SP.cleanSponsor({ season_deal: 'x'.repeat(301) }), /Season deal is too long/);
   assert.equal(L.cleanClass({ sponsor_price_cents: 25000 }).sponsor_price_cents, 25000);
   assert.equal(L.cleanClass({ sponsor_price_cents: '' }).sponsor_price_cents, null);
 });

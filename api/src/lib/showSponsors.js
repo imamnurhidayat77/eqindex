@@ -26,9 +26,11 @@ function cleanSponsor(body, { create = false } = {}) {
     if (url && (url.length > 300 || !/^https?:\/\/[^\s/$.?#][^\s]*\.[^\s]{2,}/i.test(url))) throw new LiveInputError('Website must be a web address like takapoto.co.nz');
     out.link_url = url || null;
   }
-  // The sponsor's offer to riders ("10% off feed for riders at this show") and
-  // how to reach them, shown on the show's sponsor page.
-  for (const [k, label, max] of [['deal_text', 'Show deal', MAX_DEAL], ['contact', 'Contact', MAX_CONTACT]]) {
+  // The sponsor's offer to riders ("10% off feed for riders at this show"),
+  // how to reach them, and (EQMarket, migration 158) a line about the
+  // business and an offer that runs all season.
+  for (const [k, label, max] of [['deal_text', 'Show deal', MAX_DEAL], ['contact', 'Contact', MAX_CONTACT],
+    ['about', 'About', MAX_DEAL], ['season_deal', 'Season deal', MAX_DEAL]]) {
     if (!(k in b)) continue;
     const t = String(b[k] ?? '').trim().replace(/\s+/g, ' ');
     if (t.length > max) throw new LiveInputError(`${label} is too long (max ${max} characters)`);
@@ -68,6 +70,36 @@ const LIBRARY_WHERE = `s.active AND (s.organizer_id = (SELECT organizer_id FROM 
   OR (s.event_id = $1 AND (SELECT organizer_id FROM events WHERE id = $1) IS NULL))`;
 
 const logoUrl = (s) => (s.has_logo ? `/show-sponsors/${s.id}/logo?v=${new Date(s.logo_updated_at).getTime()}` : null);
+// EQMarket (migration 158): every active sponsor with something to offer.
+// A sponsor is listed when it has a season deal, or a show deal / about line
+// and sponsors a show (or class) that has not finished yet. Its upcoming
+// shows come along so riders can open each show's sponsor page.
+const MARKET_SQL = `
+  WITH upcoming AS (
+    SELECT DISTINCT ON (x.sponsor_id, e.id) x.sponsor_id, e.id, e.name, e.date_start
+      FROM (SELECT sponsor_id, event_id FROM event_sponsors
+            UNION SELECT sponsor_id, event_id FROM live_classes WHERE sponsor_id IS NOT NULL) x
+      JOIN events e ON e.id = x.event_id
+     WHERE e.date_end >= CURRENT_DATE AND e.is_active IS NOT FALSE
+  )
+  SELECT s.id, s.name, s.link_url, s.contact, s.about, s.deal_text, s.season_deal,
+         s.logo IS NOT NULL AS has_logo, s.logo_updated_at, o.name AS organiser,
+         COALESCE(json_agg(json_build_object('id', u.id, 'name', u.name, 'date_start', u.date_start) ORDER BY u.date_start)
+                  FILTER (WHERE u.id IS NOT NULL), '[]') AS shows
+    FROM show_sponsors s
+    LEFT JOIN organizers o ON o.id = s.organizer_id
+    LEFT JOIN upcoming u ON u.sponsor_id = s.id
+   WHERE s.active
+   GROUP BY s.id, o.name
+  HAVING s.season_deal IS NOT NULL
+      OR (COUNT(u.id) > 0 AND (s.deal_text IS NOT NULL OR s.about IS NOT NULL))
+   ORDER BY (s.season_deal IS NOT NULL) DESC, lower(s.name)
+   LIMIT 200`;
+const marketSponsor = (s) => ({
+  id: s.id, name: s.name, link_url: s.link_url, logo_url: logoUrl(s), contact: s.contact || null, about: s.about || null,
+  show_deal: s.deal_text || null, season_deal: s.season_deal || null, organiser: s.organiser || null, shows: s.shows,
+});
+
 const publicSponsor = (s) => ({ name: s.name, link_url: s.link_url, logo_url: logoUrl(s), tier: s.tier, deal_text: s.deal_text || null, contact: s.contact || null });
 
 // A show's sponsors for public pages, naming first.
@@ -96,5 +128,5 @@ async function inLibrary(db, eventId, sponsorId) {
 
 module.exports = {
   TIERS, LOGO_MIMES, MAX_LOGO_BYTES, cleanSponsor, cleanSponsorList, checkLogo, LIBRARY_WHERE, logoUrl,
-  showSponsorsOf, classSponsorOf, inLibrary,
+  showSponsorsOf, classSponsorOf, inLibrary, MARKET_SQL, marketSponsor,
 };

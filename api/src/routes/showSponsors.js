@@ -18,9 +18,10 @@ const readLogo = (req, res) => new Promise((ok, no) => upload.single('logo')(req
 
 async function library(eventId) {
   const { rows } = await pool.query(
-    `SELECT s.id, s.name, s.link_url, s.deal_text, s.contact, s.logo IS NOT NULL AS has_logo, s.logo_updated_at FROM show_sponsors s
+    `SELECT s.id, s.name, s.link_url, s.deal_text, s.contact, s.about, s.season_deal, s.logo IS NOT NULL AS has_logo, s.logo_updated_at FROM show_sponsors s
       WHERE ${P.LIBRARY_WHERE} ORDER BY lower(s.name)`, [eventId]);
-  return rows.map((s) => ({ id: s.id, name: s.name, link_url: s.link_url, deal_text: s.deal_text, contact: s.contact, logo_url: P.logoUrl(s) }));
+  return rows.map((s) => ({ id: s.id, name: s.name, link_url: s.link_url, deal_text: s.deal_text, contact: s.contact,
+    about: s.about, season_deal: s.season_deal, logo_url: P.logoUrl(s) }));
 }
 
 async function ownSponsor(eventId, sponsorId) {
@@ -39,6 +40,13 @@ module.exports = function mountShowSponsorRoutes(app) {
     res.send(rows[0].logo);
   }));
 
+  // Public: EQMarket on EQEvents, sponsors and their season and show deals.
+  app.get('/market/sponsors', asyncH(async (req, res) => {
+    const { rows } = await pool.query(P.MARKET_SQL);
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ data: rows.map(P.marketSponsor) });
+  }));
+
   // Console: the organiser's logo library and this show's sponsors.
   both(app, 'get', '/shows/:id/sponsors', 'event', asyncH(async (req, res) => {
     const { rows } = await pool.query('SELECT sponsor_id, tier FROM event_sponsors WHERE event_id = $1 ORDER BY sort', [req.params.id]);
@@ -54,10 +62,10 @@ module.exports = function mountShowSponsorRoutes(app) {
     const ev = (await pool.query('SELECT organizer_id FROM events WHERE id = $1', [req.params.id])).rows[0];
     const tier = P.TIERS.includes(req.body?.tier) ? req.body.tier : null;
     const id = (await pool.query(
-      `INSERT INTO show_sponsors (organizer_id, event_id, name, link_url, logo, logo_mime, logo_updated_at, deal_text, contact)
-       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $5::BYTEA IS NULL THEN NULL ELSE NOW() END, $7, $8) RETURNING id`,
+      `INSERT INTO show_sponsors (organizer_id, event_id, name, link_url, logo, logo_mime, logo_updated_at, deal_text, contact, about, season_deal)
+       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $5::BYTEA IS NULL THEN NULL ELSE NOW() END, $7, $8, $9, $10) RETURNING id`,
       [ev.organizer_id, ev.organizer_id ? null : req.params.id, v.name, v.link_url ?? null, mime ? req.file.buffer : null, mime,
-        v.deal_text ?? null, v.contact ?? null])).rows[0].id;
+        v.deal_text ?? null, v.contact ?? null, v.about ?? null, v.season_deal ?? null])).rows[0].id;
     if (tier) {
       await pool.query(
         `INSERT INTO event_sponsors (event_id, sponsor_id, tier, sort)

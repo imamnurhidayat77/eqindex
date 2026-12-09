@@ -1,16 +1,20 @@
-// EQ365 marketplace (Charles 2026-12-09): validation and pricing, no DB, so
-// every rule here is unit tested (eq365.test.mjs). Routes: routes/eq365.js.
+// EQ365 (second-hand tack) and EQX (horses for sale, lease, syndication):
+// validation, no DB, so every rule here is unit tested (eq365.test.mjs).
+// Routes: routes/eq365.js. Charles 2026-12-10: the platform is a service, not
+// a shop, so listings are enquiry only (buyer messages the seller) and members
+// post their own (migration 157). Card checkout code stays for old orders.
 const crypto = require('node:crypto');
 const { EMAIL_RE } = require('./auth');
 
-const MARKETS = ['market', 'supplements', 'x'];
+// 'supplements' rows may still exist (archived by 157), nothing new is saved there.
+const MARKETS = ['market', 'x'];
 const STATUSES = ['draft', 'live', 'sold', 'archived'];
 const LISTING_TYPES = ['sale', 'lease', 'syndicate', 'embryo'];
 const ORDER_STATUSES = ['pending', 'paid', 'shipped', 'cancelled'];
 const ENQUIRY_STATUSES = ['new', 'replied', 'closed'];
-// product: about one listing; expert: Ask an expert; seller: Sell with EQ365.
+// product: about one listing. expert (Ask an expert) and seller (Sell with
+// EQ365) are old kinds from before 2026-12-10, kept so admin can filter them.
 const ENQUIRY_KINDS = ['product', 'expert', 'seller'];
-const SELL_WHAT = ['horse', 'gear', 'sponsor-deal', 'other'];
 const MAX_IMAGES = 8;
 const MAX_LINES = 20;
 const MAX_QTY = 20;
@@ -72,18 +76,15 @@ function cleanVideoUrl(v) {
 
 const oneOf = (v, list, label) => (list.includes(v) ? v : fail(`${label} must be one of ${list.join(', ')}`));
 
-// A product as the admin saved it. EQX horses are never sold by card.
+// A listing as the admin saved it. Nothing is sold by card any more: every
+// listing is "contact the seller".
 function cleanProduct(body) {
   const b = body && typeof body === 'object' ? body : {};
   const market = oneOf(b.market, MARKETS, 'Marketplace');
   const title = required(b.title, 120, 'Title');
-  const saleMode = market === 'x' ? 'enquire' : oneOf(b.sale_mode || 'buy', ['buy', 'enquire'], 'Sale mode');
   const price = cents(b.price_cents, 'Price');
-  if (saleMode === 'buy' && price === null) fail('A product sold by card needs a price');
+  if (market === 'market' && price === null) fail('Add a price');
   const listingType = market === 'x' ? oneOf(b.listing_type || 'sale', LISTING_TYPES, 'Listing type') : null;
-  // Buyers skip horses without a price; syndicates and embryos may stay on enquiry.
-  if ((listingType === 'sale' || listingType === 'lease') && price === null) fail(`A horse ${listingType === 'sale' ? 'for sale' : 'for lease'} needs a price`);
-  if (saleMode === 'buy' && price < 50) fail('Card payments start at NZ$0.50');
   const sellerEmail = text(b.seller_email, 200);
   if (sellerEmail && !EMAIL_RE.test(sellerEmail.toLowerCase())) fail('Seller email is not a valid email address');
   const details = {};
@@ -101,11 +102,11 @@ function cleanProduct(body) {
     summary: text(b.summary, 200),
     description: text(b.description, 8000),
     brand: text(b.brand, 80),
-    condition: market === 'x' ? null : (b.condition ? oneOf(b.condition, ['new', 'used'], 'Condition') : null),
-    sale_mode: saleMode,
+    condition: market === 'x' ? null : 'used',
+    sale_mode: 'enquire',
     price_cents: price,
-    shipping_cents: market === 'x' ? 0 : (cents(b.shipping_cents, 'Delivery', 100000) ?? 0),
-    stock: saleMode === 'buy' ? wholeOrNull(b.stock, 'Stock', 100000) : null,
+    shipping_cents: 0,
+    stock: null,
     listing_type: listingType,
     video_url: market === 'x' ? cleanVideoUrl(b.video_url) : null,
     horse_id: market === 'x' ? text(b.horse_id, 40) : null,
@@ -226,17 +227,6 @@ function cleanEnquiry(body) {
   return { name: required(b.name, 100, 'Name'), email, phone: text(b.phone, 40), message: required(b.message, 2000, 'Message') };
 }
 
-// Ask an expert (optional horse details) or Sell with EQ365 (what to sell).
-function cleanKindEnquiry(body) {
-  const b = body && typeof body === 'object' ? body : {};
-  const kind = oneOf(b.kind, ['expert', 'seller'], 'Enquiry type');
-  const base = cleanEnquiry(b);
-  const extra = kind === 'expert'
-    ? (text(b.horse, 300) ? { horse: text(b.horse, 300) } : {})
-    : { selling: oneOf(b.selling, SELL_WHAT, 'What you want to sell') };
-  return { kind, ...base, extra };
-}
-
 // A buyer's review of one item from their order. Only paid or shipped orders,
 // only items on that order; it stays hidden until an admin approves it.
 const REVIEWABLE = ['paid', 'shipped'];
@@ -252,6 +242,47 @@ function cleanReview(body, order) {
 }
 // Reviews show the buyer's first name only.
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0].slice(0, 60) || 'A buyer';
+
+// ---- Member listings (migration 157) ----
+// EQX: a member marks an EQIndex horse for sale, lease or syndication.
+const EQX_TYPES = ['sale', 'lease', 'syndicate'];
+// What a member may do to their own listing besides editing it.
+const MEMBER_CLOSE = ['archived', 'sold'];
+const MIN_TACK_PRICE_CENTS = 100; // NZ$1
+
+function cleanHorseListing(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  return {
+    listing_type: oneOf(b.listing_type, EQX_TYPES, 'Status'),
+    // Optional: many horses are "price on enquiry".
+    price_cents: cents(b.price_cents, 'Price'),
+    description: text(b.description, 2000),
+    region: text(b.region, 60),
+    seller_name: required(b.seller_name, 100, 'Your name'),
+  };
+}
+
+function cleanTackListing(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const price = cents(b.price_cents, 'Price');
+  if (price === null || price < MIN_TACK_PRICE_CENTS) fail('Add a price of at least NZ$1');
+  return {
+    title: required(b.title, 120, 'Title'),
+    category_id: text(b.category_id, 40),
+    brand: text(b.brand, 80),
+    description: required(b.description, 4000, 'Description'),
+    price_cents: price,
+    region: required(b.region, 60, 'Region'),
+    seller_name: required(b.seller_name, 100, 'Your name'),
+  };
+}
+
+// A new member listing goes live at once only for an admin, or for the
+// horse's verified owner on EQX; everything else waits for an admin.
+const memberStartStatus = ({ isAdmin, isHorseOwner }) => (isAdmin || isHorseOwner ? 'live' : 'draft');
+
+// Slug for a member listing: readable start plus a random tail (no clashes).
+const memberSlug = (title) => `${slugify(title, 70) || 'listing'}-${crypto.randomBytes(3).toString('hex')}`;
 
 // Order references read aloud on the phone: no 0/O or 1/I.
 const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -272,7 +303,8 @@ function nextOrderStatus(from, to) {
 const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
 
 module.exports = {
-  MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, REVIEW_STATUSES, SELL_WHAT, MAX_IMAGES, HORSE_DETAILS,
-  Eq365InputError, cleanProduct, cleanCategory, cleanBanner, cleanLink, cleanOrder, priceOrder, cleanEnquiry, cleanKindEnquiry, cleanReview, firstName,
+  MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, REVIEW_STATUSES, MAX_IMAGES, HORSE_DETAILS,
+  Eq365InputError, cleanProduct, cleanCategory, cleanBanner, cleanLink, cleanOrder, priceOrder, cleanEnquiry, cleanReview, firstName,
+  EQX_TYPES, MEMBER_CLOSE, cleanHorseListing, cleanTackListing, memberStartStatus, memberSlug,
   slugify, cleanVideoUrl, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
 };

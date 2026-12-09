@@ -1144,11 +1144,12 @@ module.exports = function mountAdminRoutes(app) {
     const newNoBreeder = await require('./breeders').countNewWithoutBreeder().catch(() => 0);
     // New horses without a sire (Missing stallions).
     const newNoSire = await require('./sires').countNewWithoutSire().catch(() => 0);
-    // EQ365 shop: paid orders to ship, new enquiries (migration 154; 0 until applied).
-    const eq365 = await q(`SELECT (SELECT COUNT(*) FROM eq365_orders WHERE status = 'paid')::INT AS orders,
-      (SELECT COUNT(*) FROM eq365_enquiries WHERE status = 'new')::INT AS enquiries`).catch(() => ({ orders: 0, enquiries: 0 }));
-    // Reviews waiting for approval (migration 155; 0 until applied).
-    const eq365Reviews = await q(`SELECT COUNT(*)::INT AS n FROM eq365_reviews WHERE status = 'pending'`).catch(() => ({ n: 0 }));
+    // EQ365 enquiries, and member listings waiting for review per site
+    // (EQX horses on EQIndex, tack on EQ365; migration 157, 0 until applied).
+    const eq365 = await q(`SELECT (SELECT COUNT(*) FROM eq365_enquiries WHERE status = 'new')::INT AS enquiries,
+      (SELECT COUNT(*) FROM eq365_products WHERE status = 'draft' AND submitted_by IS NOT NULL AND market = 'market')::INT AS listings,
+      (SELECT COUNT(*) FROM eq365_products WHERE status = 'draft' AND submitted_by IS NOT NULL AND market = 'x')::INT AS eqx`)
+      .catch(() => ({ enquiries: 0, listings: 0, eqx: 0 }));
     const lastImport = await q('SELECT created_at, rows_ok, rows_failed FROM import_logs ORDER BY created_at DESC LIMIT 1');
     const recent = (await pool.query(
       'SELECT action, actor, entity_type, created_at FROM entity_audit ORDER BY created_at DESC LIMIT 8')).rows;
@@ -1156,7 +1157,7 @@ module.exports = function mountAdminRoutes(app) {
       counts: { horses: horses.n, riders: riders.n, events: events.n, rounds: rounds.n,
                 pendingReview: pendingReview.n, pendingClaims: pendingClaims.n,
                 openCorrections: openCorrections.n, pendingDrafts: pendingDrafts.n, untaggedClasses, users: users.n, newNoBreeder, newNoSire,
-                eq365Orders: eq365.orders, eq365Enquiries: eq365.enquiries, eq365Reviews: eq365Reviews.n },
+                eq365Enquiries: eq365.enquiries, eq365Listings: eq365.listings, eqxListings: eq365.eqx },
       lastImport: lastImport || null, recent,
     }});
   }));
