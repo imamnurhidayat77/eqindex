@@ -1,3 +1,4 @@
+import ShopFooter from '../../components/eq365/ShopFooter';
 import { SITE_NAME } from '../../lib/products';
 
 // The shop's tabs, search and cart sit in the site header (components/Navbar.jsx).
@@ -7,5 +8,5 @@ export const metadata = {
 };
 
 export default function Eq365Layout({ children }) {
-  return children;
+  return <>{children}<ShopFooter /></>;
 }

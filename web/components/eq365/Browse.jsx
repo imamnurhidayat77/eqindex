@@ -23,6 +23,25 @@ function Chip({ on, onClick, children }) {
   );
 }
 
+// Desktop filter list: one group of options, the active one marked.
+function FilterGroup({ title, options, value, onPick }) {
+  return (
+    <div>
+      <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">{title}</h2>
+      <ul className="flex flex-col">
+        {options.map(([k, label]) => (
+          <li key={k}>
+            <button type="button" aria-pressed={value === k} onClick={() => onPick(value === k ? '' : k)}
+              className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[14px] transition-colors duration-150 ${value === k ? 'bg-card2 font-semibold text-white' : 'text-muted hover:text-white'}`}>
+              {label}{value === k && <span aria-hidden="true" className="text-[12px] text-faint">✕</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function Browse({ market }) {
   const m = marketOf(market);
   const params = useSearchParams();
@@ -72,15 +91,26 @@ export default function Browse({ market }) {
     router.replace(`${pathname}${s.toString() ? `?${s}` : ''}`, { scroll: false });
   };
   const anyFilter = f.q || f.category || f.condition || f.type;
+  const hasFilters = cats.length > 0 || market === 'market' || market === 'x';
 
   return (
     <div>
       <h1 className={H1}>{m ? <><span className="text-white">EQ</span><span className="text-gold">{m.name.slice(2)}</span></> : f.q ? `Results for “${f.q}”` : 'All of EQ365'}</h1>
       <p className={SUB}>{m ? m.line : 'Gear, supplements and horses from every marketplace.'}</p>
 
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+      {hasFilters && (
+        <aside aria-label="Filters" className="hidden flex-col gap-6 lg:flex">
+          {cats.length > 0 && <FilterGroup title="Category" options={cats.map((c) => [c.slug, c.name])} value={f.category} onPick={(v) => set({ category: v })} />}
+          {market === 'market' && <FilterGroup title="Condition" options={[['new', 'New'], ['used', 'Second-hand']]} value={f.condition} onPick={(v) => set({ condition: v })} />}
+          {market === 'x' && !cats.length && <FilterGroup title="Listing" options={Object.entries(LISTING_TYPES)} value={f.type} onPick={(v) => set({ type: v })} />}
+        </aside>
+      )}
+      <div className={hasFilters ? '' : 'lg:col-span-2'}>
       <div className="mb-5 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <form role="search" className="min-w-0 flex-1 sm:max-w-[320px]" onSubmit={(e) => { e.preventDefault(); set({ q: q.trim() }); }}>
+          {rows?.length > 0 && <p className="mr-auto hidden text-[13px] text-muted tabular-nums lg:block">{total} {total === 1 ? 'result' : 'results'}</p>}
+          <form role="search" className="min-w-0 flex-1 sm:max-w-[320px] lg:order-first" onSubmit={(e) => { e.preventDefault(); set({ q: q.trim() }); }}>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={m ? `Search ${m.name}` : 'Search EQ365'} aria-label="Search"
               className="h-9 w-full rounded-lg border border-line bg-ink px-3 text-[14px] text-body placeholder:text-faint focus:border-muted focus:outline-none" />
           </form>
@@ -88,13 +118,13 @@ export default function Browse({ market }) {
             onSelect={(o) => set({ sort: o.value === 'new' ? '' : o.value })} />
           {anyFilter && <button type="button" className="h-9 px-2 text-[13px] text-muted hover:text-white" onClick={() => router.replace(pathname, { scroll: false })}>Clear filters</button>}
         </div>
-        {(cats.length > 0 || market === 'market' || market === 'x') && (
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {hasFilters && (
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
             {cats.map((c) => <Chip key={c.slug} on={f.category === c.slug} onClick={() => set({ category: f.category === c.slug ? '' : c.slug })}>{c.name}</Chip>)}
             {market === 'market' && ['new', 'used'].map((c) => (
               <Chip key={c} on={f.condition === c} onClick={() => set({ condition: f.condition === c ? '' : c })}>{c === 'new' ? 'New' : 'Second-hand'}</Chip>
             ))}
-            {market === 'x' && Object.entries(LISTING_TYPES).map(([k, label]) => (
+            {market === 'x' && !cats.length && Object.entries(LISTING_TYPES).map(([k, label]) => (
               <Chip key={k} on={f.type === k} onClick={() => set({ type: f.type === k ? '' : k })}>{label}</Chip>
             ))}
           </div>
@@ -109,7 +139,7 @@ export default function Browse({ market }) {
       )}
       {rows?.length > 0 && (
         <>
-          <p className="mb-3 text-[13px] text-muted tabular-nums">{total} {total === 1 ? 'listing' : 'listings'}</p>
+          <p className="mb-3 text-[13px] text-muted tabular-nums lg:hidden">{total} {total === 1 ? 'result' : 'results'}</p>
           <ProductGrid items={rows} />
           {rows.length < total && (
             <div className="mt-6 flex justify-center">
@@ -125,6 +155,8 @@ export default function Browse({ market }) {
         </section>
       )}
       {market === 'supplements' && <div className="mt-10 max-w-[760px]"><AskExpert /></div>}
+      </div>
+      </div>
     </div>
   );
 }
