@@ -1,7 +1,7 @@
 // Unit: EQ365 shop helpers (lib/eq365.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, heroPick, isSponsorDeal, daysUntil, inDays, videoEmbed } from '../eq365.mjs';
+import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, heroPick, isSponsorDeal, daysUntil, inDays, videoEmbed, takeUnseen } from '../eq365.mjs';
 
 test('money and price labels', () => {
   assert.equal(money(125000), '$1,250');
@@ -75,4 +75,12 @@ test('video embeds only for canonical YouTube and Vimeo URLs', () => {
   assert.equal(videoEmbed('https://vimeo.com/76979871'), 'https://player.vimeo.com/video/76979871?dnt=1');
   assert.equal(videoEmbed('https://evil.example.com/x'), null);
   assert.equal(videoEmbed(null), null);
+});
+
+test('takeUnseen: live items not shown before, each once per page', () => {
+  const seen = new Set(['a']);
+  const items = [{ id: 'a', status: 'live' }, { id: 'b', status: 'sold' }, { id: 'c', status: 'live' }, { id: 'd', status: 'live' }, null];
+  assert.deepEqual(takeUnseen(items, seen, 1).map((p) => p.id), ['c']);
+  assert.deepEqual(takeUnseen(items, seen, 5).map((p) => p.id), ['d']);
+  assert.deepEqual(takeUnseen(undefined, seen, 3), []);
 });

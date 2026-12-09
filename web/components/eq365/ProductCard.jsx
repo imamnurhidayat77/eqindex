@@ -33,23 +33,23 @@ export function ProductFacts({ p }) {
 // Horses list their key facts; gear and supplements their brand and category.
 export const metaLine = (p) => (p.market === 'x' ? horseFacts(p) : [p.brand, p.category?.name, p.region].filter(Boolean).join(' · '));
 
-export default function ProductCard({ p }) {
+export default function ProductCard({ p, className = '' }) {
   return (
-    <li className="relative">
+    <li className={`relative ${className}`}>
       <Link href={`/eq365/p/${p.slug}`}
         className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card no-underline transition-[border-color] duration-150 hover:border-faint/60">
         <span className="block aspect-[4/3] overflow-hidden border-b border-line bg-ink">
           <ProductPhoto p={p} className="transition-transform duration-200 ease-out motion-safe:group-hover:scale-[1.02]" />
         </span>
-        <span className="flex flex-1 flex-col gap-2 p-4">
+        <span className="flex flex-1 flex-col gap-1.5 p-3">
           <ProductFacts p={p} />
-          <span className="text-[15px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{p.title}</span>
-          <span className="text-[13px] text-muted">{metaLine(p)}</span>
-          <span className="mt-auto pt-1 font-display text-[18px] font-semibold tracking-tight text-white">{priceLabel(p)}</span>
+          <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-white [overflow-wrap:anywhere]" title={p.title}>{p.title}</span>
+          <span className="truncate text-[12px] text-muted">{metaLine(p)}</span>
+          <span className="mt-auto pt-1 font-display text-[16px] font-semibold tracking-tight text-white">{priceLabel(p)}</span>
         </span>
       </Link>
       {p.horse?.id && <EqindexRecord horse={p.horse} />}
-      <SaveButton p={p} className="absolute right-3 top-3 z-10" />
+      <SaveButton p={p} className="absolute right-2 top-2 z-10" />
     </li>
   );
 }
@@ -66,10 +66,13 @@ export function EqindexRecord({ horse, className = 'absolute left-3 top-3 z-10' 
   );
 }
 
-export function ProductGrid({ items }) {
+// Hides what would start a second row: 2 on phones, 3 from md, 4 from lg, 5 from xl.
+const ONE_ROW = (i) => (i >= 5 ? 'hidden' : i >= 4 ? 'hidden xl:block' : i >= 3 ? 'hidden lg:block' : i >= 2 ? 'hidden md:block' : '');
+
+export function ProductGrid({ items, oneRow = false }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-      {items.map((p) => <ProductCard key={p.id} p={p} />)}
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {items.map((p, i) => <ProductCard key={p.id} p={p} className={oneRow ? ONE_ROW(i) : ''} />)}
     </ul>
   );
 }

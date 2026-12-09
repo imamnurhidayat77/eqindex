@@ -103,7 +103,7 @@ export default function Browse({ market }) {
 
       {err && <p role="alert" className="mb-4 text-[14px] text-blood">{err}</p>}
       {rows === null && (
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" aria-hidden="true">
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-hidden="true">
           {Array.from({ length: 8 }, (_, i) => <li key={i} className="h-[300px] animate-pulse rounded-2xl border border-line bg-card motion-reduce:animate-none" />)}
         </ul>
       )}

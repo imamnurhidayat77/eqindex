@@ -53,6 +53,19 @@ export function videoEmbed(url) {
   return vm ? `https://player.vimeo.com/video/${vm[1]}?dnt=1` : null;
 }
 
+// Up to n live items not shown higher up the page; marks them as shown, so a
+// product appears once per page (hero, Featured, show kit, sponsor deals).
+export function takeUnseen(items, seen, n) {
+  const out = [];
+  for (const p of items || []) {
+    if (out.length >= n) break;
+    if (!p || p.status !== 'live' || seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push(p);
+  }
+  return out;
+}
+
 export const SORTS = [['new', 'Newest'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']];
 
 const NZD = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD', minimumFractionDigits: 2 });
