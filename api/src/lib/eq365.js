@@ -8,6 +8,9 @@ const STATUSES = ['draft', 'live', 'sold', 'archived'];
 const LISTING_TYPES = ['sale', 'lease', 'syndicate', 'embryo'];
 const ORDER_STATUSES = ['pending', 'paid', 'shipped', 'cancelled'];
 const ENQUIRY_STATUSES = ['new', 'replied', 'closed'];
+// product: about one listing; expert: Ask an expert; seller: Sell with EQ365.
+const ENQUIRY_KINDS = ['product', 'expert', 'seller'];
+const SELL_WHAT = ['horse', 'gear', 'sponsor-deal', 'other'];
 const MAX_IMAGES = 8;
 const MAX_LINES = 20;
 const MAX_QTY = 20;
@@ -157,6 +160,17 @@ function cleanEnquiry(body) {
   return { name: required(b.name, 100, 'Name'), email, phone: text(b.phone, 40), message: required(b.message, 2000, 'Message') };
 }
 
+// Ask an expert (optional horse details) or Sell with EQ365 (what to sell).
+function cleanKindEnquiry(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const kind = oneOf(b.kind, ['expert', 'seller'], 'Enquiry type');
+  const base = cleanEnquiry(b);
+  const extra = kind === 'expert'
+    ? (text(b.horse, 300) ? { horse: text(b.horse, 300) } : {})
+    : { selling: oneOf(b.selling, SELL_WHAT, 'What you want to sell') };
+  return { kind, ...base, extra };
+}
+
 // Order references read aloud on the phone: no 0/O or 1/I.
 const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newRef = () => `EQ-${Array.from(crypto.randomBytes(6), (x) => REF_CHARS[x % REF_CHARS.length]).join('')}`;
@@ -176,7 +190,7 @@ function nextOrderStatus(from, to) {
 const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
 
 module.exports = {
-  MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, MAX_IMAGES, HORSE_DETAILS,
-  Eq365InputError, cleanProduct, cleanCategory, cleanOrder, priceOrder, cleanEnquiry,
+  MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, SELL_WHAT, MAX_IMAGES, HORSE_DETAILS,
+  Eq365InputError, cleanProduct, cleanCategory, cleanOrder, priceOrder, cleanEnquiry, cleanKindEnquiry,
   slugify, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
 };

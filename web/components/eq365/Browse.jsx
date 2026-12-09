@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LISTING_TYPES, SORTS, marketOf } from '../../lib/eq365.mjs';
 import { BTN, H1, SUB } from '../../lib/tokens';
 import Dropdown from '../Dropdown';
+import AskExpert from './AskExpert';
 import { ProductGrid } from './ProductCard';
 import { shopGet } from './shopApi';
 
@@ -123,6 +124,7 @@ export default function Browse({ market }) {
           <p className="mt-1 text-[14px] text-muted">{anyFilter ? 'Try fewer filters or another search.' : <>New listings are added every week. <Link href="/eq365" className="text-body underline decoration-line underline-offset-4">Back to the shop</Link></>}</p>
         </section>
       )}
+      {market === 'supplements' && <div className="mt-10 max-w-[760px]"><AskExpert /></div>}
     </div>
   );
 }

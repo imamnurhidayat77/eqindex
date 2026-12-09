@@ -256,6 +256,27 @@ module.exports = function mountEq365Routes(app) {
     res.status(201).json({ data: { id: ins.id } });
   }));
 
+  // Ask an expert (EQSupplements) and Sell with EQ365: to the EQ365 team.
+  // An expert question asked from a supplement page keeps that product.
+  app.post('/api/eq365/enquiries', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip, 'eq365-enquiry', 10)) return res.status(429).json({ error: 'Too many messages, please wait a few minutes' });
+    let e;
+    try { e = E.cleanKindEnquiry(req.body); } catch (err) {
+      if (err instanceof E.Eq365InputError) return res.status(400).json({ error: err.message });
+      throw err;
+    }
+    const pid = e.kind === 'expert' && UUID_RE.test(String(req.body?.product_id || '')) ? req.body.product_id : null;
+    const p = pid ? (await pool.query(`SELECT id, title FROM eq365_products WHERE id = $1 AND status = 'live'`, [pid])).rows[0] : null;
+    const ins = (await pool.query(
+      'INSERT INTO eq365_enquiries (kind, product_id, name, email, phone, message, extra) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+      [e.kind, p?.id || null, e.name, e.email, e.phone, e.message, JSON.stringify(e.extra)])).rows[0];
+    const what = e.kind === 'expert' ? `Expert question${p ? ` about "${p.title}"` : ''}` : `Seller request (${e.extra.selling})`;
+    await mail(await adminEmails(), `EQ365 ${what}`, [
+      `${what} on EQ365.`, `From: ${e.name} <${e.email}>${e.phone ? `, ${e.phone}` : ''}`,
+      e.extra.horse ? `Horse: ${e.extra.horse}` : '', e.message, 'Reply straight to them by email.'].filter(Boolean));
+    res.status(201).json({ data: { id: ins.id } });
+  }));
+
   // ---- Admin ----
   const admin = needRole('ADMIN');
   const adminJson = (res) => res.setHeader('Cache-Control', 'private, no-store');
@@ -432,10 +453,12 @@ module.exports = function mountEq365Routes(app) {
 
   app.get('/admin/eq365/enquiries', admin, asyncH(async (req, res) => {
     const status = E.ENQUIRY_STATUSES.includes(req.query.status) ? req.query.status : null;
+    const kind = E.ENQUIRY_KINDS.includes(req.query.kind) ? req.query.kind : null;
     const { rows } = await pool.query(
       `SELECT e.*, p.title AS product_title, p.slug AS product_slug, p.market, p.seller_name
-       FROM eq365_enquiries e JOIN eq365_products p ON p.id = e.product_id
-       WHERE $1::TEXT IS NULL OR e.status = $1 ORDER BY e.created_at DESC LIMIT 500`, [status]);
+       FROM eq365_enquiries e LEFT JOIN eq365_products p ON p.id = e.product_id
+       WHERE ($1::TEXT IS NULL OR e.status = $1) AND ($2::TEXT IS NULL OR e.kind = $2)
+       ORDER BY e.created_at DESC LIMIT 500`, [status, kind]);
     adminJson(res);
     res.json({ data: rows });
   }));

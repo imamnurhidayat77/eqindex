@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { HORSE_DETAILS, MAX_QTY, marketOf, money, priceLabel } from '../../lib/eq365.mjs';
 import { hrefFor } from '../../lib/products';
-import { BTN, BTN_PRIMARY, INP } from '../../lib/tokens';
+import { BTN, BTN_PRIMARY } from '../../lib/tokens';
+import AskExpert from './AskExpert';
+import ContactForm from './ContactForm';
 import { ProductFacts, ProductPhoto } from './ProductCard';
 import { shopGet, shopPost } from './shopApi';
 import { useCart } from './useCart';
@@ -59,40 +61,12 @@ function BuyBox({ p }) {
 }
 
 function Enquiry({ p }) {
-  const [f, setF] = useState({ name: '', email: '', phone: '', message: '' });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [sent, setSent] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   if (p.status === 'sold') return <p className="rounded-xl border border-line bg-ink px-4 py-3 text-[14px] text-muted">This listing is sold.</p>;
-  if (sent) {
-    return (
-      <div role="status" className="rounded-xl border border-gold/30 bg-ink/70 p-5">
-        <p className="text-[16px] font-semibold text-white">Message sent.</p>
-        <p className="mt-1 text-[14px] text-muted">{p.seller_name || 'The seller'} will reply to {f.email}.</p>
-      </div>
-    );
-  }
-  async function submit(e) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true); setErr('');
-    try { await shopPost(`/products/${p.id}/enquiries`, f); setSent(true); } catch (e2) { setErr(e2.message); }
-    setBusy(false);
-  }
-  const label = 'flex flex-col gap-1.5 text-[13px] text-muted';
   return (
-    <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <p className="text-[15px] font-semibold text-white sm:col-span-2">Message {p.seller_name || 'the seller'}</p>
-      <label className={label}>Name<input className={INP} required maxLength={100} autoComplete="name" value={f.name} onChange={set('name')} /></label>
-      <label className={label}>Email<input className={INP} type="email" required maxLength={200} autoComplete="email" value={f.email} onChange={set('email')} /></label>
-      <label className={`${label} sm:col-span-2`}><span>Phone <span className="text-faint">(optional)</span></span><input className={INP} type="tel" maxLength={40} autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
-      <label className={`${label} sm:col-span-2`}>Message
-        <textarea className={INP} rows={4} required maxLength={2000} value={f.message} onChange={set('message')}
-          placeholder={p.market === 'x' ? 'Ask about the horse, a viewing or a vet check' : 'Ask about the item'} /></label>
-      {err && <p role="alert" className="text-[13px] text-blood sm:col-span-2">{err}</p>}
-      <button type="submit" className={`${BTN_PRIMARY} h-11 px-6 text-[14px] sm:col-span-2 sm:justify-self-start`} disabled={busy}>{busy ? 'Sending…' : 'Send message'}</button>
-    </form>
+    <ContactForm heading={`Message ${p.seller_name || 'the seller'}`}
+      placeholder={p.market === 'x' ? 'Ask about the horse, a viewing or a vet check' : 'Ask about the item'}
+      send={(f) => shopPost(`/products/${p.id}/enquiries`, f)}
+      sent={(f) => `${p.seller_name || 'The seller'} will reply to ${f.email}.`} />
   );
 }
 
@@ -158,6 +132,7 @@ export default function ProductPage({ slug }) {
           <p className="whitespace-pre-line text-[15px] leading-relaxed text-body">{p.description}</p>
         </section>
       )}
+      {p.market === 'supplements' && <div className="mt-10 max-w-[760px]"><AskExpert product={p} /></div>}
     </article>
   );
 }

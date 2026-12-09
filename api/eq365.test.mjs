@@ -80,3 +80,14 @@ test('cleanEnquiry and cleanCategory', () => {
   assert.deepEqual(E.cleanCategory({ market: 'supplements', name: 'Hoof & Coat' }),
     { market: 'supplements', name: 'Hoof & Coat', slug: 'hoof-coat', sort: 0, active: true });
 });
+
+test('cleanKindEnquiry: expert keeps optional horse details, seller says what they sell', () => {
+  const x = E.cleanKindEnquiry({ kind: 'expert', name: 'Mia', email: 'mia@example.com', message: 'Best joint supplement for a 16yo?', horse: ' 16yo TB gelding ' });
+  assert.equal(x.kind, 'expert');
+  assert.deepEqual(x.extra, { horse: '16yo TB gelding' });
+  assert.deepEqual(E.cleanKindEnquiry({ kind: 'expert', name: 'Mia', email: 'mia@example.com', message: 'Hi' }).extra, {});
+  const s = E.cleanKindEnquiry({ kind: 'seller', name: 'Tom', email: 'tom@example.com', message: 'Two saddles', selling: 'gear' });
+  assert.deepEqual(s.extra, { selling: 'gear' });
+  assert.throws(() => E.cleanKindEnquiry({ kind: 'seller', name: 'Tom', email: 'tom@example.com', message: 'x', selling: 'car' }), /sell/);
+  assert.throws(() => E.cleanKindEnquiry({ kind: 'product', name: 'Tom', email: 'tom@example.com', message: 'x' }), /Enquiry type/);
+});
