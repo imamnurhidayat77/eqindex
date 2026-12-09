@@ -57,7 +57,7 @@ test('onSite: combined mode shows everything', () => {
 
 test('adminNavFor: each admin lists only its own pages plus the shared ones', () => {
   const hrefs = (product) => adminNavFor(product).flatMap((s) => s.items.map((i) => i.href));
-  const EQ365_ADMIN = ['/admin/eq365', '/admin/eq365/products', '/admin/eq365/orders', '/admin/eq365/enquiries', '/admin/eq365/categories'];
+  const EQ365_ADMIN = ['/admin/eq365', '/admin/eq365/products', '/admin/eq365/orders', '/admin/eq365/enquiries', '/admin/eq365/reviews', '/admin/eq365/categories'];
   assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', ...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
   // Once EQ365 has its own site, its admin pages live there only.
   const split = (product) => adminNavFor(product, { eq365: 'https://eq365.example' }).flatMap((s) => s.items.map((i) => i.href));
