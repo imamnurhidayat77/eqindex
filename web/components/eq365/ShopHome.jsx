@@ -1,6 +1,6 @@
 'use client';
-// EQ365 shop home in Boss Media's shop pattern (Imam 2026-12-09): a compact
-// hero so products start on the first screen, the three marketplaces as
+// EQ365 shop home in Boss Media's shop pattern (Imam 2026-12-09): a two
+// column hero (text, catalogue photo) so products start on the first screen, the three marketplaces as
 // photo tiles, then single rows (Featured, show kit, sponsor deals) with no
 // product twice. Only real catalogue data.
 import Link from 'next/link';
@@ -18,6 +18,8 @@ const PER_ROW = 4;
 const SPARE = 4;
 // Each show-kit category offers a couple of items in case one is shown above.
 const KIT_PICKS = 2;
+// Where the hero photo comes from, in order: EQX, EQMarket, EQSupplements.
+const HERO_MARKETS = [2, 0, 1];
 
 // Only what the shop really does today: Stripe Checkout, NZ addresses with a
 // delivery fee, an admin-run catalogue, horse listings linkable to EQIndex.
@@ -76,18 +78,28 @@ export default function ShopHome() {
   const kit = season ? takeUnseen(season.kit.map((picks) => picks.find((p) => p.status === 'live' && !seen.has(p.id))), seen, PER_ROW) : [];
   const deals = takeUnseen(data?.deals, seen, PER_ROW);
   // A marketplace tile's photo: its newest live item with a photo.
-  const coverOf = (i) => (data?.markets[i]?.data || []).find((p) => p.status === 'live' && p.images?.length) || null;
+  const photosOf = (i) => (data?.markets[i]?.data || []).filter((p) => p.status === 'live' && p.images?.length);
+  const coverOf = (i) => photosOf(i)[0] || null;
+  // Hero photo: a second photo (horses first) so it never repeats a tile;
+  // a tile's photo only when no market has two.
+  const heroPhoto = HERO_MARKETS.map((i) => photosOf(i)[1]).find(Boolean) || HERO_MARKETS.map(coverOf).find(Boolean) || null;
   return (
     <div className="flex flex-col gap-16 pt-2">
       <header className={css.hero}>
-        <p className={css.eyebrow}>EQ365 marketplace</p>
-        <h1 className={css.h1}>Everything for the horse, <em>all year</em>.</h1>
-        <p className={css.sub}>Gear, supplements and horses in one place, from the people behind EQIndex, EQEvents and EQMedia.</p>
-        <ul className={css.notes} aria-label="Why buy on EQ365">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
-        <div className={css.actions}>
-          <Link href="/eq365/market" className={css.btn}>Shop gear <span aria-hidden="true">↗</span></Link>
-          <Link href="/eq365/x" className={css.link}>Find a horse</Link>
+        <div className={css.heroText}>
+          <p className={css.eyebrow}>EQ365 marketplace</p>
+          <h1 className={css.h1}>Everything for the horse, <em>all year</em>.</h1>
+          <p className={css.sub}>Gear, supplements and horses in one place, from the people behind EQIndex, EQEvents and EQMedia.</p>
+          <div className={css.actions}>
+            <Link href="/eq365/market" className={css.btn}>Shop gear <span aria-hidden="true">↗</span></Link>
+            <Link href="/eq365/x" className={css.link}>Find a horse</Link>
+          </div>
+          <ul className={css.notes} aria-label="Why buy on EQ365">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
+        <span className={css.heroMedia}>
+          {data === null ? <span className="block h-full w-full animate-pulse motion-reduce:animate-none" />
+            : heroPhoto && <ProductPhoto p={heroPhoto} />}
+        </span>
       </header>
 
       {err && <p role="alert" className="text-[14px] text-blood">{err}</p>}
@@ -102,12 +114,12 @@ export default function ShopHome() {
                 <Link href={m.path} className={css.card}>
                   <span className={`${css.media} ${css.wide}`}>
                     {data === null ? <span className="block h-full w-full animate-pulse motion-reduce:animate-none" /> : <ProductPhoto p={coverOf(i) || { market: m.key }} className={css.img} />}
+                    <span className={css.tileText}>
+                      <strong className={css.tileName}>EQ<span className="text-[#ffc400]">{m.name.slice(2)}</span></strong>
+                      <span className={css.tileLine}>{m.line}</span>
+                    </span>
                   </span>
-                  <span className={css.body}>
-                    <strong className={css.name}>EQ<span className="text-[#ffc400]">{m.name.slice(2)}</span></strong>
-                    <span className={css.meta}>{m.line}</span>
-                    {cats.length > 0 && <span className={css.meta}>{cats.map((c) => c.name).join(' · ')}</span>}
-                  </span>
+                  {cats.length > 0 && <span className={`${css.meta} px-0.5`}>{cats.map((c) => c.name).join(' · ')}</span>}
                 </Link>
               </li>
             );

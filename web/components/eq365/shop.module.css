@@ -17,10 +17,16 @@
 .h2 { margin: 0; font-size: clamp(20px, 1.8vw, 26px); line-height: 1.15; letter-spacing: -.02em; font-weight: 800; color: #fff; }
 .sub { margin: 0; font-size: 15px; line-height: 1.55; color: #aaa; max-width: 620px; }
 
-/* ---- Hero ---- */
-.hero { display: grid; gap: 8px; }
-.notes { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.notes li { font-size: 12px; font-weight: 600; color: #ccc; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 5px 11px; }
+/* ---- Hero: text left, one catalogue photo right (stacked on phones) ---- */
+.hero { display: grid; gap: 28px; align-items: center; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(32px, 4vw, 72px); } }
+.heroText { display: grid; gap: 10px; align-content: center; }
+.heroMedia { display: block; position: relative; aspect-ratio: 16 / 10; max-height: 380px; width: 100%; background: #141414; border-radius: 12px; overflow: hidden; }
+@media (max-width: 760px) { .heroMedia { aspect-ratio: 16 / 9; } }
+/* Trust facts: one quiet line, dot separated, not chips. */
+.notes { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; font-weight: 600; color: #999; }
+.notes li { display: inline-flex; align-items: center; gap: 8px; }
+.notes li::before { content: ''; width: 5px; height: 5px; border-radius: 999px; background: #ffc400; }
 .actions { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
 
 /* ---- Buttons ---- */
@@ -87,9 +93,13 @@
 
 /* ---- Marketplace tiles (home) ---- */
 .markets { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(16px, 2.2vw, 36px); grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 760px) { .markets { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
-.wide { aspect-ratio: 4 / 3; }
+@media (max-width: 760px) { .markets { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+.wide { aspect-ratio: 2 / 1; }
 @media (max-width: 760px) { .markets .wide { aspect-ratio: 16 / 9; } }
+/* Name and line over the photo, on a dark fade so light photos stay readable. */
+.tileText { position: absolute; inset: auto 0 0 0; display: grid; gap: 4px; padding: 48px 18px 16px; background: linear-gradient(to top, rgba(0,0,0,.9), rgba(0,0,0,.7) 60%, transparent); }
+.tileName { font-size: 20px; font-weight: 800; letter-spacing: -.01em; color: #fff; }
+.tileLine { font-size: 13px; line-height: 1.4; color: #ddd; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---- Panels (buy box, cart, checkout) ---- */
 .panel { background: #111; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 20px; }
