@@ -128,3 +128,14 @@
 .qtySmall { composes: qty; height: 36px; }
 .qtySmall button { width: 34px; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .thumb, .qty button { transition: none; } }
+
+/* ---- Forms (Boss Media .st-form): tall dark fields, small caps labels ---- */
+.field { display: grid; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #999; }
+.field .opt { font-weight: 500; letter-spacing: .04em; text-transform: none; color: #777; }
+.input { width: 100%; min-height: 48px; padding: 0 14px; color: #fff; background: #0b0b0b; border: 1px solid #333; border-radius: 0; font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; transition: border-color 150ms ease-out; }
+.input::placeholder { color: #666; }
+.input:hover { border-color: #555; }
+.input:focus { outline: 0; border-color: #fff; }
+textarea.input { min-height: 120px; padding: 12px 14px; resize: vertical; }
+.sent { border: 1px solid rgba(255,196,0,.35); border-radius: 12px; padding: 20px; }
+@media (prefers-reduced-motion: reduce) { .input { transition: none; } }

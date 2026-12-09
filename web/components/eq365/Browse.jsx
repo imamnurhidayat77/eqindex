@@ -123,7 +123,7 @@ export default function Browse({ market }) {
             : <Link href="/eq365" className={css.btn}>Back to the shop <span aria-hidden="true">↗</span></Link>}
         </section>
       )}
-      {market === 'supplements' && <div className="mt-14 max-w-[760px]"><AskExpert /></div>}
+      {market === 'supplements' && <div className="mt-16"><AskExpert /></div>}
       </div>
     </div>
   );

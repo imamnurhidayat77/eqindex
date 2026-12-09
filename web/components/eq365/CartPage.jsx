@@ -4,7 +4,6 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { MAX_QTY, cartView, money } from '../../lib/eq365.mjs';
-import { INP } from '../../lib/tokens';
 import { ProductPhoto } from './ProductCard';
 import { shopPost } from './shopApi';
 import { useCart } from './useCart';
@@ -55,15 +54,16 @@ function Checkout({ view, cart }) {
       window.location.assign(d.url);
     } catch (e2) { setErr(e2.message); setBusy(false); }
   }
-  const label = 'flex flex-col gap-1.5 text-[13px] text-muted';
+  const label = css.field;
+  const INP = css.input;
   return (
     <form onSubmit={pay} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <h2 className={`${css.eyebrow} sm:col-span-2`}>Delivery details</h2>
       <label className={label}>Full name<input className={INP} required maxLength={100} autoComplete="name" value={f.name} onChange={set('name')} /></label>
       <label className={label}>Email<input className={INP} type="email" required maxLength={200} autoComplete="email" value={f.email} onChange={set('email')} /></label>
-      <label className={`${label} sm:col-span-2`}><span>Phone <span className="text-faint">(optional, for the courier)</span></span><input className={INP} type="tel" maxLength={40} autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
+      <label className={`${label} sm:col-span-2`}><span>Phone <span className={css.opt}>(optional, for the courier)</span></span><input className={INP} type="tel" maxLength={40} autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
       <label className={`${label} sm:col-span-2`}>Street address<input className={INP} required maxLength={120} autoComplete="address-line1" value={f.line1} onChange={set('line1')} /></label>
-      <label className={`${label} sm:col-span-2`}><span>Apartment, unit, RD <span className="text-faint">(optional)</span></span><input className={INP} maxLength={120} autoComplete="address-line2" value={f.line2} onChange={set('line2')} /></label>
+      <label className={`${label} sm:col-span-2`}><span>Apartment, unit, RD <span className={css.opt}>(optional)</span></span><input className={INP} maxLength={120} autoComplete="address-line2" value={f.line2} onChange={set('line2')} /></label>
       <label className={label}>Town or city<input className={INP} required maxLength={60} autoComplete="address-level2" value={f.city} onChange={set('city')} /></label>
       <label className={label}>Postcode<input className={INP} required inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="postal-code" value={f.postcode} onChange={set('postcode')} /></label>
       <p className="text-[13px] text-muted sm:col-span-2">New Zealand delivery only. You pay on the next page with Stripe, card details never touch EQ365.</p>

@@ -209,7 +209,7 @@ export default function ProductPage({ slug }) {
         </section>
       )}
       <ProductReviews reviews={p.reviews} />
-      {p.market === 'supplements' && <div className="mt-10 max-w-[760px]"><AskExpert product={p} /></div>}
+      {p.market === 'supplements' && <div className="mt-16"><AskExpert product={p} /></div>}
       <Related p={p} />
     </article>
   );
