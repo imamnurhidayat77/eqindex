@@ -1,7 +1,8 @@
 // One product tile: photo (or a quiet placeholder), title, price, and the
 // facts a shopper scans for (condition, stock, listing type, region).
 import Link from 'next/link';
-import { LISTING_TYPES, marketOf, priceLabel } from '../../lib/eq365.mjs';
+import { LISTING_TYPES, horseFacts, isSponsorDeal, marketOf, priceLabel } from '../../lib/eq365.mjs';
+import { hrefFor } from '../../lib/products';
 import { badge, BADGE } from '../../lib/tokens';
 import AdminIcon from '../AdminIcon';
 
@@ -20,6 +21,7 @@ export function ProductFacts({ p }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       {sold && <span className={badge(BADGE.red)}>Sold</span>}
+      {isSponsorDeal(p) && <span className={badge(BADGE.gold)}>Sponsor deal</span>}
       {p.listing_type && <span className={badge(BADGE.gold)}>{LISTING_TYPES[p.listing_type]}</span>}
       {p.condition && <span className={badge(BADGE.gray)}>{p.condition === 'new' ? 'New' : 'Used'}</span>}
       {!sold && p.sale_mode === 'buy' && p.stock !== null && p.stock <= 2 && <span className={badge(BADGE.gray)}>Only {p.stock} left</span>}
@@ -27,9 +29,12 @@ export function ProductFacts({ p }) {
   );
 }
 
+// Horses list their key facts; gear and supplements their brand and category.
+export const metaLine = (p) => (p.market === 'x' ? horseFacts(p) : [p.brand, p.category?.name, p.region].filter(Boolean).join(' · '));
+
 export default function ProductCard({ p }) {
   return (
-    <li>
+    <li className="relative">
       <Link href={`/eq365/p/${p.slug}`}
         className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card no-underline transition-[border-color] duration-150 hover:border-faint/60">
         <span className="block aspect-[4/3] overflow-hidden border-b border-line bg-ink">
@@ -38,11 +43,24 @@ export default function ProductCard({ p }) {
         <span className="flex flex-1 flex-col gap-2 p-4">
           <ProductFacts p={p} />
           <span className="text-[15px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{p.title}</span>
-          <span className="text-[13px] text-muted">{[p.brand, p.category?.name, p.region].filter(Boolean).join(' · ')}</span>
+          <span className="text-[13px] text-muted">{metaLine(p)}</span>
           <span className="mt-auto pt-1 font-display text-[18px] font-semibold tracking-tight text-white">{priceLabel(p)}</span>
         </span>
       </Link>
+      {p.horse?.id && <EqindexRecord horse={p.horse} />}
     </li>
+  );
+}
+
+// Link to the horse's results on EQIndex, laid over the photo (a sibling of
+// the card link, since links cannot nest).
+export function EqindexRecord({ horse, className = 'absolute left-3 top-3 z-10' }) {
+  return (
+    <a href={hrefFor(`/horses/${horse.id}`)} aria-label={`EQIndex record for ${horse.name || 'this horse'}`}
+      className={`${className} inline-flex h-7 items-center gap-1.5 border border-white/25 bg-black/70 px-2 text-[12px] font-semibold text-white no-underline backdrop-blur transition-[border-color] duration-150 hover:border-white`}>
+      <AdminIcon name="trophy" className="h-3.5 w-3.5 text-gold" />
+      <span><span className="text-white">EQ</span><span className="text-gold">Index</span> record</span>
+    </a>
   );
 }
 

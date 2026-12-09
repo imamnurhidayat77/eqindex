@@ -13,6 +13,24 @@ export const marketOf = (key) => MARKETS.find((m) => m.key === key) || null;
 
 export const LISTING_TYPES = { sale: 'For sale', lease: 'For lease', syndicate: 'Syndicate share', embryo: 'Embryo' };
 export const HORSE_DETAILS = [['age', 'Age'], ['height', 'Height'], ['sex', 'Sex'], ['breed', 'Breed'], ['level', 'Level'], ['sire', 'Sire'], ['dam', 'Dam']];
+export const SPONSOR_DEALS = 'sponsor-deals';
+export const isSponsorDeal = (p) => p?.category?.slug === SPONSOR_DEALS;
+
+// One scan line for a horse card: "8yo · 16.2hh · 1.30m · Waikato".
+export function horseFacts(p) {
+  const d = p?.details || {};
+  const age = String(d.age || '').trim();
+  return [age && (/^\d+$/.test(age) ? `${age}yo` : age), d.height, d.level, p?.region]
+    .map((v) => String(v || '').trim()).filter(Boolean).join(' · ');
+}
+
+// The catalogue item the shop home leads with: a featured live listing with a
+// photo, a horse first (EQX is what only EQ365 has).
+export function heroPick(items) {
+  const ok = (items || []).filter((p) => p.status === 'live' && p.images?.length);
+  return ok.find((p) => p.market === 'x') || ok[0] || null;
+}
+
 export const SORTS = [['new', 'Newest'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']];
 
 const NZD = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD', minimumFractionDigits: 2 });
