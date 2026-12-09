@@ -1,0 +1,206 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:900px;overflow:hidden;font-family:Manrope,sans-serif;
+ background:radial-gradient(ellipse 80% 60% at 50% 35%,#fbfaf7 0%,#ece8e1 60%,#ddd7cd 100%)}
+.floor{position:absolute;left:0;right:0;bottom:0;height:300px;background:linear-gradient(#e2ddd4,#d6d0c5)}
+.floor:before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,#cfc8bc,transparent)}
+.stage{position:absolute;inset:0;transform:scale(1.22);transform-origin:50% 760px;display:flex;align-items:flex-end;justify-content:center;gap:40px;padding-bottom:150px}
+.shadow{position:absolute;bottom:128px;left:50%;transform:translateX(-50%);width:calc(var(--sw,520px) * 1.22);height:60px;border-radius:50%;
+ background:radial-gradient(ellipse at center,rgba(40,30,20,.38),rgba(40,30,20,0) 70%);filter:blur(6px)}
+svg{display:block;overflow:visible}
+.lbl{font-family:Manrope}
+</style></head><body><div class="floor"></div><div class="shadow"></div><div class="stage" id="stage"></div>
+<script>
+const P = new URLSearchParams(location.search).get('p');
+const S = {
+// ---------- tub ----------
+tub: (c) => `
+<svg width="420" height="520" viewBox="0 0 420 520">
+ <defs>
+  <linearGradient id="body" x1="0" x2="1"><stop offset="0" stop-color="#d9d6cf"/><stop offset=".18" stop-color="#fbfaf8"/><stop offset=".45" stop-color="#ffffff"/><stop offset=".8" stop-color="#e9e6e0"/><stop offset="1" stop-color="#bdb8af"/></linearGradient>
+  <linearGradient id="lid" x1="0" x2="1"><stop offset="0" stop-color="${c.lidDark}"/><stop offset=".3" stop-color="${c.lid}"/><stop offset=".55" stop-color="${c.lidLight}"/><stop offset="1" stop-color="${c.lidDark}"/></linearGradient>
+  <linearGradient id="band" x1="0" x2="1"><stop offset="0" stop-color="${c.bandDark}"/><stop offset=".35" stop-color="${c.band}"/><stop offset=".6" stop-color="${c.bandLight}"/><stop offset="1" stop-color="${c.bandDark}"/></linearGradient>
+  <linearGradient id="shade" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".2" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+ </defs>
+ <path d="M30 110 L50 490 Q210 530 370 490 L390 110 Z" fill="url(#body)"/>
+ <path d="M38 200 L44 380 Q210 410 376 380 L382 200 Q210 228 38 200Z" fill="url(#band)"/>
+ <path d="M30 110 L50 490 Q210 530 370 490 L390 110 Z" fill="url(#shade)"/>
+ <rect x="22" y="62" width="376" height="56" rx="10" fill="url(#lid)"/>
+ <ellipse cx="210" cy="64" rx="188" ry="26" fill="${c.lidLight}"/>
+ <ellipse cx="210" cy="62" rx="160" ry="19" fill="${c.lid}" opacity=".7"/>
+ ${[...Array(18)].map((_,i)=>`<rect x="${34+i*20.5}" y="76" width="4" height="38" fill="#000" opacity=".12"/>`).join('')}
+ <text x="210" y="168" text-anchor="middle" class="lbl" font-size="15" font-weight="800" letter-spacing="4" fill="${c.ink}">${c.brand.toUpperCase()}</text>
+ <text x="210" y="262" text-anchor="middle" class="lbl" font-size="44" font-weight="800" fill="#fff" letter-spacing="-1">${c.l1}</text>
+ <text x="210" y="304" text-anchor="middle" class="lbl" font-size="30" font-weight="700" fill="#fff">${c.l2}</text>
+ <text x="210" y="346" text-anchor="middle" class="lbl" font-size="15" font-weight="500" fill="#fff" opacity=".85">${c.l3}</text>
+ <text x="210" y="450" text-anchor="middle" class="lbl" font-size="30" font-weight="800" fill="${c.ink}">${c.weight}</text>
+ <text x="210" y="474" text-anchor="middle" class="lbl" font-size="12" font-weight="700" letter-spacing="2" fill="${c.ink}" opacity=".7">FOR HORSES · MADE IN NZ</text>
+</svg>`,
+// ---------- bucket ----------
+bucket: (c) => `
+<svg width="470" height="560" viewBox="0 0 470 560">
+ <defs>
+  <linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="${c.dark}"/><stop offset=".25" stop-color="${c.mid}"/><stop offset=".5" stop-color="${c.light}"/><stop offset="1" stop-color="${c.dark}"/></linearGradient>
+  <linearGradient id="lab" x1="0" x2="1"><stop offset="0" stop-color="#d8d4cc"/><stop offset=".4" stop-color="#fff"/><stop offset="1" stop-color="#cfcac1"/></linearGradient>
+ </defs>
+ <path d="M60 130 Q235 30 410 130" fill="none" stroke="#3a3a3a" stroke-width="7"/>
+ <rect x="44" y="122" width="22" height="30" rx="6" fill="${c.dark}"/><rect x="404" y="122" width="22" height="30" rx="6" fill="${c.dark}"/>
+ <rect x="30" y="140" width="410" height="42" rx="8" fill="url(#b)"/>
+ <ellipse cx="235" cy="142" rx="205" ry="18" fill="${c.light}"/>
+ <path d="M42 182 L78 520 Q235 548 392 520 L428 182 Z" fill="url(#b)"/>
+ <path d="M58 260 L70 440 Q235 466 400 440 L412 260 Q235 284 58 260Z" fill="url(#lab)"/>
+ <path d="M42 182 L428 182" stroke="#000" stroke-opacity=".2" stroke-width="3"/>
+ <text x="235" y="236" text-anchor="middle" class="lbl" font-size="16" font-weight="800" letter-spacing="4" fill="#fff">${c.brand.toUpperCase()}</text>
+ <text x="235" y="330" text-anchor="middle" class="lbl" font-size="50" font-weight="800" fill="${c.dark}" letter-spacing="-1">${c.l1}</text>
+ <text x="235" y="370" text-anchor="middle" class="lbl" font-size="24" font-weight="700" fill="#333">${c.l2}</text>
+ <text x="235" y="412" text-anchor="middle" class="lbl" font-size="15" font-weight="500" fill="#555">${c.l3}</text>
+ <text x="235" y="500" text-anchor="middle" class="lbl" font-size="34" font-weight="800" fill="#fff">${c.weight}</text>
+</svg>`,
+// ---------- pouch ----------
+pouch: (c) => `
+<svg width="400" height="560" viewBox="0 0 400 560">
+ <defs>
+  <linearGradient id="p" x1="0" x2="1"><stop offset="0" stop-color="${c.dark}"/><stop offset=".3" stop-color="${c.mid}"/><stop offset=".55" stop-color="${c.light}"/><stop offset="1" stop-color="${c.dark}"/></linearGradient>
+  <linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ </defs>
+ <path d="M40 30 L360 30 L368 120 Q384 300 372 520 Q200 548 28 520 Q16 300 32 120 Z" fill="url(#p)"/>
+ <rect x="40" y="30" width="320" height="34" fill="#000" opacity=".12"/>
+ <line x1="44" y1="84" x2="356" y2="84" stroke="#000" stroke-opacity=".25" stroke-width="3"/>
+ <circle cx="330" cy="50" r="7" fill="#000" opacity=".25"/>
+ <path d="M150 30 L190 30 L170 540 L130 535Z" fill="url(#gl)"/>
+ <text x="200" y="140" text-anchor="middle" class="lbl" font-size="15" font-weight="800" letter-spacing="4" fill="${c.accent}">${c.brand.toUpperCase()}</text>
+ <rect x="70" y="170" width="260" height="190" rx="14" fill="#fff" opacity=".96"/>
+ <path d="M172 286 L162 236 Q158 196 200 192 Q242 196 238 236 L228 286 L212 286 L220 238 Q222 214 200 212 Q178 214 180 238 L188 286Z" fill="${c.mid}"/>
+ <text x="200" y="322" text-anchor="middle" class="lbl" font-size="34" font-weight="800" fill="${c.dark}">${c.l1}</text>
+ <text x="200" y="346" text-anchor="middle" class="lbl" font-size="15" font-weight="700" fill="#555">${c.l2}</text>
+ <text x="200" y="410" text-anchor="middle" class="lbl" font-size="15" font-weight="500" fill="#fff" opacity=".9">${c.l3}</text>
+ <text x="200" y="480" text-anchor="middle" class="lbl" font-size="32" font-weight="800" fill="#fff">${c.weight}</text>
+</svg>`,
+// ---------- paste: box + syringes ----------
+paste: (c) => {
+ const syr = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})">
+   <rect x="0" y="0" width="300" height="46" rx="10" fill="url(#barrel)"/>
+   <rect x="18" y="8" width="190" height="30" rx="4" fill="${c.mid}"/>
+   <text x="113" y="29" text-anchor="middle" class="lbl" font-size="13" font-weight="800" fill="#fff" letter-spacing="1">CALMING PASTE · 32 g</text>
+   <rect x="300" y="13" width="40" height="20" rx="4" fill="#e9e6df"/><rect x="336" y="16" width="20" height="14" rx="5" fill="#cfcac0"/>
+   <rect x="-60" y="17" width="62" height="12" fill="#ddd8cf"/><rect x="-74" y="2" width="16" height="42" rx="5" fill="#f4f2ee" stroke="#cfcac0"/>
+   ${[...Array(9)].map((_,i)=>`<line x1="${222+i*9}" y1="8" x2="${222+i*9}" y2="${i%3?18:24}" stroke="#777" stroke-width="1.5"/>`).join('')}
+ </g>`;
+ return `
+<svg width="860" height="480" viewBox="0 0 860 480">
+ <defs>
+  <linearGradient id="barrel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#f1efea"/><stop offset="1" stop-color="#c9c4ba"/></linearGradient>
+  <linearGradient id="boxf" x1="0" x2="1"><stop offset="0" stop-color="${c.mid}"/><stop offset="1" stop-color="${c.dark}"/></linearGradient>
+ </defs>
+ <path d="M60 120 L330 80 L380 110 L110 150Z" fill="${c.light}"/>
+ <path d="M60 120 L110 150 L110 440 L60 410Z" fill="${c.dark}"/>
+ <path d="M110 150 L380 110 L380 400 L110 440Z" fill="url(#boxf)"/>
+ <text transform="translate(130 210) skewY(-8.4)" class="lbl" font-size="14" font-weight="800" letter-spacing="3" fill="#fff" opacity=".85">${c.brand.toUpperCase()}</text>
+ <text transform="translate(130 270) skewY(-8.4)" class="lbl" font-size="40" font-weight="800" fill="#fff">Calming</text>
+ <text transform="translate(130 312) skewY(-8.4)" class="lbl" font-size="40" font-weight="800" fill="#fff">Paste</text>
+ <text transform="translate(130 352) skewY(-8.4)" class="lbl" font-size="15" font-weight="600" fill="#fff" opacity=".9">Magnesium + tryptophan</text>
+ <text transform="translate(130 400) skewY(-8.4)" class="lbl" font-size="22" font-weight="800" fill="#fff">3 × 32 g syringes</text>
+ ${syr(470, 300, -4)}${syr(450, 360, 2)}${syr(480, 420, -1)}
+</svg>`; },
+// ---------- rug ----------
+rug: (c) => `
+<svg width="820" height="520" viewBox="0 0 820 520">
+ <defs>
+  <linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.light}"/><stop offset=".5" stop-color="${c.mid}"/><stop offset="1" stop-color="${c.dark}"/></linearGradient>
+  <pattern id="q" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H34M0 0V34" stroke="#000" stroke-opacity=".16" stroke-width="2"/></pattern>
+ </defs>
+ <path d="M60 140 Q90 70 190 60 L640 50 Q740 52 770 120 L790 420 Q610 470 420 470 Q220 470 40 430 Z" fill="url(#r)"/>
+ <path d="M60 140 Q90 70 190 60 L640 50 Q740 52 770 120 L790 420 Q610 470 420 470 Q220 470 40 430 Z" fill="url(#q)"/>
+ <path d="M60 140 Q90 70 190 60 L640 50 Q740 52 770 120 L790 420 Q610 470 420 470 Q220 470 40 430 Z" fill="none" stroke="${c.trim}" stroke-width="12"/>
+ <path d="M60 140 Q20 170 36 240 Q70 230 96 190" fill="${c.dark}" stroke="${c.trim}" stroke-width="8"/>
+ <path d="M190 60 Q230 120 210 200" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="4"/>
+ ${[0,1].map(i=>`<rect x="${92+i*26}" y="150" width="16" height="90" rx="4" fill="#cfc8b8"/><rect x="${88+i*26}" y="236" width="24" height="14" rx="3" fill="#9a9a9a"/>`).join('')}
+ ${[0,1].map(i=>`<path d="M${330+i*170} 470 q30 40 70 6" fill="none" stroke="#cfc8b8" stroke-width="12"/>`).join('')}
+ <path d="M640 300 Q700 380 760 410" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="5"/>
+ <rect x="560" y="360" width="150" height="46" rx="6" fill="${c.trim}"/>
+ <text x="635" y="384" text-anchor="middle" class="lbl" font-size="14" font-weight="800" letter-spacing="2" fill="${c.dark}">${c.brand.toUpperCase()}</text>
+ <text x="635" y="400" text-anchor="middle" class="lbl" font-size="10" font-weight="700" letter-spacing="1" fill="${c.dark}">1200D · 50 g · 6'3"</text>
+</svg>`,
+// ---------- jacket on hanger ----------
+jacket: (c) => `
+<svg width="520" height="640" viewBox="0 0 520 640">
+ <defs>
+  <linearGradient id="j" x1="0" x2="1"><stop offset="0" stop-color="${c.dark}"/><stop offset=".35" stop-color="${c.mid}"/><stop offset=".55" stop-color="${c.light}"/><stop offset="1" stop-color="${c.dark}"/></linearGradient>
+  <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#bdb6aa"/><stop offset=".5" stop-color="#d8cfbf"/><stop offset="1" stop-color="#a99f8f"/></linearGradient>
+ </defs>
+ <path d="M260 0 q-22 0 -22 22 q0 18 22 24 l0 22" fill="none" stroke="#8a8a8a" stroke-width="6"/>
+ <path d="M60 110 Q260 50 460 110" fill="none" stroke="url(#w)" stroke-width="16" stroke-linecap="round"/>
+ <path d="M150 90 L60 130 Q40 300 50 470 L90 600 L110 600 L120 330 L130 610 Q260 630 390 610 L400 330 L410 600 L430 600 L470 470 Q480 300 460 130 L370 90 Q330 110 300 104 L260 330 L220 104 Q190 110 150 90Z" fill="url(#j)"/>
+ <path d="M220 104 L260 330 L300 104 Q280 96 260 96 Q240 96 220 104Z" fill="#f7f5f0"/>
+ <path d="M236 104 L260 160 L284 104 Q270 100 260 100 Q250 100 236 104Z" fill="#fff"/>
+ <path d="M220 104 L190 190 L232 210 L210 250 L260 330Z" fill="${c.light}" stroke="#000" stroke-opacity=".25"/>
+ <path d="M300 104 L330 190 L288 210 L310 250 L260 330Z" fill="${c.light}" stroke="#000" stroke-opacity=".25"/>
+ <line x1="260" y1="330" x2="260" y2="620" stroke="#000" stroke-opacity=".35" stroke-width="2"/>
+ ${[380,440].map(y=>`<circle cx="276" cy="${y}" r="8" fill="${c.button}"/><circle cx="276" cy="${y}" r="3" fill="#000" opacity=".3"/>`).join('')}
+ <path d="M150 470 L230 466" stroke="#000" stroke-opacity=".35" stroke-width="3"/><path d="M290 466 L370 470" stroke="#000" stroke-opacity=".35" stroke-width="3"/>
+ <path d="M120 330 L110 600" stroke="#000" stroke-opacity=".25"/><path d="M400 330 L410 600" stroke="#000" stroke-opacity=".25"/>
+ <rect x="232" y="72" width="56" height="18" rx="2" fill="#f4efe4"/><text x="260" y="85" text-anchor="middle" class="lbl" font-size="9" font-weight="800" fill="${c.dark}">SIZE 10</text>
+</svg>`,
+// ---------- deal card ----------
+deal: (c) => `
+<svg width="760" height="500" viewBox="0 0 760 500">
+ <defs>
+  <linearGradient id="card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d1d1b"/><stop offset="1" stop-color="#0b0b0a"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc7a"/><stop offset=".5" stop-color="#d4af37"/><stop offset="1" stop-color="#9c7a1c"/></linearGradient>
+  <linearGradient id="iron" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6e6e6"/><stop offset=".5" stop-color="#9a9a9a"/><stop offset="1" stop-color="#5a5a5a"/></linearGradient>
+ </defs>
+ <g transform="rotate(-4 380 250)">
+ <rect x="30" y="40" width="700" height="420" rx="26" fill="url(#card)"/>
+ <rect x="30" y="40" width="700" height="420" rx="26" fill="none" stroke="url(#gold)" stroke-width="3"/>
+ <path d="M140 0 Q140 0 0 0" />
+ <g transform="translate(470 110)">
+  <path d="M40 240 L18 120 Q10 20 110 10 Q210 20 202 120 L180 240 L140 240 L156 120 Q160 60 110 56 Q60 60 64 120 L80 240Z" fill="url(#iron)"/>
+  ${[[34,200],[26,150],[30,100],[52,60],[186,200],[194,150],[190,100],[168,60]].map(([x,y])=>`<rect x="${x-5}" y="${y-8}" width="10" height="16" rx="2" fill="#2a2a2a"/>`).join('')}
+ </g>
+ <text x="80" y="110" class="lbl" font-size="16" font-weight="800" letter-spacing="4" fill="#d4af37">SPONSOR DEAL · SHOW SEASON</text>
+ <text x="76" y="230" font-family="Manrope" font-size="120" font-weight="800" fill="url(#gold)" letter-spacing="-4">20%</text>
+ <text x="80" y="280" class="lbl" font-size="38" font-weight="800" fill="#fff">off shoeing</text>
+ <text x="80" y="322" class="lbl" font-size="20" font-weight="600" fill="#bdbdbd">for EQIndex members</text>
+ <line x1="80" y1="360" x2="420" y2="360" stroke="#333" stroke-width="2" stroke-dasharray="6 6"/>
+ <text x="80" y="404" class="lbl" font-size="16" font-weight="700" fill="#8f8f8f" letter-spacing="2">CODE ON REQUEST · EQ365</text>
+ </g>
+</svg>`,
+// ---------- tendon boots pair ----------
+boots: (c) => {
+ const boot = (x, flip) => `<g transform="translate(${x} 0) ${flip ? 'scale(-1 1)' : ''}">
+  <path d="M40 40 Q120 10 200 40 L210 380 Q200 430 160 440 L70 440 Q30 430 30 380 Z" fill="url(#shell)"/>
+  <path d="M95 40 Q120 30 145 40 L150 440 L90 440 Z" fill="#000" opacity=".0"/>
+  <path d="M30 60 L30 380 Q30 430 70 440 L90 440 L90 60 Q60 50 30 60Z" fill="url(#liner)"/>
+  ${[0,1,2].map(i=>`<rect x="${-10}" y="${110+i*100}" width="230" height="40" rx="8" fill="url(#strap)"/><rect x="${-14}" y="${108+i*100}" width="34" height="44" rx="6" fill="#bfa76a"/>`).join('')}
+  <path d="M60 30 L60 450" stroke="#fff" stroke-opacity=".1" stroke-width="10"/>
+ </g>`;
+ return `
+<svg width="760" height="500" viewBox="-20 -10 760 500">
+ <defs>
+  <linearGradient id="shell" x1="0" x2="1"><stop offset="0" stop-color="#1b1b1b"/><stop offset=".45" stop-color="#3b3b3b"/><stop offset="1" stop-color="#111"/></linearGradient>
+  <linearGradient id="liner" x1="0" x2="1"><stop offset="0" stop-color="#6b4a2b"/><stop offset="1" stop-color="#8b6440"/></linearGradient>
+  <linearGradient id="strap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2c2c"/><stop offset="1" stop-color="#101010"/></linearGradient>
+ </defs>
+ ${boot(90, false)}${boot(640, true)}
+ <rect x="250" y="456" width="220" height="34" rx="6" fill="#111"/>
+ <text x="360" y="479" text-anchor="middle" class="lbl" font-size="14" font-weight="800" letter-spacing="3" fill="#d4af37">${c.brand.toUpperCase()}</text>
+</svg>`; },
+};
+const KNE = { brand:'Kiwi Equine Nutrition' };
+const HF = { brand:'Harbour Feeds' };
+const SCENES = {
+ joint: ['tub', {...KNE, lid:'#2f6b4f', lidLight:'#4c8c6c', lidDark:'#1d4433', band:'#2f6b4f', bandLight:'#4a8b6a', bandDark:'#1e4a36', ink:'#1e4a36', l1:'Joint Support', l2:'Pellets', l3:'Glucosamine · MSM · Hyaluronic acid', weight:'3 kg'}, 420],
+ paste: ['paste', {...KNE, mid:'#5b3f86', light:'#7a5aa8', dark:'#3c2760'}, 760],
+ hoof: ['pouch', {...HF, mid:'#1f5a73', light:'#3b8099', dark:'#123848', accent:'#f0c75e', l1:'Hoof & Coat', l2:'Biotin · Zinc · Omega-3', l3:'Daily formula for hooves and shine', weight:'2 kg'}, 380],
+ electro: ['bucket', {...HF, mid:'#d76b25', light:'#f08c45', dark:'#9b4512', l1:'Electrolyte', l2:'Powder', l3:'For hot shows and long trucking days', weight:'5 kg'}, 470],
+ rug: ['rug', {brand:'Southern Rugs', mid:'#1f2d4d', light:'#34466f', dark:'#121b30', trim:'#d4af37'}, 760],
+ jacket: ['jacket', {mid:'#1c2847', light:'#2b3a63', dark:'#0f1730', button:'#c9a646'}, 460],
+ farrier: ['deal', {}, 700],
+ boots: ['boots', {brand:'Leap Equine'}, 680],
+};
+const [kind, cfg, sw] = SCENES[P];
+document.documentElement.style.setProperty('--sw', sw+'px');
+document.getElementById('stage').innerHTML = S[kind](cfg);
+</script></body></html>

@@ -5,7 +5,11 @@
 //   node scripts/demo-eq365.js seed      add (or refresh) the demo listings
 //   node scripts/demo-eq365.js cleanup   delete them again
 require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const { randomUUID } = require('crypto');
 const { Client } = require('pg');
+const mediaStore = require('../src/lib/mediaStore');
 
 const DEMO_EMAIL = 'eq365-demo@example.com';
 
@@ -13,17 +17,22 @@ const DEMO_EMAIL = 'eq365-demo@example.com';
 // their CDN. The API passes full URLs through unchanged
 // (mediaStore.publicUrlOrPassthrough), so they need no upload.
 const pexels = (...ids) => ids.map((id) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1200`);
+// Made-up packshots for products no stock photo shows (demo brands only),
+// in demo-eq365-photos/. Seed uploads them to the public bucket like the
+// admin photo upload does and stores the key.
+const PACKSHOT_DIR = path.join(__dirname, 'demo-eq365-photos');
+const packshot = (name) => [{ file: `${name}.jpg` }];
 const PHOTOS = {
   'Close contact jumping saddle 17"': pexels(7883480),
-  'Lightweight turnout rug 6\'3"': pexels(16337879),
-  'Open front tendon boots, pair': pexels(93489),
+  'Lightweight turnout rug 6\'3"': packshot('rug'),
+  'Open front tendon boots, pair': packshot('boots'),
   'Anatomic snaffle bridle, cob': pexels(7882336, 12906028),
-  'Competition jacket, navy, size 10': pexels(1364073),
-  'Show season farrier package': pexels(19906588),
-  'Joint support pellets 3 kg': pexels(7883179),
-  'Calming paste, 3 syringes': pexels(31886644),
-  'Hoof and coat formula 2 kg': pexels(12906028),
-  'Electrolyte powder 5 kg': pexels(36178379),
+  'Competition jacket, navy, size 10': packshot('jacket'),
+  'Show season farrier package': packshot('farrier'),
+  'Joint support pellets 3 kg': packshot('joint'),
+  'Calming paste, 3 syringes': packshot('paste'),
+  'Hoof and coat formula 2 kg': packshot('hoof'),
+  'Electrolyte powder 5 kg': packshot('electro'),
   'Demo Horse: 8yo Warmblood gelding, jumping 1.30m': pexels(1524620, 883630),
   'Demo Horse: schoolmaster mare for lease': pexels(3723115),
   'Demo Horse: 10% share in a Grand Prix prospect': pexels(11883167),
@@ -59,9 +68,36 @@ const HORSES = [
 const slug = (s) => `demo-${s.toLowerCase().replace(/^demo horse: /, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 90);
 const cents = (d) => (d === null || d === undefined ? null : Math.round(d * 100));
 
-async function cleanup(db) {
-  const r = await db.query(`DELETE FROM eq365_products WHERE seller_email = $1`, [DEMO_EMAIL]);
+// Deletes the demo rows and returns the bucket keys of their packshots
+// (full URLs are Pexels links, nothing of ours to delete).
+async function deleteRows(db) {
+  const r = await db.query(`DELETE FROM eq365_products WHERE seller_email = $1 RETURNING images`, [DEMO_EMAIL]);
   console.log(`Removed ${r.rowCount} demo listings.`);
+  return r.rows.flatMap((p) => p.images || []).filter((k) => !/^https?:\/\//i.test(k));
+}
+
+async function deletePhotos(keys) {
+  if (!keys.length) return;
+  try { console.log(`Deleted ${await mediaStore.deleteKeys(keys)} demo photos from storage.`); } catch (e) {
+    console.error(`Could not delete demo photos (${e.message}): ${keys.join(', ')}`);
+  }
+}
+
+async function cleanup(db) {
+  await deletePhotos(await deleteRows(db));
+}
+
+// Pexels URLs stay as they are; packshots are uploaded under a fresh key.
+async function resolvePhotos(list, uploaded) {
+  const out = [];
+  for (const item of list) {
+    if (typeof item === 'string') { out.push(item); continue; }
+    const key = mediaStore.keyFor('previews', 'eq365-demo', randomUUID(), 'jpg');
+    await mediaStore.putBuffer(key, fs.readFileSync(path.join(PACKSHOT_DIR, item.file)), 'image/jpeg');
+    uploaded.push(key);
+    out.push(key);
+  }
+  return out;
 }
 
 async function seed(db) {
@@ -80,19 +116,27 @@ async function seed(db) {
   ];
   const missing = rows.filter((p) => !PHOTOS[p.title]).map((p) => p.title);
   if (missing.length) throw new Error(`No photo for: ${missing.join(', ')}`);
-  await db.query('BEGIN');
-  await cleanup(db);
-  for (const p of rows) {
-    await db.query(
-      `INSERT INTO eq365_products (slug, market, category_id, title, summary, description, brand, condition, sale_mode, price_cents,
-         shipping_cents, stock, listing_type, details, seller_name, seller_email, region, featured, images, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'live')`,
-      [slug(p.title), p.market, p.category_id || null, p.title, p.summary,
-        `${p.summary}\n\nDemo listing for the EQ365 presentation, not a real item.`, p.brand, p.condition, p.sale_mode,
-        p.price_cents, p.shipping_cents, p.stock, p.listing_type, JSON.stringify(p.details), p.seller_name, DEMO_EMAIL,
-        p.region, p.featured, PHOTOS[p.title] || []]);
-  }
-  await db.query('COMMIT');
+  const uploaded = [];
+  try {
+    for (const p of rows) p.images = await resolvePhotos(PHOTOS[p.title], uploaded);
+  } catch (e) { await deletePhotos(uploaded); throw e; }
+  let oldKeys;
+  try {
+    await db.query('BEGIN');
+    oldKeys = await deleteRows(db);
+    for (const p of rows) {
+      await db.query(
+        `INSERT INTO eq365_products (slug, market, category_id, title, summary, description, brand, condition, sale_mode, price_cents,
+           shipping_cents, stock, listing_type, details, seller_name, seller_email, region, featured, images, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'live')`,
+        [slug(p.title), p.market, p.category_id || null, p.title, p.summary,
+          `${p.summary}\n\nDemo listing for the EQ365 presentation, not a real item.`, p.brand, p.condition, p.sale_mode,
+          p.price_cents, p.shipping_cents, p.stock, p.listing_type, JSON.stringify(p.details), p.seller_name, DEMO_EMAIL,
+          p.region, p.featured, p.images]);
+    }
+    await db.query('COMMIT');
+  } catch (e) { await db.query('ROLLBACK').catch(() => {}); await deletePhotos(uploaded); throw e; }
+  await deletePhotos(oldKeys);
   console.log(`Added ${rows.length} demo listings.`);
 }
 
