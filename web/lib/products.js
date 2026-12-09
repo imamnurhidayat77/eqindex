@@ -5,12 +5,17 @@
 
 export const EQINDEX = 'eqindex';
 export const EQEVENTS = 'eqevents';
+// EQ365 (Charles 2026-12-09): marketplaces (EQMarket, EQSupplements, EQX).
+// Will get its own domain; until then its page is served by whichever site
+// links to it, because redirectFor never redirects to an unset URL.
+export const EQ365 = 'eq365';
 export const SHARED = 'shared';
 
-export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents' };
+export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents', [EQ365]: 'EQ365' };
 
 // Sections that belong to EQEvents, every page under them included.
 const EVENTS_PREFIXES = ['/enter', '/live', '/organizer', '/admin/live', '/admin/organizers'];
+const EQ365_PREFIXES = ['/eq365', '/admin/eq365'];
 
 // Pages both sites serve. '/' and '/admin' are shared paths with a different
 // page per site (show list vs results, show admin vs data admin).
@@ -25,12 +30,13 @@ export function productOf(pathname) {
   const p = pathname || '/';
   if (SHARED_PATHS.has(p) || SHARED_PREFIXES.some((x) => under(p, x))) return SHARED;
   if (EVENTS_PREFIXES.some((x) => under(p, x))) return EQEVENTS;
+  if (EQ365_PREFIXES.some((x) => under(p, x))) return EQ365;
   return EQINDEX;
 }
 
 export function currentProduct(value = process.env.NEXT_PUBLIC_PRODUCT) {
   const v = String(value || '').trim().toLowerCase();
-  return v === EQINDEX || v === EQEVENTS ? v : null;
+  return v === EQINDEX || v === EQEVENTS || v === EQ365 ? v : null;
 }
 
 const cleanBase = (v) => String(v || '').trim().replace(/\/+$/, '');
@@ -40,10 +46,12 @@ const cleanBase = (v) => String(v || '').trim().replace(/\/+$/, '');
 export function productUrls(env = {
   NEXT_PUBLIC_EQINDEX_URL: process.env.NEXT_PUBLIC_EQINDEX_URL,
   NEXT_PUBLIC_EQEVENTS_URL: process.env.NEXT_PUBLIC_EQEVENTS_URL,
+  NEXT_PUBLIC_EQ365_URL: process.env.NEXT_PUBLIC_EQ365_URL,
 }) {
   return {
     [EQINDEX]: cleanBase(env.NEXT_PUBLIC_EQINDEX_URL),
     [EQEVENTS]: cleanBase(env.NEXT_PUBLIC_EQEVENTS_URL),
+    [EQ365]: cleanBase(env.NEXT_PUBLIC_EQ365_URL),
   };
 }
 
@@ -77,6 +85,15 @@ export const onSite = (itemProduct, product = currentProduct()) =>
   !product || !itemProduct || itemProduct === SHARED || itemProduct === product;
 
 export const otherProduct = (product) => (product === EQEVENTS ? EQINDEX : product === EQINDEX ? EQEVENTS : null);
+
+// The other products, as header chips: each one whose site is known, plus
+// EQ365 always (its landing page is served here until it has a domain).
+export function sisterSites(product = currentProduct(), urls = productUrls()) {
+  return [EQINDEX, EQEVENTS, EQ365]
+    .filter((p) => p !== product)
+    .map((p) => ({ product: p, label: PRODUCT_NAMES[p], href: urls[p] ? crossUrl(urls[p], '/') : p === EQ365 ? '/eq365' : null }))
+    .filter((s) => s.href);
+}
 
 // This site's name, for titles and the wordmark ("EQ" + tail).
 export const SITE_NAME = PRODUCT_NAMES[currentProduct()] || PRODUCT_NAMES[EQINDEX];

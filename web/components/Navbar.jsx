@@ -9,7 +9,7 @@ import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
-import { EQEVENTS, PRODUCT_NAMES, crossUrl, currentProduct, onSite, otherProduct, productOf, productUrls } from '../lib/products';
+import { EQ365, EQEVENTS, currentProduct, onSite, productOf, sisterSites } from '../lib/products';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
 // Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
@@ -26,15 +26,16 @@ function useLandingHidden() {
 }
 
 const PRODUCT = currentProduct();
-const OTHER = otherProduct(PRODUCT);
-const OTHER_URL = OTHER ? crossUrl(productUrls()[OTHER], '/') : '';
 
-// Sister sites at the end of the nav: the other product (split deploys
-// only) and EQMedia, the photo and merch shop (Charles 2026-12-08).
+// Sister sites at the end of the nav: the other products (lib/products.js)
+// and EQMedia, the photo and merch shop (Charles 2026-12-08). EQ365 goes
+// last so the marketplace button stands at the end (Charles 2026-12-09).
+const PRODUCT_SITES = sisterSites(PRODUCT);
 const SISTER_SITES = [
-  OTHER_URL && { href: OTHER_URL, label: PRODUCT_NAMES[OTHER] },
+  ...PRODUCT_SITES.filter((s) => s.product !== EQ365),
   { href: BOSSMEDIA_URL, label: MEDIA_NAME },
-].filter(Boolean);
+  ...PRODUCT_SITES.filter((s) => s.product === EQ365),
+];
 
 // Flat interest-group tabs. On a split deploy each site keeps its own tabs
 // (lib/products.js) and links to the other site at the end.
@@ -68,10 +69,11 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const menuRef = useDismiss(open, () => setOpen(false));
   const items = visitor ? PUBLIC_NAV : NAV;
-  // A few tabs fit from tablet width, the full EQIndex set needs 1440px.
-  const few = visitor || PRODUCT === EQEVENTS;
-  const wide = few ? 'hidden md:flex' : 'hidden min-[1440px]:flex';
-  const narrow = few ? 'md:hidden' : 'min-[1440px]:hidden';
+  // A few tabs plus three sister chips fit from 1024px, the full EQIndex set
+  // needs 1440px. Narrower screens get the menu button (chips are in it).
+  const few = visitor || PRODUCT === EQEVENTS || PRODUCT === EQ365;
+  const wide = few ? 'hidden lg:flex' : 'hidden min-[1440px]:flex';
+  const narrow = few ? 'lg:hidden' : 'min-[1440px]:hidden';
   const linkCls = (active) =>
     `no-underline whitespace-nowrap text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
       active ? 'text-white underline decoration-1 underline-offset-[10px]' : 'text-white/60'

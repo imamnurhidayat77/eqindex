@@ -57,10 +57,34 @@ test('onSite: combined mode shows everything', () => {
 
 test('adminNavFor: each admin lists only its own pages plus the shared ones', () => {
   const hrefs = (product) => adminNavFor(product).flatMap((s) => s.items.map((i) => i.href));
-  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', '/admin/users', '/admin/activity', '/admin/settings']);
+  const EQ365_ADMIN = ['/admin/eq365', '/admin/eq365/products', '/admin/eq365/orders', '/admin/eq365/enquiries', '/admin/eq365/categories'];
+  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', ...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
+  // Once EQ365 has its own site, its admin pages live there only.
+  const split = (product) => adminNavFor(product, { eq365: 'https://eq365.example' }).flatMap((s) => s.items.map((i) => i.href));
+  assert.ok(!split(EQEVENTS).includes('/admin/eq365'));
+  assert.deepEqual(split('eq365'), ['/admin', ...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
   const data = hrefs(EQINDEX);
   assert.ok(!data.includes('/admin/live') && !data.includes('/admin/organizers'));
   assert.ok(data.includes('/admin/horses') && data.includes('/admin/users') && data.includes('/admin/data'));
   assert.equal(hrefs(null).length, ADMIN_ITEMS.length);
   assert.ok(adminNavFor(EQEVENTS).every((s) => s.items.length), 'no empty sections');
+});
+
+test('EQ365: its page is its own product, served here until it has a URL', async () => {
+  const { EQ365, sisterSites } = await import('../products.js');
+  assert.equal(productOf('/eq365'), EQ365);
+  assert.equal(productOf('/admin/eq365/products'), EQ365);
+  assert.equal(currentProduct('eq365'), EQ365);
+  assert.equal(redirectFor('/eq365', '', EQINDEX, URLS), null);
+  assert.equal(redirectFor('/eq365', '', EQINDEX, { ...URLS, [EQ365]: 'https://eq365.example' }),
+    'https://eq365.example/auth/continue?next=%2Feq365');
+});
+
+test('sisterSites: other products with a URL, EQ365 always', async () => {
+  const { EQ365, sisterSites } = await import('../products.js');
+  const hrefs = (product, urls) => sisterSites(product, urls).map((s) => `${s.label} ${s.href}`);
+  assert.deepEqual(hrefs(null, {}), ['EQ365 /eq365']);
+  assert.deepEqual(hrefs(EQINDEX, URLS), ['EQEvents https://eqevents.example/auth/continue?next=%2F', 'EQ365 /eq365']);
+  assert.deepEqual(hrefs(EQ365, { ...URLS, [EQ365]: 'https://eq365.example' }),
+    ['EQIndex https://eqindex.example/auth/continue?next=%2F', 'EQEvents https://eqevents.example/auth/continue?next=%2F']);
 });

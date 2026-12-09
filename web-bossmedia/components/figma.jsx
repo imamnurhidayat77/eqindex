@@ -65,9 +65,14 @@ const NAV = [
 
 // Sister sites (Charles 2026-12-08). NEXT_PUBLIC_* must be spelled out in
 // full for Next to inline them, so a new domain is only an env change.
+const siteUrl = (v) => v.replace(/\/+$/, '');
+const EQINDEX_URL = siteUrl(process.env.NEXT_PUBLIC_EQINDEX_URL || 'https://eqindex.vercel.app');
 const SISTER_SITES = [
-  ['EQ', 'Index', (process.env.NEXT_PUBLIC_EQINDEX_URL || 'https://eqindex.vercel.app').replace(/\/+$/, '')],
-  ['EQ', 'Events', (process.env.NEXT_PUBLIC_EQEVENTS_URL || 'https://eqevents.vercel.app').replace(/\/+$/, '')],
+  ['EQ', 'Index', EQINDEX_URL],
+  ['EQ', 'Events', siteUrl(process.env.NEXT_PUBLIC_EQEVENTS_URL || 'https://eqevents.vercel.app')],
+  // EQ365 marketplaces (Charles 2026-12-09): its own domain later, until
+  // then the landing page lives on EQIndex.
+  ['EQ', '365', siteUrl(process.env.NEXT_PUBLIC_EQ365_URL || `${EQINDEX_URL}/eq365`)],
 ];
 
 function SisterChips({ className }) {

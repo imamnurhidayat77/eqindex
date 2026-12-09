@@ -2,7 +2,7 @@
 // section picker and the ⌘K palette all read this list.
 // Item: { href, label, icon, hint, badge? } — badge is a key of the counts
 // AdminNav loads from /admin/overview.
-import { onSite, productOf } from './products.js';
+import { EQ365, onSite, productOf, productUrls } from './products.js';
 
 export const ADMIN_NAV = [
   { title: null, items: [
@@ -19,6 +19,14 @@ export const ADMIN_NAV = [
   { title: 'Shows', items: [
     { href: '/admin/live', label: 'Live shows', icon: 'clock', hint: 'Organiser shows: watch, open, hide' },
     { href: '/admin/organizers', label: 'Organisers', icon: 'badge', hint: 'Approve organisers, link their shows' },
+  ]},
+  // EQ365 marketplace (lib/products.js), its own admin once it has its own site.
+  { title: 'EQ365', items: [
+    { href: '/admin/eq365', label: 'Shop overview', icon: 'gauge', hint: 'Sales, stock and what needs you' },
+    { href: '/admin/eq365/products', label: 'Products', icon: 'tag', hint: 'Catalogue, photos, prices, stock' },
+    { href: '/admin/eq365/orders', label: 'Shop orders', icon: 'inbox', hint: 'Ship or cancel paid orders', badge: 'eq365Orders' },
+    { href: '/admin/eq365/enquiries', label: 'Enquiries', icon: 'users', hint: 'Buyers asking about horses and items', badge: 'eq365Enquiries' },
+    { href: '/admin/eq365/categories', label: 'Shop categories', icon: 'layers', hint: 'Categories per marketplace' },
   ]},
   { title: 'Queues', items: [
     { href: '/admin/review', label: 'Naming review', icon: 'type', hint: 'Resolve ambiguous names', badge: 'review' },
@@ -56,10 +64,15 @@ export const ADMIN_NAV = [
 export const ADMIN_ITEMS = ADMIN_NAV.flatMap((s) => s.items);
 
 // The sections one site's admin shows: its own pages plus the shared ones
-// (Overview, Users, Audit log, Settings). No product = every page.
-export function adminNavFor(product) {
+// (Overview, Users, Audit log, Settings). No product = every page. EQ365
+// pages stay in the EQIndex and EQEvents admins until EQ365 has its own site.
+export function adminNavFor(product, urls = productUrls()) {
+  const shows = (href) => {
+    const owner = productOf(href);
+    return onSite(owner, product) || (owner === EQ365 && !urls[EQ365]);
+  };
   return ADMIN_NAV
-    .map((s) => ({ ...s, items: s.items.filter((it) => onSite(productOf(it.href), product)) }))
+    .map((s) => ({ ...s, items: s.items.filter((it) => shows(it.href)) }))
     .filter((s) => s.items.length);
 }
 

@@ -8,8 +8,9 @@ export const PUBLIC_PATHS = new Set([
 
 // Sections open to everyone, every page under them included: /live is the
 // live scoring page spectators open at the show, /enter is where riders
-// enter and pay for classes (no account needed for either).
-export const PUBLIC_PREFIXES = ['/live', '/enter'];
+// enter and pay for classes (no account needed for either), /eq365 is the
+// marketplace (guest checkout).
+export const PUBLIC_PREFIXES = ['/live', '/enter', '/eq365'];
 
 export const isPublicPath = (pathname) => PUBLIC_PATHS.has(pathname)
   || PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -38,14 +38,14 @@ export default function EntityPicker({ kind, value, onPick, placeholder, width }
           className={`${INP} w-full !text-[13px] ${value ? '!border-moss/60' : ''}`}
         />
         {value && (
-          <button onClick={() => { onPick(null); setQ(''); }} title="Clear"
+          <button type="button" onClick={() => { onPick(null); setQ(''); }} title="Clear" aria-label="Clear"
             className="text-faint hover:text-white bg-none border-0 cursor-pointer text-[14px] shrink-0">✕</button>
         )}
       </div>
       {open && !!opts.length && !value && (
         <div className="absolute z-20 mt-1 w-full max-h-[220px] overflow-y-auto rounded border border-line bg-card2 shadow-xl">
           {opts.map((o) => (
-            <button key={o.id} onMouseDown={(e) => e.preventDefault()}
+            <button type="button" key={o.id} onMouseDown={(e) => e.preventDefault()}
               onClick={() => { onPick({ id: o.id, name: o.name }); setOpen(false); setQ(''); }}
               className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] hover:bg-white/5">
               <span className="truncate font-semibold text-white">{o.name}</span>

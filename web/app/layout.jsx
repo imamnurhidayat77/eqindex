@@ -10,19 +10,29 @@ import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
 import { PublicChrome, MainArea } from '../components/SiteChrome';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
-import { BRAND_TAIL, EQEVENTS, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
+import { BRAND_TAIL, EQ365, EQEVENTS, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
 
-const EVENTS_SITE = currentProduct() === EQEVENTS;
-const SITE_URL = productUrls()[currentProduct()];
+const PRODUCT = currentProduct();
+const EVENTS_SITE = PRODUCT === EQEVENTS;
+const SITE_URL = productUrls()[PRODUCT];
+
+// Tab title, search description and footer line per site.
+const COPY = {
+  [EQEVENTS]: ['EQEvents · Enter NZ show jumping shows and follow them live',
+    'Enter New Zealand show jumping shows, pay online and follow live scoring from the ring.',
+    'New Zealand show-jumping entries & live scoring'],
+  [EQ365]: ['EQ365 · Gear, supplements and horses for New Zealand riders',
+    'EQMarket, EQSupplements and EQX: the year-round marketplace for New Zealand equestrians. Coming soon.',
+    'New Zealand equestrian marketplace'],
+};
+const [TITLE, DESCRIPTION, TAGLINE] = COPY[PRODUCT] || ['EQIndex · NZ show jumping results and ratings',
+  'New Zealand show jumping results, horse and rider ratings, series standings and event photos.',
+  'New Zealand show-jumping results & photos'];
 
 export const metadata = {
   ...(SITE_URL ? { metadataBase: new URL(SITE_URL) } : {}),
-  title: EVENTS_SITE
-    ? { default: 'EQEvents · Enter NZ show jumping shows and follow them live', template: '%s · EQEvents' }
-    : { default: 'EQIndex · NZ show jumping results and ratings', template: '%s · EQIndex' },
-  description: EVENTS_SITE
-    ? 'Enter New Zealand show jumping shows, pay online and follow live scoring from the ring.'
-    : 'New Zealand show jumping results, horse and rider ratings, series standings and event photos.',
+  title: { default: TITLE, template: `%s · ${SITE_NAME}` },
+  description: DESCRIPTION,
 };
 export const viewport = { width: 'device-width', initialScale: 1 };
 
@@ -52,7 +62,7 @@ export default function RootLayout({ children }) {
             </Link>
             <Navbar />
             <div className="flex-1" />
-            {!EVENTS_SITE && <NavSearch />}
+            {!EVENTS_SITE && PRODUCT !== EQ365 && <NavSearch />}
             <UserMenu />
           </div>
         </header>
@@ -65,15 +75,16 @@ export default function RootLayout({ children }) {
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
               <div className="font-semibold text-[15px] tracking-[-0.03em]"><span className="text-white">EQ</span><span className="text-[#FFD700]">{BRAND_TAIL}</span></div>
-              <p className="text-faint text-xs mt-1">{EVENTS_SITE ? 'New Zealand show-jumping entries & live scoring' : 'New Zealand show-jumping results & photos'} · © 2026</p>
+              <p className="text-faint text-xs mt-1">{TAGLINE} · © 2026</p>
             </div>
-            <nav className="flex gap-5 text-[13px]">
+            <nav className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
               <Link className="text-muted no-underline" href="/about">About</Link>
               <Link className="text-muted no-underline" href="/privacy">Privacy</Link>
               <Link className="text-muted no-underline" href="/terms">Terms</Link>
               <Link className="text-muted no-underline" href={hrefFor('/glossary')}>Glossary</Link>
               <Link className="text-muted no-underline" href="/contact">Contact</Link>
               <a className="text-muted no-underline" href={BOSSMEDIA_URL}>{MEDIA_NAME} <span aria-hidden="true">↗</span></a>
+              {PRODUCT !== EQ365 && <a className="text-muted no-underline" href={hrefFor('/eq365')}>EQ365</a>}
             </nav>
           </div>
         </footer>
