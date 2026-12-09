@@ -7,7 +7,8 @@ import { actionLabel, actorName, isConsoleActivity } from '../../lib/admin-nav';
 import AdminCharts from '../../components/AdminCharts';
 import AdminIcon from '../../components/AdminIcon';
 import ShowsAdminOverview from '../../components/live/ShowsAdminOverview';
-import { EQEVENTS, currentProduct } from '../../lib/products';
+import { redirect } from 'next/navigation';
+import { EQ365, EQEVENTS, currentProduct } from '../../lib/products';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,8 @@ const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 export default async function AdminOverview() {
   // EQEvents admin opens on its shows, not the results backlog.
   if (currentProduct() === EQEVENTS) return <ShowsAdminOverview />;
+  // The EQ365 site's admin home is the shop overview.
+  if (currentProduct() === EQ365) redirect('/admin/eq365');
   const token = (await cookies()).get('eq_session')?.value;
   let d = null;
   // Photographers work in Boss Media studio now (overview APIs stay

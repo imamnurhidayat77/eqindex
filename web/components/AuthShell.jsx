@@ -1,13 +1,26 @@
 // Frame for the log in / create account / reset pages: a quiet side panel
 // that says what the account is for, and the form. Square, hairlines,
 // no gold here (gold stays on the form's primary button).
-import { SITE_NAME } from '../lib/products';
+import { EQ365, SITE_NAME, currentProduct } from '../lib/products';
 
-const POINTS = [
-  ['Enter shows', 'Pick classes, pay online and keep your riders and horses for next time.'],
-  ['My entries', 'Every entry, payment and start time in one list.'],
-  ['Follow the ring', 'Live scoring, results and series points as they land.'],
-];
+// Each site says what its own account is for (EQ365 is a shop, not shows).
+const SHOWS = {
+  headline: 'New Zealand show jumping, from entry to result.',
+  points: [
+    ['Enter shows', 'Pick classes, pay online and keep your riders and horses for next time.'],
+    ['My entries', 'Every entry, payment and start time in one list.'],
+    ['Follow the ring', 'Live scoring, results and series points as they land.'],
+  ],
+};
+const SHOP = {
+  headline: 'Gear, supplements and horses for New Zealand riders.',
+  points: [
+    ['Saved listings', 'Keep the gear and horses you are watching in one place.'],
+    ['Checkout', 'Pay securely with Stripe Checkout.'],
+    ['Enquiries', 'Message the EQ365 team about any horse or product.'],
+  ],
+};
+const COPY = currentProduct() === EQ365 ? SHOP : SHOWS;
 
 export default function AuthShell({ children }) {
   return (
@@ -16,18 +29,18 @@ export default function AuthShell({ children }) {
         <div>
           <p className="eyebrow">{SITE_NAME} account</p>
           <p className="mt-4 font-display text-[28px] font-semibold leading-[1.15] text-white [letter-spacing:-0.035em]">
-            New Zealand show jumping, from entry to result.
+            {COPY.headline}
           </p>
         </div>
         <ul className="mt-10 divide-y divide-line border-y border-line">
-          {POINTS.map(([title, text]) => (
+          {COPY.points.map(([title, text]) => (
             <li key={title} className="py-4">
               <p className="text-[14px] font-semibold text-white">{title}</p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">{text}</p>
             </li>
           ))}
         </ul>
-        <p className="mt-auto pt-10 text-[12px] text-faint">One login for EQIndex and EQEvents.</p>
+        <p className="mt-auto pt-10 text-[12px] text-faint">One login for EQIndex, EQEvents and EQ365.</p>
       </aside>
       <section className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
         <div className="mx-auto w-full max-w-[400px]">{children}</div>

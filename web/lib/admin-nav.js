@@ -78,6 +78,8 @@ const SHOP_ENTRY = { href: SHOP_ADMIN, label: 'Shop admin', icon: 'tag', hint: '
 export function adminNavFor(product, urls = productUrls()) {
   const shows = (href) => {
     const owner = productOf(href);
+    // The EQ365 site's /admin redirects to the shop overview, so no second "Overview".
+    if (product === EQ365 && href === '/admin') return false;
     return onSite(owner, product) || (owner === EQ365 && !urls[EQ365]);
   };
   return ADMIN_NAV

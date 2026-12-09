@@ -46,7 +46,7 @@ export default function AdminNav({ user, brandClassName }) {
   // Photographers work in Boss Media studio now: no console pages remain for
   // them (the API blocks them from every one anyway), so the nav is empty.
   // Under /admin/eq365 the shop admin shows only its own pages.
-  const shop = isShopAdmin(pathname);
+  const shop = isShopAdmin(pathname) && currentProduct() !== EQ365;
   const sections = user?.role === 'PHOTOGRAPHER' ? [] : shop ? SHOP_ADMIN_NAV : NAV;
   // Way out of the shop admin to the main console on this site.
   const backToMain = shop && currentProduct() !== EQ365;

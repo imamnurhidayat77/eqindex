@@ -3,9 +3,31 @@ import { getJSON } from '../../lib/api';
 import { CARD, H1, H2, SUB, LINK, badge, BADGE } from '../../lib/tokens';
 import { StatCard, StatGrid } from '../../components/StatCard';
 
+import { EQ365, currentProduct } from '../../lib/products';
+
 export const revalidate = 30;
 
+// The EQ365 site is a shop: its About says what the shop is, not EQIndex's records.
+function ShopAbout() {
+  return (
+    <>
+      <div className="mb-1 text-[12px] text-faint">EQ365 <span className="text-gold">/</span> ABOUT</div>
+      <h1 className={H1}>About EQ365</h1>
+      <p className={SUB}>Gear, supplements and horses for New Zealand riders.</p>
+      <section className={CARD}>
+        <h2 className={H2}>Three markets</h2>
+        <p className="text-muted text-sm">EQMarket for gear, EQSupplements for feed and supplements, EQX for horses for sale and lease. Every listing is posted by the EQ365 team, and payments go through Stripe Checkout.</p>
+      </section>
+      <section className={CARD}>
+        <h2 className={H2}>Selling or a question</h2>
+        <p className="text-muted text-sm">Want to list gear or a horse? <Link className={LINK} href="/eq365/sell">Sell on EQ365 →</Link> Anything else: <Link className={LINK} href="/contact">Contact →</Link></p>
+      </section>
+    </>
+  );
+}
+
 export default async function About() {
+  if (currentProduct() === EQ365) return <ShopAbout />;
   const [horses, riders, events, classes, stats] = await Promise.all([
     getJSON('/rankings/horses?limit=500').catch(() => ({ data: [] })),
     getJSON('/rankings/riders?limit=500').catch(() => ({ data: [] })),

@@ -65,7 +65,7 @@ test('adminNavFor: each admin lists only its own pages plus the shared ones', ()
   // Once EQ365 has its own site, its admin pages live there only.
   const split = (product) => adminNavFor(product, { eq365: 'https://eq365.example' }).flatMap((s) => s.items.map((i) => i.href));
   assert.ok(!split(EQEVENTS).includes('/admin/eq365'));
-  assert.deepEqual(split('eq365'), ['/admin', ...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
+  assert.deepEqual(split('eq365'), [...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
   const data = hrefs(EQINDEX);
   assert.ok(!data.includes('/admin/live') && !data.includes('/admin/organizers'));
   assert.ok(data.includes('/admin/horses') && data.includes('/admin/users') && data.includes('/admin/data'));
