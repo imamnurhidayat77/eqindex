@@ -226,7 +226,7 @@ export default function ProductEditor({ id = null }) {
               <option value="draft">Draft (hidden)</option><option value="live">Live</option><option value="sold">Sold (shown as sold)</option><option value="archived">Archived (hidden)</option>
             </select>
           </FormField>
-          <div className="flex items-end pb-1"><CheckField label="Featured on the shop home" checked={f.featured} onChange={set('featured')} /></div>
+          <div className="flex items-end pb-1"><CheckField label="Featured on the shop home (a featured sponsor deal is the home promo)" checked={f.featured} onChange={set('featured')} /></div>
         </FormSection>
 
         {id && <Photos id={id} images={photos.images} keys={photos.image_keys} onChange={setPhotos} />}

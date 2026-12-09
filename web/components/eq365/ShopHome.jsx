@@ -1,16 +1,17 @@
 'use client';
 // EQ365 shop home in Boss Media's shop pattern (Imam 2026-12-09/10): a shop
-// hero (search, one real product beside it, no lifestyle photo), the three
+// hero (search; beside it one promo and two real products, Imam's pick
+// "Promo + 2 produk"), the three
 // marketplaces as text panels (Imam: no pictures there), then single rows
 // (Featured, show kit, sponsor deals) with no product twice. Only real
 // catalogue data.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { MARKETS, SHOW_KIT, SPONSOR_DEALS, daysUntil, inDays, priceLabel, takeUnseen } from '../../lib/eq365.mjs';
+import { MARKETS, SHOW_KIT, SPONSOR_DEALS, daysUntil, inDays, takeUnseen } from '../../lib/eq365.mjs';
 import { API } from '../../lib/api';
 import { hrefFor } from '../../lib/products';
-import { ProductGrid, ProductPhoto } from './ProductCard';
+import ProductCard, { ProductGrid, ProductPhoto } from './ProductCard';
 import { shopGet } from './shopApi';
 import css from './shop.module.css';
 
@@ -22,6 +23,8 @@ const SPARE = 4;
 const KIT_PICKS = 2;
 // Category links per marketplace panel.
 const PANEL_CATS = 4;
+// Products under the hero promo.
+const HERO_PRODUCTS = 2;
 
 // Only what the shop really does today: Stripe Checkout, NZ delivery fee on
 // gear and supplements, an admin-run catalogue (no claim that listings are checked).
@@ -65,16 +68,18 @@ function HeroSearch() {
   );
 }
 
-// One real product beside the hero text, as a shop window.
-function HeroProduct({ p }) {
+// The home promo: a sponsor deal an admin marked Featured (newest first),
+// shown as an offer card, not a banner: the offer is text, the photo is the
+// product's own, one button. No carousel.
+function HeroPromo({ p }) {
   return (
-    <Link href={`/eq365/p/${p.slug}`} className={css.heroCard} aria-label={`${p.title}, ${priceLabel(p)}`}>
-      <span className={css.heroImg}><ProductPhoto p={p} className={css.img} /></span>
-      <span className={css.heroBody}>
-        {(p.brand || p.seller_name) && <span className={css.maker}>{p.brand || p.seller_name}</span>}
-        <strong className={css.name}>{p.title}</strong>
-        <span className={css.price}>{priceLabel(p)}</span>
-        <span className={css.heroView}>View <span aria-hidden="true">→</span></span>
+    <Link href={`/eq365/p/${p.slug}`} className={css.promo}>
+      <span className={css.promoImg}><ProductPhoto p={p} className={css.img} /></span>
+      <span className={css.promoBody}>
+        <span className={css.badge}>Sponsor deal</span>
+        <strong className={css.promoTitle}>{p.title}</strong>
+        {p.summary && <span className={css.promoLine}>{p.summary}</span>}
+        <span className={css.promoBtn}>View deal <span aria-hidden="true">→</span></span>
       </span>
     </Link>
   );
@@ -88,7 +93,8 @@ export default function ShopHome() {
       shopGet('/categories'),
       shopGet(`/products?featured=1&limit=${PER_ROW + SPARE}`),
       shopGet(`/products?category=${SPONSOR_DEALS}&limit=${PER_ROW + SPARE}`),
-      ...MARKETS.map((m) => shopGet(`/products?market=${m.key}&limit=1`)),
+      // Featured first, then newest: the hero products and the empty check.
+      ...MARKETS.map((m) => shopGet(`/products?market=${m.key}&limit=${SPARE}`)),
     ]).then(([cats, featured, deals, ...markets]) => setData({ cats: cats.data, featured: featured.data, deals: deals.data, markets }))
       .catch((e) => setErr(e.message));
   }, []);
@@ -106,14 +112,21 @@ export default function ShopHome() {
       }).catch(() => {});
   }, []);
 
-  // Rows in page order, each skipping what is already on the page. The hero
-  // shows a sponsor deal or a gear packshot, never a horse photo.
+  // Rows in page order, each skipping what is already on the page.
   const seen = new Set();
-  const withPhoto = (p) => p?.images?.length && p.market !== 'x';
-  const [hero] = takeUnseen([...(data?.deals || []), ...(data?.featured || [])].filter(withPhoto), seen, 1);
+  const withPhoto = (p) => p?.images?.length > 0;
+  const inStock = (p) => p.sale_mode !== 'buy' || p.in_stock;
+  const [promo] = takeUnseen((data?.deals || []).filter(withPhoto), seen, 1);
+  // One product from each of the other marketplaces (featured first, then newest).
+  const heroItems = MARKETS.map((m, i) => (m.key === promo?.market ? null : data?.markets[i]?.data.find((p) => p.status === 'live' && withPhoto(p) && inStock(p) && !seen.has(p.id))))
+    .filter(Boolean).slice(0, HERO_PRODUCTS);
+  heroItems.forEach((p) => seen.add(p.id));
   const featured = takeUnseen(data?.featured, seen, PER_ROW);
   const kit = season ? takeUnseen(season.kit.map((picks) => picks.find((p) => p.status === 'live' && !seen.has(p.id))), seen, PER_ROW) : [];
   const deals = takeUnseen(data?.deals, seen, PER_ROW);
+  // When few items are featured, top the row up with the newest listings
+  // that no other row shows.
+  featured.push(...takeUnseen((data?.markets || []).flatMap((r) => r.data), seen, PER_ROW - featured.length));
   return (
     <div className="flex flex-col gap-16 pt-2">
       <header className={css.hero}>
@@ -128,8 +141,13 @@ export default function ShopHome() {
           </div>
           <ul className={css.notes} aria-label="Why buy on EQ365">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
-        {data === null ? <span className={`${css.heroCard} ${css.heroSk} animate-pulse motion-reduce:animate-none`} aria-hidden="true" />
-          : hero && <HeroProduct p={hero} />}
+        {data === null ? <span className={`${css.heroSide} ${css.heroSk} animate-pulse motion-reduce:animate-none`} aria-hidden="true" />
+          : (promo || heroItems.length > 0) && (
+            <div className={css.heroSide}>
+              {promo && <HeroPromo p={promo} />}
+              {heroItems.length > 0 && <ul className={css.heroProducts} aria-label="Picked for you">{heroItems.map((p) => <ProductCard key={p.id} p={p} />)}</ul>}
+            </div>
+          )}
       </header>
 
       {err && <p role="alert" className="text-[14px] text-blood">{err}</p>}
