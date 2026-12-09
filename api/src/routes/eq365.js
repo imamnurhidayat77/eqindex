@@ -46,7 +46,7 @@ function shopProduct(p) {
     id: p.id, slug: p.slug, market: p.market, title: p.title, summary: p.summary, description: p.description,
     brand: p.brand, condition: p.condition, sale_mode: p.sale_mode, price_cents: p.price_cents,
     shipping_cents: p.shipping_cents, in_stock: p.stock === null || p.stock > 0, stock: p.stock,
-    listing_type: p.listing_type, details: p.details || {}, seller_name: p.seller_name, region: p.region,
+    listing_type: p.listing_type, video_url: p.video_url || null, details: p.details || {}, seller_name: p.seller_name, region: p.region,
     images: (p.images || []).map(imageUrl).filter(Boolean), featured: p.featured, status: p.status,
     category: p.category_slug ? { slug: p.category_slug, name: p.category_name } : null,
     horse: p.horse_id ? { id: p.horse_id, name: p.horse_name } : null,
@@ -323,7 +323,7 @@ module.exports = function mountEq365Routes(app) {
       return res.status(400).json({ error: 'That EQIndex horse was not found' });
     }
     const cols = ['slug', 'market', 'category_id', 'title', 'summary', 'description', 'brand', 'condition', 'sale_mode', 'price_cents',
-      'shipping_cents', 'stock', 'listing_type', 'horse_id', 'details', 'seller_name', 'seller_email', 'region', 'featured', 'status'];
+      'shipping_cents', 'stock', 'listing_type', 'video_url', 'horse_id', 'details', 'seller_name', 'seller_email', 'region', 'featured', 'status'];
     const vals = cols.map((c) => (c === 'details' ? JSON.stringify(p.details) : p[c]));
     try {
       const row = id

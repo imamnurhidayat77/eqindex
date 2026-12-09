@@ -22,7 +22,7 @@ test('cleanProduct: gear sold by card needs a price, slug from title', () => {
 });
 
 test('cleanProduct: EQX horses are always enquiries, keep only known details', () => {
-  const p = E.cleanProduct({ market: 'x', title: 'Smart 7yo mare', sale_mode: 'buy', price_cents: null, stock: 3,
+  const p = E.cleanProduct({ market: 'x', title: 'Smart 7yo mare', sale_mode: 'buy', price_cents: 800000, stock: 3,
     listing_type: 'lease', details: { age: '7', height: '16.2hh', secret: 'x' }, seller_email: 'Owner@Example.com' });
   assert.equal(p.sale_mode, 'enquire');
   assert.equal(p.stock, null);
@@ -90,4 +90,24 @@ test('cleanKindEnquiry: expert keeps optional horse details, seller says what th
   assert.deepEqual(s.extra, { selling: 'gear' });
   assert.throws(() => E.cleanKindEnquiry({ kind: 'seller', name: 'Tom', email: 'tom@example.com', message: 'x', selling: 'car' }), /sell/);
   assert.throws(() => E.cleanKindEnquiry({ kind: 'product', name: 'Tom', email: 'tom@example.com', message: 'x' }), /Enquiry type/);
+});
+
+test('cleanProduct: horses for sale or lease need a price, syndicates and embryos may not', () => {
+  assert.throws(() => E.cleanProduct({ market: 'x', title: 'Mare', listing_type: 'sale' }), /for sale needs a price/);
+  assert.throws(() => E.cleanProduct({ market: 'x', title: 'Mare', listing_type: 'lease' }), /for lease needs a price/);
+  assert.equal(E.cleanProduct({ market: 'x', title: 'Share', listing_type: 'syndicate' }).price_cents, null);
+  assert.equal(E.cleanProduct({ market: 'x', title: 'Embryo', listing_type: 'embryo' }).price_cents, null);
+});
+
+test('cleanVideoUrl: YouTube and Vimeo only, stored canonical', () => {
+  assert.equal(E.cleanVideoUrl('https://youtu.be/dQw4w9WgXcQ?t=3'), 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(E.cleanVideoUrl('https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=x'), 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(E.cleanVideoUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ'), 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(E.cleanVideoUrl('https://vimeo.com/76979871'), 'https://vimeo.com/76979871');
+  assert.equal(E.cleanVideoUrl(''), null);
+  assert.throws(() => E.cleanVideoUrl('https://evil.example.com/watch?v=dQw4w9WgXcQ'), /YouTube or Vimeo/);
+  assert.throws(() => E.cleanVideoUrl('https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ'), /YouTube or Vimeo/);
+  assert.throws(() => E.cleanVideoUrl('javascript:alert(1)'), /YouTube or Vimeo/);
+  assert.throws(() => E.cleanVideoUrl('https://www.youtube.com/watch?v=<script>'), /no video/);
+  assert.equal(E.cleanProduct({ market: 'market', title: 'Rug', price_cents: 1000, video_url: 'https://youtu.be/dQw4w9WgXcQ' }).video_url, null);
 });

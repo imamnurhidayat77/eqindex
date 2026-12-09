@@ -45,6 +45,31 @@ function wholeOrNull(v, label, max) {
   return n;
 }
 
+// A horse video: YouTube or Vimeo only, stored as a canonical watch URL so the
+// site builds its own privacy-friendly embed (never an arbitrary iframe).
+const YT_ID = /^[\w-]{11}$/;
+function cleanVideoUrl(v) {
+  const raw = text(v, 300);
+  if (!raw) return null;
+  let u;
+  try { u = new URL(raw); } catch { fail('Video must be a YouTube or Vimeo link'); }
+  const host = u.hostname.replace(/^(www\.|m\.)/, '');
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') fail('Video must be a YouTube or Vimeo link');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1);
+  else if (host === 'youtube.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/) || [])[1];
+  if (id) {
+    if (!YT_ID.test(id)) fail('That YouTube link has no video in it');
+    return `https://www.youtube.com/watch?v=${id}`;
+  }
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const vid = (u.pathname.match(/(\d{6,12})/) || [])[1];
+    if (!vid) fail('That Vimeo link has no video in it');
+    return `https://vimeo.com/${vid}`;
+  }
+  fail('Video must be a YouTube or Vimeo link');
+}
+
 const oneOf = (v, list, label) => (list.includes(v) ? v : fail(`${label} must be one of ${list.join(', ')}`));
 
 // A product as the admin saved it. EQX horses are never sold by card.
@@ -55,6 +80,9 @@ function cleanProduct(body) {
   const saleMode = market === 'x' ? 'enquire' : oneOf(b.sale_mode || 'buy', ['buy', 'enquire'], 'Sale mode');
   const price = cents(b.price_cents, 'Price');
   if (saleMode === 'buy' && price === null) fail('A product sold by card needs a price');
+  const listingType = market === 'x' ? oneOf(b.listing_type || 'sale', LISTING_TYPES, 'Listing type') : null;
+  // Buyers skip horses without a price; syndicates and embryos may stay on enquiry.
+  if ((listingType === 'sale' || listingType === 'lease') && price === null) fail(`A horse ${listingType === 'sale' ? 'for sale' : 'for lease'} needs a price`);
   if (saleMode === 'buy' && price < 50) fail('Card payments start at NZ$0.50');
   const sellerEmail = text(b.seller_email, 200);
   if (sellerEmail && !EMAIL_RE.test(sellerEmail.toLowerCase())) fail('Seller email is not a valid email address');
@@ -78,7 +106,8 @@ function cleanProduct(body) {
     price_cents: price,
     shipping_cents: market === 'x' ? 0 : (cents(b.shipping_cents, 'Delivery', 100000) ?? 0),
     stock: saleMode === 'buy' ? wholeOrNull(b.stock, 'Stock', 100000) : null,
-    listing_type: market === 'x' ? oneOf(b.listing_type || 'sale', LISTING_TYPES, 'Listing type') : null,
+    listing_type: listingType,
+    video_url: market === 'x' ? cleanVideoUrl(b.video_url) : null,
     horse_id: market === 'x' ? text(b.horse_id, 40) : null,
     details,
     seller_name: text(b.seller_name, 100),
@@ -192,5 +221,5 @@ const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
 module.exports = {
   MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, SELL_WHAT, MAX_IMAGES, HORSE_DETAILS,
   Eq365InputError, cleanProduct, cleanCategory, cleanOrder, priceOrder, cleanEnquiry, cleanKindEnquiry,
-  slugify, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
+  slugify, cleanVideoUrl, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
 };

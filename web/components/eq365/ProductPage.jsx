@@ -3,7 +3,7 @@
 // (gear, supplements) or a message to the seller (horses, items on request).
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { HORSE_DETAILS, MAX_QTY, marketOf, money, priceLabel } from '../../lib/eq365.mjs';
+import { HORSE_DETAILS, MAX_QTY, marketOf, money, priceLabel, videoEmbed } from '../../lib/eq365.mjs';
 import { hrefFor } from '../../lib/products';
 import { BTN, BTN_PRIMARY } from '../../lib/tokens';
 import AskExpert from './AskExpert';
@@ -94,7 +94,15 @@ export default function ProductPage({ slug }) {
         {p.category && <><span aria-hidden="true">/</span><Link href={`${m.path}?category=${p.category.slug}`} className="text-muted no-underline hover:text-white">{p.category.name}</Link></>}
       </nav>
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <Gallery p={p} />
+        <div className="flex flex-col gap-4">
+          <Gallery p={p} />
+          {videoEmbed(p.video_url) && (
+            <div className="aspect-video overflow-hidden border border-line bg-ink">
+              <iframe src={videoEmbed(p.video_url)} title={`Video of ${p.title}`} loading="lazy" className="h-full w-full"
+                allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            </div>
+          )}
+        </div>
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-2">
             <ProductFacts p={p} />

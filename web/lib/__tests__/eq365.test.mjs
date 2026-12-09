@@ -1,7 +1,7 @@
 // Unit: EQ365 shop helpers (lib/eq365.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, heroPick, isSponsorDeal, daysUntil, inDays } from '../eq365.mjs';
+import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, heroPick, isSponsorDeal, daysUntil, inDays, videoEmbed } from '../eq365.mjs';
 
 test('money and price labels', () => {
   assert.equal(money(125000), '$1,250');
@@ -68,4 +68,11 @@ test('days until a show, on New Zealand dates', () => {
   assert.equal(inDays(0), 'today');
   assert.equal(inDays(1), 'tomorrow');
   assert.equal(inDays(5), 'in 5 days');
+});
+
+test('video embeds only for canonical YouTube and Vimeo URLs', () => {
+  assert.equal(videoEmbed('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  assert.equal(videoEmbed('https://vimeo.com/76979871'), 'https://player.vimeo.com/video/76979871?dnt=1');
+  assert.equal(videoEmbed('https://evil.example.com/x'), null);
+  assert.equal(videoEmbed(null), null);
 });

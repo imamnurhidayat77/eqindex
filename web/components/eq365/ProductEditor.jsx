@@ -18,7 +18,7 @@ import { hrefFor } from '../../lib/products';
 const BLANK = {
   market: 'market', title: '', slug: '', category_id: '', summary: '', description: '', brand: '', condition: 'new',
   sale_mode: 'buy', price: '', shipping: '', stock: '', listing_type: 'sale', horse: null, details: {},
-  seller_name: '', seller_email: '', region: '', featured: false, status: 'draft',
+  seller_name: '', seller_email: '', region: '', featured: false, status: 'draft', video_url: '',
 };
 
 function fromProduct(p) {
@@ -27,7 +27,7 @@ function fromProduct(p) {
     description: p.description || '', brand: p.brand || '', condition: p.condition || 'new', sale_mode: p.sale_mode,
     price: toDollars(p.price_cents), shipping: toDollars(p.shipping_cents || null), stock: p.stock ?? '',
     listing_type: p.listing_type || 'sale', horse: p.horse, details: p.details || {}, seller_name: p.seller_name || '',
-    seller_email: p.seller_email || '', region: p.region || '', featured: !!p.featured, status: p.status,
+    seller_email: p.seller_email || '', region: p.region || '', featured: !!p.featured, status: p.status, video_url: p.video_url || '',
   };
 }
 
@@ -133,7 +133,7 @@ export default function ProductEditor({ id = null }) {
           description: f.description, brand: f.brand, condition: isX ? null : f.condition, sale_mode: isX ? 'enquire' : f.sale_mode,
           price_cents: price, shipping_cents: shipping, stock: buy ? f.stock : null, listing_type: isX ? f.listing_type : null,
           horse_id: isX ? f.horse?.id || null : null, details: isX ? f.details : {}, seller_name: f.seller_name,
-          seller_email: f.seller_email, region: f.region, featured: f.featured, status: f.status,
+          seller_email: f.seller_email, region: f.region, featured: f.featured, status: f.status, video_url: isX ? f.video_url : null,
         }),
       });
       if (!id) { router.replace(`/admin/eq365/products/${p.id}?created=1`); return; }
@@ -188,6 +188,11 @@ export default function ProductEditor({ id = null }) {
               <EntityPicker kind="horse" value={f.horse} onPick={(h) => setF({ ...f, horse: h ? { id: h.id, name: h.name } : null })} placeholder="Search a horse" />
             </FormField>
           )}
+          {isX && (
+            <FormField label="Video" optional hint="A YouTube or Vimeo link, shown under the photos.">
+              <input className={FIELD} type="url" maxLength={300} value={f.video_url} onChange={set('video_url')} placeholder="https://youtu.be/…" />
+            </FormField>
+          )}
         </FormSection>
 
         {isX && (
@@ -202,7 +207,7 @@ export default function ProductEditor({ id = null }) {
               <select className={FIELD} value={f.sale_mode} onChange={set('sale_mode')}><option value="buy">Add to cart, pay by card</option><option value="enquire">Contact the seller</option></select>
             </FormField>
           )}
-          <FormField label="Price (NZ$)" required={buy} optional={!buy} hint={isX ? 'Blank shows "Price on enquiry".' : undefined}>
+          <FormField label="Price (NZ$)" required={buy} optional={!buy} hint={isX ? 'Needed for sale and lease. Blank shows "Price on enquiry" for syndicates and embryos.' : undefined}>
             <input className={FIELD} inputMode="decimal" value={f.price} onChange={set('price')} placeholder="0.00" />
           </FormField>
           {buy && <FormField label="Delivery (NZ$)" optional hint="Blank is free. One fee per order, the highest wins."><input className={FIELD} inputMode="decimal" value={f.shipping} onChange={set('shipping')} placeholder="0.00" /></FormField>}

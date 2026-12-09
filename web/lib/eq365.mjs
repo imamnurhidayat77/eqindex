@@ -44,6 +44,15 @@ export function daysUntil(dateStart, now = new Date()) {
 }
 export const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
 
+// Embed for a stored horse video (the API only keeps canonical YouTube or
+// Vimeo URLs): YouTube without cookies, Vimeo with do-not-track.
+export function videoEmbed(url) {
+  const yt = /^https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})$/.exec(url || '');
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}`;
+  const vm = /^https:\/\/vimeo\.com\/(\d{6,12})$/.exec(url || '');
+  return vm ? `https://player.vimeo.com/video/${vm[1]}?dnt=1` : null;
+}
+
 export const SORTS = [['new', 'Newest'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']];
 
 const NZD = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD', minimumFractionDigits: 2 });
