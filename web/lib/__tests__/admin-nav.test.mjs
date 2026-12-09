@@ -55,7 +55,7 @@ test('detailText: readable, bounded', async () => {
 
 test('isConsoleActivity: hides Boss Media actions from the EQIndex overview', async () => {
   const { isConsoleActivity } = await import('../admin-nav.js');
-  for (const a of ['merch.order.paid', 'buyer.logo.upload', 'moments.upload', 'event.upload-code', 'sponsor.create']) {
+  for (const a of ['merch.order.paid', 'buyer.logo.upload', 'moments.upload', 'event.upload-code', 'sponsor.create', 'eq365.review.create']) {
     assert.equal(isConsoleActivity(a), false, a);
   }
   for (const a of ['result_draft.create', 'result.update', 'horse.merge', 'class.update', 'import.csv']) {

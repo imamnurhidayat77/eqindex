@@ -136,9 +136,9 @@ export function actorName(actor) {
   return name || 'system';
 }
 
-// Boss Media (photos, merch, sponsors, studio) writes to the same audit log.
-// The EQIndex console overview only shows results and records work.
-const BOSS_MEDIA_ACTION = /^(merch|buyer|moments|media|photo|reel|sponsor|prebook|pre_book|order|payout|studio|organi[sz]er|volunteer|stripe)\b|upload-code/i;
+// Boss Media (photos, merch, sponsors, studio) and EQ365 write to the same
+// audit log. The EQIndex console overview only shows results and records work.
+const BOSS_MEDIA_ACTION = /^(eq365|merch|buyer|moments|media|photo|reel|sponsor|prebook|pre_book|order|payout|studio|organi[sz]er|volunteer|stripe)\b|upload-code/i;
 export function isConsoleActivity(action) {
   return !!action && !BOSS_MEDIA_ACTION.test(String(action));
 }
