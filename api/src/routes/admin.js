@@ -621,7 +621,10 @@ module.exports = function mountAdminRoutes(app) {
         if (!name) return null;
         const nn = String(name).trim().toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
         if (!nn) return null;
-        let v = (await client.query('SELECT id FROM venues WHERE normalized_name = $1', [nn])).rows[0];
+        // A known alternative spelling (venue_aliases, migration 161) maps to its venue.
+        let v = (await client.query(
+          `SELECT id FROM venues WHERE normalized_name = $1
+           UNION ALL SELECT venue_id FROM venue_aliases WHERE normalized_alias = $1 LIMIT 1`, [nn])).rows[0];
         if (!v) {
           v = (await client.query('INSERT INTO venues (name, normalized_name, region) VALUES ($1,$2,$3) RETURNING id',
             [String(name).trim(), nn, region || null])).rows[0];
