@@ -32,6 +32,7 @@ export const ADMIN_NAV = [
   { title: 'Queues', items: [
     { href: '/admin/eqx', label: 'EQX horses', icon: 'horse', hint: 'Approve horses marked for sale, lease or syndication', badge: 'eqxListings' },
     { href: '/admin/review', label: 'Naming review', icon: 'type', hint: 'Resolve ambiguous names', badge: 'review' },
+    { href: '/admin/horse-claims', label: 'Horse claims', icon: 'horse', hint: 'Owners claiming a horse to list it on EQX', badge: 'horseClaims' },
     { href: '/admin/claims', label: 'Rider claims', icon: 'badge', hint: 'Approve ownership', badge: 'claims' },
     { href: '/admin/corrections', label: 'Corrections', icon: 'inbox', hint: 'Triage public reports', badge: 'corrections' },
     { href: '/admin/breeders/missing', label: 'Missing breeders', icon: 'horse', hint: 'New horses with no breeder', badge: 'breeders' },

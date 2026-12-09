@@ -102,7 +102,7 @@ function EqxList() {
         </div>
         <div className="flex flex-col items-start gap-1.5">
           <Link href="/horses" className={`${BTN_PRIMARY} no-underline`}>List your horse</Link>
-          <p className="m-0 text-[12px] text-faint">Open your horse on EQIndex, then press List on EQX.</p>
+          <p className="m-0 text-[12px] text-faint">Claim your horse on its EQIndex profile, then list it.</p>
         </div>
       </header>
       <div className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-md border border-line bg-card2 p-1" role="tablist" aria-label="EQX status">

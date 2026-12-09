@@ -67,6 +67,55 @@ function ListingForm({ horseId, mine, user, onSaved, onCancel }) {
   );
 }
 
+const RELATIONS = [
+  ['owner', 'Owner', 'The horse is yours'],
+  ['co_owner', 'Co-owner', 'You own it with others'],
+  ['agent', 'Agent', 'You sell it for the owner'],
+];
+
+// Claim a horse (migration 159): checked once by an admin. Afterwards only
+// the verified owner lists the horse on EQX, without another review.
+function ClaimForm({ horseId, horseName, onSent, onCancel }) {
+  const [f, setF] = useState({ relation: 'owner', esnz_number: '', note: '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setErr('');
+    try { onSent(await eqxCall(`/api/eqx/horses/${horseId}/claim`, { method: 'POST', body: f })); }
+    catch (e2) { setErr(e2.message); setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-2 text-[13px] font-medium text-body">How are you linked to {horseName}?</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {RELATIONS.map(([key, label, line]) => (
+            <label key={key} className={`flex cursor-pointer flex-col gap-0.5 rounded-md border px-3 py-2.5 transition-colors duration-150 ${f.relation === key ? 'border-muted bg-card2' : 'border-line hover:border-faint/60'}`}>
+              <input type="radio" name="relation" value={key} checked={f.relation === key} onChange={set('relation')} className="sr-only" />
+              <span className={`text-[14px] font-semibold ${f.relation === key ? 'text-white' : 'text-body'}`}>{label}</span>
+              <span className="text-[12px] text-muted">{line}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <FormField label="ESNZ registration number" optional hint="Helps us match you to the owner on the ESNZ register.">
+        <input className={FIELD} maxLength={40} value={f.esnz_number} onChange={set('esnz_number')} placeholder="e.g. 12345" />
+      </FormField>
+      <FormField label="Note for the admin" optional wide>
+        <textarea className={AREA} rows={3} maxLength={500} value={f.note} onChange={set('note')} placeholder="How long you have owned the horse, who rides it, anything that helps us check" />
+      </FormField>
+      {err && <p role="alert" className="text-[13px] text-blood sm:col-span-2">{err}</p>}
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <button type="submit" className={BTN_PRIMARY} disabled={busy}>{busy ? 'Sending…' : 'Send claim'}</button>
+        <button type="button" className={BTN_GHOST} onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 function StatusLine({ listing }) {
   const s = EQX_STATUS[listing.listing_type];
   return (
@@ -84,7 +133,7 @@ function StatusLine({ listing }) {
 export default function EqxPanel({ horseId, horseName }) {
   const { user } = useAuth();
   const [d, setD] = useState(null);
-  const [mode, setMode] = useState(null); // 'form' | 'contact'
+  const [mode, setMode] = useState(null); // 'form' | 'contact' | 'claim'
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -99,17 +148,26 @@ export default function EqxPanel({ horseId, horseName }) {
     setBusy(status); setErr('');
     try {
       await eqxCall(`/api/my-listings/${mine.id}/close`, { method: 'POST', body: { status } });
-      setD({ listing: null, mine: null, can_list: true });
+      setD({ ...d, listing: null, mine: null, can_list: true });
       setMode(null);
     } catch (e) { setErr(e.message); }
     setBusy('');
   }
-  const saved = (row) => { setD({ listing: row.status === 'live' ? row : null, mine: row, can_list: true }); setMode(null); };
+  const saved = (row) => { setD({ ...d, listing: row.status === 'live' ? row : null, mine: row, can_list: true }); setMode(null); };
+  const claimed = (c) => { setD({ ...d, claim: c }); setMode(null); };
+  // Signed in, not the owner, and nobody verified as owner yet: may claim.
+  const canClaim = !!user && !d.owner && !d.owned && d.claim?.status !== 'pending';
 
-  if (!listing && !mine && !(user && d.can_list)) return null;
+  if (!listing && !mine && !(user && d.can_list) && !canClaim && d.claim?.status !== 'pending') return null;
   return (
     <section aria-label="EQX" className="mt-5 border-t border-line pt-5 [&>*]:max-w-3xl">
-      {mode === 'form' ? (
+      {mode === 'claim' ? (
+        <div className="flex !max-w-none flex-col gap-1 rounded-lg border border-line bg-black/20 px-5 py-4">
+          <h2 className="mb-1 text-[15px] font-semibold text-white">Claim {horseName}</h2>
+          <p className="mb-4 text-[13px] text-muted">An admin checks your claim once, usually within a day. After that you can list {horseName} on EQX straight away.</p>
+          <ClaimForm horseId={horseId} horseName={horseName} onSent={claimed} onCancel={() => setMode(null)} />
+        </div>
+      ) : mode === 'form' ? (
         <>
           <h2 className="mb-1 text-[15px] font-semibold text-white">{mine ? 'Change your EQX listing' : `List ${horseName} on EQX`}</h2>
           <p className="mb-4 text-[13px] text-muted">EQX lists every horse marked for sale, lease or syndication. {mine ? '' : 'An admin checks a new listing before it shows, unless you are the verified owner.'}</p>
@@ -139,7 +197,12 @@ export default function EqxPanel({ horseId, horseName }) {
                 <Link href="/eqx" className={BTN_GHOST}>More horses on EQX</Link>
               </div>}
         </div>
-      ) : (
+      ) : d.claim?.status === 'pending' ? (
+        <div className="flex !max-w-none items-center gap-3 rounded-lg border border-line bg-black/20 px-4 py-3">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-gold" aria-hidden="true" />
+          <p className="m-0 text-[13px] text-muted"><span className="font-semibold text-white">Your claim is with an admin.</span> We email you when it is checked, then you can list {horseName} on EQX.</p>
+        </div>
+      ) : d.can_list ? (
         <div className="flex !max-w-none flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-black/20 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="inline-flex shrink-0 items-center gap-0.5" aria-hidden="true">
@@ -151,6 +214,14 @@ export default function EqxPanel({ horseId, horseName }) {
             </p>
           </div>
           <button type="button" className={`${BTN} shrink-0`} onClick={() => setMode('form')}>List on EQX</button>
+        </div>
+      ) : (
+        <div className="flex !max-w-none flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-black/20 px-4 py-3">
+          <p className="m-0 text-[13px] leading-snug text-muted">
+            <span className="font-semibold text-white">Is {horseName} yours?</span>{' '}
+            {d.claim?.status === 'rejected' ? 'Your last claim was not approved. You can send it again with more detail.' : 'Claim it to list it for sale, lease or syndication on EQX.'}
+          </p>
+          <button type="button" className={`${BTN} shrink-0`} onClick={() => setMode('claim')}>Claim this horse</button>
         </div>
       )}
     </section>
