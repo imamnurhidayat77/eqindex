@@ -318,6 +318,18 @@ async function seed(c, demoDay, { fixedTimes = false } = {}) {
     }
   }
 
+  // Pick Six (migration 160): feature the demo day's last six classes (the
+  // live one and the ones still to come stay open to play). No demo players:
+  // a class that already started locks with nobody in it.
+  if (await hasTable(c, 'pick_six_classes')) {
+    const six = plan.classes.filter((x) => x.class_date === demoDay)
+      .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))).slice(-6);
+    for (const cls of six) {
+      await c.query('INSERT INTO pick_six_classes (live_class_id, event_id, game_date) VALUES ($1, $2, $3)', [classIds[cls.class_no], eventId, demoDay]);
+    }
+    made.pick_six = six.length;
+  } else console.warn('note: migration 160 is not applied, Pick Six skipped');
+
   // Scores, timestamped at the rider's slot.
   for (const cls of plan.classes) {
     for (const e of cls.entries) {

@@ -165,6 +165,13 @@ const NAME_ROWS = 8;
 const NAME_PER_10_MIN = 600;
 const SPEAKER_NEXT = 4;
 
+// A Pick Six class locks the moment it starts (first rider on course or
+// scored). Never fails the scoring call: the game page locks it on its next load.
+async function lockPickSix(id) {
+  try { await require('./pickSix').lockIfStarted(id); }
+  catch (e) { console.error('[pick-six] lock on start failed:', e.message); }
+}
+
 // Entries with a score that still stands (a removed score does not count).
 const standing = (history) => new Set(Object.entries(L.currentScores(history)).filter(([, slot]) => Object.keys(slot).length).map(([id]) => id));
 
@@ -346,6 +353,7 @@ module.exports = function mountLiveScoringRoutes(app) {
     });
     // Moving the current rider happens every round: keep it out of the audit log.
     if (Object.keys(v).some((k) => k !== 'current_entry_id')) await audit(req, 'live.class.update', 'live_class', req.params.id, v);
+    if (v.current_entry_id) await lockPickSix(req.params.id);
     res.json({ data: { ok: true } });
   }), 'view');
 
@@ -501,6 +509,7 @@ module.exports = function mountLiveScoringRoutes(app) {
       return { id: rows[0].id, amended: amending };
     });
     if (out.amended) await audit(req, 'live.score.amend', 'live_class', req.params.id, { score_id: out.id, reason: score.reason });
+    await lockPickSix(req.params.id);
     res.status(out.repeated ? 200 : 201).json({ data: out });
   }), 'score');
 
