@@ -1325,6 +1325,30 @@ module.exports = function mountPublicRoutes(app) {
     res.json({ data: rows[0] });
   }));
 
+  // ---- Industry tab: the same slice as /stats/circuit, one row per venue
+  // (events without a venues row fall back to their venue text).
+  app.get('/stats/venues', asyncH(async (req, res) => {
+    const f = await roundFiltersVis(req.query);
+    const { rows } = await pool.query(
+      `SELECT COALESCE(v.name, NULLIF(trim(e.venue), ''), 'Unknown venue') AS venue,
+          MIN(COALESCE(v.region, e.region)) AS region,
+          COUNT(DISTINCT rr.event_id)::INT AS events,
+          COUNT(DISTINCT c.id)::INT AS classes,
+          COUNT(*)::INT AS rounds,
+          COUNT(DISTINCT rr.rider_id)::INT AS riders,
+          COUNT(DISTINCT rr.horse_id)::INT AS horses,
+          ROUND(100.0 * AVG(rr.clear_round::INT), 1) AS clear_pct,
+          MAX(COALESCE(e.date_end, e.date_start)) AS last_show
+        FROM round_results rr JOIN classes c ON c.id = rr.class_id
+        JOIN events e ON e.id = rr.event_id
+        LEFT JOIN venues v ON v.id = e.venue_id
+        ${f.clause}
+        GROUP BY 1 ORDER BY rounds DESC, venue`,
+      f.params
+    );
+    res.json({ data: rows });
+  }));
+
   // ---- Series leaders: top horse per official series_key (visible only).
   app.get('/series/leaders', asyncH(async (req, res) => {
     const { rows } = await pool.query(
@@ -1667,11 +1691,19 @@ module.exports = function mountPublicRoutes(app) {
       `SELECT * FROM (SELECT m.rider_id, m.rider, r.slug AS rider_slug,
           m.best12, m.rounds,
           m.horses_ridden, m.avg_round, m.best_round, m.rank,
-          g.eligible, g.rank_score AS form_score,
+          g.eligible, g.rank_score AS form_score, cp.clear_pct,
           ROW_NUMBER() OVER (ORDER BY g.eligible DESC NULLS LAST, m.rank, m.rider_id)::INT AS board_rank
         FROM modelb_rider m
         JOIN riders r ON r.id = m.rider_id
         LEFT JOIN modelb_rank_rider g ON g.rider_id = m.rider_id
+        -- Clear % over the same scored rounds as the Rounds column (Charles 2026-12-09).
+        LEFT JOIN (
+          SELECT mr.rider_id, ROUND(100.0 * AVG(rr.clear_round::INT), 1) AS clear_pct
+          FROM modelb_round mr JOIN round_results rr ON rr.id = mr.id
+          WHERE mr.modelb IS NOT NULL AND ($2::TEXT IS NULL OR mr.rider_id IN
+            (SELECT id FROM riders WHERE id::TEXT = $2 OR slug = $2))
+          GROUP BY mr.rider_id
+        ) cp ON cp.rider_id = m.rider_id
       ) b
       WHERE $2::TEXT IS NULL OR b.rider_id::TEXT = $2 OR b.rider_slug = $2
       ORDER BY b.board_rank LIMIT $1`, [limit, one]);

@@ -52,7 +52,7 @@ export default function Riders() {
         <div className="m-cards m-rank overflow-x-auto">
         <table className={TABLE}>
           <thead><tr><th className={TH}>Rank</th><th className={TH}>Rider</th>
-            <th className={`${TH} ${NUM}`}>Rating</th><th className={`${TH} ${NUM}`}>Horses</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={TH} title="Last 20 rounds, 5 worst dropped">Form</th></tr></thead>
+            <th className={`${TH} ${NUM}`}>Rating</th><th className={`${TH} ${NUM}`}>Horses</th><th className={`${TH} ${NUM}`}>Rounds</th><th className={`${TH} ${NUM}`} title="Share of scored rounds jumped clear">Clear %</th><th className={TH} title="Last 20 rounds, 5 worst dropped">Form</th></tr></thead>
           <tbody>
             {view.map((x, i) => {
               // A name search keeps each row's place on the full board.
@@ -64,13 +64,14 @@ export default function Riders() {
                   <td className={`${TD} ${NUM}`}><b className={rank === 1 && safePage === 1 && x.eligible ? 'text-gold' : ''}>{x.eligible ? Number(x.best12).toFixed(1) : '–'}</b></td>
                   <td className={`${TD} ${NUM} text-muted`}>{x.horses_ridden}</td>
                   <td className={`${TD} ${NUM} text-muted`}>{x.rounds}</td>
+                  <td className={`${TD} ${NUM} text-muted`}>{x.clear_pct == null ? '–' : `${Number(x.clear_pct).toFixed(0)}%`}</td>
                   <td className={TD}><FormCell eligible={x.eligible} formScore={x.form_score} rounds={x.rounds} minRounds={20} windowNote="Last 20 rounds, 5 worst dropped" /></td>
                 </tr>
               );
             })}
             {!view.length && (
               loading ? (
-                <tr><td colSpan={6} className="px-2 py-4">
+                <tr><td colSpan={7} className="px-2 py-4">
                   <span className="flex flex-col gap-2 py-1" aria-hidden="true" aria-label="Loading">
                     {[0, 1, 2].map((i) => <span key={i} className="sk h-3.5 w-full" />)}
                   </span>

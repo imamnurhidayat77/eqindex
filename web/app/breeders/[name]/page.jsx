@@ -49,7 +49,7 @@ export default async function BreederProfile(props) {
 
   return (
     <>
-      <Link href="/breeders" className="text-muted hover:text-white">Breeders</Link>
+      <Link href="/breeders" className="text-muted hover:text-white">Breeders / Producers</Link>
       <h1 className={H1}>{d.breeder}</h1>
       <p className={SUB}>{d.horses} horse{d.horses === 1 ? '' : 's'} on the NZ circuit.</p>
       <StatGrid>

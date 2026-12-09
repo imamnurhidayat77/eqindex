@@ -21,6 +21,7 @@ test('productOf: show running pages are EQEvents, data pages EQIndex', () => {
 test('productOf: prefixes match whole segments only', () => {
   assert.equal(productOf('/livestock'), EQINDEX);
   assert.equal(productOf('/admin/liveliness'), EQINDEX);
+  assert.equal(productOf('/industry'), EQINDEX);
 });
 
 test('currentProduct: only the two known names, else combined site', () => {

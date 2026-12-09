@@ -41,7 +41,7 @@ export const ADMIN_NAV = [
   { title: 'Records', items: [
     { href: '/admin/horses', label: 'Horses', icon: 'horse', hint: 'Profiles & visibility' },
     { href: '/admin/horses/merge', label: 'Merge horses', icon: 'merge', hint: 'Fold duplicates together' },
-    { href: '/admin/breeders', label: 'Breeders', icon: 'badge', hint: 'Master list horses pick from' },
+    { href: '/admin/breeders', label: 'Breeders / Producers', icon: 'badge', hint: 'Master list horses pick from' },
     { href: '/admin/talent', label: 'Talent squads', icon: 'trophy', hint: 'ESNZ squads and their ferns' },
     { href: '/admin/riders', label: 'Riders', icon: 'user', hint: 'Regions & visibility' },
     { href: '/admin/riders/merge', label: 'Merge riders', icon: 'merge', hint: 'Fold duplicates together' },

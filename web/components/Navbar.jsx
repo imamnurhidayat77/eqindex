@@ -53,8 +53,10 @@ const ALL_NAV = [
   { href: '/riders', label: 'Riders', match: (p) => p.startsWith('/riders') },
   { href: '/horses', label: 'Horses', match: (p) => p.startsWith('/horses') },
   { href: '/stallions', label: 'Stallions', match: (p) => p.startsWith('/stallions') },
-  { href: '/breeders', label: 'Breeders', match: (p) => p.startsWith('/breeders') },
-  // Horses for sale, lease or syndication (Charles 2026-12-10), public.
+  { href: '/breeders', label: 'Breeders / Producers', match: (p) => p.startsWith('/breeders') },
+  // The whole sport in numbers plus a per-venue breakdown (Charles 2026-12-09).
+  { href: '/industry', label: 'Industry', match: (p) => p.startsWith('/industry') },
+  // Horses for sale, lease or syndication (Charles 2026-12-09), public.
   { href: '/eqx', label: 'EQX', match: (p) => p.startsWith('/eqx') },
   // Watchlists — the old /dashboard URL redirects here.
   // Photos & reels live on Boss Media now (no nav entries here).

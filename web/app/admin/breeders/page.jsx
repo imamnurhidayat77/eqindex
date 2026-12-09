@@ -93,7 +93,7 @@ export default function AdminBreeders() {
 
   return (
     <>
-      <h1 className={H1}>Breeders</h1>
+      <h1 className={H1}>Breeders / Producers</h1>
       <p className={SUB}>The list horses pick their breeder from. Renaming a breeder updates every horse that uses it. A breeder typed on a horse that is not here yet is added automatically.</p>
       {err && <section className={CARD}><p className="text-blood text-sm">{err}</p></section>}
       {notice && <section className={CARD}><p className="text-moss text-sm">{notice}</p></section>}

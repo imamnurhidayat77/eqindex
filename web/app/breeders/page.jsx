@@ -40,7 +40,7 @@ export default function Breeders() {
 
   return (
     <>
-      <h1 className={H1}>Breeders</h1>
+      <h1 className={H1}>Breeders / Producers</h1>
       <p className={SUB}>Breeding programs behind the horses on the NZ circuit.</p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input className={INP} value={q} onChange={(e) => setQ(e.target.value)}
