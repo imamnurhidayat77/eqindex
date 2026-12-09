@@ -7,6 +7,8 @@ import { FilterBar, Pagination } from '../../components/list-controls';
 import { TableEmpty } from '../../components/EmptyState';
 import { useSeason } from '../../components/global';
 import { fmtRange, sortEventsByDate } from '../../lib/dates';
+import { showLinks } from '../../lib/live.mjs';
+import ShowActions from '../../components/ShowActions';
 
 const DEF = { q: '', season: '', region: '', arena: '', height: '', minStarts: '1' };
 
@@ -40,6 +42,13 @@ export default function Events() {
   useEffect(() => {
     fetch(`${API}/events?limit=100&has_data=1`).then((r) => r.json()).then((j) => setFull(j.data || [])).catch(() => {});
   }, []);
+  // Entry and live state from EQEvents, so a fixture can be entered or
+  // followed live from here (Charles 2026-12-09).
+  const [eq, setEq] = useState({ entries: [], live: [] });
+  useEffect(() => {
+    const get = (path) => fetch(`${API}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => j.data || []).catch(() => []);
+    Promise.all([get('/entries/events'), get('/live')]).then(([entries, live]) => setEq({ entries, live }));
+  }, []);
   const pools = useMemo(() => {
     const uniq = (k) => [...new Set(full.map((x) => x[k]).filter(Boolean))].sort();
     return { seasons: uniq('season'), regions: uniq('region'), arenas: uniq('arena_type') };
@@ -68,6 +77,10 @@ export default function Events() {
   const ordered = sortEventsByDate(filtered, state === 'upcoming');
   const view = ordered.slice((safePage - 1) * perPage, safePage * perPage);
   const seasonCount = (s) => ordered.filter((y) => y.season === s).length;
+  const linksOf = (x) => showLinks(x.id, eq.entries, eq.live);
+  // The column shows only when a listed show can be entered or followed live.
+  const showEq = view.some((x) => { const l = linksOf(x); return l.entry || l.onLive; });
+  const cols = showEq ? 7 : 6;
 
   return (
     <>
@@ -83,7 +96,7 @@ export default function Events() {
       <section className={CARD}>
         <div className="m-cards overflow-x-auto">
         <table className={TABLE}>
-          <thead><tr><th className={TH}>Event</th><th className={TH}>Venue</th><th className={TH}>Dates</th><th className={TH}>Season</th><th className={TH}>Classes</th><th className={TH}>Rounds</th></tr></thead>
+          <thead><tr><th className={TH}>Event</th><th className={TH}>Venue</th><th className={TH}>Dates</th><th className={TH}>Season</th><th className={TH}>Classes</th><th className={TH}>Rounds</th>{showEq && <th className={TH}><span className="sr-only">Enter or follow live</span></th>}</tr></thead>
           <tbody>
             {view.map((x, i) => {
               const showHeader = i === 0 || view[i - 1].season !== x.season;
@@ -91,7 +104,7 @@ export default function Events() {
                 <Fragment key={x.id}>
                   {showHeader && (
                     <tr key={`s-${x.season || 'none'}-${i}`}>
-                      <td colSpan={6} className="px-2 pt-3 pb-1.5">
+                      <td colSpan={cols} className="px-2 pt-3 pb-1.5">
                         <span className="inline-flex items-center gap-2 rounded-full bg-goldbg px-3 py-1 text-[12px] font-semibold text-gold">
                           Season {seasonLabel(x.season)}
                         </span>
@@ -104,13 +117,14 @@ export default function Events() {
                     <td className={TD}>{x.venue}</td>
                     <td className={TD}>{fmtRange(x.date_start, x.date_end)}</td>
                     <td className={TD}><span className="text-gold font-semibold">{seasonLabel(x.season)}</span></td><td className={TD}>{x.class_count}</td><td className={TD}>{x.round_count}</td>
+                    {showEq && <td className={TD}><ShowActions eventId={x.id} links={linksOf(x)} /></td>}
                   </tr>
                 </Fragment>
               );
             })}
             {!view.length && (
               loading ? (
-                <tr><td colSpan={6} className="px-2 py-4">
+                <tr><td colSpan={cols} className="px-2 py-4">
                   <span className="flex flex-col gap-2 py-1" aria-hidden="true" aria-label="Loading">
                     {[0, 1, 2].map((i) => <span key={i} className="sk h-3.5 w-full" />)}
                   </span>

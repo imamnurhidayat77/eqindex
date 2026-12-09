@@ -162,3 +162,21 @@ test('matchesRider: every word must match rider or horse, any case', () => {
   assert.equal(matchesRider(r, 'jane red'), false);
   assert.equal(matchesRider(r, ''), true);
 });
+
+test('showLinks: entry window, class live now and live-page presence per show', async () => {
+  const { showLinks } = await import('../live.mjs');
+  const entries = [{ id: 'a', opens_at: null, closes_at: '2027-01-20T04:00:00Z', open_classes: 6 }];
+  const live = [
+    { id: 'c1', event_id: 'a', status: 'official', name: '1.10m' },
+    { id: 'c2', event_id: 'a', status: 'live', name: '1.20m' },
+    { id: 'c3', event_id: 'b', status: 'scheduled', name: '1.30m' },
+  ];
+  assert.deepEqual(showLinks('a', entries, live), {
+    entry: { opens_at: null, closes_at: '2027-01-20T04:00:00Z', open_classes: 6 },
+    live: { id: 'c2', name: '1.20m' },
+    onLive: true,
+  });
+  assert.deepEqual(showLinks('b', entries, live), { entry: null, live: null, onLive: true });
+  assert.deepEqual(showLinks('z', entries, live), { entry: null, live: null, onLive: false });
+  assert.deepEqual(showLinks('z'), { entry: null, live: null, onLive: false });
+});

@@ -7,13 +7,13 @@ import { adminNavFor, ADMIN_ITEMS, SHOP_ADMIN_NAV, isShopAdmin } from '../admin-
 const URLS = { [EQINDEX]: 'https://eqindex.example', [EQEVENTS]: 'https://eqevents.example' };
 
 test('productOf: show running pages are EQEvents, data pages EQIndex', () => {
-  for (const p of ['/enter', '/enter/12/new', '/live', '/live/4/board', '/organizer', '/organizer/shows/9/ring', '/admin/live', '/admin/live/3', '/admin/organizers']) {
+  for (const p of ['/enter', '/enter/12/new', '/organizer', '/organizer/shows/9/ring', '/admin/live', '/admin/live/3', '/admin/organizers']) {
     assert.equal(productOf(p), EQEVENTS, p);
   }
   for (const p of ['/events', '/events/7', '/series/gold', '/standings', '/riders/2', '/horses', '/stallions/x', '/breeders', '/watchlist', '/glossary', '/admin/horses', '/admin/results/review/4']) {
     assert.equal(productOf(p), EQINDEX, p);
   }
-  for (const p of ['/auth/continue', '/auth/handoff', '/', '/login', '/register', '/register/organizer', '/forgot', '/account', '/privacy', '/admin', '/admin/users', '/admin/activity', '/admin/settings']) {
+  for (const p of ['/auth/continue', '/auth/handoff', '/', '/login', '/register', '/register/organizer', '/forgot', '/account', '/privacy', '/admin', '/admin/users', '/admin/activity', '/admin/settings', '/live', '/live/4', '/live/4/board']) {
     assert.equal(productOf(p), SHARED, p);
   }
 });

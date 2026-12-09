@@ -199,6 +199,20 @@ export function mergeShows(fixtures, entryShows, liveClasses, count = 6) {
     .slice(0, count);
 }
 
+// One fixture's links to EQEvents (Charles 2026-12-09): online entry when
+// the show takes entries there, its class live now, and whether it has any
+// classes on the live page at all. Inputs are /entries/events and /live rows.
+export function showLinks(eventId, entryShows = [], liveRows = []) {
+  const e = entryShows.find((x) => x.id === eventId);
+  const classes = liveRows.filter((r) => r.event_id === eventId);
+  const now = classes.find((r) => r.status === 'live');
+  return {
+    entry: e ? { opens_at: e.opens_at, closes_at: e.closes_at, open_classes: e.open_classes } : null,
+    live: now ? { id: now.id, name: now.name } : null,
+    onLive: classes.length > 0,
+  };
+}
+
 // Entry window not open yet.
 export const opensLater = (s, now = Date.now()) => !!s.entry?.opens_at && new Date(s.entry.opens_at).getTime() > now;
 

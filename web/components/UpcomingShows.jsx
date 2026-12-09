@@ -10,7 +10,7 @@ import { fmtRange } from '../lib/dates';
 import { mergeShows, nzDateTime, opensLater } from '../lib/live.mjs';
 import { closesIn } from '../lib/events-home.mjs';
 import DateTile from './DateTile';
-import { SITE_NAME, hrefFor } from '../lib/products';
+import { EQEVENTS, PRODUCT_NAMES, hrefFor } from '../lib/products';
 
 const HOME_SHOWS = 6;
 
@@ -38,7 +38,7 @@ export function ShowCards({ shows, headingClass = H1, title = 'Enter a show' }) 
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="coming-up" className={headingClass}>{title}</h2>
-          <p className="text-[14px] text-muted">Shows taking online entries on {SITE_NAME}.</p>
+          <p className="text-[14px] text-muted">Shows taking online entries on {PRODUCT_NAMES[EQEVENTS]}.</p>
         </div>
         <Link href={hrefFor('/enter')} className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>
       </div>

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getEntityJSON } from '../../../lib/api';
+import { getEntityJSON, getJSON } from '../../../lib/api';
 import { ordinal } from '../../../lib/eq';
 import { CARD, H1, H2, LINK, NUM, SUB, TABLE, TABLEWRAP, TD, TH } from '../../../lib/tokens';
 import { fmtRange, fmtDay } from '../../../lib/dates';
@@ -12,6 +12,8 @@ import { bossEventUrl, bossPhotosUrl } from '../../../lib/bossmedia';
 import Fern from '../../../components/Fern';
 import SponsorStrip from '../../../components/SponsorStrip';
 import { heightStats, seriesFlagLabel, tidyName } from '../../../lib/event-highlights.mjs';
+import { showLinks } from '../../../lib/live.mjs';
+import ShowActions from '../../../components/ShowActions';
 
 export const revalidate = 30;
 
@@ -33,6 +35,11 @@ export default async function EventDetail(props) {
     redirect(`/events/${e.slug}`);
   }
   const rounds = a.rounds;
+  // Entry and live results on EQEvents (Charles 2026-12-09). Optional: the
+  // results page still renders when either call fails.
+  const listOf = (path) => getJSON(path).then((j) => j.data || []).catch(() => []);
+  const [entryShows, liveRows] = await Promise.all([listOf('/entries/events'), listOf('/live')]);
+  const eqLinks = showLinks(e.id, entryShows, liveRows);
   const maxH = Math.max(0, ...rounds.map((r) => Number(r.height_cm) || 0));
   const n = rounds.length;
   const clears = rounds.filter((r) => r.clear_round).length;
@@ -111,6 +118,7 @@ export default async function EventDetail(props) {
           <p className="eyebrow mt-6">{['Event results', ...tags].join(' · ')}</p>
           <h1 className={`${H1} mt-2 max-w-[1000px] text-white`}>{tidyName(e.name)}</h1>
           <p className="mt-1 text-[14px] text-muted">{[fmtDate, e.venue, e.region].filter(Boolean).join(' · ')}</p>
+          <div className="mt-4 empty:hidden"><ShowActions eventId={e.id} links={eqLinks} detail /></div>
           {(e.series_flags || []).length > 0 && (
             <p className="mt-4 max-w-[900px] text-[13px] text-muted">
               <span className="text-body">Series here: </span>{e.series_flags.map(seriesFlagLabel).join(', ')}

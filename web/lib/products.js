@@ -15,15 +15,16 @@ export const SHARED = 'shared';
 export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents', [EQ365]: 'EQ365' };
 
 // Sections that belong to EQEvents, every page under them included.
-const EVENTS_PREFIXES = ['/enter', '/live', '/market', '/organizer', '/admin/live', '/admin/organizers'];
+const EVENTS_PREFIXES = ['/enter', '/market', '/organizer', '/admin/live', '/admin/organizers'];
 const EQ365_PREFIXES = ['/eq365', '/admin/eq365'];
 
 // Pages both sites serve. '/' and '/admin' are shared paths with a different
 // page per site (show list vs results, show admin vs data admin).
 const SHARED_PATHS = new Set(['/', '/login', '/register', '/forgot', '/account',
   '/about', '/contact', '/privacy', '/terms', '/admin', '/register/organizer']);
-// /auth/* is the cross-site login handshake (lib/cross-login.js).
-const SHARED_PREFIXES = ['/admin/users', '/admin/activity', '/admin/settings', '/auth'];
+// /auth/* is the cross-site login handshake (lib/cross-login.js). Live
+// results are scored on EQEvents but shown on both sites (Charles 2026-12-09).
+const SHARED_PREFIXES = ['/admin/users', '/admin/activity', '/admin/settings', '/auth', '/live'];
 
 const under = (pathname, prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
