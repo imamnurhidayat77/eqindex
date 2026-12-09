@@ -7,6 +7,7 @@ import { BOSSMEDIA_URL } from '../lib/bossmedia';
 import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { hrefFor } from '../lib/products';
+import { useShopHeader } from './Navbar';
 
 // One role gets its own name, several roles get the neutral one.
 const TEAM_LINK = { scorer: 'Scoring', verifier: 'Sign-off', entries: 'Entries' };
@@ -17,6 +18,8 @@ const teamLabel = (team) => {
 
 export default function UserMenu() {
   const { user, loading, logout } = useAuth();
+  // On EQ365 pages the menu leads to the shop's own pages first.
+  const shop = useShopHeader();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const wrapRef = useDismiss(open, () => setOpen(false));
@@ -63,12 +66,27 @@ export default function UserMenu() {
         <span className="absolute right-0 top-10 z-30 w-[210px] block rounded border border-line bg-card2 p-2 shadow-xl">
           <span className="block px-2 py-1.5 text-[13px] font-semibold text-white truncate">{user.name}</span>
           <span className="block px-2 pb-1.5 text-[11px] text-muted">{user.email} · {user.role}</span>
-          <Link href="/account" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">My entries</Link>
-          <Link href={hrefFor('/watchlist')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">My Watchlist</Link>
-          {user.role === 'ADMIN' && (
+          {shop ? (
             <>
-              <Link href="/admin" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Admin console</Link>
-              <Link href={hrefFor('/admin/review')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
+              <Link href="/eq365/saved" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Saved listings</Link>
+              <Link href="/eq365/cart" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Cart</Link>
+              {user.role === 'ADMIN' && (
+                <>
+                  <Link href={hrefFor('/admin/eq365')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Shop admin</Link>
+                  <Link href={hrefFor('/admin/eq365/orders')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Shop orders</Link>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <Link href="/account" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">My entries</Link>
+              <Link href={hrefFor('/watchlist')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">My Watchlist</Link>
+              {user.role === 'ADMIN' && (
+                <>
+                  <Link href="/admin" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Admin console</Link>
+                  <Link href={hrefFor('/admin/review')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
+                </>
+              )}
             </>
           )}
           {teamLink && (
