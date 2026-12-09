@@ -123,6 +123,18 @@ async function markEq365Paid(req, session) {
   return true;
 }
 
+// Until migration 155 is applied the shop keeps working, just without reviews.
+function noTableYet(e) {
+  if (e.code === '42P01') return { rows: [] };
+  throw e;
+}
+
+// What the buyer already reviewed on an order: { product_id: status }.
+async function orderReviews(orderId) {
+  const { rows } = await pool.query('SELECT product_id, status FROM eq365_reviews WHERE order_id = $1', [orderId]).catch(noTableYet);
+  return Object.fromEntries(rows.map((r) => [r.product_id, r.status]));
+}
+
 module.exports = function mountEq365Routes(app) {
   // ---- Public catalogue ----
   app.get('/api/eq365/categories', asyncH(async (req, res) => {
@@ -160,7 +172,10 @@ module.exports = function mountEq365Routes(app) {
   app.get('/api/eq365/products/:slug', asyncH(async (req, res) => {
     const p = (await pool.query(`${PRODUCT_SQL} WHERE p.slug = $1 AND p.status IN ('live', 'sold')`, [String(req.params.slug).slice(0, 90)])).rows[0];
     if (!p) return res.status(404).json({ error: 'This item is not listed any more' });
-    res.json({ data: shopProduct(p) });
+    const { rows: reviews } = await pool.query(
+      `SELECT id, author, rating, body, created_at FROM eq365_reviews WHERE product_id = $1 AND status = 'approved' ORDER BY created_at DESC LIMIT 50`, [p.id])
+      .catch(noTableYet);
+    res.json({ data: { ...shopProduct(p), reviews } });
   }));
 
   // Cart refresh: current price and stock for the ids in a cart.
@@ -219,7 +234,26 @@ module.exports = function mountEq365Routes(app) {
     const o = E.REF_RE.test(ref) ? (await pool.query('SELECT * FROM eq365_orders WHERE ref = $1', [ref])).rows[0] : null;
     if (!o || !E.tokenMatches(req.query.t, o.token)) return res.status(404).json({ error: 'Order not found' });
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json({ data: orderView(o) });
+    res.json({ data: { ...orderView(o), reviews: await orderReviews(o.id) } });
+  }));
+
+  // Review one item of a paid order (token from the order email).
+  app.post('/api/eq365/orders/:ref/reviews', asyncH(async (req, res) => {
+    if (await throttled(pool, req.ip, 'eq365-review', 20)) return res.status(429).json({ error: 'Too many tries, please wait a few minutes' });
+    const ref = String(req.params.ref || '').toUpperCase();
+    const o = E.REF_RE.test(ref) ? (await pool.query('SELECT * FROM eq365_orders WHERE ref = $1', [ref])).rows[0] : null;
+    if (!o || !E.tokenMatches(req.body?.t, o.token)) return res.status(404).json({ error: 'Order not found' });
+    let r;
+    try { r = E.cleanReview(req.body, o); } catch (e) {
+      if (e instanceof E.Eq365InputError) return res.status(400).json({ error: e.message });
+      throw e;
+    }
+    const ins = (await pool.query(
+      `INSERT INTO eq365_reviews (order_id, product_id, author, rating, body) SELECT $1, id, $3, $4, $5 FROM eq365_products WHERE id = $2
+       ON CONFLICT (order_id, product_id) DO NOTHING RETURNING id`, [o.id, r.product_id, r.author, r.rating, r.body])).rows[0];
+    if (!ins) return res.status(409).json({ error: 'You already reviewed this item' });
+    audit(req, 'eq365.review.create', 'eq365_review', ins.id, { ref, product_id: r.product_id, rating: r.rating });
+    res.status(201).json({ data: await orderReviews(o.id) });
   }));
 
   // Back from Stripe before the webhook arrived: ask Stripe directly.
@@ -233,7 +267,7 @@ module.exports = function mountEq365Routes(app) {
       await markEq365Paid(req, session);
     }
     const now = (await pool.query('SELECT * FROM eq365_orders WHERE id = $1', [o.id])).rows[0];
-    res.json({ data: orderView(now) });
+    res.json({ data: { ...orderView(now), reviews: await orderReviews(o.id) } });
   }));
 
   // ---- Enquiries (EQX horses, and any item set to "Contact seller") ----
@@ -461,6 +495,27 @@ module.exports = function mountEq365Routes(app) {
        ORDER BY e.created_at DESC LIMIT 500`, [status, kind]);
     adminJson(res);
     res.json({ data: rows });
+  }));
+
+  app.get('/admin/eq365/reviews', admin, asyncH(async (req, res) => {
+    const status = E.REVIEW_STATUSES.includes(req.query.status) ? req.query.status : null;
+    const { rows } = await pool.query(
+      `SELECT r.*, p.title AS product_title, p.slug AS product_slug, o.ref AS order_ref, o.buyer_email
+       FROM eq365_reviews r JOIN eq365_products p ON p.id = r.product_id JOIN eq365_orders o ON o.id = r.order_id
+       WHERE $1::TEXT IS NULL OR r.status = $1 ORDER BY r.created_at DESC LIMIT 500`, [status]);
+    adminJson(res);
+    res.json({ data: rows });
+  }));
+
+  app.post('/admin/eq365/reviews/:id/status', admin, asyncH(async (req, res) => {
+    const to = String(req.body?.status || '');
+    if (!UUID_RE.test(req.params.id) || !E.REVIEW_STATUSES.includes(to)) return res.status(400).json({ error: 'Unknown review or status' });
+    const row = (await pool.query(
+      `UPDATE eq365_reviews SET status = $2, decided_at = CASE WHEN $2 = 'pending' THEN NULL ELSE NOW() END WHERE id = $1 RETURNING *`,
+      [req.params.id, to])).rows[0];
+    if (!row) return res.status(404).json({ error: 'Review not found' });
+    audit(req, 'eq365.review.status', 'eq365_review', row.id, { status: to });
+    res.json({ data: row });
   }));
 
   app.post('/admin/eq365/enquiries/:id/status', admin, asyncH(async (req, res) => {

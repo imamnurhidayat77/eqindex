@@ -1147,6 +1147,8 @@ module.exports = function mountAdminRoutes(app) {
     // EQ365 shop: paid orders to ship, new enquiries (migration 154; 0 until applied).
     const eq365 = await q(`SELECT (SELECT COUNT(*) FROM eq365_orders WHERE status = 'paid')::INT AS orders,
       (SELECT COUNT(*) FROM eq365_enquiries WHERE status = 'new')::INT AS enquiries`).catch(() => ({ orders: 0, enquiries: 0 }));
+    // Reviews waiting for approval (migration 155; 0 until applied).
+    const eq365Reviews = await q(`SELECT COUNT(*)::INT AS n FROM eq365_reviews WHERE status = 'pending'`).catch(() => ({ n: 0 }));
     const lastImport = await q('SELECT created_at, rows_ok, rows_failed FROM import_logs ORDER BY created_at DESC LIMIT 1');
     const recent = (await pool.query(
       'SELECT action, actor, entity_type, created_at FROM entity_audit ORDER BY created_at DESC LIMIT 8')).rows;
@@ -1154,7 +1156,7 @@ module.exports = function mountAdminRoutes(app) {
       counts: { horses: horses.n, riders: riders.n, events: events.n, rounds: rounds.n,
                 pendingReview: pendingReview.n, pendingClaims: pendingClaims.n,
                 openCorrections: openCorrections.n, pendingDrafts: pendingDrafts.n, untaggedClasses, users: users.n, newNoBreeder, newNoSire,
-                eq365Orders: eq365.orders, eq365Enquiries: eq365.enquiries },
+                eq365Orders: eq365.orders, eq365Enquiries: eq365.enquiries, eq365Reviews: eq365Reviews.n },
       lastImport: lastImport || null, recent,
     }});
   }));

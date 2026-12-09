@@ -8,6 +8,7 @@ import { hrefFor } from '../../lib/products';
 import { BTN, BTN_PRIMARY } from '../../lib/tokens';
 import AskExpert from './AskExpert';
 import ContactForm from './ContactForm';
+import { ProductReviews } from './Reviews';
 import { ProductFacts, ProductPhoto } from './ProductCard';
 import { shopGet, shopPost } from './shopApi';
 import { useCart } from './useCart';
@@ -140,6 +141,7 @@ export default function ProductPage({ slug }) {
           <p className="whitespace-pre-line text-[15px] leading-relaxed text-body">{p.description}</p>
         </section>
       )}
+      <ProductReviews reviews={p.reviews} />
       {p.market === 'supplements' && <div className="mt-10 max-w-[760px]"><AskExpert product={p} /></div>}
     </article>
   );

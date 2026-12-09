@@ -9,6 +9,7 @@ import { money } from '../../lib/eq365.mjs';
 import { BTN, badge, BADGE } from '../../lib/tokens';
 import { shopGet, shopPost } from './shopApi';
 import { useCart } from './useCart';
+import { ReviewLine } from './Reviews';
 
 const STATUS = {
   pending: ['Waiting for payment', BADGE.gray, 'This order is not paid yet. If you closed the payment page, go back to your cart to try again.'],
@@ -51,6 +52,7 @@ export default function OrderPage({ orderRef }) {
 
   const [label, color, line] = STATUS[o.status] || STATUS.pending;
   const a = o.address || {};
+  const reviewable = (o.status === 'paid' || o.status === 'shipped') && !!o.reviews;
   return (
     <article className="mx-auto max-w-[760px]">
       <p className="mb-2 text-[13px] text-muted">Order {o.ref}</p>
@@ -62,9 +64,12 @@ export default function OrderPage({ orderRef }) {
       <section className="mb-6 rounded-2xl border border-line bg-card px-5">
         <ul>
           {o.lines.map((l) => (
-            <li key={l.product_id} className="flex justify-between gap-4 border-b border-line py-3 text-[14px]">
-              <span className="text-body [overflow-wrap:anywhere]">{l.qty} × {l.title}</span>
-              <span className="shrink-0 tabular-nums text-white">{money(l.unit_cents * l.qty)}</span>
+            <li key={l.product_id} className="flex flex-col gap-2 border-b border-line py-3 text-[14px]">
+              <span className="flex justify-between gap-4">
+                <span className="text-body [overflow-wrap:anywhere]">{l.qty} × {l.title}</span>
+                <span className="shrink-0 tabular-nums text-white">{money(l.unit_cents * l.qty)}</span>
+              </span>
+              {reviewable && <ReviewLine orderRef={o.ref} token={t} line={l} state={o.reviews?.[l.product_id]} onDone={(reviews) => setO({ ...o, reviews })} />}
             </li>
           ))}
         </ul>

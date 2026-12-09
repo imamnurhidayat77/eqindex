@@ -200,6 +200,22 @@ function cleanKindEnquiry(body) {
   return { kind, ...base, extra };
 }
 
+// A buyer's review of one item from their order. Only paid or shipped orders,
+// only items on that order; it stays hidden until an admin approves it.
+const REVIEWABLE = ['paid', 'shipped'];
+const REVIEW_STATUSES = ['pending', 'approved', 'rejected'];
+function cleanReview(body, order) {
+  const b = body && typeof body === 'object' ? body : {};
+  if (!REVIEWABLE.includes(order.status)) fail('You can review items once the order is paid');
+  const productId = String(b.product_id || '');
+  if (!(order.lines || []).some((l) => l.product_id === productId)) fail('That item is not on this order');
+  const rating = Number(b.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) fail('Pick a rating from 1 to 5 stars');
+  return { product_id: productId, rating, body: required(b.body, 1000, 'Review'), author: firstName(order.buyer_name) };
+}
+// Reviews show the buyer's first name only.
+const firstName = (name) => String(name || '').trim().split(/\s+/)[0].slice(0, 60) || 'A buyer';
+
 // Order references read aloud on the phone: no 0/O or 1/I.
 const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newRef = () => `EQ-${Array.from(crypto.randomBytes(6), (x) => REF_CHARS[x % REF_CHARS.length]).join('')}`;
@@ -219,7 +235,7 @@ function nextOrderStatus(from, to) {
 const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
 
 module.exports = {
-  MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, SELL_WHAT, MAX_IMAGES, HORSE_DETAILS,
-  Eq365InputError, cleanProduct, cleanCategory, cleanOrder, priceOrder, cleanEnquiry, cleanKindEnquiry,
+  MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, REVIEW_STATUSES, SELL_WHAT, MAX_IMAGES, HORSE_DETAILS,
+  Eq365InputError, cleanProduct, cleanCategory, cleanOrder, priceOrder, cleanEnquiry, cleanKindEnquiry, cleanReview, firstName,
   slugify, cleanVideoUrl, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
 };

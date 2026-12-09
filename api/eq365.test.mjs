@@ -111,3 +111,15 @@ test('cleanVideoUrl: YouTube and Vimeo only, stored canonical', () => {
   assert.throws(() => E.cleanVideoUrl('https://www.youtube.com/watch?v=<script>'), /no video/);
   assert.equal(E.cleanProduct({ market: 'market', title: 'Rug', price_cents: 1000, video_url: 'https://youtu.be/dQw4w9WgXcQ' }).video_url, null);
 });
+
+test('cleanReview: paid orders only, items on the order, 1 to 5 stars, first name shown', () => {
+  const o = { status: 'shipped', buyer_name: 'Aleksandra Wiśniewska-Kowalczyk', lines: [{ product_id: ID1 }] };
+  const r = E.cleanReview({ product_id: ID1, rating: '5', body: ' Fits well ' }, o);
+  assert.deepEqual(r, { product_id: ID1, rating: 5, body: 'Fits well', author: 'Aleksandra' });
+  assert.throws(() => E.cleanReview({ product_id: ID1, rating: 5, body: 'x' }, { ...o, status: 'pending' }), /once the order is paid/);
+  assert.throws(() => E.cleanReview({ product_id: ID2, rating: 5, body: 'x' }, o), /not on this order/);
+  assert.throws(() => E.cleanReview({ product_id: ID1, rating: 6, body: 'x' }, o), /1 to 5/);
+  assert.throws(() => E.cleanReview({ product_id: ID1, rating: 4.5, body: 'x' }, o), /1 to 5/);
+  assert.throws(() => E.cleanReview({ product_id: ID1, rating: 4, body: ' ' }, o), /Review is required/);
+  assert.equal(E.firstName('  '), 'A buyer');
+});
