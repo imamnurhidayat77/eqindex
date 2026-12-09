@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { API } from '../lib/api';
 import { useSeason } from './global';
@@ -9,6 +9,7 @@ import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
+import { groupNav } from '../lib/nav-groups.mjs';
 import { BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, onSite, productOf, productUrls, sisterSites } from '../lib/products';
 import { SHOP_NAV, SavedLink, ShopSearch } from './eq365/ShopHeader';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
@@ -41,7 +42,8 @@ const SISTER_SITES = [
 // Flat interest-group tabs. On a split deploy each site keeps its own tabs
 // (lib/products.js) and links to the other site at the end.
 const ALL_NAV = [
-  { href: '/', label: PRODUCT === EQEVENTS ? 'Shows' : 'Home', match: (p) => p === '/' },
+  // EQIndex has no Home tab: its logo goes home (Imam 2026-12-10, fewer tabs).
+  { href: '/', label: 'Shows', match: (p) => p === '/', only: EQEVENTS },
   { href: '/events', label: 'Events', match: (p) => p.startsWith('/events') },
   // Riders enter shows here, spectators follow the ring (both public).
   { href: '/enter', label: 'Enter', match: (p) => p.startsWith('/enter') },
@@ -50,22 +52,22 @@ const ALL_NAV = [
   { href: '/pick-six', label: 'Pick Six', match: (p) => p.startsWith('/pick-six') },
   // Sponsors and their season and show deals (Charles 2026-12-10).
   { href: '/market', label: 'EQMarket', match: (p) => p.startsWith('/market') },
-  { href: '/series', label: 'Series', match: (p) => p.startsWith('/series') },
-  { href: '/standings', label: 'Standings', match: (p) => p.startsWith('/standings') },
   { href: '/riders', label: 'Riders', match: (p) => p.startsWith('/riders') },
-  { href: '/horses', label: 'Horses', match: (p) => p.startsWith('/horses') },
-  { href: '/stallions', label: 'Stallions', match: (p) => p.startsWith('/stallions') },
-  { href: '/breeders', label: 'Breeders / Producers', match: (p) => p.startsWith('/breeders') },
+  // Tabs with the same group fold into one dropdown (NavGroup) named after it.
+  { href: '/horses', label: 'All horses', group: 'Horses', match: (p) => p.startsWith('/horses') },
+  { href: '/stallions', label: 'Stallions', group: 'Horses', match: (p) => p.startsWith('/stallions') },
+  { href: '/breeders', label: 'Breeders / Producers', group: 'Horses', match: (p) => p.startsWith('/breeders') },
+  { href: '/series', label: 'Series', group: 'Rankings', match: (p) => p.startsWith('/series') },
+  { href: '/standings', label: 'Standings', group: 'Rankings', match: (p) => p.startsWith('/standings') },
   // The whole sport in numbers plus a per-venue breakdown (Charles 2026-12-09).
   { href: '/industry', label: 'Industry', match: (p) => p.startsWith('/industry') },
   // Horses for sale, lease or syndication (Charles 2026-12-09), public.
   { href: '/eqx', label: 'EQX', match: (p) => p.startsWith('/eqx') },
-  // Watchlists — the old /dashboard URL redirects here.
-  // Photos & reels live on Boss Media now (no nav entries here).
-  { href: '/watchlist', label: 'Watchlist', match: (p) => p.startsWith('/watchlist') || p.startsWith('/dashboard') },
+  // Watchlist sits in the account menu (UserMenu), not in the tabs.
   // A tab only on EQEvents: the combined site reaches it from the user menu.
   { href: '/account', label: 'My entries', match: (p) => p.startsWith('/account'), only: EQEVENTS },
 ];
+
 
 // EQ365 pages wear the shop's own header (brand, marketplace tabs, cart),
 // also while the shop is served under EQIndex/EQEvents before it has its domain.
@@ -100,6 +102,7 @@ export default function Navbar() {
   const shop = useShopHeader();
   const items = shop ? SHOP_NAV : visitor ? PUBLIC_NAV : NAV;
   const sisters = shop ? SHOP_SISTERS : SISTER_SITES;
+  const entries = useMemo(() => (shop ? items : groupNav(items)), [shop, items]);
   // The shop row (tabs, EQ sites, search, saved, cart, log in) needs ~1200px.
   // EQIndex/EQEvents show their tabs from 1024px: whatever does not fit goes
   // into a "More" menu (PriorityTabs), so the row never runs past the page.
@@ -132,13 +135,14 @@ export default function Navbar() {
       ) : (
         <>
           <nav aria-label="Main" className={`${wide} flex-1 min-w-0 items-center gap-1`}>
-            <PriorityTabs items={items} pathname={pathname} linkCls={linkCls} />
+            <PriorityTabs items={entries} pathname={pathname} linkCls={linkCls} />
+            {/* Other EQ sites as quiet text, so they don't compete with the tabs. */}
             {!!sisters.length && (
-              <span className="flex shrink-0 items-center gap-2 border-l border-line ml-2 pl-4">
-                <span className="hidden min-[1600px]:flex items-center gap-2">
-                  {sisters.map((site) => <SisterLink key={site.href} site={site} arrow={false} />)}
+              <span className="flex shrink-0 items-center gap-1 border-l border-line ml-2 pl-3">
+                <span className="hidden xl:flex items-center gap-1">
+                  {sisters.map((site) => <SisterLink key={site.href} site={site} arrow={false} quiet />)}
                 </span>
-                <SisterMenu sites={sisters} className="min-[1600px]:hidden" />
+                <SisterMenu sites={sisters} className="xl:hidden" />
               </span>
             )}
           </nav>
@@ -163,21 +167,28 @@ export default function Navbar() {
               <NavSearch mobile onGo={() => setOpen(false)} />
             </div>
           )}
-          {items.map((item) => {
-            const active = item.match(pathname);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className={`no-underline text-[15px] py-3 border-b border-line/50 last:border-0 ${
-                  active ? 'text-white font-semibold' : 'text-muted'
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+          {entries.map((entry) => (entry.items ? (
+            <div key={entry.href} className="py-2 border-b border-line/50">
+              <span className="block pt-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">{entry.label}</span>
+              {entry.items.map((item) => (
+                <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
+                  className={`block no-underline text-[15px] py-2 pl-3 ${item.match(pathname) ? 'text-white font-semibold' : 'text-muted'}`}>
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <Link
+              key={entry.href}
+              href={entry.href}
+              onClick={() => setOpen(false)}
+              className={`no-underline text-[15px] py-3 border-b border-line/50 last:border-0 ${
+                entry.match(pathname) ? 'text-white font-semibold' : 'text-muted'
+              }`}
+            >
+              {entry.label}
+            </Link>
+          )))}
           {!!sisters.length && (
             <div className="flex flex-wrap gap-2 py-3">
               {sisters.map((site) => <SisterLink key={site.href} site={site} />)}
@@ -223,13 +234,19 @@ function PriorityTabs({ items, pathname, linkCls }) {
   return (
     <span ref={rowRef} className="relative flex min-w-0 flex-1 items-center gap-1 [overflow-x:clip]">
       <span ref={measureRef} aria-hidden="true" className="invisible pointer-events-none absolute left-0 top-0 flex gap-1">
-        {items.map((item) => <span key={item.href} className={linkCls(false)}>{item.label}</span>)}
+        {items.map((item) => (
+          <span key={item.href} className={item.items ? `${linkCls(false)} inline-flex items-center gap-1` : linkCls(false)}>
+            {item.label}{item.items && <Chevron />}
+          </span>
+        ))}
         <span className={`${linkCls(false)} inline-flex items-center gap-1`}>More<Chevron /></span>
       </span>
-      {items.slice(0, shown).map((item) => (
+      {items.slice(0, shown).map((item) => (item.items ? (
+        <MoreMenu key={item.href} label={item.label} items={item.items} pathname={pathname} linkCls={linkCls} />
+      ) : (
         <Link key={item.href} href={item.href} className={`${linkCls(item.match(pathname))} shrink-0`}>{item.label}</Link>
-      ))}
-      {rest.length > 0 && <MoreMenu items={rest} pathname={pathname} linkCls={linkCls} />}
+      )))}
+      {rest.length > 0 && <MoreMenu items={rest.flatMap((e) => e.items || [e])} pathname={pathname} linkCls={linkCls} />}
     </span>
   );
 }
@@ -238,7 +255,8 @@ const Chevron = () => (
   <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
 );
 
-function MoreMenu({ items, pathname, linkCls }) {
+// A dropdown of tabs: a group (Horses, Rankings) or the "More" overflow.
+function MoreMenu({ label = 'More', items, pathname, linkCls }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useDismiss(open, close);
@@ -246,7 +264,7 @@ function MoreMenu({ items, pathname, linkCls }) {
   return (
     <span ref={ref} className="relative shrink-0">
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={`${linkCls(active)} inline-flex items-center gap-1`}>
-        More<Chevron />
+        {label}<Chevron />
       </button>
       {open && (
         <span className="absolute left-0 top-[calc(100%+8px)] z-20 flex min-w-[180px] flex-col border border-line bg-navbg p-1 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
@@ -285,7 +303,16 @@ export function HeaderTools() {
 
 // Sister site as a small outlined chip with its wordmark ("EQ" white, tail
 // gold), so it reads as a different site and not as one more tab.
-export function SisterLink({ site, arrow = true }) {
+// quiet: plain grey wordmark, for the EQIndex/EQEvents header.
+export function SisterLink({ site, arrow = true, quiet = false }) {
+  if (quiet) {
+    return (
+      <a href={site.href}
+        className="group inline-flex h-9 items-center px-2 text-[13px] font-semibold tracking-[-0.02em] text-white/50 no-underline whitespace-nowrap transition-colors duration-150 hover:text-white">
+        EQ<span className="transition-colors duration-150 group-hover:text-[#FFD700]">{site.label.slice(2)}</span>
+      </a>
+    );
+  }
   return (
     <a
       href={site.href}
