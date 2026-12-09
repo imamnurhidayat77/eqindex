@@ -13,14 +13,14 @@ function ShopAbout() {
     <>
       <div className="mb-1 text-[12px] text-faint">EQ365 <span className="text-gold">/</span> ABOUT</div>
       <h1 className={H1}>About EQ365</h1>
-      <p className={SUB}>Gear, supplements and horses for New Zealand riders.</p>
+      <p className={SUB}>Second-hand tack from New Zealand riders.</p>
       <section className={CARD}>
-        <h2 className={H2}>Three markets</h2>
-        <p className="text-muted text-sm">EQMarket for gear, EQSupplements for feed and supplements, EQX for horses for sale and lease. Every listing is posted by the EQ365 team, and payments go through Stripe Checkout.</p>
+        <h2 className={H2}>How it works</h2>
+        <p className="text-muted text-sm">Riders post the tack they no longer use, the EQ365 team approves each listing, and buyers message the seller directly. EQ365 is a service: it takes no payment and sells nothing itself. Horses for sale, lease or syndication are on EQX in EQIndex.</p>
       </section>
       <section className={CARD}>
         <h2 className={H2}>Selling or a question</h2>
-        <p className="text-muted text-sm">Want to list gear or a horse? <Link className={LINK} href="/eq365/sell">Sell on EQ365 →</Link> Anything else: <Link className={LINK} href="/contact">Contact →</Link></p>
+        <p className="text-muted text-sm">Got tack to sell? <Link className={LINK} href="/eq365/sell">Sell your tack →</Link> Anything else: <Link className={LINK} href="/contact">Contact →</Link></p>
       </section>
     </>
   );

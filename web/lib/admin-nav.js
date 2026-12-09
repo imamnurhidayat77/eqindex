@@ -20,17 +20,17 @@ export const ADMIN_NAV = [
     { href: '/admin/live', label: 'Live shows', icon: 'clock', hint: 'Organiser shows: watch, open, hide' },
     { href: '/admin/organizers', label: 'Organisers', icon: 'badge', hint: 'Approve organisers, link their shows' },
   ]},
-  // EQ365 marketplace (lib/products.js), its own admin once it has its own site.
+  // EQ365 second-hand tack (lib/products.js), its own admin on its own site.
   { title: 'EQ365', items: [
-    { href: '/admin/eq365', label: 'Shop overview', icon: 'gauge', hint: 'Sales, stock and what needs you' },
-    { href: '/admin/eq365/products', label: 'Products', icon: 'tag', hint: 'Catalogue, photos, prices, stock' },
-    { href: '/admin/eq365/orders', label: 'Shop orders', icon: 'inbox', hint: 'Ship or cancel paid orders', badge: 'eq365Orders' },
-    { href: '/admin/eq365/enquiries', label: 'Enquiries', icon: 'users', hint: 'Buyer, expert and seller messages', badge: 'eq365Enquiries' },
-    { href: '/admin/eq365/reviews', label: 'Reviews', icon: 'check', hint: 'Approve buyer reviews before they show', badge: 'eq365Reviews' },
-    { href: '/admin/eq365/banners', label: 'Home banners', icon: 'sparkle', hint: 'Carousel slides and sponsor ads on the shop home' },
-    { href: '/admin/eq365/categories', label: 'Shop categories', icon: 'layers', hint: 'Categories per marketplace' },
+    { href: '/admin/eq365', label: 'Overview', icon: 'gauge', hint: 'Listings and what needs you' },
+    { href: '/admin/eq365/listings', label: 'Rider listings', icon: 'check', hint: 'Approve tack riders post', badge: 'eq365Listings' },
+    { href: '/admin/eq365/products', label: 'All listings', icon: 'tag', hint: 'Every listing, photos and prices' },
+    { href: '/admin/eq365/enquiries', label: 'Enquiries', icon: 'users', hint: 'Messages buyers sent sellers', badge: 'eq365Enquiries' },
+    { href: '/admin/eq365/banners', label: 'Home banners', icon: 'sparkle', hint: 'Carousel slides and sponsor ads on the EQ365 home' },
+    { href: '/admin/eq365/categories', label: 'Categories', icon: 'layers', hint: 'Tack categories' },
   ]},
   { title: 'Queues', items: [
+    { href: '/admin/eqx', label: 'EQX horses', icon: 'horse', hint: 'Approve horses marked for sale, lease or syndication', badge: 'eqxListings' },
     { href: '/admin/review', label: 'Naming review', icon: 'type', hint: 'Resolve ambiguous names', badge: 'review' },
     { href: '/admin/claims', label: 'Rider claims', icon: 'badge', hint: 'Approve ownership', badge: 'claims' },
     { href: '/admin/corrections', label: 'Corrections', icon: 'inbox', hint: 'Triage public reports', badge: 'corrections' },
@@ -71,7 +71,7 @@ export const SHOP_ADMIN = '/admin/eq365';
 export const isShopAdmin = (pathname) => pathname === SHOP_ADMIN || String(pathname || '').startsWith(`${SHOP_ADMIN}/`);
 const SHOP_SECTION = ADMIN_NAV.find((s) => s.title === 'EQ365');
 export const SHOP_ADMIN_NAV = [{ title: null, items: SHOP_SECTION.items }];
-const SHOP_ENTRY = { href: SHOP_ADMIN, label: 'Shop admin', icon: 'tag', hint: 'Products, orders, enquiries and reviews' };
+const SHOP_ENTRY = { href: SHOP_ADMIN, label: 'EQ365 admin', icon: 'tag', hint: 'Tack listings, enquiries and banners' };
 
 // The sections one site's admin shows: its own pages plus the shared ones
 // (Overview, Users, Audit log, Settings). No product = every page.

@@ -1,18 +1,15 @@
 'use client';
-// One EQ365 listing: photos, price, the facts, and either Add to cart
-// (gear, supplements) or a message to the seller (horses, items on request).
+// One EQ365 listing: photos, price, the facts and a message to the seller.
+// EQ365 is a service (Charles 2026-12-10): it takes no payment.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { HORSE_DETAILS, MAX_QTY, marketOf, money, priceLabel, videoEmbed } from '../../lib/eq365.mjs';
+import { HORSE_DETAILS, MARKETS, marketOf, priceLabel, videoEmbed } from '../../lib/eq365.mjs';
 import { hrefFor } from '../../lib/products';
-import AskExpert from './AskExpert';
 import ContactForm from './ContactForm';
-import { ProductReviews } from './Reviews';
 import SaveButton from './SaveButton';
 import AdminIcon from '../AdminIcon';
 import { ProductFacts, ProductGrid, ProductPhoto } from './ProductCard';
 import { shopGet, shopPost } from './shopApi';
-import { useCart } from './useCart';
 import css from './shop.module.css';
 
 function Gallery({ p }) {
@@ -39,33 +36,6 @@ function Gallery({ p }) {
   );
 }
 
-function BuyBox({ p }) {
-  const { add } = useCart();
-  const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
-  const max = Math.min(MAX_QTY, p.stock ?? MAX_QTY);
-  if (!p.in_stock || p.status === 'sold') return <p className="text-[14px] text-muted">Sold out. Check back soon or browse similar items.</p>;
-  const step = (d) => setQty((q) => Math.min(max, Math.max(1, q + d)));
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="flex items-center gap-2 text-[13px] font-medium text-body">
-        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-moss" />
-        {p.stock === null ? 'In stock' : p.stock <= 2 ? `Only ${p.stock} left` : `${p.stock} in stock`}
-      </p>
-      <div className="flex items-center gap-3">
-        <div className={css.qty} role="group" aria-label="Quantity">
-          <button type="button" onClick={() => step(-1)} disabled={qty <= 1} aria-label="One less">−</button>
-          <span className="w-8 text-center text-[15px] font-bold text-white tabular-nums" aria-live="polite">{qty}</span>
-          <button type="button" onClick={() => step(1)} disabled={qty >= max} aria-label="One more">+</button>
-        </div>
-        <button type="button" className={`${css.btnFull} flex-1`}
-          onClick={() => { add(p.id, qty); setAdded(true); }}>{added ? 'Added to cart' : 'Add to cart'} <span aria-hidden="true">{added ? '✓' : '+'}</span></button>
-      </div>
-      {added && <Link href="/eq365/cart" className={`${css.link} self-start`}>View cart and pay</Link>}
-    </div>
-  );
-}
-
 function Enquiry({ p }) {
   if (p.status === 'sold') return <p className="text-[14px] text-muted">This listing is sold.</p>;
   return (
@@ -79,11 +49,10 @@ function Enquiry({ p }) {
 // What the buyer can count on, only as far as the shop really does it.
 function Assurances({ p }) {
   const sold = p.seller_name && (p.seller_slug
-    ? <>Sold by <Link href={`/eq365/sellers/${p.seller_slug}`} className="text-body underline decoration-line underline-offset-4 hover:text-white">{p.seller_name}</Link></>
-    : <>Sold by {p.seller_name}</>);
-  const rows = p.sale_mode === 'buy'
-    ? [['lock', 'Secure checkout with Stripe'], ['truck', p.shipping_cents > 0 ? `NZ delivery ${money(p.shipping_cents)}` : 'Free NZ delivery'], sold && ['badge', sold]]
-    : [['inbox', 'Your message goes to the seller through EQ365'], ['badge', sold || 'Listed by the EQ365 team']];
+    ? <>Listed by <Link href={`/eq365/sellers/${p.seller_slug}`} className="text-body underline decoration-line underline-offset-4 hover:text-white">{p.seller_name}</Link></>
+    : <>Listed by {p.seller_name}</>);
+  const rows = [['inbox', 'Your message goes to the seller by email, your address stays with them'],
+    ['badge', sold || 'Listed by the EQ365 team'], ['lock', 'Pay the seller only after you have seen the item']];
   return (
     <ul className="flex flex-col gap-2.5 border-t border-line pt-4 text-[13px] text-muted">
       {rows.filter(Boolean).map(([icon, text], i) => (
@@ -107,7 +76,7 @@ function Related({ p }) {
       : fromMarket()).then(setRel).catch(() => setRel(null));
   }, [p.id]);
   if (!rel?.rows.length) return null;
-  const m = marketOf(p.market);
+  const m = marketOf(p.market) || MARKETS[0];
   return (
     <section aria-labelledby="related" className="mt-16 border-t border-white/10 pt-12">
       <div className={css.head}>
@@ -129,13 +98,13 @@ export default function ProductPage({ slug }) {
       <section className={css.empty}>
         <p className={css.eyebrow}>Not found</p>
         <p className={css.emptyLine}>{err}</p>
-        <Link href="/eq365" className={css.btn}>Back to the shop <span aria-hidden="true">↗</span></Link>
+        <Link href="/eq365" className={css.btn}>Back to EQ365 <span aria-hidden="true">↗</span></Link>
       </section>
     );
   }
   if (!p) return <div className="grid gap-8 pt-10 lg:grid-cols-2" aria-hidden="true"><div className={`${css.media} ${css.wide} animate-pulse motion-reduce:animate-none`} /><div className={`${css.panel} h-64 animate-pulse motion-reduce:animate-none`} /></div>;
 
-  const m = marketOf(p.market);
+  const m = marketOf(p.market) || MARKETS[0];
   const facts = HORSE_DETAILS.filter(([k]) => p.details?.[k]);
   return (
     <article>
@@ -156,7 +125,7 @@ export default function ProductPage({ slug }) {
         <div className="flex flex-col gap-5 lg:sticky lg:top-[96px] lg:self-start">
           <div className="flex flex-col gap-2">
             {(p.brand || p.seller_name) && <p className={css.eyebrow}>{p.brand || p.seller_name}</p>}
-            <ProductFacts p={p} stock={false} />
+            <ProductFacts p={p} />
             <div className="flex items-start justify-between gap-3">
               <h1 className={`${css.h1} min-w-0`}>{p.title}</h1>
               <SaveButton p={p} className="mt-1 shrink-0" />
@@ -165,10 +134,10 @@ export default function ProductPage({ slug }) {
           </div>
           <div className={`${css.panel} flex flex-col gap-4`}>
             <div>
-              <p className={css.eyebrow}>{p.sale_mode === 'buy' ? 'Price' : 'Asking'}</p>
+              <p className={css.eyebrow}>Asking</p>
               <p className={`${css.total} mt-1`}>{priceLabel(p)}</p>
             </div>
-            {p.sale_mode === 'buy' ? <BuyBox p={p} /> : <Enquiry p={p} />}
+            <Enquiry p={p} />
             <Assurances p={p} />
           </div>
           {(facts.length > 0 || p.brand || p.region || p.category || p.horse) && (
@@ -208,8 +177,6 @@ export default function ProductPage({ slug }) {
           <p className="whitespace-pre-line text-[15px] leading-relaxed text-body">{p.description}</p>
         </section>
       )}
-      <ProductReviews reviews={p.reviews} />
-      {p.market === 'supplements' && <div className="mt-16"><AskExpert product={p} /></div>}
       <Related p={p} />
     </article>
   );

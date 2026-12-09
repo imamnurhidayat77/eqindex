@@ -126,7 +126,7 @@ export default function ShowSponsors({ showId, data, reload, canManage }) {
 // New sponsor (added to this show too) or edit one: name, website, logo.
 function SponsorDialog({ base, sponsor, onClose, onSaved }) {
   const call = useAdminApi();
-  const [form, setForm] = useState({ name: sponsor?.name || '', link_url: sponsor?.link_url || '', deal_text: sponsor?.deal_text || '', contact: sponsor?.contact || '', tier: 'supporter' });
+  const [form, setForm] = useState({ name: sponsor?.name || '', link_url: sponsor?.link_url || '', deal_text: sponsor?.deal_text || '', contact: sponsor?.contact || '', about: sponsor?.about || '', season_deal: sponsor?.season_deal || '', tier: 'supporter' });
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -138,6 +138,7 @@ function SponsorDialog({ base, sponsor, onClose, onSaved }) {
     const fd = new FormData();
     fd.set('name', form.name); fd.set('link_url', form.link_url);
     fd.set('deal_text', form.deal_text); fd.set('contact', form.contact);
+    fd.set('about', form.about); fd.set('season_deal', form.season_deal);
     if (!sponsor) fd.set('tier', form.tier);
     if (file) fd.set('logo', file);
     try {
@@ -159,7 +160,13 @@ function SponsorDialog({ base, sponsor, onClose, onSaved }) {
         <FormField label="Website" optional>
           <input className={FIELD} value={form.link_url} maxLength={300} onChange={(e) => setForm({ ...form, link_url: e.target.value })} placeholder="example.co.nz" inputMode="url" />
         </FormField>
-        <FormField label="Show deal" optional hint="An offer for riders and visitors at this show. Shown on the show's sponsor page.">
+        <FormField label="About the business" optional hint="One or two lines the sponsor promotes itself with on EQMarket.">
+          <textarea className={`${FIELD} h-auto py-2`} rows={2} value={form.about} maxLength={300} onChange={(e) => setForm({ ...form, about: e.target.value })} placeholder="Family-owned feed mill in Waikato since 1972" />
+        </FormField>
+        <FormField label="Season deal" optional hint="An offer that runs all season. Shown on EQMarket even between shows.">
+          <input className={FIELD} value={form.season_deal} maxLength={300} onChange={(e) => setForm({ ...form, season_deal: e.target.value })} placeholder="15% off all season for EQEvents riders" />
+        </FormField>
+        <FormField label="Show deal" optional hint="An offer for riders and visitors at the shows it sponsors. Shown on the show's sponsor page and EQMarket.">
           <input className={FIELD} value={form.deal_text} maxLength={300} onChange={(e) => setForm({ ...form, deal_text: e.target.value })} placeholder="10% off feed for riders at this show" />
         </FormField>
         <FormField label="Contact" optional hint="Public. Who riders talk to about the deal.">

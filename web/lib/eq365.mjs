@@ -1,20 +1,18 @@
-// EQ365 marketplace (Charles 2026-12-09): names, paths, prices and the cart.
+// EQ365 second-hand tack: names, paths and prices.
 // Pure, so it is unit tested (lib/__tests__/eq365.test.mjs). API: api/src/routes/eq365.js.
 
+// Charles 2026-12-10: EQ365 is second-hand tack only, posted by riders and
+// bought by messaging the seller (EQ365 is a service, it sells nothing).
+// Horses moved to EQX on EQIndex (lib/eqx.mjs), sponsor deals to EQMarket on
+// EQEvents, supplements were dropped.
 export const MARKETS = [
-  { key: 'market', name: 'EQMarket', path: '/eq365/market', icon: 'tag',
-    line: 'New and second-hand gear, and deals from the sponsors who back the sport.' },
-  { key: 'supplements', name: 'EQSupplements', path: '/eq365/supplements', icon: 'sparkle',
-    line: 'Feeds and supplements from NZ brands, with an expert to ask before you buy.' },
-  { key: 'x', name: 'EQX', path: '/eq365/x', icon: 'horse',
-    line: 'Horses for sale and lease, syndicate shares and embryos.' },
+  { key: 'market', name: 'Second-hand tack', path: '/eq365/market', icon: 'tag',
+    line: 'Saddles, bridles, rugs, boots and rider wear from riders around New Zealand.' },
 ];
 export const marketOf = (key) => MARKETS.find((m) => m.key === key) || null;
 
 export const LISTING_TYPES = { sale: 'For sale', lease: 'For lease', syndicate: 'Syndicate share', embryo: 'Embryo' };
 export const HORSE_DETAILS = [['age', 'Age'], ['height', 'Height'], ['sex', 'Sex'], ['breed', 'Breed'], ['level', 'Level'], ['sire', 'Sire'], ['dam', 'Dam']];
-export const SPONSOR_DEALS = 'sponsor-deals';
-export const isSponsorDeal = (p) => p?.category?.slug === SPONSOR_DEALS;
 
 // One scan line for a horse card: "8yo · 16.2hh · 1.30m · Waikato".
 export function horseFacts(p) {
@@ -24,8 +22,8 @@ export function horseFacts(p) {
     .map((v) => String(v || '').trim()).filter(Boolean).join(' · ');
 }
 
-// Gear and supplements a rider packs for a show, one item per category.
-export const SHOW_KIT = [['market', 'boots-protection'], ['market', 'rugs'], ['supplements', 'performance'], ['supplements', 'calming']];
+// Tack a rider packs for a show, one item per category.
+export const SHOW_KIT = [['market', 'boots-protection'], ['market', 'rugs'], ['market', 'saddles'], ['market', 'bridles-tack']];
 
 const NZ_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' });
 // Whole days from today to a show's start, both counted as New Zealand dates.
@@ -75,51 +73,6 @@ export function priceLabel(p) {
   const base = money(p.price_cents);
   if (p.listing_type === 'lease') return `${base} lease`;
   return base;
-}
-
-// ---- Cart: [{ id, qty }] in localStorage, prices always re-read from the API ----
-export const CART_KEY = 'eq365_cart';
-export const MAX_QTY = 20;
-export const MAX_LINES = 20;
-
-export function addToCart(cart, id, qty = 1) {
-  const list = Array.isArray(cart) ? cart : [];
-  const hit = list.find((l) => l.id === id);
-  if (hit) return list.map((l) => (l.id === id ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l));
-  if (list.length >= MAX_LINES) return list;
-  return [...list, { id, qty: Math.min(MAX_QTY, Math.max(1, qty)) }];
-}
-
-export function setQty(cart, id, qty) {
-  const n = Math.floor(Number(qty));
-  if (!Number.isFinite(n) || n < 1) return cart.filter((l) => l.id !== id);
-  return cart.map((l) => (l.id === id ? { ...l, qty: Math.min(MAX_QTY, n) } : l));
-}
-
-export const cartCount = (cart) => (Array.isArray(cart) ? cart.reduce((s, l) => s + l.qty, 0) : 0);
-
-// Joins the cart with fresh product rows. Items no longer for sale drop out
-// and qty is capped at stock, so the buyer sees the real total before paying.
-export function cartView(cart, products) {
-  const byId = new Map((products || []).map((p) => [p.id, p]));
-  const lines = [];
-  const gone = [];
-  for (const l of cart || []) {
-    const p = byId.get(l.id);
-    if (!p || p.status !== 'live' || p.sale_mode !== 'buy' || !p.in_stock) { gone.push(p?.title || 'An item'); continue; }
-    const qty = p.stock === null || p.stock === undefined ? l.qty : Math.min(l.qty, p.stock);
-    lines.push({ product: p, qty, total: p.price_cents * qty });
-  }
-  const subtotal = lines.reduce((s, l) => s + l.total, 0);
-  const shipping = lines.length ? Math.max(0, ...lines.map((l) => Number(l.product.shipping_cents) || 0)) : 0;
-  return { lines, gone, subtotal, shipping, total: subtotal + shipping };
-}
-
-export function parseCart(raw) {
-  try {
-    const v = JSON.parse(raw || '[]');
-    return Array.isArray(v) ? v.filter((l) => l && typeof l.id === 'string' && Number.isInteger(l.qty) && l.qty > 0).slice(0, MAX_LINES) : [];
-  } catch { return []; }
 }
 
 // Dollars typed in the admin form ("1,250.50") to cents; '' stays null.

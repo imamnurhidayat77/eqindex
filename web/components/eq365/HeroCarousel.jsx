@@ -7,7 +7,7 @@
 // reduced motion; swipe, arrows and dots; one slide = static, no controls.
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { isSponsorDeal, marketOf, priceLabel } from '../../lib/eq365.mjs';
+import { priceLabel } from '../../lib/eq365.mjs';
 import { ProductPhoto } from './ProductCard';
 import css from './shop.module.css';
 
@@ -18,10 +18,9 @@ const AUTO_QUERY = '(min-width: 1024px) and (hover: hover) and (pointer: fine) a
 
 // One shape for both kinds of slide.
 function fromListing(p) {
-  const deal = isSponsorDeal(p);
   return {
     key: p.id, title: p.title, line: p.summary || priceLabel(p), href: `/eq365/p/${p.slug}`, photo: <ProductPhoto p={p} className={css.slideImg} />,
-    eyebrow: deal ? 'Sponsor deal' : marketOf(p.market)?.name || 'EQ365', cta: deal ? 'View deal' : p.market === 'x' ? 'View horse' : 'Shop now',
+    eyebrow: [p.category?.name, p.region].filter(Boolean).join(' · ') || 'Second-hand tack', cta: 'View listing',
   };
 }
 function fromBanner(b) {

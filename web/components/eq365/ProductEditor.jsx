@@ -11,21 +11,21 @@ import { AREA, CheckField, FIELD, FILE, FormCard, FormField, FormNotice, FormSec
 import { AdminCardsSk } from '../Skeletons';
 import EntityPicker from '../EntityPicker';
 import { useAdminApi } from '../useAdminApi';
-import { HORSE_DETAILS, LISTING_TYPES, MARKETS, toCents, toDollars } from '../../lib/eq365.mjs';
+import { HORSE_DETAILS, LISTING_TYPES, toCents, toDollars } from '../../lib/eq365.mjs';
 import { tracked } from '../../lib/saving.mjs';
 import { hrefFor } from '../../lib/products';
 
 const BLANK = {
-  market: 'market', title: '', slug: '', category_id: '', summary: '', description: '', brand: '', condition: 'new',
-  sale_mode: 'buy', price: '', shipping: '', stock: '', listing_type: 'sale', horse: null, details: {},
+  market: 'market', title: '', slug: '', category_id: '', summary: '', description: '', brand: '',
+  price: '', listing_type: 'sale', horse: null, details: {},
   seller_name: '', seller_email: '', region: '', featured: false, status: 'draft', video_url: '',
 };
 
 function fromProduct(p) {
   return {
     ...BLANK, market: p.market, title: p.title, slug: p.slug, category_id: p.category_id || '', summary: p.summary || '',
-    description: p.description || '', brand: p.brand || '', condition: p.condition || 'new', sale_mode: p.sale_mode,
-    price: toDollars(p.price_cents), shipping: toDollars(p.shipping_cents || null), stock: p.stock ?? '',
+    description: p.description || '', brand: p.brand || '',
+    price: toDollars(p.price_cents),
     listing_type: p.listing_type || 'sale', horse: p.horse, details: p.details || {}, seller_name: p.seller_name || '',
     seller_email: p.seller_email || '', region: p.region || '', featured: !!p.featured, status: p.status, video_url: p.video_url || '',
   };
@@ -115,23 +115,20 @@ export default function ProductEditor({ id = null }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const setDetail = (k) => (e) => setF({ ...f, details: { ...f.details, [k]: e.target.value } });
   const isX = f.market === 'x';
-  const buy = !isX && f.sale_mode === 'buy';
   const marketCats = cats.filter((c) => c.market === f.market);
 
   async function save(e) {
     e.preventDefault();
     if (busy) return;
     const price = toCents(f.price);
-    const shipping = toCents(f.shipping);
-    if (Number.isNaN(price) || Number.isNaN(shipping)) { setErr('Prices must be numbers, like 120 or 89.50'); return; }
+    if (Number.isNaN(price)) { setErr('Price must be a number, like 120 or 89.50'); return; }
     setBusy(true); setErr(''); setMsg('');
     try {
       const p = await call(id ? `/admin/eq365/products/${id}` : '/admin/eq365/products', {
         method: id ? 'PUT' : 'POST',
         body: JSON.stringify({
           market: f.market, title: f.title, slug: id ? f.slug : '', category_id: f.category_id || null, summary: f.summary,
-          description: f.description, brand: f.brand, condition: isX ? null : f.condition, sale_mode: isX ? 'enquire' : f.sale_mode,
-          price_cents: price, shipping_cents: shipping, stock: buy ? f.stock : null, listing_type: isX ? f.listing_type : null,
+          description: f.description, brand: f.brand, price_cents: price, listing_type: isX ? f.listing_type : null,
           horse_id: isX ? f.horse?.id || null : null, details: isX ? f.details : {}, seller_name: f.seller_name,
           seller_email: f.seller_email, region: f.region, featured: f.featured, status: f.status, video_url: isX ? f.video_url : null,
         }),
@@ -145,22 +142,18 @@ export default function ProductEditor({ id = null }) {
 
   return (
     <form onSubmit={save}>
-      <Link href="/admin/eq365/products" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← Products</Link>
-      <h1 className={H1}>{id ? f.title || 'Product' : 'Add a product'}</h1>
+      <Link href="/admin/eq365/products" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← All listings</Link>
+      <h1 className={H1}>{id ? f.title || 'Listing' : 'Add a listing'}</h1>
       <p className={SUB}>{id ? <>Shop page: <a href={hrefFor(`/eq365/p/${f.slug}`)} target="_blank" rel="noreferrer" className="text-body underline decoration-line underline-offset-4">/eq365/p/{f.slug}</a></> : 'Save as Draft first to add photos, then set it Live.'}</p>
       <FormNotice>{err}</FormNotice>
       <FormNotice tone="ok">{msg}</FormNotice>
 
       <FormCard footer={<>
         <Link href="/admin/eq365/products" className={`${BTN} no-underline text-center`}>Cancel</Link>
-        <button type="submit" className={BTN_PRIMARY} disabled={busy}>{busy ? 'Saving…' : id ? 'Save changes' : 'Save product'}</button>
+        <button type="submit" className={BTN_PRIMARY} disabled={busy}>{busy ? 'Saving…' : id ? 'Save changes' : 'Save listing'}</button>
       </>}>
         <FormSection title="Listing">
-          <FormField label="Marketplace" required>
-            <select className={FIELD} value={f.market} onChange={(e) => setF({ ...f, market: e.target.value, category_id: '' })} disabled={!!id && f.market === 'x'}>
-              {MARKETS.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
-            </select>
-          </FormField>
+          {isX && <p className="text-[13px] text-muted md:col-span-2">An EQX horse listing. Members change their own from the horse&apos;s EQIndex page.</p>}
           <FormField label="Category" optional>
             <select className={FIELD} value={f.category_id} onChange={set('category_id')}>
               <option value="">None</option>
@@ -171,11 +164,6 @@ export default function ProductEditor({ id = null }) {
           <FormField label="Short summary" optional wide hint="One line under the title on cards."><input className={FIELD} maxLength={200} value={f.summary} onChange={set('summary')} /></FormField>
           <FormField label="Description" optional wide><textarea className={AREA} rows={6} maxLength={8000} value={f.description} onChange={set('description')} /></FormField>
           {!isX && <FormField label="Brand" optional><input className={FIELD} maxLength={80} value={f.brand} onChange={set('brand')} /></FormField>}
-          {!isX && (
-            <FormField label="Condition">
-              <select className={FIELD} value={f.condition} onChange={set('condition')}><option value="new">New</option><option value="used">Used</option></select>
-            </FormField>
-          )}
           {isX && (
             <FormField label="Listing type">
               <select className={FIELD} value={f.listing_type} onChange={set('listing_type')}>
@@ -201,17 +189,10 @@ export default function ProductEditor({ id = null }) {
           </FormSection>
         )}
 
-        <FormSection title="Price and selling" cols={3}>
-          {!isX && (
-            <FormField label="How it sells">
-              <select className={FIELD} value={f.sale_mode} onChange={set('sale_mode')}><option value="buy">Add to cart, pay by card</option><option value="enquire">Contact the seller</option></select>
-            </FormField>
-          )}
-          <FormField label="Price (NZ$)" required={buy} optional={!buy} hint={isX ? 'Needed for sale and lease. Blank shows "Price on enquiry" for syndicates and embryos.' : undefined}>
+        <FormSection title="Price" cols={3}>
+          <FormField label="Price (NZ$)" required={!isX} optional={isX} hint={isX ? 'Blank shows "Price on enquiry".' : 'Buyers message the seller, nothing is paid on EQ365.'}>
             <input className={FIELD} inputMode="decimal" value={f.price} onChange={set('price')} placeholder="0.00" />
           </FormField>
-          {buy && <FormField label="Delivery (NZ$)" optional hint="Blank is free. One fee per order, the highest wins."><input className={FIELD} inputMode="decimal" value={f.shipping} onChange={set('shipping')} placeholder="0.00" /></FormField>}
-          {buy && <FormField label="Stock" optional hint="Blank means no limit."><input className={FIELD} inputMode="numeric" value={f.stock} onChange={set('stock')} /></FormField>}
         </FormSection>
 
         <FormSection title="Seller" description="Enquiries go to this email. Without one they go to the EQ365 admins. The email is never shown in the shop." cols={3}>
@@ -226,7 +207,7 @@ export default function ProductEditor({ id = null }) {
               <option value="draft">Draft (hidden)</option><option value="live">Live</option><option value="sold">Sold (shown as sold)</option><option value="archived">Archived (hidden)</option>
             </select>
           </FormField>
-          <div className="flex items-end pb-1"><CheckField label="Featured on the shop home (featured items with a photo fill the home banner, sponsor deals first)" checked={f.featured} onChange={set('featured')} /></div>
+          <div className="flex items-end pb-1"><CheckField label="Featured on the shop home (featured items with a photo fill the home banner)" checked={f.featured} onChange={set('featured')} /></div>
         </FormSection>
 
         {id && <Photos id={id} images={photos.images} keys={photos.image_keys} onChange={setPhotos} />}

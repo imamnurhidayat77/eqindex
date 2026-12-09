@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 import { BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, onSite, productOf, productUrls, sisterSites } from '../lib/products';
-import { CartButton, SHOP_NAV, SavedLink, ShopSearch } from './eq365/ShopHeader';
+import { SHOP_NAV, SavedLink, ShopSearch } from './eq365/ShopHeader';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
 // Short header for logged-out visitors: only the public tabs (PUBLIC_NAV).
@@ -46,12 +46,16 @@ const ALL_NAV = [
   // Riders enter shows here, spectators follow the ring (both public).
   { href: '/enter', label: 'Enter', match: (p) => p.startsWith('/enter') },
   { href: '/live', label: 'Live', match: (p) => p.startsWith('/live') },
+  // Sponsors and their season and show deals (Charles 2026-12-10).
+  { href: '/market', label: 'EQMarket', match: (p) => p.startsWith('/market') },
   { href: '/series', label: 'Series', match: (p) => p.startsWith('/series') },
   { href: '/standings', label: 'Standings', match: (p) => p.startsWith('/standings') },
   { href: '/riders', label: 'Riders', match: (p) => p.startsWith('/riders') },
   { href: '/horses', label: 'Horses', match: (p) => p.startsWith('/horses') },
   { href: '/stallions', label: 'Stallions', match: (p) => p.startsWith('/stallions') },
   { href: '/breeders', label: 'Breeders', match: (p) => p.startsWith('/breeders') },
+  // Horses for sale, lease or syndication (Charles 2026-12-10), public.
+  { href: '/eqx', label: 'EQX', match: (p) => p.startsWith('/eqx') },
   // Watchlists — the old /dashboard URL redirects here.
   // Photos & reels live on Boss Media now (no nav entries here).
   { href: '/watchlist', label: 'Watchlist', match: (p) => p.startsWith('/watchlist') || p.startsWith('/dashboard') },
@@ -271,7 +275,7 @@ export function SiteBrand() {
 // Right side of the header before the user menu: the shop's search and cart
 // on shop pages, the horse/rider/event search on EQIndex, nothing on EQEvents.
 export function HeaderTools() {
-  if (useShopHeader()) return <span className="flex shrink-0 items-center gap-2"><ShopSearch /><SavedLink /><CartButton /></span>;
+  if (useShopHeader()) return <span className="flex shrink-0 items-center gap-2"><ShopSearch /><SavedLink /></span>;
   return PRODUCT === EQEVENTS || PRODUCT === EQ365 ? null : <NavSearchButton />;
 }
 

@@ -1,19 +1,18 @@
 'use client';
-// EQ365 pieces of the site header (components/Navbar.jsx): the marketplace
-// tabs, the shop search and the cart button, on every /eq365 page.
+// EQ365 pieces of the site header (components/Navbar.jsx): the tabs, the
+// search and the saved-listings button, on every /eq365 page.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { useDismiss } from '../useDismiss';
-import { MARKETS, cartCount } from '../../lib/eq365.mjs';
-import { useCart } from './useCart';
+import { MARKETS } from '../../lib/eq365.mjs';
 import AdminIcon from '../AdminIcon';
 
 // Header tabs, in the Navbar item shape ({ href, label, match }).
 export const SHOP_NAV = [
-  { href: '/eq365', label: 'Shop home', match: (p) => p === '/eq365' || p === '/' },
-  ...MARKETS.map((m) => ({ href: m.path, label: m.name, match: (p) => p.startsWith(m.path) })),
-  { href: '/eq365/sell', label: 'Sell', match: (p) => p === '/eq365/sell' },
+  { href: '/eq365', label: 'Home', match: (p) => p === '/eq365' || p === '/' },
+  ...MARKETS.map((m) => ({ href: m.path, label: 'Browse tack', match: (p) => p.startsWith(m.path) })),
+  { href: '/eq365/sell', label: 'Sell your tack', match: (p) => p === '/eq365/sell' },
 ];
 
 // Bare icons, as Boss Media's header (no boxes).
@@ -63,18 +62,6 @@ export function SavedLink() {
     <Link href="/eq365/saved" aria-label="Saved listings"
       className={ICON_BTN}>
       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></svg>
-    </Link>
-  );
-}
-
-export function CartButton() {
-  const { cart } = useCart();
-  const n = cartCount(cart);
-  return (
-    <Link href="/eq365/cart" aria-label={`Cart, ${n} ${n === 1 ? 'item' : 'items'}`}
-      className={`${ICON_BTN} w-auto gap-1.5 px-1`}>
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6" /><circle cx="9" cy="20" r="1.2" /><circle cx="17" cy="20" r="1.2" /></svg>
-      <span className="min-w-[18px] rounded-full bg-white px-1 text-center text-[11px] font-bold leading-[18px] text-[#101010] tabular-nums" aria-hidden="true">{n}</span>
     </Link>
   );
 }

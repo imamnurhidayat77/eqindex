@@ -13,11 +13,11 @@ const SHOWS = {
   ],
 };
 const SHOP = {
-  headline: 'Gear, supplements and horses for New Zealand riders.',
+  headline: 'Second-hand tack from New Zealand riders.',
   points: [
-    ['Saved listings', 'Keep the gear and horses you are watching in one place.'],
-    ['Checkout', 'Pay securely with Stripe Checkout.'],
-    ['Enquiries', 'Message the EQ365 team about any horse or product.'],
+    ['Sell your tack', 'Post what you no longer use, with photos. Free.'],
+    ['Saved listings', 'Keep the tack you are watching in one place.'],
+    ['Message sellers', 'Ask about any listing, the seller replies by email.'],
   ],
 };
 const ON_SHOP = currentProduct() === EQ365;

@@ -73,12 +73,9 @@ export default function UserMenu() {
           {shop ? (
             <>
               <Link href="/eq365/saved" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Saved listings</Link>
-              <Link href="/eq365/cart" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Cart</Link>
+              <Link href="/eq365/sell" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">My listings</Link>
               {user.role === 'ADMIN' && (
-                <>
-                  <Link href={hrefFor('/admin/eq365')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Shop admin</Link>
-                  <Link href={hrefFor('/admin/eq365/orders')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Shop orders</Link>
-                </>
+                <Link href={hrefFor('/admin/eq365')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">EQ365 admin</Link>
               )}
             </>
           ) : (

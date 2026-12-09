@@ -1,7 +1,7 @@
 // Unit: EQ365 shop helpers (lib/eq365.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, isSponsorDeal, daysUntil, inDays, videoEmbed, takeUnseen } from '../eq365.mjs';
+import { money, priceLabel, toCents, toDollars, horseFacts, daysUntil, MARKETS, inDays, videoEmbed, takeUnseen } from '../eq365.mjs';
 
 test('money and price labels', () => {
   assert.equal(money(125000), '$1,250');
@@ -11,31 +11,8 @@ test('money and price labels', () => {
   assert.equal(priceLabel({ market: 'x', price_cents: 50000, listing_type: 'lease' }), '$500 lease');
 });
 
-test('cart: add merges, qty capped, zero removes', () => {
-  let c = addToCart([], 'a');
-  c = addToCart(c, 'a', 2);
-  c = addToCart(c, 'b');
-  assert.deepEqual(c, [{ id: 'a', qty: 3 }, { id: 'b', qty: 1 }]);
-  assert.equal(cartCount(c), 4);
-  assert.equal(addToCart(c, 'a', 99)[0].qty, MAX_QTY);
-  assert.deepEqual(setQty(c, 'a', 0), [{ id: 'b', qty: 1 }]);
-  assert.deepEqual(parseCart('nope'), []);
-  assert.deepEqual(parseCart('[{"id":"a","qty":2},{"id":5,"qty":1}]'), [{ id: 'a', qty: 2 }]);
-});
-
-test('cartView: fresh prices, stock cap, unsold items dropped, one delivery fee', () => {
-  const products = [
-    { id: 'a', title: 'Rug', status: 'live', sale_mode: 'buy', in_stock: true, stock: 2, price_cents: 10000, shipping_cents: 1500 },
-    { id: 'b', title: 'Boots', status: 'live', sale_mode: 'buy', in_stock: true, stock: null, price_cents: 2500, shipping_cents: 900 },
-    { id: 'c', title: 'Saddle', status: 'sold', sale_mode: 'buy', in_stock: false, stock: 0, price_cents: 1, shipping_cents: 0 },
-  ];
-  const v = cartView([{ id: 'a', qty: 5 }, { id: 'b', qty: 1 }, { id: 'c', qty: 1 }, { id: 'zz', qty: 1 }], products);
-  assert.equal(v.lines[0].qty, 2);
-  assert.equal(v.subtotal, 22500);
-  assert.equal(v.shipping, 1500);
-  assert.equal(v.total, 24000);
-  assert.deepEqual(v.gone, ['Saddle', 'An item']);
-  assert.equal(cartView([], products).total, 0);
+test('EQ365 is second-hand tack only', () => {
+  assert.deepEqual(MARKETS.map((m) => m.key), ['market']);
 });
 
 test('admin money fields', () => {
@@ -46,12 +23,10 @@ test('admin money fields', () => {
   assert.equal(toDollars(1250), '12.50');
 });
 
-test('horse facts line and sponsor deals', () => {
+test('horse facts line', () => {
   assert.equal(horseFacts({ details: { age: '8', height: '16.2hh', level: '1.30m', sex: 'Gelding' }, region: 'Waikato' }), '8yo · 16.2hh · 1.30m · Waikato');
   assert.equal(horseFacts({ details: { age: 'Rising 5' } }), 'Rising 5');
   assert.equal(horseFacts({}), '');
-  assert.equal(isSponsorDeal({ category: { slug: 'sponsor-deals' } }), true);
-  assert.equal(isSponsorDeal({ category: null }), false);
 });
 
 test('days until a show, on New Zealand dates', () => {

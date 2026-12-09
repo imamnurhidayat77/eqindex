@@ -1,7 +1,7 @@
 // One product tile: photo (or a quiet placeholder), title, price, and the
-// facts a shopper scans for (condition, stock, listing type, region).
+// facts a shopper scans for (sold, category, region).
 import Link from 'next/link';
-import { LISTING_TYPES, horseFacts, isSponsorDeal, marketOf, priceLabel } from '../../lib/eq365.mjs';
+import { LISTING_TYPES, horseFacts, marketOf, priceLabel } from '../../lib/eq365.mjs';
 import { hrefFor } from '../../lib/products';
 import { badge, BADGE } from '../../lib/tokens';
 import AdminIcon from '../AdminIcon';
@@ -20,21 +20,18 @@ export function ProductPhoto({ p, className = '' }) {
 
 // Status chips. On a photo they are Boss Media's dark pills (yellow text);
 // elsewhere the site's badges.
-export function ProductFacts({ p, onPhoto = false, stock = true }) {
+export function ProductFacts({ p, onPhoto = false }) {
   const sold = p.status === 'sold' || (p.sale_mode === 'buy' && !p.in_stock);
   const chip = (color, accent = false) => (onPhoto ? (accent ? css.badge : css.badgeQuiet) : badge(color));
   const chips = [
     sold && <span key="sold" className={onPhoto ? css.badgeQuiet : badge(BADGE.red)}>Sold</span>,
-    isSponsorDeal(p) && <span key="deal" className={chip(BADGE.gold, true)}>Sponsor deal</span>,
     p.listing_type && <span key="type" className={chip(BADGE.gold, true)}>{LISTING_TYPES[p.listing_type]}</span>,
-    p.condition && <span key="cond" className={chip(BADGE.gray)}>{p.condition === 'new' ? 'New' : 'Used'}</span>,
-    stock && !sold && p.sale_mode === 'buy' && p.stock !== null && p.stock <= 2 && <span key="stock" className={chip(BADGE.gray)}>Only {p.stock} left</span>,
   ].filter(Boolean);
   if (!chips.length) return null;
   return <span className={onPhoto ? css.badges : 'flex flex-wrap gap-1.5'}>{chips}</span>;
 }
 
-// Horses list their key facts; gear and supplements their brand and category.
+// Horses list their key facts; tack its brand, category and region.
 export const metaLine = (p) => (p.market === 'x' ? horseFacts(p) : [p.brand, p.category?.name, p.region].filter(Boolean).join(' · '));
 
 // Brand (or seller) over the title, as shops label their products.
@@ -44,7 +41,7 @@ const makerOf = (p) => p.brand || p.seller_name;
 // facts and the price, no box around it.
 export default function ProductCard({ p }) {
   const sold = p.status === 'sold' || (p.sale_mode === 'buy' && !p.in_stock);
-  const detail = p.market === 'x' ? horseFacts(p) : p.category?.name;
+  const detail = p.market === 'x' ? horseFacts(p) : [p.category?.name, p.region].filter(Boolean).join(' · ');
   return (
     <li className={css.item}>
       <Link href={`/eq365/p/${p.slug}`} className={`${css.card} ${sold ? css.sold : ''}`} aria-label={`${p.title}, ${priceLabel(p)}`}>

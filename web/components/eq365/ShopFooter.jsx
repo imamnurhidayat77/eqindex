@@ -3,14 +3,14 @@
 // line and sister sites, four link columns, then a thin bottom bar. Only
 // pages that exist. FooterSwitch puts it in place of the site footer.
 import Link from 'next/link';
-import { MARKETS, SPONSOR_DEALS } from '../../lib/eq365.mjs';
+import { MARKETS } from '../../lib/eq365.mjs';
 import { SHOP_SISTERS, SisterLink, useShopHeader } from '../Navbar';
 import css from './shop.module.css';
 
 const COLUMNS = [
-  ['Shop', [...MARKETS.map((m) => [m.path, m.name]), [`/eq365/market?category=${SPONSOR_DEALS}`, 'Sponsor deals']]],
-  ['Your shop', [['/eq365/saved', 'Saved'], ['/eq365/cart', 'Cart'], ['/eq365/all', 'Search everything']]],
-  ['Sell and help', [['/eq365/sell', 'Sell with EQ365'], ['/eq365/supplements#ask-expert', 'Ask a supplement expert'], ['/contact', 'Contact']]],
+  ['Buy', [...MARKETS.map((m) => [m.path, 'Browse tack']), ['/eq365/all', 'Search']]],
+  ['Yours', [['/eq365/saved', 'Saved'], ['/eq365/sell', 'My listings']]],
+  ['Sell and help', [['/eq365/sell', 'Sell your tack'], ['/contact', 'Contact']]],
   ['Legal', [['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/about', 'About']]],
 ];
 
@@ -20,7 +20,7 @@ export default function ShopFooter() {
       <div className={css.footer}>
         <div className={css.footBrand}>
           <p className="text-[22px] font-extrabold tracking-[-0.03em] text-white">EQ<span className="text-[#ffc400]">365</span></p>
-          <p className={css.footTag}>Gear, supplements and horses for New Zealand riders.</p>
+          <p className={css.footTag}>Second-hand tack from New Zealand riders.</p>
           <div className="flex flex-wrap gap-2">{SHOP_SISTERS.map((s) => <SisterLink key={s.href} site={s} />)}</div>
         </div>
         {COLUMNS.map(([title, links]) => (
@@ -33,7 +33,7 @@ export default function ShopFooter() {
         ))}
         <div className={css.footBar}>
           <span>© 2026 EQ365</span>
-          <span>New Zealand equestrian marketplace</span>
+          <span>Riders selling to riders</span>
         </div>
       </div>
     </footer>

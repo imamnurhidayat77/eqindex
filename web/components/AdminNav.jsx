@@ -67,7 +67,7 @@ export default function AdminNav({ user, brandClassName }) {
         if (!res.ok) return;
         const c = (await res.json()).data.counts;
         setCounts({ drafts: c.pendingDrafts, review: c.pendingReview, claims: c.pendingClaims, corrections: c.openCorrections, breeders: c.newNoBreeder, stallions: c.newNoSire,
-          eq365Orders: c.eq365Orders, eq365Enquiries: c.eq365Enquiries, eq365Reviews: c.eq365Reviews });
+          eq365Enquiries: c.eq365Enquiries, eq365Listings: c.eq365Listings, eqxListings: c.eqxListings });
       } catch { /* counts are optional */ }
     })();
   }, [sections.length]);

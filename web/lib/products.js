@@ -5,7 +5,8 @@
 
 export const EQINDEX = 'eqindex';
 export const EQEVENTS = 'eqevents';
-// EQ365 (Charles 2026-12-09): marketplaces (EQMarket, EQSupplements, EQX).
+// EQ365 (Charles 2026-12-10): second-hand tack. EQX (horses) is part of
+// EQIndex, EQMarket (sponsor deals) part of EQEvents.
 // Will get its own domain; until then its page is served by whichever site
 // links to it, because redirectFor never redirects to an unset URL.
 export const EQ365 = 'eq365';
@@ -14,7 +15,7 @@ export const SHARED = 'shared';
 export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents', [EQ365]: 'EQ365' };
 
 // Sections that belong to EQEvents, every page under them included.
-const EVENTS_PREFIXES = ['/enter', '/live', '/organizer', '/admin/live', '/admin/organizers'];
+const EVENTS_PREFIXES = ['/enter', '/live', '/market', '/organizer', '/admin/live', '/admin/organizers'];
 const EQ365_PREFIXES = ['/eq365', '/admin/eq365'];
 
 // Pages both sites serve. '/' and '/admin' are shared paths with a different

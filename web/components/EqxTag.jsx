@@ -1,0 +1,25 @@
+import Link from 'next/link';
+import { hrefFor } from '../lib/products';
+
+// EQX status tag next to a horse's name (for sale, lease or syndication), one
+// colour per status. Charles 2026-12-10: click it to go to EQX, filtered to
+// that status. No hooks, so server pages can render it too.
+export function EqxIcon({ status, size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7.4a1.5 1.5 0 0 1 1.06.44l7.6 7.6a1.5 1.5 0 0 1 0 2.12l-7.4 7.4a1.5 1.5 0 0 1-2.12 0l-7.6-7.6A1.5 1.5 0 0 1 3 11.9V4.5z" fill={status.color} />
+      <circle cx="8" cy="8" r="1.9" fill="#0b0b0b" />
+    </svg>
+  );
+}
+
+export default function EqxTag({ status, size = 15 }) {
+  if (!status) return null;
+  const label = `${status.label} on EQX`;
+  return (
+    <Link href={hrefFor(`/eqx?type=${status.key}`)} aria-label={label} title={label}
+      className="inline-flex shrink-0 rounded-[4px] align-[-3px] transition-opacity duration-150 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60">
+      <EqxIcon status={status} size={size} />
+    </Link>
+  );
+}

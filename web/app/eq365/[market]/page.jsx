@@ -8,7 +8,7 @@ export async function generateMetadata({ params }) {
   return { title: market === 'all' ? 'Search' : marketOf(market)?.name || 'EQ365' };
 }
 
-// One marketplace (/eq365/market, /supplements, /x) or all of them (/eq365/all).
+// Second-hand tack (/eq365/market) or a search across it (/eq365/all).
 export default async function MarketPage({ params }) {
   const { market } = await params;
   if (market !== 'all' && !marketOf(market)) notFound();

@@ -5,8 +5,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LISTING_TYPES, SORTS, marketOf } from '../../lib/eq365.mjs';
-import AskExpert from './AskExpert';
+import { SORTS, marketOf } from '../../lib/eq365.mjs';
 import { ProductGrid } from './ProductCard';
 import { shopGet } from './shopApi';
 import css from './shop.module.css';
@@ -38,7 +37,7 @@ export default function Browse({ market }) {
 
   const query = (offset) => {
     const s = new URLSearchParams({ limit: String(PAGE), offset: String(offset), sort: f.sort });
-    if (m) s.set('market', market);
+    s.set('market', 'market');
     for (const k of ['q', 'category', 'condition', 'type']) if (f[k]) s.set(k, f[k]);
     return `/products?${s}`;
   };
@@ -63,19 +62,15 @@ export default function Browse({ market }) {
   };
   const anyFilter = f.q || f.category || f.condition || f.type;
 
-  // One pill row: categories, then condition (gear) or listing type (horses).
-  const pills = [
-    ...cats.map((c) => ({ key: `c-${c.slug}`, label: c.name, on: f.category === c.slug, pick: () => set({ category: f.category === c.slug ? '' : c.slug }) })),
-    ...(market === 'market' ? [['new', 'New'], ['used', 'Second-hand']].map(([k, label]) => ({ key: `n-${k}`, label, on: f.condition === k, pick: () => set({ condition: f.condition === k ? '' : k }) })) : []),
-    ...(market === 'x' && !cats.length ? Object.entries(LISTING_TYPES).map(([k, label]) => ({ key: `t-${k}`, label, on: f.type === k, pick: () => set({ type: f.type === k ? '' : k }) })) : []),
-  ];
+  // One pill row: the categories that have listings.
+  const pills = cats.map((c) => ({ key: `c-${c.slug}`, label: c.name, on: f.category === c.slug, pick: () => set({ category: f.category === c.slug ? '' : c.slug }) }));
 
   return (
     <div className="pt-2">
       <header className={css.hero}>
         <p className={css.eyebrow}>EQ365{m ? ` · ${m.name}` : ''}</p>
-        <h1 className={css.h1}>{m ? <>EQ<em>{m.name.slice(2)}</em></> : f.q ? `Results for “${f.q}”` : 'All of EQ365'}</h1>
-        <p className={css.sub}>{m ? m.line : 'Gear, supplements and horses from every marketplace.'}</p>
+        <h1 className={css.h1}>{m ? <>Second-hand <em>tack</em></> : f.q ? `Results for “${f.q}”` : 'All of EQ365'}</h1>
+        <p className={css.sub}>{m ? m.line : 'Second-hand tack from riders around New Zealand.'}</p>
       </header>
 
       <div className={css.toolbar}>
@@ -84,7 +79,7 @@ export default function Browse({ market }) {
           {pills.map((x) => <button key={x.key} type="button" className={css.pill} aria-pressed={x.on} onClick={x.pick}>{x.label}</button>)}
         </div>
         <div className={css.tools}>
-          {rows?.length > 0 && <span className={css.count} aria-live="polite">{total} {total === 1 ? 'product' : 'products'}</span>}
+          {rows?.length > 0 && <span className={css.count} aria-live="polite">{total} {total === 1 ? 'listing' : 'listings'}</span>}
           <form role="search" onSubmit={(e) => { e.preventDefault(); set({ q: q.trim() }); }}>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={m ? `Search ${m.name}` : 'Search EQ365'} aria-label="Search" className={css.search} />
           </form>
@@ -120,10 +115,9 @@ export default function Browse({ market }) {
           <p className={css.emptyLine}>{anyFilter ? 'Nothing matches those filters.' : 'New listings are on their way.'}</p>
           {anyFilter
             ? <button type="button" className={css.btn} onClick={() => router.replace(pathname, { scroll: false })}>Clear filters <span aria-hidden="true">↺</span></button>
-            : <Link href="/eq365" className={css.btn}>Back to the shop <span aria-hidden="true">↗</span></Link>}
+            : <Link href="/eq365/sell" className={css.btn}>Sell your tack <span aria-hidden="true">↗</span></Link>}
         </section>
       )}
-      {market === 'supplements' && <div className="mt-16"><AskExpert /></div>}
       </div>
     </div>
   );

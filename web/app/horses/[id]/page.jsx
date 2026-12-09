@@ -12,6 +12,7 @@ import { bossPhotosUrl } from '../../../lib/bossmedia';
 import SeasonTimeline from '../../../components/SeasonTimeline';
 import { StatCard, StatGrid } from '../../../components/StatCard';
 import TalentFern from '../../../components/TalentFern';
+import EqxPanel from '../../../components/EqxPanel';
 import { talentFor } from '../../../lib/talent';
 import { roundDivisionKey, roundTally, summaryDivisions } from '../../../lib/divisions.mjs';
 import { BOARD_LIMIT } from '../../../lib/unranked-matches.mjs';
@@ -223,6 +224,7 @@ export default async function HorseProfile(props) {
               <WatchButton entityType="horse" entityId={params.id} />
             </div>
           </div>
+          <EqxPanel horseId={h.id} horseName={h.name} />
         </section>
 
       </div>

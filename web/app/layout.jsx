@@ -21,9 +21,9 @@ const COPY = {
   [EQEVENTS]: ['EQEvents · Enter NZ show jumping shows and follow them live',
     'Enter New Zealand show jumping shows, pay online and follow live scoring from the ring.',
     'New Zealand show-jumping entries & live scoring'],
-  [EQ365]: ['EQ365 · Gear, supplements and horses for New Zealand riders',
-    'EQMarket, EQSupplements and EQX: the year-round marketplace for New Zealand equestrians. Coming soon.',
-    'New Zealand equestrian marketplace'],
+  [EQ365]: ['EQ365 · Second-hand tack from New Zealand riders',
+    'Buy and sell second-hand saddles, bridles, rugs and boots. Riders post, buyers message them directly.',
+    'Second-hand tack from New Zealand riders'],
 };
 const [TITLE, DESCRIPTION, TAGLINE] = COPY[PRODUCT] || ['EQIndex · NZ show jumping results and ratings',
   'New Zealand show jumping results, horse and rider ratings, series standings and event photos.',
