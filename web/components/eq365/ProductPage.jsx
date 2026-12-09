@@ -121,22 +121,25 @@ export default function ProductPage({ slug }) {
                 allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
             </div>
           )}
+          {p.description && (
+            <section aria-labelledby="about" className="mt-4 max-w-[75ch] border-t border-line pt-8">
+              <h2 id="about" className={`${css.h2} mb-3`}>About this {p.market === 'x' ? 'listing' : 'item'}</h2>
+              <p className="whitespace-pre-line text-[15px] leading-relaxed text-body">{p.description}</p>
+            </section>
+          )}
         </div>
         <div className="flex flex-col gap-5 lg:sticky lg:top-[96px] lg:self-start">
           <div className="flex flex-col gap-2">
-            {(p.brand || p.seller_name) && <p className={css.eyebrow}>{p.brand || p.seller_name}</p>}
+            {(p.brand || p.category) && <p className={css.eyebrow}>{[p.brand, p.category?.name].filter(Boolean).join(' · ')}</p>}
             <ProductFacts p={p} />
             <div className="flex items-start justify-between gap-3">
               <h1 className={`${css.h1} min-w-0`}>{p.title}</h1>
               <SaveButton p={p} className="mt-1 shrink-0" />
             </div>
             {p.summary && <p className="text-[15px] text-muted">{p.summary}</p>}
+            <p className={`${css.total} mt-2`}>{priceLabel(p)}{p.region && <span className="ml-3 align-middle text-[14px] font-semibold text-muted">{p.region}</span>}</p>
           </div>
           <div className={`${css.panel} flex flex-col gap-4`}>
-            <div>
-              <p className={css.eyebrow}>Asking</p>
-              <p className={`${css.total} mt-1`}>{priceLabel(p)}</p>
-            </div>
             <Enquiry p={p} />
             <Assurances p={p} />
           </div>
@@ -171,12 +174,6 @@ export default function ProductPage({ slug }) {
           )}
         </div>
       </div>
-      {p.description && (
-        <section aria-labelledby="about" className="mt-10 max-w-[75ch]">
-          <h2 id="about" className={`${css.h2} mb-3`}>About this {p.market === 'x' ? 'listing' : 'item'}</h2>
-          <p className="whitespace-pre-line text-[15px] leading-relaxed text-body">{p.description}</p>
-        </section>
-      )}
       <Related p={p} />
     </article>
   );

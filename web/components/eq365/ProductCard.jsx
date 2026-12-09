@@ -34,8 +34,8 @@ export function ProductFacts({ p, onPhoto = false }) {
 // Horses list their key facts; tack its brand, category and region.
 export const metaLine = (p) => (p.market === 'x' ? horseFacts(p) : [p.brand, p.category?.name, p.region].filter(Boolean).join(' · '));
 
-// Brand (or seller) over the title, as shops label their products.
-const makerOf = (p) => p.brand || p.seller_name;
+// Brand over the title when the seller gave one.
+const makerOf = (p) => p.brand;
 
 // One tile, as Boss Media's merch grid: rounded photo, then name, one line of
 // facts and the price, no box around it.

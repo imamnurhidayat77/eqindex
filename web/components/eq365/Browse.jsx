@@ -81,7 +81,7 @@ export default function Browse({ market }) {
         <div className={css.tools}>
           {rows?.length > 0 && <span className={css.count} aria-live="polite">{total} {total === 1 ? 'listing' : 'listings'}</span>}
           <form role="search" onSubmit={(e) => { e.preventDefault(); set({ q: q.trim() }); }}>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={m ? `Search ${m.name}` : 'Search EQ365'} aria-label="Search" className={css.search} />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={m ? 'Search tack' : 'Search EQ365'} aria-label="Search" className={css.search} />
           </form>
           <label className="flex items-center gap-2">
             <span>Sort</span>

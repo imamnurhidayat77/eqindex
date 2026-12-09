@@ -24,7 +24,7 @@ const MAX_SLIDES = 5;
 
 // Only what EQ365 really does: riders post, an admin approves each listing,
 // buyers message the seller and pay them directly.
-const TRUST = ['Posted by riders', 'Every listing approved by EQ365', 'Message the seller, pay them directly'];
+const TRUST = ['Free to post', 'Every listing checked by EQ365', 'Message the seller directly'];
 
 function GridSk() {
   return (
@@ -87,45 +87,95 @@ export default function ShopHome() {
   // When few items are featured, top the row up with the newest listings
   // that no other row shows.
   featured.push(...takeUnseen((data?.markets || []).flatMap((r) => r.data), seen, PER_ROW - featured.length));
+  const cats = (data?.cats || []).filter((c) => c.market === 'market');
+  const hasSlides = banners.length + slides.length > 0;
+  const nothingYet = data && !data.featured.length && data.markets.every((r) => !r.data.length);
   return (
-    <div className="flex flex-col gap-16 pt-2">
-      <div className={css.hero}>
+    <div className="flex flex-col gap-20 pt-2">
+      <section aria-labelledby="eq365-hero" className={hasSlides ? css.introSplit : css.intro}>
+        <div className={css.introText}>
+          <p className={css.eyebrow}>EQ365 · Second-hand tack</p>
+          <h1 id="eq365-hero" className={css.introTitle}>Good tack deserves <em>a second ride.</em></h1>
+          <p className={css.sub}>Saddles, bridles, rugs and rider wear from riders around New Zealand. Every listing is checked by the EQ365 team before it goes live.</p>
+          <form action={MARKETS[0].path} method="get" role="search" className={css.introSearch}>
+            <input type="search" name="q" placeholder="Search saddles, bridles, rugs" aria-label="Search tack" className={css.introInput} />
+            <button type="submit" className={css.btn}>Search</button>
+          </form>
+          <ul className={css.checks} aria-label="How EQ365 works">
+            {TRUST.map((t) => <li key={t}><Check />{t}</li>)}
+          </ul>
+        </div>
         {data === null ? <span className={`${css.carousel} animate-pulse motion-reduce:animate-none`} aria-hidden="true" />
-          : banners.length + slides.length > 0 && <HeroCarousel banners={banners} listings={slides} />}
-        <ul className={css.notes} aria-label="How EQ365 works">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
-      </div>
+          : hasSlides ? <HeroCarousel banners={banners} listings={slides} /> : <Steps />}
+      </section>
 
       {err && <p role="alert" className="text-[14px] text-blood">{err}</p>}
 
-      <section aria-labelledby="markets">
-        <Head id="markets" title="Shop by category" more={MARKETS[0].path} />
-        <div className={css.panelMarket}>
-          <p className={css.tileLine}>{MARKETS[0].line}</p>
-          <ul className={css.catLinks} aria-label="Tack categories">
-            {(data?.cats || []).filter((c) => c.market === 'market').map((c) => (
-              <li key={c.slug}><Link href={`${MARKETS[0].path}?category=${c.slug}`} className={css.catLink}>{c.name}</Link></li>
+      {cats.length > 0 && (
+        <section aria-labelledby="markets">
+          <Head id="markets" title="Shop by category" more={MARKETS[0].path} />
+          <ul className={css.catGrid}>
+            {cats.map((c) => (
+              <li key={c.slug}>
+                <Link href={`${MARKETS[0].path}?category=${c.slug}`} className={css.catTile}>
+                  <span className={css.catName}>{c.name}</span>
+                  <span className={css.catGo} aria-hidden="true">→</span>
+                </Link>
+              </li>
             ))}
           </ul>
-          <Link href="/eq365/sell" className={css.panelMore}>Sell your own tack <span aria-hidden="true">→</span></Link>
-        </div>
-      </section>
+        </section>
+      )}
 
       {(data === null || featured.length > 0) && (
         <section aria-labelledby="featured">
-          <Head id="featured" title="Featured" more="/eq365/all" />
+          <Head id="featured" title={data?.featured?.length ? 'Featured' : 'Just listed'} more="/eq365/all" />
           {data === null ? <GridSk /> : <ProductGrid items={featured} oneRow />}
         </section>
       )}
 
       {kit.length > 0 && <ShowSeason show={season.show} items={kit} />}
 
-      {data && !data.featured.length && data.markets.every((r) => !r.data.length) && (
-        <section className={css.empty}>
-          <p className={css.emptyLine}>The first listings are on their way.</p>
-          <p className={css.sub}>Got tack you no longer use? <Link href="/eq365/sell" className="font-semibold text-white underline underline-offset-4">Sell it here</Link>.</p>
-        </section>
-      )}
+      {nothingYet && <p className={css.sub}>The first listings are on their way.</p>}
+
+      <section aria-labelledby="sell" className={css.sellBand}>
+        <div className="grid gap-2">
+          <h2 id="sell" className={css.h2}>Got tack you no longer use?</h2>
+          <p className={css.sub}>Post it free in two minutes. We check it, then buyers message you directly and you agree the sale between you.</p>
+        </div>
+        <Link href="/eq365/sell" className={css.btn}>Post a listing <span aria-hidden="true">→</span></Link>
+      </section>
     </div>
+  );
+}
+
+function Check() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" className={css.checkIcon}>
+      <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Shown in place of the carousel until the admin adds banners.
+const STEPS = [
+  ['Find it', 'Browse tack from riders, sorted by category and region.'],
+  ['Message the seller', 'Ask questions, arrange to see it. Your message goes straight to them.'],
+  ['Pay them directly', 'Agree the price and payment with the seller once you have seen the item.'],
+];
+function Steps() {
+  return (
+    <ol className={css.steps} aria-label="Buying on EQ365">
+      {STEPS.map(([t, line], i) => (
+        <li key={t} className={css.step}>
+          <span className={css.stepNo}>{String(i + 1).padStart(2, '0')}</span>
+          <div className="grid gap-1">
+            <p className={css.stepTitle}>{t}</p>
+            <p className={css.stepLine}>{line}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -35,16 +35,16 @@ function HorseCard({ l, signedIn }) {
   const s = EQX_STATUS[l.listing_type];
   const href = `/horses/${l.horse_slug || l.horse_id}`;
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-card p-5">
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-card p-5 transition-colors duration-150 hover:border-white/25">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: s?.color }}>{s && <EqxIcon status={s} size={13} />}{s?.label}</p>
-          <h2 className="mt-1 font-display text-[20px] font-semibold leading-tight tracking-[-0.02em] text-white [overflow-wrap:anywhere]">
+          <p className="m-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ color: s?.color, background: s ? `${s.color}1f` : undefined }}>{s && <EqxIcon status={s} size={13} />}{s?.label}</p>
+          <h2 className="mt-2.5 font-display text-[20px] font-semibold leading-tight tracking-[-0.02em] text-white [overflow-wrap:anywhere]">
             {signedIn ? <Link href={href} className="text-white no-underline hover:underline">{l.horse_name}</Link> : l.horse_name}
           </h2>
           {eqxFacts(l) && <p className="mt-1 text-[13px] text-muted">{eqxFacts(l)}</p>}
         </div>
-        <p className="shrink-0 text-right text-[16px] font-semibold tabular-nums text-white">{eqxPrice(l)}</p>
+        <p className={`m-0 shrink-0 text-right tabular-nums ${l.price_cents ? 'text-[18px] font-semibold text-white' : 'pt-1 text-[13px] text-muted'}`}>{eqxPrice(l)}</p>
       </div>
       <Record l={l} />
       {l.description && <p className="line-clamp-3 whitespace-pre-line text-[14px] leading-relaxed text-body">{l.description}</p>}
@@ -95,9 +95,17 @@ function EqxList() {
 
   return (
     <>
-      <h1 className={H1}>EQX</h1>
-      <p className={SUB}>Horses their owners marked for sale, lease or syndication, each with its EQIndex record. Message the owner directly. To list your own horse, open its profile and choose List on EQX.</p>
-      <div className="mb-4 flex w-fit gap-1 overflow-x-auto rounded-md border border-line bg-card2 p-1" role="tablist" aria-label="EQX status">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+        <div className="min-w-0 max-w-[62ch]">
+          <h1 className={H1}>EQX</h1>
+          <p className={`${SUB} mb-0`}>Horses for sale, lease or syndication, each with its real EQIndex competition record. Talk to the owner directly: EQIndex is not part of the sale.</p>
+        </div>
+        <div className="flex flex-col items-start gap-1.5">
+          <Link href="/horses" className={`${BTN_PRIMARY} no-underline`}>List your horse</Link>
+          <p className="m-0 text-[12px] text-faint">Open your horse on EQIndex, then press List on EQX.</p>
+        </div>
+      </header>
+      <div className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-md border border-line bg-card2 p-1" role="tablist" aria-label="EQX status">
         {TABS.map((t) => (
           <button key={t.key || 'all'} role="tab" aria-selected={type === t.key} onClick={() => setType(t.key)}
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border-0 px-3.5 py-[7px] text-[13px] transition-colors duration-150 ${type === t.key ? 'bg-ink font-medium text-white shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>
