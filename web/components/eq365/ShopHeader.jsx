@@ -12,6 +12,7 @@ import AdminIcon from '../AdminIcon';
 export const SHOP_NAV = [
   { href: '/eq365', label: 'Shop home', match: (p) => p === '/eq365' || p === '/' },
   ...MARKETS.map((m) => ({ href: m.path, label: m.name, match: (p) => p.startsWith(m.path) })),
+  { href: '/eq365/sell', label: 'Sell', match: (p) => p.startsWith('/eq365/sell') },
 ];
 
 export function ShopSearch({ mobile = false, onGo = null }) {
