@@ -57,8 +57,8 @@ export default function RootLayout({ children }) {
         <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-8 h-[72px]">
             <SiteBrand />
+            {/* Navbar fills the middle (its tabs or a spacer) and pushes the tools right. */}
             <Navbar />
-            <div className="flex-1" />
             <HeaderTools />
             <UserMenu />
           </div>
