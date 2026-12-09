@@ -46,7 +46,7 @@ function shopProduct(p) {
     id: p.id, slug: p.slug, market: p.market, title: p.title, summary: p.summary, description: p.description,
     brand: p.brand, condition: p.condition, sale_mode: p.sale_mode, price_cents: p.price_cents,
     shipping_cents: p.shipping_cents, in_stock: p.stock === null || p.stock > 0, stock: p.stock,
-    listing_type: p.listing_type, video_url: p.video_url || null, details: p.details || {}, seller_name: p.seller_name, region: p.region,
+    listing_type: p.listing_type, video_url: p.video_url || null, details: p.details || {}, seller_name: p.seller_name, seller_slug: p.seller_slug || null, region: p.region,
     images: (p.images || []).map(imageUrl).filter(Boolean), featured: p.featured, status: p.status,
     category: p.category_slug ? { slug: p.category_slug, name: p.category_name } : null,
     horse: p.horse_id ? { id: p.horse_id, name: p.horse_name } : null,
@@ -54,7 +54,10 @@ function shopProduct(p) {
   };
 }
 
-const PRODUCT_SQL = `SELECT p.*, c.slug AS category_slug, c.name AS category_name, h.name AS horse_name
+// A seller's page address comes from their name (sellers have no table of
+// their own; the catalogue is admin-run). Same rule in the filter and output.
+const SELLER_SLUG_SQL = `TRIM(BOTH '-' FROM REGEXP_REPLACE(LOWER(p.seller_name), '[^a-z0-9]+', '-', 'g'))`;
+const PRODUCT_SQL = `SELECT p.*, c.slug AS category_slug, c.name AS category_name, h.name AS horse_name, ${SELLER_SLUG_SQL} AS seller_slug
   FROM eq365_products p LEFT JOIN eq365_categories c ON c.id = p.category_id LEFT JOIN horses h ON h.id = p.horse_id`;
 
 function siteBase(req) {
@@ -157,6 +160,7 @@ module.exports = function mountEq365Routes(app) {
     if (['new', 'used'].includes(q.condition)) add('p.condition = ?', q.condition);
     if (E.LISTING_TYPES.includes(q.type)) add('p.listing_type = ?', q.type);
     if (q.featured === '1') where.push('p.featured');
+    if (q.seller) add(`${SELLER_SLUG_SQL} = ?`, String(q.seller).toLowerCase().slice(0, 100));
     if (q.q) add(`(p.title ILIKE ? OR p.brand ILIKE $${params.length + 1} OR p.summary ILIKE $${params.length + 1})`, `%${String(q.q).trim().slice(0, 80).replace(/[%_\\]/g, '\\$&')}%`);
     const limit = Math.min(PAGE_MAX, Math.max(1, Number(q.limit) || 24));
     const offset = Math.max(0, Number(q.offset) || 0);

@@ -122,7 +122,9 @@ export default function ProductPage({ slug }) {
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-2xl border border-line bg-card p-5 text-[14px]">
               {p.brand && <div><dt className="text-[12px] text-muted">Brand</dt><dd className="text-white">{p.brand}</dd></div>}
               {facts.map(([k, label]) => <div key={k}><dt className="text-[12px] text-muted">{label}</dt><dd className="text-white [overflow-wrap:anywhere]">{p.details[k]}</dd></div>)}
-              {p.seller_name && <div><dt className="text-[12px] text-muted">Seller</dt><dd className="text-white">{p.seller_name}</dd></div>}
+              {p.seller_name && <div><dt className="text-[12px] text-muted">Seller</dt><dd className="text-white [overflow-wrap:anywhere]">{p.seller_slug
+                ? <Link href={`/eq365/sellers/${p.seller_slug}`} className="text-white underline decoration-line underline-offset-4 hover:decoration-white">{p.seller_name}</Link>
+                : p.seller_name}</dd></div>}
               {p.region && <div><dt className="text-[12px] text-muted">Location</dt><dd className="text-white">{p.region}</dd></div>}
               {p.horse && (
                 <div className="col-span-2 border-t border-rowline pt-3">
