@@ -35,7 +35,7 @@ export default function Fern({ kind, id, size = 15 }) {
   return (
     <span className="ml-1.5 inline-flex items-center gap-1 align-middle">
       {level && <TalentFern level={level} season={talent.season} size={size} />}
-      {status && <EqxTag status={status} size={size} />}
+      {status && <EqxTag status={status} />}
     </span>
   );
 }

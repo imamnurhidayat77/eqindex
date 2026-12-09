@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { hrefFor } from '../lib/products';
 
-// EQX status tag next to a horse's name (for sale, lease or syndication), one
+// EQX status pill next to a horse's name (for sale, lease or syndication), one
 // colour per status. Charles 2026-12-10: click it to go to EQX, filtered to
 // that status. No hooks, so server pages can render it too.
 export function EqxIcon({ status, size = 15 }) {
@@ -13,13 +13,16 @@ export function EqxIcon({ status, size = 15 }) {
   );
 }
 
-export default function EqxTag({ status, size = 15 }) {
+// A small pill (icon + status word), so it reads without hovering
+// (Imam 2026-12-10: the icon alone was easy to miss).
+export default function EqxTag({ status }) {
   if (!status) return null;
   const label = `${status.label} on EQX`;
   return (
     <Link href={hrefFor(`/eqx?type=${status.key}`)} aria-label={label} title={label}
-      className="inline-flex shrink-0 rounded-[4px] align-[-3px] transition-opacity duration-150 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60">
-      <EqxIcon status={status} size={size} />
+      style={{ color: status.color, backgroundColor: `${status.color}1f`, borderColor: `${status.color}59` }}
+      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-px align-[1px] text-[11px] font-semibold leading-[16px] no-underline transition-[filter] duration-150 hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60">
+      <EqxIcon status={status} size={11} />{status.label}
     </Link>
   );
 }
