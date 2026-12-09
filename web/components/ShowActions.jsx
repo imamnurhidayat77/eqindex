@@ -17,7 +17,7 @@ export default function ShowActions({ eventId, links, detail = false }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
       {onLive && (
-        <Link href={live ? `/live/${live.id}` : '/live'} className={LIVE}>
+        <Link href={hrefFor(live ? `/live/${live.id}` : '/live')} className={LIVE}>
           {live && <span className="inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
           {live ? (detail ? `Live now: ${live.name}` : 'Live now') : 'Live results'}
         </Link>
