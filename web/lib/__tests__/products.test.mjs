@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { productOf, currentProduct, redirectFor, hrefFor, onSite, EQINDEX, EQEVENTS, SHARED } from '../products.js';
-import { adminNavFor, ADMIN_ITEMS } from '../admin-nav.js';
+import { adminNavFor, ADMIN_ITEMS, SHOP_ADMIN_NAV, isShopAdmin } from '../admin-nav.js';
 
 const URLS = { [EQINDEX]: 'https://eqindex.example', [EQEVENTS]: 'https://eqevents.example' };
 
@@ -58,7 +58,10 @@ test('onSite: combined mode shows everything', () => {
 test('adminNavFor: each admin lists only its own pages plus the shared ones', () => {
   const hrefs = (product) => adminNavFor(product).flatMap((s) => s.items.map((i) => i.href));
   const EQ365_ADMIN = ['/admin/eq365', '/admin/eq365/products', '/admin/eq365/orders', '/admin/eq365/enquiries', '/admin/eq365/reviews', '/admin/eq365/categories'];
-  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', ...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
+  // Other admins link to the shop admin with one entry; the shop admin lists its own pages.
+  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', '/admin/eq365', '/admin/users', '/admin/activity', '/admin/settings']);
+  assert.deepEqual(SHOP_ADMIN_NAV.flatMap((s) => s.items.map((i) => i.href)), EQ365_ADMIN);
+  assert.ok(isShopAdmin('/admin/eq365/orders') && isShopAdmin('/admin/eq365') && !isShopAdmin('/admin/eq3650') && !isShopAdmin('/admin'));
   // Once EQ365 has its own site, its admin pages live there only.
   const split = (product) => adminNavFor(product, { eq365: 'https://eq365.example' }).flatMap((s) => s.items.map((i) => i.href));
   assert.ok(!split(EQEVENTS).includes('/admin/eq365'));
@@ -66,7 +69,7 @@ test('adminNavFor: each admin lists only its own pages plus the shared ones', ()
   const data = hrefs(EQINDEX);
   assert.ok(!data.includes('/admin/live') && !data.includes('/admin/organizers'));
   assert.ok(data.includes('/admin/horses') && data.includes('/admin/users') && data.includes('/admin/data'));
-  assert.equal(hrefs(null).length, ADMIN_ITEMS.length);
+  assert.equal(hrefs(null).length, ADMIN_ITEMS.length - EQ365_ADMIN.length + 1);
   assert.ok(adminNavFor(EQEVENTS).every((s) => s.items.length), 'no empty sections');
 });
 

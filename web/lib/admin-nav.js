@@ -64,6 +64,14 @@ export const ADMIN_NAV = [
 
 export const ADMIN_ITEMS = ADMIN_NAV.flatMap((s) => s.items);
 
+// The EQ365 shop admin is its own console: under /admin/eq365 the sidebar
+// lists only the shop's pages, and the main admin links to it with one entry.
+export const SHOP_ADMIN = '/admin/eq365';
+export const isShopAdmin = (pathname) => pathname === SHOP_ADMIN || String(pathname || '').startsWith(`${SHOP_ADMIN}/`);
+const SHOP_SECTION = ADMIN_NAV.find((s) => s.title === 'EQ365');
+export const SHOP_ADMIN_NAV = [{ title: null, items: SHOP_SECTION.items }];
+const SHOP_ENTRY = { href: SHOP_ADMIN, label: 'Shop admin', icon: 'tag', hint: 'Products, orders, enquiries and reviews' };
+
 // The sections one site's admin shows: its own pages plus the shared ones
 // (Overview, Users, Audit log, Settings). No product = every page. EQ365
 // pages stay in the EQIndex and EQEvents admins until EQ365 has its own site.
@@ -74,6 +82,7 @@ export function adminNavFor(product, urls = productUrls()) {
   };
   return ADMIN_NAV
     .map((s) => ({ ...s, items: s.items.filter((it) => shows(it.href)) }))
+    .map((s) => (s.title === SHOP_SECTION.title && product !== EQ365 && s.items.length ? { ...s, items: [SHOP_ENTRY] } : s))
     .filter((s) => s.items.length);
 }
 
