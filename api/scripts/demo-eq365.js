@@ -9,6 +9,27 @@ const { Client } = require('pg');
 
 const DEMO_EMAIL = 'eq365-demo@example.com';
 
+// Free Pexels photos (pexels.com/license, no attribution needed), linked from
+// their CDN. The API passes full URLs through unchanged
+// (mediaStore.publicUrlOrPassthrough), so they need no upload.
+const pexels = (...ids) => ids.map((id) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1200`);
+const PHOTOS = {
+  'Close contact jumping saddle 17"': pexels(7883480),
+  'Lightweight turnout rug 6\'3"': pexels(16337879),
+  'Open front tendon boots, pair': pexels(93489),
+  'Anatomic snaffle bridle, cob': pexels(7882336, 12906028),
+  'Competition jacket, navy, size 10': pexels(1364073),
+  'Show season farrier package': pexels(19906588),
+  'Joint support pellets 3 kg': pexels(7883179),
+  'Calming paste, 3 syringes': pexels(31886644),
+  'Hoof and coat formula 2 kg': pexels(12906028),
+  'Electrolyte powder 5 kg': pexels(36178379),
+  'Demo Horse: 8yo Warmblood gelding, jumping 1.30m': pexels(1524620, 883630),
+  'Demo Horse: schoolmaster mare for lease': pexels(3723115),
+  'Demo Horse: 10% share in a Grand Prix prospect': pexels(11883167),
+  'Demo Horse: embryo from a 1.50m mare': pexels(16813027, 37593725),
+};
+
 // [market, category slug, title, summary, price NZ$, delivery NZ$, stock, extra]
 const PRODUCTS = [
   ['market', 'saddles', 'Close contact jumping saddle 17"', 'French-made, medium tree, one season of use.', 2450, 45, 1, { condition: 'used', brand: 'Demo Saddlery', featured: true }],
@@ -57,17 +78,19 @@ async function seed(db) {
       region, featured: type === 'sale', seller_name: 'Demo seller',
     })),
   ];
+  const missing = rows.filter((p) => !PHOTOS[p.title]).map((p) => p.title);
+  if (missing.length) throw new Error(`No photo for: ${missing.join(', ')}`);
   await db.query('BEGIN');
   await cleanup(db);
   for (const p of rows) {
     await db.query(
       `INSERT INTO eq365_products (slug, market, category_id, title, summary, description, brand, condition, sale_mode, price_cents,
-         shipping_cents, stock, listing_type, details, seller_name, seller_email, region, featured, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'live')`,
+         shipping_cents, stock, listing_type, details, seller_name, seller_email, region, featured, images, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'live')`,
       [slug(p.title), p.market, p.category_id || null, p.title, p.summary,
         `${p.summary}\n\nDemo listing for the EQ365 presentation, not a real item.`, p.brand, p.condition, p.sale_mode,
         p.price_cents, p.shipping_cents, p.stock, p.listing_type, JSON.stringify(p.details), p.seller_name, DEMO_EMAIL,
-        p.region, p.featured]);
+        p.region, p.featured, PHOTOS[p.title] || []]);
   }
   await db.query('COMMIT');
   console.log(`Added ${rows.length} demo listings.`);
