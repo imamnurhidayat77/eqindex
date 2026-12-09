@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { API } from '../lib/api';
 import { useSeason } from './global';
@@ -95,8 +95,9 @@ export default function Navbar() {
   // A few tabs plus three sister chips fit from 1024px, the full EQIndex set
   // needs 1440px. Narrower screens get the menu button (chips are in it).
   const few = shop || visitor || PRODUCT === EQEVENTS || PRODUCT === EQ365;
-  const wide = few ? 'hidden lg:flex' : 'hidden min-[1440px]:flex';
-  const narrow = few ? 'lg:hidden' : 'min-[1440px]:hidden';
+  // The shop row (tabs, EQ sites, search, saved, cart, log in) needs ~1200px.
+  const wide = shop ? 'hidden min-[1200px]:flex' : few ? 'hidden lg:flex' : 'hidden min-[1440px]:flex';
+  const narrow = shop ? 'min-[1200px]:hidden' : few ? 'lg:hidden' : 'min-[1440px]:hidden';
   const linkCls = (active) =>
     `no-underline whitespace-nowrap text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
       active ? 'text-white underline decoration-1 underline-offset-[10px]' : 'text-white/60'
@@ -109,11 +110,18 @@ export default function Navbar() {
             {item.label}
           </Link>
         ))}
-        {!!sisters.length && (
+        {!!sisters.length && (shop ? (
+          <span className="flex items-center gap-2 border-l border-line ml-2 pl-4">
+            <span className="hidden min-[1440px]:flex items-center gap-2">
+              {sisters.map((site) => <SisterLink key={site.href} site={site} arrow={false} />)}
+            </span>
+            <SisterMenu sites={sisters} className="min-[1440px]:hidden" />
+          </span>
+        ) : (
           <span className="flex items-center gap-2 border-l border-line ml-2 pl-4">
             {sisters.map((site) => <SisterLink key={site.href} site={site} />)}
           </span>
-        )}
+        ))}
       </nav>
       <button
         className={`${narrow} inline-flex items-center justify-center bg-card border border-line rounded-lg text-body w-10 h-10`}
@@ -177,21 +185,47 @@ export function SiteBrand() {
 // Right side of the header before the user menu: the shop's search and cart
 // on shop pages, the horse/rider/event search on EQIndex, nothing on EQEvents.
 export function HeaderTools() {
-  if (useShopHeader()) return <><ShopSearch /><SavedLink /><CartButton /></>;
+  if (useShopHeader()) return <span className="flex shrink-0 items-center gap-2"><ShopSearch /><SavedLink /><CartButton /></span>;
   return PRODUCT === EQEVENTS || PRODUCT === EQ365 ? null : <NavSearch />;
 }
 
 // Sister site as a small outlined chip with its wordmark ("EQ" white, tail
 // gold), so it reads as a different site and not as one more tab.
-function SisterLink({ site }) {
+function SisterLink({ site, arrow = true }) {
   return (
     <a
       href={site.href}
       className="inline-flex items-center gap-1.5 h-9 px-3 border border-white/30 text-[14px] font-semibold tracking-[-0.02em] no-underline whitespace-nowrap transition-[border-color,background-color,transform] duration-150 ease-out hover:border-white hover:bg-white/[0.06] active:scale-[0.97] motion-reduce:active:scale-100"
     >
       <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{site.label.slice(2)}</span></span>
-      <span aria-hidden="true" className="text-white/60 text-[12px]">↗</span>
+      {arrow && <span aria-hidden="true" className="text-white/60 text-[12px]">↗</span>}
     </a>
+  );
+}
+
+// The sister sites folded into one "EQ sites" button, for shop headers that
+// lack the room for three chips.
+function SisterMenu({ sites, className = '' }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const ref = useDismiss(open, close);
+  return (
+    <span ref={ref} className={`relative ${className}`}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-1.5 h-9 px-3 border border-white/30 text-[14px] font-semibold tracking-[-0.02em] text-white whitespace-nowrap transition-[border-color,background-color,transform] duration-150 ease-out hover:border-white hover:bg-white/[0.06] active:scale-[0.97] motion-reduce:active:scale-100">
+        EQ sites<svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white/60" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <span className="absolute left-0 top-[calc(100%+8px)] z-20 flex min-w-[180px] flex-col border border-line bg-navbg p-1 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
+          {sites.map((site) => (
+            <a key={site.href} href={site.href} onClick={close} className="flex items-center justify-between gap-3 px-3 py-2 text-[14px] font-semibold no-underline hover:bg-white/[0.06]">
+              <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{site.label.slice(2)}</span></span>
+              <span aria-hidden="true" className="text-white/60 text-[12px]">↗</span>
+            </a>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 
