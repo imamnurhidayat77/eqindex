@@ -31,8 +31,8 @@ test('currentProduct: only the two known names, else combined site', () => {
 });
 
 test('redirectFor: other product pages move to the other site, path and query kept', () => {
-  assert.equal(redirectFor('/enter/5', '?t=abc', EQINDEX, URLS), 'https://eqevents.example/auth/continue?next=%2Fenter%2F5%3Ft%3Dabc');
-  assert.equal(redirectFor('/horses/9', '', EQEVENTS, URLS), 'https://eqindex.example/auth/continue?next=%2Fhorses%2F9');
+  assert.equal(redirectFor('/enter/5', '?t=abc', EQINDEX, URLS), 'https://eqevents.example/auth/continue?next=%2Fenter%2F5%3Ft%3Dabc&from=eqindex');
+  assert.equal(redirectFor('/horses/9', '', EQEVENTS, URLS), 'https://eqindex.example/auth/continue?next=%2Fhorses%2F9&from=eqevents');
   assert.equal(redirectFor('/enter/5', '', EQEVENTS, URLS), null);
   assert.equal(redirectFor('/login', '?next=/x', EQEVENTS, URLS), null);
 });
@@ -43,7 +43,7 @@ test('redirectFor: never redirects in combined mode or without the other URL', (
 });
 
 test('hrefFor: relative on its own site, absolute across sites', () => {
-  assert.equal(hrefFor('/enter/3?x=1', EQINDEX, URLS), 'https://eqevents.example/auth/continue?next=%2Fenter%2F3%3Fx%3D1');
+  assert.equal(hrefFor('/enter/3?x=1', EQINDEX, URLS), 'https://eqevents.example/auth/continue?next=%2Fenter%2F3%3Fx%3D1&from=eqindex');
   assert.equal(hrefFor('/enter/3', EQEVENTS, URLS), '/enter/3');
   assert.equal(hrefFor('/account', EQINDEX, URLS), '/account');
   assert.equal(hrefFor('/enter', null, URLS), '/enter');
@@ -78,14 +78,22 @@ test('EQ365: its page is its own product, served here until it has a URL', async
   assert.equal(currentProduct('eq365'), EQ365);
   assert.equal(redirectFor('/eq365', '', EQINDEX, URLS), null);
   assert.equal(redirectFor('/eq365', '', EQINDEX, { ...URLS, [EQ365]: 'https://eq365.example' }),
-    'https://eq365.example/auth/continue?next=%2Feq365');
+    'https://eq365.example/auth/continue?next=%2Feq365&from=eqindex');
 });
 
 test('sisterSites: other products with a URL, EQ365 always', async () => {
   const { EQ365, sisterSites } = await import('../products.js');
   const hrefs = (product, urls) => sisterSites(product, urls).map((s) => `${s.label} ${s.href}`);
   assert.deepEqual(hrefs(null, {}), ['EQ365 /eq365']);
-  assert.deepEqual(hrefs(EQINDEX, URLS), ['EQEvents https://eqevents.example/auth/continue?next=%2F', 'EQ365 /eq365']);
+  assert.deepEqual(hrefs(EQINDEX, URLS), ['EQEvents https://eqevents.example/auth/continue?next=%2F&from=eqindex', 'EQ365 /eq365']);
   assert.deepEqual(hrefs(EQ365, { ...URLS, [EQ365]: 'https://eq365.example' }),
-    ['EQIndex https://eqindex.example/auth/continue?next=%2F', 'EQEvents https://eqevents.example/auth/continue?next=%2F']);
+    ['EQIndex https://eqindex.example/auth/continue?next=%2F&from=eq365', 'EQEvents https://eqevents.example/auth/continue?next=%2F&from=eq365']);
+});
+
+test('otherSites: the other split sites that have a URL', async () => {
+  const { EQ365, otherSites } = await import('../products.js');
+  const all = { ...URLS, [EQ365]: 'https://eq365.example' };
+  assert.deepEqual(otherSites(EQ365, all), [EQINDEX, EQEVENTS]);
+  assert.deepEqual(otherSites(EQINDEX, URLS), [EQEVENTS]);
+  assert.deepEqual(otherSites(null, all), []);
 });

@@ -62,13 +62,15 @@ export function redirectFor(pathname, search, product, urls) {
   if (!product) return null;
   const owner = productOf(pathname);
   if (owner === SHARED || owner === product) return null;
-  return crossUrl(urls[owner], `${pathname}${search || ''}`);
+  return crossUrl(urls[owner], `${pathname}${search || ''}`, product);
 }
 
 // Entry point on the other site: /auth/continue logs the visitor in there
-// too (when they are logged in here), then lands on `path`.
-export function crossUrl(base, path) {
-  return base ? `${base}/auth/continue?next=${encodeURIComponent(path)}` : null;
+// too (when they are logged in here), then lands on `path`. `from` names
+// this site, so the other one knows which of its sisters to ask.
+export function crossUrl(base, path, from = currentProduct()) {
+  if (!base) return null;
+  return `${base}/auth/continue?next=${encodeURIComponent(path)}${from ? `&from=${from}` : ''}`;
 }
 
 // Link target for an in-app path: relative when this site serves it,
@@ -77,7 +79,7 @@ export function hrefFor(path, product = currentProduct(), urls = productUrls()) 
   const [pathname] = String(path).split(/[?#]/);
   const owner = productOf(pathname);
   if (!product || owner === SHARED || owner === product) return path;
-  return crossUrl(urls[owner], path) || path;
+  return crossUrl(urls[owner], path, product) || path;
 }
 
 // Is this item shown on this site? Combined mode (no product) shows everything.
@@ -86,12 +88,16 @@ export const onSite = (itemProduct, product = currentProduct()) =>
 
 export const otherProduct = (product) => (product === EQEVENTS ? EQINDEX : product === EQINDEX ? EQEVENTS : null);
 
+// The other split sites that have a URL, e.g. for "<name> admin" links.
+export const otherSites = (product = currentProduct(), urls = productUrls()) =>
+  (product ? [EQINDEX, EQEVENTS, EQ365].filter((p) => p !== product && urls[p]) : []);
+
 // The other products, as header chips: each one whose site is known, plus
 // EQ365 always (its landing page is served here until it has a domain).
 export function sisterSites(product = currentProduct(), urls = productUrls()) {
   return [EQINDEX, EQEVENTS, EQ365]
     .filter((p) => p !== product)
-    .map((p) => ({ product: p, label: PRODUCT_NAMES[p], href: urls[p] ? crossUrl(urls[p], '/') : p === EQ365 ? '/eq365' : null }))
+    .map((p) => ({ product: p, label: PRODUCT_NAMES[p], href: urls[p] ? crossUrl(urls[p], '/', product) : p === EQ365 ? '/eq365' : null }))
     .filter((s) => s.href);
 }
 
