@@ -20,7 +20,8 @@ const SHOP = {
     ['Enquiries', 'Message the EQ365 team about any horse or product.'],
   ],
 };
-const COPY = currentProduct() === EQ365 ? SHOP : SHOWS;
+const ON_SHOP = currentProduct() === EQ365;
+const COPY = ON_SHOP ? SHOP : SHOWS;
 
 export default function AuthShell({ children }) {
   return (
@@ -40,7 +41,7 @@ export default function AuthShell({ children }) {
             </li>
           ))}
         </ul>
-        <p className="mt-auto pt-10 text-[12px] text-faint">One login for EQIndex, EQEvents and EQ365.</p>
+        <p className="mt-auto pt-10 text-[12px] text-faint">{ON_SHOP ? 'One login for EQIndex, EQEvents and EQ365.' : 'One login for EQIndex and EQEvents.'}</p>
       </aside>
       <section className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
         <div className="mx-auto w-full max-w-[400px]">{children}</div>

@@ -2,7 +2,7 @@
 // section picker and the ⌘K palette all read this list.
 // Item: { href, label, icon, hint, badge? } — badge is a key of the counts
 // AdminNav loads from /admin/overview.
-import { EQ365, onSite, productOf, productUrls } from './products.js';
+import { EQ365, onSite, productOf } from './products.js';
 
 export const ADMIN_NAV = [
   { title: null, items: [
@@ -73,18 +73,20 @@ export const SHOP_ADMIN_NAV = [{ title: null, items: SHOP_SECTION.items }];
 const SHOP_ENTRY = { href: SHOP_ADMIN, label: 'Shop admin', icon: 'tag', hint: 'Products, orders, enquiries and reviews' };
 
 // The sections one site's admin shows: its own pages plus the shared ones
-// (Overview, Users, Audit log, Settings). No product = every page. EQ365
-// pages stay in the EQIndex and EQEvents admins until EQ365 has its own site.
-export function adminNavFor(product, urls = productUrls()) {
+// (Overview, Users, Audit log, Settings). No product = every page.
+export function adminNavFor(product) {
   const shows = (href) => {
     const owner = productOf(href);
     // The EQ365 site's /admin redirects to the shop overview, so no second "Overview".
     if (product === EQ365 && href === '/admin') return false;
-    return onSite(owner, product) || (owner === EQ365 && !urls[EQ365]);
+    // EQ365 pages only in the EQ365 admin (or combined local mode); other
+    // admins don't mention the shop (Imam 2026-12-09). Before EQ365 has its
+    // own site, the shop admin opens from the account menu on shop pages.
+    return onSite(owner, product);
   };
   return ADMIN_NAV
     .map((s) => ({ ...s, items: s.items.filter((it) => shows(it.href)) }))
-    .map((s) => (s.title === SHOP_SECTION.title && product !== EQ365 && s.items.length ? { ...s, items: [SHOP_ENTRY] } : s))
+    .map((s) => (s.title === SHOP_SECTION.title && !product ? { ...s, items: [SHOP_ENTRY] } : s))
     .filter((s) => s.items.length);
 }
 

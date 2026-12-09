@@ -58,14 +58,12 @@ test('onSite: combined mode shows everything', () => {
 test('adminNavFor: each admin lists only its own pages plus the shared ones', () => {
   const hrefs = (product) => adminNavFor(product).flatMap((s) => s.items.map((i) => i.href));
   const EQ365_ADMIN = ['/admin/eq365', '/admin/eq365/products', '/admin/eq365/orders', '/admin/eq365/enquiries', '/admin/eq365/reviews', '/admin/eq365/categories'];
-  // Other admins link to the shop admin with one entry; the shop admin lists its own pages.
-  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', '/admin/eq365', '/admin/users', '/admin/activity', '/admin/settings']);
+  // Other admins don't mention the shop; the shop admin lists its own pages.
+  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', '/admin/users', '/admin/activity', '/admin/settings']);
+  assert.ok(!hrefs(EQINDEX).some((h) => h.startsWith('/admin/eq365')));
   assert.deepEqual(SHOP_ADMIN_NAV.flatMap((s) => s.items.map((i) => i.href)), EQ365_ADMIN);
   assert.ok(isShopAdmin('/admin/eq365/orders') && isShopAdmin('/admin/eq365') && !isShopAdmin('/admin/eq3650') && !isShopAdmin('/admin'));
-  // Once EQ365 has its own site, its admin pages live there only.
-  const split = (product) => adminNavFor(product, { eq365: 'https://eq365.example' }).flatMap((s) => s.items.map((i) => i.href));
-  assert.ok(!split(EQEVENTS).includes('/admin/eq365'));
-  assert.deepEqual(split('eq365'), [...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
+  assert.deepEqual(hrefs('eq365'), [...EQ365_ADMIN, '/admin/users', '/admin/activity', '/admin/settings']);
   const data = hrefs(EQINDEX);
   assert.ok(!data.includes('/admin/live') && !data.includes('/admin/organizers'));
   assert.ok(data.includes('/admin/horses') && data.includes('/admin/users') && data.includes('/admin/data'));

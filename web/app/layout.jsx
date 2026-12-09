@@ -80,8 +80,6 @@ export default function RootLayout({ children }) {
               {PRODUCT !== EQ365 && <Link className="text-muted no-underline" href={hrefFor('/glossary')}>Glossary</Link>}
               <Link className="text-muted no-underline" href="/contact">Contact</Link>
               <a className="text-muted no-underline" href={BOSSMEDIA_URL}>{MEDIA_NAME} <span aria-hidden="true">↗</span></a>
-              {PRODUCT !== EQ365 && <a className="text-muted no-underline" href={hrefFor('/eq365')}>EQ365</a>}
-              {PRODUCT !== EQ365 && <Link className="text-muted no-underline" href={hrefFor('/eq365/sell')}>Sell on EQ365</Link>}
             </nav>
           </div>
         </footer>
