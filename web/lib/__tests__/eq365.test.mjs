@@ -1,7 +1,7 @@
 // Unit: EQ365 shop helpers (lib/eq365.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, heroPick, isSponsorDeal, daysUntil, inDays, videoEmbed, takeUnseen } from '../eq365.mjs';
+import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, isSponsorDeal, daysUntil, inDays, videoEmbed, takeUnseen } from '../eq365.mjs';
 
 test('money and price labels', () => {
   assert.equal(money(125000), '$1,250');
@@ -46,15 +46,10 @@ test('admin money fields', () => {
   assert.equal(toDollars(1250), '12.50');
 });
 
-test('horse facts line, hero pick and sponsor deals', () => {
+test('horse facts line and sponsor deals', () => {
   assert.equal(horseFacts({ details: { age: '8', height: '16.2hh', level: '1.30m', sex: 'Gelding' }, region: 'Waikato' }), '8yo · 16.2hh · 1.30m · Waikato');
   assert.equal(horseFacts({ details: { age: 'Rising 5' } }), 'Rising 5');
   assert.equal(horseFacts({}), '');
-  const gear = { id: 'g', market: 'market', status: 'live', images: ['a.jpg'] };
-  const horse = { id: 'h', market: 'x', status: 'live', images: ['b.jpg'] };
-  assert.equal(heroPick([gear, horse]).id, 'h');
-  assert.equal(heroPick([gear, { ...horse, images: [] }]).id, 'g');
-  assert.equal(heroPick([{ ...gear, status: 'sold' }]), null);
   assert.equal(isSponsorDeal({ category: { slug: 'sponsor-deals' } }), true);
   assert.equal(isSponsorDeal({ category: null }), false);
 });

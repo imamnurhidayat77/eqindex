@@ -6,6 +6,7 @@ import { hrefFor } from '../../lib/products';
 import { badge, BADGE } from '../../lib/tokens';
 import AdminIcon from '../AdminIcon';
 import SaveButton from './SaveButton';
+import css from './shop.module.css';
 
 export function ProductPhoto({ p, className = '' }) {
   const src = p.images?.[0];
@@ -17,20 +18,20 @@ export function ProductPhoto({ p, className = '' }) {
   );
 }
 
-// Status chips. On a photo they sit on a dark plate so they read on any image.
-const ON_PHOTO = 'inline-block rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-semibold backdrop-blur';
+// Status chips. On a photo they are Boss Media's dark pills (yellow text);
+// elsewhere the site's badges.
 export function ProductFacts({ p, onPhoto = false, stock = true }) {
   const sold = p.status === 'sold' || (p.sale_mode === 'buy' && !p.in_stock);
-  const chip = (color, gold = false) => (onPhoto ? `${ON_PHOTO} ${gold ? 'text-gold' : 'text-white'}` : badge(color));
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      {sold && <span className={onPhoto ? `${ON_PHOTO} text-white` : badge(BADGE.red)}>Sold</span>}
-      {isSponsorDeal(p) && <span className={chip(BADGE.gold, true)}>Sponsor deal</span>}
-      {p.listing_type && <span className={chip(BADGE.gold, true)}>{LISTING_TYPES[p.listing_type]}</span>}
-      {p.condition && <span className={chip(BADGE.gray)}>{p.condition === 'new' ? 'New' : 'Used'}</span>}
-      {stock && !sold && p.sale_mode === 'buy' && p.stock !== null && p.stock <= 2 && <span className={chip(BADGE.gray)}>Only {p.stock} left</span>}
-    </span>
-  );
+  const chip = (color, accent = false) => (onPhoto ? (accent ? css.badge : css.badgeQuiet) : badge(color));
+  const chips = [
+    sold && <span key="sold" className={onPhoto ? css.badgeQuiet : badge(BADGE.red)}>Sold</span>,
+    isSponsorDeal(p) && <span key="deal" className={chip(BADGE.gold, true)}>Sponsor deal</span>,
+    p.listing_type && <span key="type" className={chip(BADGE.gold, true)}>{LISTING_TYPES[p.listing_type]}</span>,
+    p.condition && <span key="cond" className={chip(BADGE.gray)}>{p.condition === 'new' ? 'New' : 'Used'}</span>,
+    stock && !sold && p.sale_mode === 'buy' && p.stock !== null && p.stock <= 2 && <span key="stock" className={chip(BADGE.gray)}>Only {p.stock} left</span>,
+  ].filter(Boolean);
+  if (!chips.length) return null;
+  return <span className={onPhoto ? css.badges : 'flex flex-wrap gap-1.5'}>{chips}</span>;
 }
 
 // Horses list their key facts; gear and supplements their brand and category.
@@ -39,25 +40,29 @@ export const metaLine = (p) => (p.market === 'x' ? horseFacts(p) : [p.brand, p.c
 // Brand (or seller) over the title, as shops label their products.
 const makerOf = (p) => p.brand || p.seller_name;
 
-export default function ProductCard({ p, className = '' }) {
+// One tile, as Boss Media's merch grid: rounded photo, then name, one line of
+// facts and the price, no box around it.
+export default function ProductCard({ p }) {
   const sold = p.status === 'sold' || (p.sale_mode === 'buy' && !p.in_stock);
   const detail = p.market === 'x' ? horseFacts(p) : p.category?.name;
   return (
-    <li className={`relative ${className}`}>
-      <Link href={`/eq365/p/${p.slug}`} className="group flex h-full flex-col no-underline">
-        <span className="relative block aspect-square overflow-hidden rounded-xl border border-line bg-ink">
-          <ProductPhoto p={p} className={`transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.03] ${sold ? 'opacity-60' : ''}`} />
-          <span className="absolute bottom-2 left-2 right-2"><ProductFacts p={p} onPhoto /></span>
+    <li className={css.item}>
+      <Link href={`/eq365/p/${p.slug}`} className={`${css.card} ${sold ? css.sold : ''}`} aria-label={`${p.title}, ${priceLabel(p)}`}>
+        <span className={css.media}>
+          <ProductFacts p={p} onPhoto />
+          <ProductPhoto p={p} className={css.img} />
         </span>
-        <span className="flex flex-1 flex-col gap-0.5 px-0.5 pt-3">
-          {makerOf(p) && <span className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">{makerOf(p)}</span>}
-          <span className="line-clamp-2 text-[14px] font-medium leading-snug text-white [overflow-wrap:anywhere] group-hover:underline group-hover:decoration-line group-hover:underline-offset-4" title={p.title}>{p.title}</span>
-          {detail && <span className="truncate text-[12px] text-muted">{detail}</span>}
-          <span className="mt-auto pt-1.5 text-[15px] font-semibold tabular-nums text-white">{priceLabel(p)}</span>
+        <span className={css.body}>
+          {makerOf(p) && <span className={css.maker}>{makerOf(p)}</span>}
+          <strong className={css.name} title={p.title}>{p.title}</strong>
+          {detail && <span className={css.meta}>{detail}</span>}
+          <span className={css.price}>{priceLabel(p)}</span>
         </span>
       </Link>
-      {p.horse?.id && <EqindexRecord horse={p.horse} className="absolute left-2 top-2 z-10" />}
-      <SaveButton p={p} className="absolute right-2 top-2 z-10" />
+      <span className={css.overlay}>
+        {p.horse?.id && <EqindexRecord horse={p.horse} className="absolute bottom-3 left-3 z-10" />}
+        <SaveButton p={p} className="absolute right-3 top-3 z-10" />
+      </span>
     </li>
   );
 }
@@ -74,13 +79,10 @@ export function EqindexRecord({ horse, className = 'absolute left-3 top-3 z-10' 
   );
 }
 
-// Hides what would start a second row: 2 on phones, 3 from md, 4 from lg, 5 from xl.
-const ONE_ROW = (i) => (i >= 5 ? 'hidden' : i >= 4 ? 'hidden xl:block' : i >= 3 ? 'hidden lg:block' : i >= 2 ? 'hidden md:block' : '');
-
 export function ProductGrid({ items, oneRow = false }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-      {items.map((p, i) => <ProductCard key={p.id} p={p} className={oneRow ? ONE_ROW(i) : ''} />)}
+    <ul className={`${css.grid} ${oneRow ? css.oneRow : ''}`}>
+      {items.map((p) => <ProductCard key={p.id} p={p} />)}
     </ul>
   );
 }

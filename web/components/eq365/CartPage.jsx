@@ -4,17 +4,18 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { MAX_QTY, cartView, money } from '../../lib/eq365.mjs';
-import { BTN, BTN_PRIMARY, INP } from '../../lib/tokens';
+import { INP } from '../../lib/tokens';
 import { ProductPhoto } from './ProductCard';
 import { shopPost } from './shopApi';
 import { useCart } from './useCart';
+import css from './shop.module.css';
 
 function Line({ line, onQty }) {
   const p = line.product;
   const max = Math.min(MAX_QTY, p.stock ?? MAX_QTY);
   return (
-    <li className="flex gap-4 border-b border-line py-4 last:border-b-0">
-      <Link href={`/eq365/p/${p.slug}`} className="block h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-ink" aria-hidden="true" tabIndex={-1}>
+    <li className="flex gap-4 border-b border-white/10 py-5 last:border-b-0">
+      <Link href={`/eq365/p/${p.slug}`} className={`${css.media} h-24 w-24 shrink-0`} aria-hidden="true" tabIndex={-1}>
         <ProductPhoto p={p} />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -24,10 +25,10 @@ function Line({ line, onQty }) {
         </div>
         <p className="text-[13px] text-muted">{money(p.price_cents)} each</p>
         <div className="flex items-center gap-3">
-          <div className="inline-flex h-9 items-center rounded-lg border border-line bg-ink" role="group" aria-label={`Quantity of ${p.title}`}>
-            <button type="button" className="h-full w-9 text-[16px] text-muted hover:text-white disabled:opacity-40" onClick={() => onQty(p.id, line.qty - 1)} disabled={line.qty <= 1} aria-label="One less">−</button>
-            <span className="w-7 text-center text-[14px] font-semibold text-white tabular-nums">{line.qty}</span>
-            <button type="button" className="h-full w-9 text-[16px] text-muted hover:text-white disabled:opacity-40" onClick={() => onQty(p.id, line.qty + 1)} disabled={line.qty >= max} aria-label="One more">+</button>
+          <div className={css.qtySmall} role="group" aria-label={`Quantity of ${p.title}`}>
+            <button type="button" onClick={() => onQty(p.id, line.qty - 1)} disabled={line.qty <= 1} aria-label="One less">−</button>
+            <span className="w-7 text-center text-[14px] font-bold text-white tabular-nums">{line.qty}</span>
+            <button type="button" onClick={() => onQty(p.id, line.qty + 1)} disabled={line.qty >= max} aria-label="One more">+</button>
           </div>
           <button type="button" className="text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-white" onClick={() => onQty(p.id, 0)}>Remove</button>
         </div>
@@ -57,7 +58,7 @@ function Checkout({ view, cart }) {
   const label = 'flex flex-col gap-1.5 text-[13px] text-muted';
   return (
     <form onSubmit={pay} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <h2 className="font-display text-[18px] font-semibold text-white sm:col-span-2">Delivery details</h2>
+      <h2 className={`${css.eyebrow} sm:col-span-2`}>Delivery details</h2>
       <label className={label}>Full name<input className={INP} required maxLength={100} autoComplete="name" value={f.name} onChange={set('name')} /></label>
       <label className={label}>Email<input className={INP} type="email" required maxLength={200} autoComplete="email" value={f.email} onChange={set('email')} /></label>
       <label className={`${label} sm:col-span-2`}><span>Phone <span className="text-faint">(optional, for the courier)</span></span><input className={INP} type="tel" maxLength={40} autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
@@ -67,8 +68,8 @@ function Checkout({ view, cart }) {
       <label className={label}>Postcode<input className={INP} required inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="postal-code" value={f.postcode} onChange={set('postcode')} /></label>
       <p className="text-[13px] text-muted sm:col-span-2">New Zealand delivery only. You pay on the next page with Stripe, card details never touch EQ365.</p>
       {err && <p role="alert" className="text-[13px] text-blood sm:col-span-2">{err}</p>}
-      <button type="submit" className={`${BTN_PRIMARY} h-12 px-6 text-[15px] sm:col-span-2`} disabled={busy || !cart.length}>
-        {busy ? 'Opening secure payment…' : `Pay ${money(view.total)}`}
+      <button type="submit" className={`${css.btnFull} sm:col-span-2`} disabled={busy || !cart.length}>
+        {busy ? 'Opening secure payment…' : `Pay ${money(view.total)}`} <span aria-hidden="true">→</span>
       </button>
     </form>
   );
@@ -89,36 +90,50 @@ export default function CartPage() {
 
   const view = useMemo(() => cartView(cart, products || []), [cart, products]);
 
-  if (err) return <p role="alert" className="rounded-2xl border border-line bg-card p-6 text-[14px] text-blood">{err}</p>;
+  const n = view.lines.reduce((sum, l) => sum + l.qty, 0);
+  const head = (
+    <header className={css.pageHead}>
+      <div className="grid gap-3">
+        <p className={css.eyebrow}>Your selection</p>
+        <h1 className={css.display}>Cart.</h1>
+      </div>
+      {products !== null && <span className={css.pageCount}>{n} {n === 1 ? 'item' : 'items'}</span>}
+    </header>
+  );
+  if (err) return <div className="pt-6">{head}<p role="alert" className="text-[14px] text-blood">{err}</p></div>;
   if (products === null) {
-    return <div className="grid gap-6 lg:grid-cols-[1fr_420px]" aria-hidden="true"><div className="h-64 animate-pulse rounded-2xl bg-card motion-reduce:animate-none" /><div className="h-96 animate-pulse rounded-2xl bg-card motion-reduce:animate-none" /></div>;
+    return <div className="pt-6">{head}<div className="grid gap-6 lg:grid-cols-[1fr_420px]" aria-hidden="true"><div className={`${css.panel} h-64 animate-pulse motion-reduce:animate-none`} /><div className={`${css.panel} h-96 animate-pulse motion-reduce:animate-none`} /></div></div>;
   }
 
   return (
-    <div>
-      <h1 className="mb-6 font-display text-[30px] font-semibold leading-[1.1] tracking-[-0.04em] text-white md:text-[40px]">Your cart</h1>
+    <div className="pt-6">
+      {head}
       {view.gone.length > 0 && (
-        <p role="status" className="mb-4 rounded-xl border border-line bg-ink px-4 py-3 text-[14px] text-muted">
+        <p role="status" className={`${css.panel} mb-4 text-[14px] text-muted`}>
           {view.gone.join(', ')} {view.gone.length === 1 ? 'is' : 'are'} no longer for sale and {view.gone.length === 1 ? 'was' : 'were'} left out.
         </p>
       )}
       {!view.lines.length ? (
-        <section className="rounded-2xl border border-line bg-card p-8 text-center">
-          <p className="text-[16px] font-semibold text-white">Your cart is empty.</p>
-          <p className="mt-1 text-[14px] text-muted">Gear and supplements go in the cart. Horses on EQX are bought by messaging the seller.</p>
-          <Link href="/eq365" className={`${BTN} mt-4 inline-flex no-underline`}>Browse the shop</Link>
+        <section className={css.empty}>
+          <p className={css.eyebrow}>Your cart is empty</p>
+          <p className={css.emptyLine}>Everything for the horse, all year.</p>
+          <p className={css.sub}>Gear and supplements go in the cart. Horses on EQX are bought by messaging the seller.</p>
+          <div className={css.actions}>
+            <Link href="/eq365/market" className={css.btn}>Shop gear <span aria-hidden="true">↗</span></Link>
+            <Link href="/eq365/x" className={css.link}>Find a horse</Link>
+          </div>
         </section>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_420px]">
-          <section className="rounded-2xl border border-line bg-card px-5">
+          <section className={`${css.panel} py-0`}>
             <ul>{view.lines.map((l) => <Line key={l.product.id} line={l} onQty={change} />)}</ul>
-            <dl className="border-t border-line py-4 text-[14px]">
+            <dl className="border-t border-white/10 py-4 text-[14px]">
               <div className="flex justify-between py-1"><dt className="text-muted">Subtotal</dt><dd className="tabular-nums text-body">{money(view.subtotal)}</dd></div>
               <div className="flex justify-between py-1"><dt className="text-muted">NZ delivery</dt><dd className="tabular-nums text-body">{view.shipping ? money(view.shipping) : 'Free'}</dd></div>
-              <div className="flex justify-between pt-2 text-[16px] font-semibold"><dt className="text-white">Total</dt><dd className="tabular-nums text-white">{money(view.total)}</dd></div>
+              <div className="flex items-baseline justify-between pt-3"><dt className="text-[16px] font-bold text-white">Total</dt><dd className={css.total}>{money(view.total)}</dd></div>
             </dl>
           </section>
-          <section className="rounded-2xl border border-line bg-card p-5">
+          <section className={css.panel}>
             <Checkout view={view} cart={cart} />
           </section>
         </div>

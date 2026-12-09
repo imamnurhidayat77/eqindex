@@ -1,29 +1,46 @@
-// Shop links above the site footer on every EQ365 page: the marketplaces,
-// the buyer's own pages and selling. Only pages that exist.
+'use client';
+// Site footer on every EQ365 page, in Boss Media's footer pattern: wordmark,
+// line and sister sites, four link columns, then a thin bottom bar. Only
+// pages that exist. FooterSwitch puts it in place of the site footer.
 import Link from 'next/link';
 import { MARKETS, SPONSOR_DEALS } from '../../lib/eq365.mjs';
+import { SHOP_SISTERS, SisterLink, useShopHeader } from '../Navbar';
+import css from './shop.module.css';
 
 const COLUMNS = [
   ['Shop', [...MARKETS.map((m) => [m.path, m.name]), [`/eq365/market?category=${SPONSOR_DEALS}`, 'Sponsor deals']]],
   ['Your shop', [['/eq365/saved', 'Saved'], ['/eq365/cart', 'Cart'], ['/eq365/all', 'Search everything']]],
-  ['Sell and help', [['/eq365/sell', 'Sell with EQ365'], ['/eq365/supplements#ask-expert', 'Ask a supplement expert']]],
+  ['Sell and help', [['/eq365/sell', 'Sell with EQ365'], ['/eq365/supplements#ask-expert', 'Ask a supplement expert'], ['/contact', 'Contact']]],
+  ['Legal', [['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/about', 'About']]],
 ];
 
 export default function ShopFooter() {
   return (
-    <nav aria-label="Shop" className="mt-16 grid grid-cols-2 gap-8 border-t border-line pt-10 md:grid-cols-4">
-      <div className="col-span-2 md:col-span-1">
-        <p className="font-display text-[20px] font-semibold tracking-tight"><span className="text-white">EQ</span><span className="text-gold">365</span></p>
-        <p className="mt-2 max-w-[32ch] text-[13px] leading-relaxed text-muted">Gear, supplements and horses for New Zealand riders.</p>
-      </div>
-      {COLUMNS.map(([title, links]) => (
-        <div key={title}>
-          <h2 className="mb-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">{title}</h2>
-          <ul className="flex flex-col gap-2">
-            {links.map(([href, label]) => <li key={href}><Link href={href} className="text-[14px] text-muted no-underline transition-colors duration-150 hover:text-white">{label}</Link></li>)}
-          </ul>
+    <footer className="mx-auto w-full max-w-shell px-4 md:px-8">
+      <div className={css.footer}>
+        <div className={css.footBrand}>
+          <p className="text-[22px] font-extrabold tracking-[-0.03em] text-white">EQ<span className="text-[#ffc400]">365</span></p>
+          <p className={css.footTag}>Gear, supplements and horses for New Zealand riders.</p>
+          <div className="flex flex-wrap gap-2">{SHOP_SISTERS.map((s) => <SisterLink key={s.href} site={s} />)}</div>
         </div>
-      ))}
-    </nav>
+        {COLUMNS.map(([title, links]) => (
+          <nav key={title} aria-label={title}>
+            <h2 className={css.footHead}>{title}</h2>
+            <ul className={css.footList}>
+              {links.map(([href, label]) => <li key={href}><Link href={href} className={css.footLink}>{label}</Link></li>)}
+            </ul>
+          </nav>
+        ))}
+        <div className={css.footBar}>
+          <span>© 2026 EQ365</span>
+          <span>New Zealand equestrian marketplace</span>
+        </div>
+      </div>
+    </footer>
   );
+}
+
+// The shop footer on shop pages, the site footer everywhere else.
+export function FooterSwitch({ children }) {
+  return useShopHeader() ? <ShopFooter /> : children;
 }

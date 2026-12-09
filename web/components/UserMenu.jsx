@@ -39,6 +39,10 @@ export default function UserMenu() {
   if (loading) {
     return <span aria-hidden="true" className="w-8 h-8 rounded-full border border-line bg-card2 inline-block" />;
   }
+  // The shop asks visitors to sign in the way Boss Media does: one text link.
+  if (!user && shop) {
+    return <Link href="/login" className="whitespace-nowrap px-1 text-[15px] font-bold text-white no-underline transition-opacity duration-150 hover:opacity-70">Sign in</Link>;
+  }
   if (!user) {
     return (
       <span className="flex items-center gap-2">

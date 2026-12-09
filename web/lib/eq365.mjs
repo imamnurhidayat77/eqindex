@@ -24,13 +24,6 @@ export function horseFacts(p) {
     .map((v) => String(v || '').trim()).filter(Boolean).join(' · ');
 }
 
-// The catalogue item the shop home leads with: a featured live listing with a
-// photo, a horse first (EQX is what only EQ365 has).
-export function heroPick(items) {
-  const ok = (items || []).filter((p) => p.status === 'live' && p.images?.length);
-  return ok.find((p) => p.market === 'x') || ok[0] || null;
-}
-
 // Gear and supplements a rider packs for a show, one item per category.
 export const SHOW_KIT = [['market', 'boots-protection'], ['market', 'rugs'], ['supplements', 'performance'], ['supplements', 'calming']];
 

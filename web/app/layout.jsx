@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import './globals.css';
 import site from './site.module.css';
+import { FooterSwitch } from '../components/eq365/ShopFooter';
 import Navbar, { HeaderTools, SiteBrand } from '../components/Navbar';
 import RouteProgress from '../components/RouteProgress';
 import SavingIndicator from '../components/SavingIndicator';
@@ -42,7 +43,7 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Geist:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Geist:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
@@ -67,6 +68,7 @@ export default function RootLayout({ children }) {
         </AuthProvider>
         </SeasonProvider>
         <PublicChrome>
+        <FooterSwitch>
         <footer className="border-t border-rowline mt-12 flex justify-center">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
@@ -83,6 +85,7 @@ export default function RootLayout({ children }) {
             </nav>
           </div>
         </footer>
+        </FooterSwitch>
         </PublicChrome>
       </body>
     </html>

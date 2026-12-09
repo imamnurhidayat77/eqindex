@@ -16,7 +16,8 @@ export const SHOP_NAV = [
   { href: '/eq365/sell', label: 'Sell', match: (p) => p === '/eq365/sell' },
 ];
 
-const ICON_BTN = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-body no-underline transition-[color,transform] duration-150 ease-out hover:text-white active:scale-[0.97] motion-reduce:active:scale-100';
+// Bare icons, as Boss Media's header (no boxes).
+const ICON_BTN = 'relative inline-flex h-10 w-10 shrink-0 items-center justify-center text-white no-underline transition-[opacity,transform] duration-150 ease-out hover:opacity-70 active:scale-[0.97] motion-reduce:active:scale-100';
 
 function SearchField({ autoFocus = false, onGo = null }) {
   const router = useRouter();
@@ -31,7 +32,7 @@ function SearchField({ autoFocus = false, onGo = null }) {
       }}>
       <AdminIcon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
       <input type="search" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search EQ365" aria-label="Search EQ365"
-        className="h-10 w-full rounded-lg border border-line bg-card pl-9 pr-3 text-[14px] text-body placeholder:text-faint transition-[border-color] duration-150 focus:border-muted focus:outline-none" />
+        className="h-10 w-full rounded-full border border-white/15 bg-[#141414] pl-9 pr-3 text-[14px] text-body placeholder:text-faint transition-[border-color] duration-150 focus:border-muted focus:outline-none" />
     </form>
   );
 }
@@ -61,7 +62,7 @@ export function SavedLink() {
   return (
     <Link href="/eq365/saved" aria-label="Saved listings"
       className={ICON_BTN}>
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></svg>
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></svg>
     </Link>
   );
 }
@@ -71,10 +72,9 @@ export function CartButton() {
   const n = cartCount(cart);
   return (
     <Link href="/eq365/cart" aria-label={`Cart, ${n} ${n === 1 ? 'item' : 'items'}`}
-      className="relative inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line bg-card px-3 text-[14px] font-semibold text-body no-underline transition-[color,transform] duration-150 ease-out hover:text-white active:scale-[0.97] motion-reduce:active:scale-100">
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6" /><circle cx="9" cy="20" r="1.2" /><circle cx="17" cy="20" r="1.2" /></svg>
-      <span className="hidden xl:inline">Cart</span>
-      {n > 0 && <span className="min-w-5 rounded-full bg-gold px-1.5 text-center text-[12px] leading-5 text-black tabular-nums">{n}</span>}
+      className={`${ICON_BTN} w-auto gap-1.5 px-1`}>
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6" /><circle cx="9" cy="20" r="1.2" /><circle cx="17" cy="20" r="1.2" /></svg>
+      <span className="min-w-[18px] rounded-full bg-white px-1 text-center text-[11px] font-bold leading-[18px] text-[#101010] tabular-nums" aria-hidden="true">{n}</span>
     </Link>
   );
 }

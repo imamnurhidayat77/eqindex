@@ -70,7 +70,7 @@ export function useShopHeader() {
 // From the shop: the other two products (their own site when it has a URL,
 // else this deploy when it serves them) and EQMedia.
 const homeHere = { [EQINDEX]: '/', [EQEVENTS]: '/enter' };
-const SHOP_SISTERS = [
+export const SHOP_SISTERS = [
   ...[EQINDEX, EQEVENTS].map((p) => {
     const url = productUrls()[p];
     const href = url ? crossUrl(url, '/') : !PRODUCT || PRODUCT === p ? homeHere[p] : null;
@@ -100,7 +100,7 @@ export default function Navbar() {
   const narrow = shop ? 'min-[1200px]:hidden' : few ? 'lg:hidden' : 'min-[1440px]:hidden';
   const linkCls = (active) =>
     `no-underline whitespace-nowrap text-[14px] font-semibold px-3 py-2 transition-colors hover:text-white ${
-      active ? 'text-white underline decoration-1 underline-offset-[10px]' : 'text-white/60'
+      active ? 'text-white underline decoration-1 underline-offset-[10px]' : shop ? 'text-white/85' : 'text-white/60'
     }`;
   return (
     <span ref={menuRef} className="contents">
@@ -191,7 +191,7 @@ export function HeaderTools() {
 
 // Sister site as a small outlined chip with its wordmark ("EQ" white, tail
 // gold), so it reads as a different site and not as one more tab.
-function SisterLink({ site, arrow = true }) {
+export function SisterLink({ site, arrow = true }) {
   return (
     <a
       href={site.href}
