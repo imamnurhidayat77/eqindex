@@ -71,8 +71,11 @@ function StatusLine({ listing }) {
   const s = EQX_STATUS[listing.listing_type];
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-white">{s && <EqxIcon status={s} size={18} />}{s?.label || 'Listed'} on EQX</span>
-      <span className="text-[15px] font-semibold tabular-nums text-white">{eqxPrice(listing)}</span>
+      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold"
+        style={s ? { color: s.color, backgroundColor: `${s.color}1f`, borderColor: `${s.color}59` } : undefined}>
+        {s && <EqxIcon status={s} size={12} />}{s?.label || 'Listed'} on EQX
+      </span>
+      <span className={`tabular-nums ${listing.price_cents == null ? 'text-[13px] text-muted' : 'text-[17px] font-semibold text-white'}`}>{eqxPrice(listing)}</span>
       {(listing.region || listing.seller_name) && <span className="text-[13px] text-muted">{[listing.region, listing.seller_name && `listed by ${listing.seller_name}`].filter(Boolean).join(' · ')}</span>}
     </div>
   );
@@ -113,7 +116,7 @@ export default function EqxPanel({ horseId, horseName }) {
           <ListingForm horseId={horseId} mine={mine} user={user} onSaved={saved} onCancel={() => setMode(null)} />
         </>
       ) : mine ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex !max-w-none flex-col gap-3 rounded-lg border border-line bg-black/20 px-5 py-4">
           <StatusLine listing={mine} />
           <p className="text-[13px] text-muted">
             {mine.status === 'live' ? 'Your listing is live on EQX. Messages from buyers reach you by email.' : 'Your listing is waiting for an admin to approve it. It is not public yet.'}
@@ -126,7 +129,7 @@ export default function EqxPanel({ horseId, horseName }) {
           </div>
         </div>
       ) : listing ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex !max-w-none flex-col gap-3 rounded-lg border border-line bg-black/20 px-5 py-4">
           <StatusLine listing={listing} />
           {listing.description && <p className="max-w-[75ch] whitespace-pre-line text-[14px] leading-relaxed text-body">{listing.description}</p>}
           {mode === 'contact'
@@ -137,9 +140,17 @@ export default function EqxPanel({ horseId, horseName }) {
               </div>}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] text-muted">Selling, leasing or syndicating {horseName}? Mark it on EQX and buyers can message you.</p>
-          <button type="button" className={BTN} onClick={() => setMode('form')}>List on EQX</button>
+        <div className="flex !max-w-none flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-black/20 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex shrink-0 items-center gap-0.5" aria-hidden="true">
+              {EQX_TYPES.map((t) => <EqxIcon key={t.key} status={t} size={14} />)}
+            </span>
+            <p className="m-0 text-[13px] leading-snug text-muted">
+              <span className="font-semibold text-white">For sale, lease or syndication?</span>{' '}
+              List {horseName} on EQX and buyers message you directly.
+            </p>
+          </div>
+          <button type="button" className={`${BTN} shrink-0`} onClick={() => setMode('form')}>List on EQX</button>
         </div>
       )}
     </section>
