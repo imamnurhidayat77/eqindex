@@ -4,7 +4,9 @@
 // data: an empty marketplace says so instead of showing filler.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { MARKETS, SPONSOR_DEALS, heroPick, priceLabel } from '../../lib/eq365.mjs';
+import { MARKETS, SHOW_KIT, SPONSOR_DEALS, daysUntil, heroPick, inDays, priceLabel } from '../../lib/eq365.mjs';
+import { API } from '../../lib/api';
+import { hrefFor } from '../../lib/products';
 import { BTN_PRIMARY } from '../../lib/tokens';
 import AdminIcon from '../AdminIcon';
 import { EqindexRecord, ProductGrid, ProductPhoto, metaLine } from './ProductCard';
@@ -41,6 +43,20 @@ export default function ShopHome() {
       ...MARKETS.map((m) => shopGet(`/products?market=${m.key}&limit=${PER_ROW}`)),
     ]).then(([cats, featured, deals, ...markets]) => setData({ cats: cats.data, featured: featured.data, deals: deals.data.filter((p) => p.status === 'live'), markets }))
       .catch((e) => setErr(e.message));
+  }, []);
+
+  // Show season: the next show from EQEvents and a little kit for it. Quiet
+  // when there is no upcoming show or nothing in those categories.
+  const [season, setSeason] = useState(null);
+  useEffect(() => {
+    fetch(`${API}/events?upcoming=1&limit=1`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] }))
+      .then(async (j) => {
+        const show = j.data?.[0];
+        if (!show) return;
+        const kit = await Promise.all(SHOW_KIT.map(([m, c]) => shopGet(`/products?market=${m}&category=${c}&limit=1`).then((r) => r.data[0]).catch(() => null)));
+        const items = kit.filter((p) => p && p.status === 'live');
+        if (items.length) setSeason({ show, items });
+      }).catch(() => {});
   }, []);
 
   const hero = heroPick(data?.featured);
@@ -113,6 +129,8 @@ export default function ShopHome() {
         </section>
       )}
 
+      {season && <ShowSeason {...season} />}
+
       {data?.deals.length > 0 && (
         <section aria-labelledby="deals">
           <div className="mb-4 flex items-baseline justify-between gap-3">
@@ -172,5 +190,23 @@ function HeroItem({ p }) {
       </Link>
       {p.horse?.id && <EqindexRecord horse={p.horse} />}
     </div>
+  );
+}
+
+function ShowSeason({ show, items }) {
+  const n = daysUntil(show.date_start);
+  return (
+    <section aria-labelledby="show-season">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <h2 id="show-season" className={H2C}>Ready for show day</h2>
+          <p className="mt-1 text-[14px] text-muted [overflow-wrap:anywhere]">
+            Next show: <Link href={hrefFor(`/enter/${show.id}`)} className="font-semibold text-body underline decoration-line underline-offset-4 hover:text-white hover:decoration-muted">{show.name}</Link>
+            {n !== null && n >= 0 ? ` ${inDays(n)}` : ''}{show.venue ? ` at ${show.venue}` : ''}.
+          </p>
+        </div>
+      </div>
+      <ProductGrid items={items} />
+    </section>
   );
 }

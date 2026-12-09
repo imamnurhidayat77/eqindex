@@ -1,7 +1,7 @@
 // Unit: EQ365 shop helpers (lib/eq365.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, heroPick, isSponsorDeal } from '../eq365.mjs';
+import { addToCart, setQty, cartCount, cartView, parseCart, money, priceLabel, toCents, toDollars, MAX_QTY, horseFacts, heroPick, isSponsorDeal, daysUntil, inDays } from '../eq365.mjs';
 
 test('money and price labels', () => {
   assert.equal(money(125000), '$1,250');
@@ -57,4 +57,15 @@ test('horse facts line, hero pick and sponsor deals', () => {
   assert.equal(heroPick([{ ...gear, status: 'sold' }]), null);
   assert.equal(isSponsorDeal({ category: { slug: 'sponsor-deals' } }), true);
   assert.equal(isSponsorDeal({ category: null }), false);
+});
+
+test('days until a show, on New Zealand dates', () => {
+  // A show on 10 Dec NZ is stored as 2026-12-09T11:00Z (NZ midnight).
+  const now = new Date('2026-12-09T01:00:00Z'); // 9 Dec, 2pm in NZ
+  assert.equal(daysUntil('2026-12-09T11:00:00.000Z', now), 1);
+  assert.equal(daysUntil('2026-12-20T11:00:00.000Z', now), 12);
+  assert.equal(daysUntil('nope', now), null);
+  assert.equal(inDays(0), 'today');
+  assert.equal(inDays(1), 'tomorrow');
+  assert.equal(inDays(5), 'in 5 days');
 });

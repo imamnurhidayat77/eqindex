@@ -31,6 +31,19 @@ export function heroPick(items) {
   return ok.find((p) => p.market === 'x') || ok[0] || null;
 }
 
+// Gear and supplements a rider packs for a show, one item per category.
+export const SHOW_KIT = [['market', 'boots-protection'], ['market', 'rugs'], ['supplements', 'performance'], ['supplements', 'calming']];
+
+const NZ_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' });
+// Whole days from today to a show's start, both counted as New Zealand dates.
+export function daysUntil(dateStart, now = new Date()) {
+  const day = (d) => Date.parse(`${NZ_DAY.format(d)}T00:00:00Z`);
+  const start = new Date(dateStart);
+  if (Number.isNaN(start.getTime())) return null;
+  return Math.round((day(start) - day(now)) / 86400000);
+}
+export const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+
 export const SORTS = [['new', 'Newest'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']];
 
 const NZD = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD', minimumFractionDigits: 2 });
