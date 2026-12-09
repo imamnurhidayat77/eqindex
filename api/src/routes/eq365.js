@@ -21,6 +21,10 @@ const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 const IMAGE_MAX_BYTES = 12 * 1024 * 1024;
 const IMAGE_MAX_PX = 1600;
 const PAGE_MAX = 48;
+// The home carousel shows at most five slides (banners first).
+const BANNERS_MAX = 5;
+// Banner photos are wider than product photos.
+const BANNER_MAX_PX = 2400;
 const SORTS = {
   new: 'p.featured DESC, p.created_at DESC',
   'price-asc': 'p.price_cents ASC NULLS LAST, p.created_at DESC',
@@ -51,6 +55,14 @@ function shopProduct(p) {
     category: p.category_slug ? { slug: p.category_slug, name: p.category_name } : null,
     horse: p.horse_id ? { id: p.horse_id, name: p.horse_name } : null,
     created_at: p.created_at,
+  };
+}
+
+// What the home carousel needs of a banner.
+function shopBanner(b) {
+  return {
+    id: b.id, title: b.title, body: b.body, button_label: b.button_label, link_url: b.link_url,
+    image: b.image_key ? imageUrl(b.image_key) : null, sponsor_name: b.sponsor_name,
   };
 }
 
@@ -140,6 +152,17 @@ async function orderReviews(orderId) {
 
 module.exports = function mountEq365Routes(app) {
   // ---- Public catalogue ----
+  // Home banners (migration 156): live ones inside their date window. Empty
+  // until the migration runs, so the carousel falls back to listings.
+  app.get('/api/eq365/banners', asyncH(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT * FROM eq365_banners
+       WHERE active AND image_key IS NOT NULL AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW())
+       ORDER BY sort_order, created_at DESC LIMIT ${BANNERS_MAX}`).catch(noTableYet);
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json({ data: rows.map(shopBanner) });
+  }));
+
   app.get('/api/eq365/categories', asyncH(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT c.market, c.slug, c.name,
@@ -484,6 +507,69 @@ module.exports = function mountEq365Routes(app) {
   app.put('/admin/eq365/categories/:id', admin, asyncH((req, res) => {
     if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Category not found' });
     return saveCategory(req, res, req.params.id);
+  }));
+
+  // ---- Home banners (migration 156) ----
+  const adminBanner = (b) => ({ ...b, image: b.image_key ? imageUrl(b.image_key) : null });
+  app.get('/admin/eq365/banners', admin, asyncH(async (req, res) => {
+    const { rows } = await pool.query('SELECT * FROM eq365_banners ORDER BY sort_order, created_at DESC').catch(noTableYet);
+    adminJson(res);
+    res.json({ data: rows.map(adminBanner) });
+  }));
+
+  async function saveBanner(req, res, id) {
+    let b;
+    try { b = E.cleanBanner(req.body); } catch (e) {
+      if (e instanceof E.Eq365InputError) return res.status(400).json({ error: e.message });
+      throw e;
+    }
+    const cols = ['title', 'body', 'button_label', 'link_url', 'sponsor_name', 'starts_at', 'ends_at', 'sort_order', 'active'];
+    const vals = cols.map((c) => b[c]);
+    const row = id
+      ? (await pool.query(`UPDATE eq365_banners SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = NOW() WHERE id = $1 RETURNING *`, [id, ...vals])).rows[0]
+      : (await pool.query(`INSERT INTO eq365_banners (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING *`, vals)).rows[0];
+    if (!row) return res.status(404).json({ error: 'Banner not found' });
+    audit(req, id ? 'eq365.banner.edit' : 'eq365.banner.create', 'eq365_banner', row.id, { title: b.title, active: b.active, sponsor: b.sponsor_name });
+    res.status(id ? 200 : 201).json({ data: adminBanner(row) });
+  }
+  app.post('/admin/eq365/banners', admin, asyncH((req, res) => saveBanner(req, res, null)));
+  app.put('/admin/eq365/banners/:id', admin, asyncH((req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Banner not found' });
+    return saveBanner(req, res, req.params.id);
+  }));
+  app.delete('/admin/eq365/banners/:id', admin, asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Banner not found' });
+    const row = (await pool.query('DELETE FROM eq365_banners WHERE id = $1 RETURNING id, title, image_key', [req.params.id])).rows[0];
+    if (!row) return res.status(404).json({ error: 'Banner not found' });
+    if (row.image_key) await mediaStore.deleteKeys([row.image_key]).catch(() => {});
+    audit(req, 'eq365.banner.delete', 'eq365_banner', row.id, { title: row.title });
+    res.json({ data: { id: row.id } });
+  }));
+
+  // Banner photo: checked by its real bytes, re-encoded (no camera metadata),
+  // filed under a server-made key in the public bucket. Replaces the old one.
+  app.post('/admin/eq365/banners/:id/image', admin, imageUpload.single('image'), asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Banner not found' });
+    const b = (await pool.query('SELECT id, image_key FROM eq365_banners WHERE id = $1', [req.params.id])).rows[0];
+    if (!b) return res.status(404).json({ error: 'Banner not found' });
+    const f = req.file;
+    if (!f?.buffer?.length) return res.status(400).json({ error: 'Choose a JPEG, PNG or WebP image up to 12 MB' });
+    const { fileTypeFromBuffer } = await import('file-type');
+    const real = (await fileTypeFromBuffer(f.buffer).catch(() => null))?.mime || '';
+    if (!IMAGE_MIMES.includes(real)) return res.status(400).json({ error: 'That file is not a JPEG, PNG or WebP image' });
+    let out;
+    try {
+      out = await require('sharp')(f.buffer).rotate().resize({ width: BANNER_MAX_PX, height: BANNER_MAX_PX, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+    } catch { return res.status(400).json({ error: 'That image could not be read' }); }
+    const key = mediaStore.keyFor('previews', `eq365-banner-${b.id}`, require('node:crypto').randomUUID(), 'jpg');
+    try { await mediaStore.putBuffer(key, out, 'image/jpeg'); } catch {
+      return res.status(502).json({ error: 'Image storage is unavailable, try again shortly' });
+    }
+    const row = (await pool.query('UPDATE eq365_banners SET image_key = $2, updated_at = NOW() WHERE id = $1 RETURNING *', [b.id, key])).rows[0];
+    if (b.image_key) await mediaStore.deleteKeys([b.image_key]).catch(() => {});
+    audit(req, 'eq365.banner.image', 'eq365_banner', b.id, { key });
+    res.status(201).json({ data: adminBanner(row) });
   }));
 
   app.get('/admin/eq365/orders', admin, asyncH(async (req, res) => {

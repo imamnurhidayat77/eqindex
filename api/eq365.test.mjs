@@ -123,3 +123,23 @@ test('cleanReview: paid orders only, items on the order, 1 to 5 stars, first nam
   assert.throws(() => E.cleanReview({ product_id: ID1, rating: 4, body: ' ' }, o), /Review is required/);
   assert.equal(E.firstName('  '), 'A buyer');
 });
+
+test('cleanBanner: links are site paths or https only, dates in order', () => {
+  const b = E.cleanBanner({ title: '  Spring sale ', link_url: '/eq365/market?category=rugs', sort_order: '2', active: true });
+  assert.equal(b.title, 'Spring sale');
+  assert.equal(b.button_label, 'Learn more');
+  assert.equal(b.link_url, '/eq365/market?category=rugs');
+  assert.equal(b.sort_order, 2);
+  assert.equal(b.active, true);
+  assert.equal(E.cleanBanner({ title: 'x', link_url: 'https://sponsor.example/deal' }).link_url, 'https://sponsor.example/deal');
+  assert.equal(E.cleanBanner({ title: 'x', link_url: '/x', active: 'true' }).active, false);
+  for (const bad of ['javascript:alert(1)', 'http://sponsor.example', '//evil.example', '/\\evil.example', 'data:text/html,x', 'sponsor.example']) {
+    assert.throws(() => E.cleanBanner({ title: 'x', link_url: bad }), /Link must/, bad);
+  }
+  assert.throws(() => E.cleanBanner({ link_url: '/x' }), /Title is required/);
+  assert.throws(() => E.cleanBanner({ title: 'x' }), /Link is required/);
+  assert.throws(() => E.cleanBanner({ title: 'x', link_url: '/x', starts_at: '2026-12-10', ends_at: '2026-12-01' }), /after the start/);
+  assert.throws(() => E.cleanBanner({ title: 'x', link_url: '/x', ends_at: 'soon' }), /valid date/);
+  assert.throws(() => E.cleanBanner({ title: 'x', link_url: '/x', sort_order: 5000 }), /Order/);
+  assert.equal(E.cleanBanner({ title: 'a'.repeat(200), body: 'b'.repeat(400), link_url: '/x' }).title.length, 80);
+});

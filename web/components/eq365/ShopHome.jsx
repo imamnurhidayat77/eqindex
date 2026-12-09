@@ -57,11 +57,13 @@ export default function ShopHome() {
   useEffect(() => {
     Promise.all([
       shopGet('/categories'),
+      // Admin banners (migration 156); none yet is fine.
+      shopGet('/banners').catch(() => ({ data: [] })),
       shopGet(`/products?featured=1&limit=${PER_ROW + SPARE}`),
       shopGet(`/products?category=${SPONSOR_DEALS}&limit=${PER_ROW + SPARE}`),
       // Featured first, then newest: the hero products and the empty check.
       ...MARKETS.map((m) => shopGet(`/products?market=${m.key}&limit=${SPARE}`)),
-    ]).then(([cats, featured, deals, ...markets]) => setData({ cats: cats.data, featured: featured.data, deals: deals.data, markets }))
+    ]).then(([cats, banners, featured, deals, ...markets]) => setData({ cats: cats.data, banners: banners.data.filter((b) => b.image), featured: featured.data, deals: deals.data, markets }))
       .catch((e) => setErr(e.message));
   }, []);
 
@@ -80,10 +82,12 @@ export default function ShopHome() {
 
   // Rows in page order, each skipping what is already on the page.
   const seen = new Set();
-  // Hero slides: featured sponsor deals first, then other featured listings.
+  // Hero slides: admin banners, then featured sponsor deals, then other
+  // featured listings, five at most.
+  const banners = (data?.banners || []).slice(0, MAX_SLIDES);
   const withPhoto = (p) => p?.images?.length > 0;
   const featuredPhotos = (data?.featured || []).filter(withPhoto);
-  const slides = takeUnseen([...featuredPhotos.filter(isSponsorDeal), ...featuredPhotos], seen, MAX_SLIDES);
+  const slides = takeUnseen([...featuredPhotos.filter(isSponsorDeal), ...featuredPhotos], seen, MAX_SLIDES - banners.length);
   const featured = takeUnseen(data?.featured, seen, PER_ROW);
   const kit = season ? takeUnseen(season.kit.map((picks) => picks.find((p) => p.status === 'live' && !seen.has(p.id))), seen, PER_ROW) : [];
   const deals = takeUnseen(data?.deals, seen, PER_ROW);
@@ -94,7 +98,7 @@ export default function ShopHome() {
     <div className="flex flex-col gap-16 pt-2">
       <div className={css.hero}>
         {data === null ? <span className={`${css.carousel} animate-pulse motion-reduce:animate-none`} aria-hidden="true" />
-          : slides.length > 0 && <HeroCarousel slides={slides} />}
+          : banners.length + slides.length > 0 && <HeroCarousel banners={banners} listings={slides} />}
         <ul className={css.notes} aria-label="Why buy on EQ365">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
       </div>
 

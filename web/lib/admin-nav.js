@@ -27,6 +27,7 @@ export const ADMIN_NAV = [
     { href: '/admin/eq365/orders', label: 'Shop orders', icon: 'inbox', hint: 'Ship or cancel paid orders', badge: 'eq365Orders' },
     { href: '/admin/eq365/enquiries', label: 'Enquiries', icon: 'users', hint: 'Buyer, expert and seller messages', badge: 'eq365Enquiries' },
     { href: '/admin/eq365/reviews', label: 'Reviews', icon: 'check', hint: 'Approve buyer reviews before they show', badge: 'eq365Reviews' },
+    { href: '/admin/eq365/banners', label: 'Home banners', icon: 'sparkle', hint: 'Carousel slides and sponsor ads on the shop home' },
     { href: '/admin/eq365/categories', label: 'Shop categories', icon: 'layers', hint: 'Categories per marketplace' },
   ]},
   { title: 'Queues', items: [

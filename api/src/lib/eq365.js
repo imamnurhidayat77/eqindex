@@ -130,6 +130,43 @@ function cleanCategory(body) {
   };
 }
 
+// A home banner link: a path on this site ("/eq365/market") or an https URL
+// (sponsor sites). Nothing else, so no javascript: or protocol-relative "//".
+function cleanLink(v) {
+  const raw = required(v, 300, 'Link');
+  if (raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\')) return raw;
+  let u;
+  try { u = new URL(raw); } catch { fail('Link must start with / or https://'); }
+  if (u.protocol !== 'https:' || !u.hostname) fail('Link must start with / or https://');
+  return u.href;
+}
+
+function dateOrNull(v, label) {
+  if (v === null || v === undefined || v === '') return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) fail(`${label} is not a valid date`);
+  return d.toISOString();
+}
+
+// A home banner as the admin saved it (migration 156).
+function cleanBanner(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const startsAt = dateOrNull(b.starts_at, 'Start date');
+  const endsAt = dateOrNull(b.ends_at, 'End date');
+  if (startsAt && endsAt && endsAt <= startsAt) fail('End date must be after the start date');
+  return {
+    title: required(b.title, 80, 'Title'),
+    body: text(b.body, 160),
+    button_label: text(b.button_label, 24) || 'Learn more',
+    link_url: cleanLink(b.link_url),
+    sponsor_name: text(b.sponsor_name, 80),
+    starts_at: startsAt,
+    ends_at: endsAt,
+    sort_order: wholeOrNull(b.sort_order, 'Order', 999) ?? 0,
+    active: b.active === true,
+  };
+}
+
 // Checkout form: who pays, where it goes, what is in the cart.
 function cleanOrder(body) {
   const b = body && typeof body === 'object' ? body : {};
@@ -236,6 +273,6 @@ const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
 
 module.exports = {
   MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, REVIEW_STATUSES, SELL_WHAT, MAX_IMAGES, HORSE_DETAILS,
-  Eq365InputError, cleanProduct, cleanCategory, cleanOrder, priceOrder, cleanEnquiry, cleanKindEnquiry, cleanReview, firstName,
+  Eq365InputError, cleanProduct, cleanCategory, cleanBanner, cleanLink, cleanOrder, priceOrder, cleanEnquiry, cleanKindEnquiry, cleanReview, firstName,
   slugify, cleanVideoUrl, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
 };
