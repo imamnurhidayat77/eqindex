@@ -1,17 +1,17 @@
 'use client';
-// EQ365 shop home in Boss Media's shop pattern (Imam 2026-12-09/10): a shop
-// hero (search; beside it one promo and two real products, Imam's pick
-// "Promo + 2 produk"), the three
+// EQ365 shop home in Boss Media's shop pattern (Imam 2026-12-09/10): the
+// hero is only a banner carousel of featured listings (search is in the
+// header), the three
 // marketplaces as text panels (Imam: no pictures there), then single rows
 // (Featured, show kit, sponsor deals) with no product twice. Only real
 // catalogue data.
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { MARKETS, SHOW_KIT, SPONSOR_DEALS, daysUntil, inDays, takeUnseen } from '../../lib/eq365.mjs';
+import { MARKETS, SHOW_KIT, SPONSOR_DEALS, daysUntil, inDays, isSponsorDeal, takeUnseen } from '../../lib/eq365.mjs';
 import { API } from '../../lib/api';
 import { hrefFor } from '../../lib/products';
-import ProductCard, { ProductGrid, ProductPhoto } from './ProductCard';
+import { ProductGrid } from './ProductCard';
+import HeroCarousel from './HeroCarousel';
 import { shopGet } from './shopApi';
 import css from './shop.module.css';
 
@@ -23,8 +23,8 @@ const SPARE = 4;
 const KIT_PICKS = 2;
 // Category links per marketplace panel.
 const PANEL_CATS = 4;
-// Products under the hero promo.
-const HERO_PRODUCTS = 2;
+// Most slides in the hero carousel.
+const MAX_SLIDES = 5;
 
 // Only what the shop really does today: Stripe Checkout, NZ delivery fee on
 // gear and supplements, an admin-run catalogue (no claim that listings are checked).
@@ -48,40 +48,6 @@ function Head({ id, title, line, more }) {
       </div>
       {more && <Link href={more} className={css.seeAll}>See all <span aria-hidden="true">→</span></Link>}
     </div>
-  );
-}
-
-// Search every EQ365 listing, same target as the header search.
-function HeroSearch() {
-  const router = useRouter();
-  const [q, setQ] = useState('');
-  return (
-    <form role="search" className={css.heroSearch} onSubmit={(e) => {
-      e.preventDefault();
-      const t = q.trim();
-      router.push(t ? `/eq365/all?q=${encodeURIComponent(t)}` : '/eq365/all');
-    }}>
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className={css.input}
-        placeholder="Search gear, feed, horses" aria-label="Search EQ365" />
-      <button type="submit" className={css.searchBtn}>Search</button>
-    </form>
-  );
-}
-
-// The home promo: a sponsor deal an admin marked Featured (newest first),
-// shown as an offer card, not a banner: the offer is text, the photo is the
-// product's own, one button. No carousel.
-function HeroPromo({ p }) {
-  return (
-    <Link href={`/eq365/p/${p.slug}`} className={css.promo}>
-      <span className={css.promoImg}><ProductPhoto p={p} className={css.img} /></span>
-      <span className={css.promoBody}>
-        <span className={css.badge}>Sponsor deal</span>
-        <strong className={css.promoTitle}>{p.title}</strong>
-        {p.summary && <span className={css.promoLine}>{p.summary}</span>}
-        <span className={css.promoBtn}>View deal <span aria-hidden="true">→</span></span>
-      </span>
-    </Link>
   );
 }
 
@@ -114,13 +80,10 @@ export default function ShopHome() {
 
   // Rows in page order, each skipping what is already on the page.
   const seen = new Set();
+  // Hero slides: featured sponsor deals first, then other featured listings.
   const withPhoto = (p) => p?.images?.length > 0;
-  const inStock = (p) => p.sale_mode !== 'buy' || p.in_stock;
-  const [promo] = takeUnseen((data?.deals || []).filter(withPhoto), seen, 1);
-  // One product from each of the other marketplaces (featured first, then newest).
-  const heroItems = MARKETS.map((m, i) => (m.key === promo?.market ? null : data?.markets[i]?.data.find((p) => p.status === 'live' && withPhoto(p) && inStock(p) && !seen.has(p.id))))
-    .filter(Boolean).slice(0, HERO_PRODUCTS);
-  heroItems.forEach((p) => seen.add(p.id));
+  const featuredPhotos = (data?.featured || []).filter(withPhoto);
+  const slides = takeUnseen([...featuredPhotos.filter(isSponsorDeal), ...featuredPhotos], seen, MAX_SLIDES);
   const featured = takeUnseen(data?.featured, seen, PER_ROW);
   const kit = season ? takeUnseen(season.kit.map((picks) => picks.find((p) => p.status === 'live' && !seen.has(p.id))), seen, PER_ROW) : [];
   const deals = takeUnseen(data?.deals, seen, PER_ROW);
@@ -129,26 +92,11 @@ export default function ShopHome() {
   featured.push(...takeUnseen((data?.markets || []).flatMap((r) => r.data), seen, PER_ROW - featured.length));
   return (
     <div className="flex flex-col gap-16 pt-2">
-      <header className={css.hero}>
-        <div className={css.heroText}>
-          <p className={css.eyebrow}>EQ365 marketplace</p>
-          <h1 className={css.h1}>Everything for the horse, <em>all year</em>.</h1>
-          <p className={css.sub}>Gear, supplements and horses from the people behind EQIndex, EQEvents and EQMedia.</p>
-          <HeroSearch />
-          <div className={css.actions}>
-            <Link href="/eq365/market" className={css.btn}>Shop gear <span aria-hidden="true">↗</span></Link>
-            <Link href="/eq365/x" className={css.link}>Find a horse</Link>
-          </div>
-          <ul className={css.notes} aria-label="Why buy on EQ365">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
-        </div>
-        {data === null ? <span className={`${css.heroSide} ${css.heroSk} animate-pulse motion-reduce:animate-none`} aria-hidden="true" />
-          : (promo || heroItems.length > 0) && (
-            <div className={css.heroSide}>
-              {promo && <HeroPromo p={promo} />}
-              {heroItems.length > 0 && <ul className={css.heroProducts} aria-label="Picked for you">{heroItems.map((p) => <ProductCard key={p.id} p={p} />)}</ul>}
-            </div>
-          )}
-      </header>
+      <div className={css.hero}>
+        {data === null ? <span className={`${css.carousel} animate-pulse motion-reduce:animate-none`} aria-hidden="true" />
+          : slides.length > 0 && <HeroCarousel slides={slides} />}
+        <ul className={css.notes} aria-label="Why buy on EQ365">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
+      </div>
 
       {err && <p role="alert" className="text-[14px] text-blood">{err}</p>}
 
