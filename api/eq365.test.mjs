@@ -149,3 +149,12 @@ test('cleanBanner: links are site paths or https only, dates in order', () => {
   assert.throws(() => E.cleanBanner({ title: 'x', link_url: '/x', sort_order: 5000 }), /Order/);
   assert.equal(E.cleanBanner({ title: 'a'.repeat(200), body: 'b'.repeat(400), link_url: '/x' }).title.length, 80);
 });
+
+test('horse claim: relation required, ESNZ number checked, note trimmed', () => {
+  assert.throws(() => E.cleanHorseClaim({}), /how you are linked/);
+  assert.throws(() => E.cleanHorseClaim({ relation: 'friend' }), /how you are linked/);
+  assert.throws(() => E.cleanHorseClaim({ relation: 'owner', esnz_number: '<b>' }), /ESNZ number/);
+  assert.deepEqual(E.cleanHorseClaim({ relation: 'co_owner', esnz_number: ' NZ-1234 ', note: ' hi ' }),
+    { relation: 'co_owner', esnz_number: 'NZ-1234', note: 'hi' });
+  assert.equal(E.cleanHorseClaim({ relation: 'agent' }).esnz_number, null);
+});

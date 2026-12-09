@@ -649,6 +649,8 @@ module.exports = function mountEq365Routes(app) {
   const originBase = (req) => pickEntryBase((req.headers.origin || req.headers.referer) || '', { webOrigins: WEB_ORIGINS, appUrl: APP_URL });
   const listingLink = (base, p) => (p.market === 'x' ? `${base}/horses/${p.horse_slug || p.horse_id}` : `${base}/eq365/p/${p.slug}`);
 
+  const CLAIM_LABEL = { owner: 'owner', co_owner: 'co-owner', agent: 'agent (selling for the owner)' };
+
   async function tellAdminsNew(req, p) {
     if (p.status !== 'draft') return;
     const site = p.market === 'x' ? 'EQX' : 'EQ365';
@@ -685,22 +687,58 @@ module.exports = function mountEq365Routes(app) {
     res.json({ data: rows.rows, total: total.rows[0].n });
   }));
 
-  // One horse: its live listing (public) and, for the member who posted it,
-  // their own open listing even while it waits for review.
+  // One horse: its live listing (public), and for a signed-in member their
+  // own open listing, whether they own the horse and their claim on it.
   app.get('/api/eqx/horses/:horseId', asyncH(async (req, res) => {
     if (!UUID_RE.test(req.params.horseId)) return res.status(404).json({ error: 'Horse not found' });
+    const horse = (await pool.query('SELECT id, owner_id FROM horses WHERE id = $1', [req.params.horseId])).rows[0];
+    if (!horse) return res.status(404).json({ error: 'Horse not found' });
     const { rows } = await pool.query(
-      `${MEMBER_SQL} WHERE p.market = 'x' AND p.horse_id = $1 AND p.status IN ('draft', 'live')`, [req.params.horseId]);
+      `${MEMBER_SQL} WHERE p.market = 'x' AND p.horse_id = $1 AND p.status IN ('draft', 'live')`, [horse.id]);
     const open = rows[0] || null;
     const uid = req.authUser?.id || null;
-    const mine = open && uid && (open.submitted_by === uid || req.authUser.role === 'ADMIN');
+    const isAdmin = req.authUser?.role === 'ADMIN';
+    const owner = !!uid && horse.owner_id === uid;
+    const mine = open && uid && (open.submitted_by === uid || isAdmin);
+    const claim = uid && !owner ? (await pool.query(
+      'SELECT status, relation, created_at FROM horse_claims WHERE horse_id = $1 AND user_id = $2', [horse.id, uid])
+      .catch(() => ({ rows: [] }))).rows[0] || null : null;
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ data: {
       listing: open?.status === 'live' ? shopProduct(open) : null,
       mine: mine ? memberView(open) : null,
-      // Someone else's listing (even one waiting for review) blocks a second one.
-      can_list: !open || !!mine,
+      owner,
+      // Someone else verified as owner: no claim button for the rest.
+      owned: !!horse.owner_id,
+      claim,
+      // Only the verified owner (or an admin) lists, and someone else's open
+      // listing blocks a second one.
+      can_list: (owner || isAdmin) && (!open || !!mine),
     } });
+  }));
+
+  // Claim a horse (migration 159): the member says how they are linked to it,
+  // an admin checks it once. Approving makes them the horse's owner.
+  app.post('/api/eqx/horses/:horseId/claim', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (await throttled(pool, `${uid}`, 'horse-claim', 10)) return res.status(429).json({ error: 'Too many claims, please wait a few minutes' });
+    if (!UUID_RE.test(req.params.horseId)) return res.status(404).json({ error: 'Horse not found' });
+    let v;
+    try { v = E.cleanHorseClaim(req.body); } catch (e) { if (inputError(res, e)) return; }
+    const horse = (await pool.query('SELECT id, name, owner_id FROM horses WHERE id = $1', [req.params.horseId])).rows[0];
+    if (!horse) return res.status(404).json({ error: 'Horse not found' });
+    if (horse.owner_id === uid) return res.status(409).json({ error: 'You are already this horse\'s owner' });
+    const row = (await pool.query(
+      `INSERT INTO horse_claims (horse_id, user_id, relation, esnz_number, note) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (horse_id, user_id) DO UPDATE SET relation = EXCLUDED.relation, esnz_number = EXCLUDED.esnz_number,
+         note = EXCLUDED.note, status = 'pending', created_at = NOW(), decided_at = NULL
+       RETURNING status, relation, created_at`, [horse.id, uid, v.relation, v.esnz_number, v.note])).rows[0];
+    audit(req, 'horse.claim', 'horse', horse.id, { relation: v.relation });
+    const who = (await pool.query('SELECT name FROM users WHERE id = $1', [uid])).rows[0]?.name || 'A member';
+    await mail(await adminEmails(), `Horse claim waiting for review: ${horse.name}`, [
+      `${who} says they are the ${CLAIM_LABEL[v.relation]} of ${horse.name}${v.esnz_number ? ` (ESNZ ${v.esnz_number})` : ''}.`,
+      'Check it in Admin > Queues > Horse claims. Approving lets them list the horse on EQX.']);
+    res.status(201).json({ data: row });
   }));
 
   // List a horse on EQX, or change your own listing's status, price or text.
@@ -713,6 +751,7 @@ module.exports = function mountEq365Routes(app) {
     const horse = (await pool.query('SELECT id, name, slug, owner_id FROM horses WHERE id = $1', [req.params.horseId])).rows[0];
     if (!horse) return res.status(404).json({ error: 'Horse not found' });
     const isAdmin = req.authUser.role === 'ADMIN';
+    if (!isAdmin && horse.owner_id !== uid) return res.status(403).json({ error: 'Claim this horse first: only its verified owner can list it on EQX' });
     const open = (await pool.query(
       `SELECT id, submitted_by FROM eq365_products WHERE market = 'x' AND horse_id = $1 AND status IN ('draft', 'live')`, [horse.id])).rows[0];
     if (open && open.submitted_by !== uid && !isAdmin) return res.status(409).json({ error: 'This horse is already on EQX' });
@@ -841,6 +880,46 @@ module.exports = function mountEq365Routes(app) {
       ? [`Hi ${p.seller_name},`, `"${p.title}" is now live on ${site}. Buyers message you by email.`, listingLink(originBase(req), p)]
       : [`Hi ${p.seller_name},`, `"${p.title}" was not approved for ${site}. Reply to this email if you think that is a mistake.`]);
     res.json({ data: memberView(p) });
+  }));
+
+  // Admin: horse claims (migration 159), pending first.
+  app.get('/admin/horse-claims', admin, asyncH(async (req, res) => {
+    const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
+    const { rows } = await pool.query(
+      `SELECT c.id, c.relation, c.esnz_number, c.note, c.status, c.created_at, c.decided_at,
+         h.id AS horse_id, h.name AS horse_name, h.slug AS horse_slug,
+         u.name AS claimant, u.email AS claimant_email, o.name AS current_owner
+       FROM horse_claims c JOIN horses h ON h.id = c.horse_id JOIN users u ON u.id = c.user_id
+       LEFT JOIN users o ON o.id = h.owner_id
+       WHERE c.status = $1 ORDER BY c.created_at ${status === 'pending' ? 'ASC' : 'DESC'} LIMIT 300`, [status]);
+    adminJson(res);
+    res.json({ data: rows });
+  }));
+
+  // Approve (the claimant becomes the horse's owner) or turn down a claim.
+  app.post('/admin/horse-claims/:id', admin, asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Claim not found' });
+    const approve = req.body?.approve === true;
+    const client = await pool.connect();
+    let c;
+    try {
+      await client.query('BEGIN');
+      c = (await client.query(
+        `UPDATE horse_claims SET status = $2, decided_at = NOW() WHERE id = $1 AND status = 'pending'
+         RETURNING id, horse_id, user_id, relation`, [req.params.id, approve ? 'approved' : 'rejected'])).rows[0];
+      if (c && approve) await client.query('UPDATE horses SET owner_id = $2 WHERE id = $1', [c.horse_id, c.user_id]);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+    if (!c) return res.status(404).json({ error: 'Claim not found or already decided' });
+    audit(req, approve ? 'horse.claim.approve' : 'horse.claim.reject', 'horse', c.horse_id, { user: c.user_id });
+    const info = (await pool.query(
+      'SELECT h.name, h.slug, u.name AS who, u.email FROM horses h, users u WHERE h.id = $1 AND u.id = $2', [c.horse_id, c.user_id])).rows[0];
+    if (info) {
+      await mail(info.email, approve ? `You are now listed as ${info.name}'s owner` : `Your claim on ${info.name} was not approved`, approve
+        ? [`Hi ${info.who},`, `Your claim on ${info.name} is approved. You can now list the horse on EQX from its profile.`, `${originBase(req)}/horses/${info.slug || c.horse_id}`]
+        : [`Hi ${info.who},`, `We could not confirm your claim on ${info.name}. Reply to this email with anything that shows you own or sell the horse, like its ESNZ registration.`]);
+    }
+    res.json({ ok: true, approved: approve });
   }));
 };
 

@@ -1150,6 +1150,8 @@ module.exports = function mountAdminRoutes(app) {
       (SELECT COUNT(*) FROM eq365_products WHERE status = 'draft' AND submitted_by IS NOT NULL AND market = 'market')::INT AS listings,
       (SELECT COUNT(*) FROM eq365_products WHERE status = 'draft' AND submitted_by IS NOT NULL AND market = 'x')::INT AS eqx`)
       .catch(() => ({ enquiries: 0, listings: 0, eqx: 0 }));
+    // Horse claims waiting (migration 159; 0 until applied).
+    const horseClaims = await q("SELECT COUNT(*)::INT AS n FROM horse_claims WHERE status='pending'").catch(() => ({ n: 0 }));
     const lastImport = await q('SELECT created_at, rows_ok, rows_failed FROM import_logs ORDER BY created_at DESC LIMIT 1');
     const recent = (await pool.query(
       'SELECT action, actor, entity_type, created_at FROM entity_audit ORDER BY created_at DESC LIMIT 8')).rows;
@@ -1157,7 +1159,7 @@ module.exports = function mountAdminRoutes(app) {
       counts: { horses: horses.n, riders: riders.n, events: events.n, rounds: rounds.n,
                 pendingReview: pendingReview.n, pendingClaims: pendingClaims.n,
                 openCorrections: openCorrections.n, pendingDrafts: pendingDrafts.n, untaggedClasses, users: users.n, newNoBreeder, newNoSire,
-                eq365Enquiries: eq365.enquiries, eq365Listings: eq365.listings, eqxListings: eq365.eqx },
+                eq365Enquiries: eq365.enquiries, eq365Listings: eq365.listings, eqxListings: eq365.eqx, horseClaims: horseClaims.n },
       lastImport: lastImport || null, recent,
     }});
   }));

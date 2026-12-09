@@ -277,6 +277,17 @@ function cleanTackListing(body) {
   };
 }
 
+// A claim on a horse (migration 159): how the member is linked to it, an
+// optional ESNZ registration number and a note for the admin.
+const CLAIM_RELATIONS = ['owner', 'co_owner', 'agent'];
+function cleanHorseClaim(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const esnz = text(b.esnz_number, 40);
+  if (esnz && !/^[A-Za-z0-9 ./-]+$/.test(esnz)) fail('ESNZ number can only use letters, numbers, spaces, dots, slashes and dashes');
+  if (!CLAIM_RELATIONS.includes(b.relation)) fail('Choose how you are linked to the horse');
+  return { relation: b.relation, esnz_number: esnz, note: text(b.note, 500) };
+}
+
 // A new member listing goes live at once only for an admin, or for the
 // horse's verified owner on EQX; everything else waits for an admin.
 const memberStartStatus = ({ isAdmin, isHorseOwner }) => (isAdmin || isHorseOwner ? 'live' : 'draft');
@@ -305,6 +316,6 @@ const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
 module.exports = {
   MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, REVIEW_STATUSES, MAX_IMAGES, HORSE_DETAILS,
   Eq365InputError, cleanProduct, cleanCategory, cleanBanner, cleanLink, cleanOrder, priceOrder, cleanEnquiry, cleanReview, firstName,
-  EQX_TYPES, MEMBER_CLOSE, cleanHorseListing, cleanTackListing, memberStartStatus, memberSlug,
+  EQX_TYPES, MEMBER_CLOSE, CLAIM_RELATIONS, cleanHorseClaim, cleanHorseListing, cleanTackListing, memberStartStatus, memberSlug,
   slugify, cleanVideoUrl, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
 };
