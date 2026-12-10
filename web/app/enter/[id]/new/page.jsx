@@ -13,6 +13,7 @@ import { FIELD, FormField } from '../../../../components/AdminForm';
 import Combobox from '../../../../components/Combobox';
 import { useNameLookup } from '../../../../components/useNameLookup';
 import { fmtDay, fmtRange } from '../../../../lib/dates';
+import { MEDIA_NAME } from '../../../../lib/bossmedia';
 import { cardFee, classFee, dayArenas, entryTotal, money, nzDateTime, placesText, refundLines } from '../../../../lib/live.mjs';
 
 const MAX_RIDERS = 10; // same as the API's cart limit
@@ -252,6 +253,7 @@ export default function EnterShow() {
                 ))}
               <div className="mt-1 flex justify-between gap-3 border-t border-line pt-2.5 font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(total + cardExtra)}</dd></div>
             </dl>
+            {data?.media_prebook && <p className="mt-3 text-[13px] text-muted">Want your rounds filmed? Book {MEDIA_NAME} photos and video on your entry page once you have entered.</p>}
           </section>
         )}
         {anyOpen && (

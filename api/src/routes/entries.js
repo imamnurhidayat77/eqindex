@@ -257,6 +257,19 @@ async function checkoutUrl(lead, req) {
   return session.url;
 }
 
+// EQMedia pre-books (reel_orders) of this show paid with the entry's email for
+// one of its horses. Linked by match, not by id: EQMedia's own pre-book stays
+// untouched, and a booking made on EQMedia first still shows here.
+async function mediaBookings(db, eventId, email, cart) {
+  const horses = [...new Set(cart.map((x) => x.horse_name.trim().toLowerCase()))];
+  const { rows } = await db.query(
+    `SELECT ro.horse_name, ro.status, rp.name AS product_name FROM reel_orders ro JOIN reel_products rp ON rp.id = ro.product_id
+      WHERE ro.event_id = $1 AND lower(ro.buyer_email) = lower($2) AND lower(trim(ro.horse_name)) = ANY($3::TEXT[])
+        AND ro.status NOT IN ('awaiting_payment', 'cancelled')
+      ORDER BY ro.created_at`, [eventId, email, horses]);
+  return rows;
+}
+
 async function viewable(req) {
   const o = await orderByRef(pool, String(req.params.ref || '').toUpperCase());
   if (!o) return null;
@@ -350,12 +363,15 @@ function mountEntryRoutes(app) {
     if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Show not found');
     const ev = (await pool.query(
       `SELECT e.id, e.name, e.venue, e.region, e.description, e.date_start::TEXT AS date_start, e.date_end::TEXT AS date_end,
-              e.is_active, s.contact_name, s.contact_phone, s.published_at, s.closed_at
+              e.is_active, e.prebook_open, s.contact_name, s.contact_phone, s.published_at, s.closed_at
          FROM events e LEFT JOIN show_state s ON s.event_id = e.id WHERE e.id = $1`, [req.params.id])).rows[0];
     // A draft (or hidden) show: only its organiser, team or an admin may preview it.
     const preview = ev && ev.is_active === false;
     if (!ev || (preview && !(await canPreview(req, ev.id)))) throw refuse(404, 'Show not found');
     delete ev.is_active;
+    // EQMedia takes pre-books for this show (Studio > Admin > Events): the order page offers it after entering.
+    const mediaPrebook = ev.prebook_open === true;
+    delete ev.prebook_open;
     const { settings, extras, pay } = await showSetup(pool, ev.id);
     const window = windowState(settings);
     const taking = window === 'open' || window === 'late';
@@ -365,7 +381,7 @@ function mountEntryRoutes(app) {
     res.set('Cache-Control', 'no-store');
     res.json({
       data: {
-        event: ev, classes, window, settings, pay, preview, notices: await showNotices(pool, ev.id), sponsors: await SP.showSponsorsOf(pool, ev.id),
+        event: ev, classes, window, settings, pay, preview, media_prebook: mediaPrebook, notices: await showNotices(pool, ev.id), sponsors: await SP.showSponsorsOf(pool, ev.id),
         documents: (await showDocumentsOf(pool, ev.id)).map(({ filename, ...d }) => d),
         extras: extras.map(({ event_id, active, ...x }) => x),
       },
@@ -531,11 +547,13 @@ function mountEntryRoutes(app) {
     const o = await viewable(req);
     if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
     const ev = (await pool.query(
-      'SELECT e.name, g.name AS organizer_name FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1', [o.event_id])).rows[0];
+      'SELECT e.name, e.prebook_open, g.name AS organizer_name FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1', [o.event_id])).rows[0];
     const { settings, pay } = await showSetup(pool, o.event_id, { all: true });
     res.set('Cache-Control', 'private, no-store');
     const ticket = o.status === 'paid' ? await T.loadTicket(pool, o) : null;
-    res.json({ data: { ...publicOrder(o, ev?.name, settings, ev?.organizer_name, pay, await cartOf(pool, o)), ticket } });
+    const cart = await cartOf(pool, o);
+    const media = { prebook_open: ev?.prebook_open === true, bookings: await mediaBookings(pool, o.event_id, o.email, cart) };
+    res.json({ data: { ...publicOrder(o, ev?.name, settings, ev?.organizer_name, pay, cart), ticket, media } });
   }));
 
   app.post('/entries/orders/:ref/pay', asyncH(async (req, res) => {
