@@ -137,7 +137,7 @@ export default function ReelsPage() {
       ) : (
         <div className={`st-card ${s.card}`}>
           <div className="table-scroll"><table className={`st-table ${s.table}`}>
-            <thead><tr><th>Order</th><th>Buyer</th><th>Horse and event</th><th>Price</th><th>Waiting</th><th>Status</th><th><span className={s.srOnly}>Actions</span></th></tr></thead>
+            <thead><tr><th>Order</th><th>Buyer</th><th>Rider, horse and event</th><th>Price</th><th>Waiting</th><th>Status</th><th><span className={s.srOnly}>Actions</span></th></tr></thead>
             <tbody>
               {pageOrders.map((o) => (
                 <OrderRow key={o.id} o={o} busy={busyId === o.id} onAdvance={advance} onPickReel={() => setPicking(o)} />
@@ -198,7 +198,7 @@ function OrderRow({ o, busy, onAdvance, onPickReel }) {
         {o.phone && <span className={s.sub}><a href={`tel:${o.phone}`}>{o.phone}</a></span>}
       </td>
       <td className={s.cHorse}>
-        <span className={s.primary}>{o.horse_name || '—'}</span>
+        <span className={s.primary}>{o.rider_name ? `${o.rider_name} on ${o.horse_name}` : (o.horse_name || '—')}</span>
         <span className={s.sub}>{o.event_name || 'No event picked'}{o.shooting_date ? ` · ${fmtDay(o.shooting_date)}` : ''}</span>
       </td>
       <td className={`${s.num} ${s.cPrice}`}><span className={s.cellLabel}>Price </span>{nzdc(o.price_cents)}</td>

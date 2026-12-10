@@ -2544,6 +2544,8 @@ module.exports = function mountMediaRoutes(app) {
     if (!b.product_id || !UUID_RE.test(String(b.product_id))) bad(400, 'need {product_id}');
     const horseName = String(b.horse_name || '').trim().slice(0, 120);
     if (!horseName) bad(400, 'need {horse_name} (one horse per order)');
+    // The rider is who gets filmed; optional for older clients.
+    const riderName = String(b.rider_name || '').trim().slice(0, 120) || null;
     const musicMode = String(b.music_mode || 'choose_for_me');
     if (!REEL_MUSIC.includes(musicMode)) bad(400, 'music_mode must be choose_for_me|title|none');
     const musicTitle = String(b.music_title || '').trim().slice(0, 160);
@@ -2574,7 +2576,7 @@ module.exports = function mountMediaRoutes(app) {
       shootingDate = String(b.shooting_date);
     }
     return {
-      product, eventId, shootingDate, horseName, musicMode,
+      product, eventId, shootingDate, horseName, riderName, musicMode,
       musicTitle: musicMode === 'title' ? musicTitle : null,
       ring: String(b.ring || '').slice(0, 80) || null,
       className: String(b.class_name || '').slice(0, 160) || null,
@@ -2595,13 +2597,13 @@ module.exports = function mountMediaRoutes(app) {
     const { rows: orows } = await q.query(
       `INSERT INTO reel_orders
         (product_id, event_id, buyer_user_id, buyer_email, shooting_date, ring, class_name,
-         back_number, horse_name, music_mode, music_title, phone, price_cents, showcase, status)
-        VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'awaiting_payment')
+         back_number, horse_name, music_mode, music_title, phone, price_cents, showcase, rider_name, status)
+        VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'awaiting_payment')
         RETURNING id`,
       [prep.product.id, prep.eventId, authUser.id, buyerEmail, prep.shootingDate,
         prep.ring, prep.className, prep.backNumber,
         prep.horseName, prep.musicMode, prep.musicTitle,
-        prep.phone, prep.amount, prep.showcase]
+        prep.phone, prep.amount, prep.showcase, prep.riderName]
     );
     const orderId = orows[0].id;
     let purchaseId;
@@ -2906,7 +2908,7 @@ module.exports = function mountMediaRoutes(app) {
     const preps = [];
     for (let i = 0; i < reels.length; i++) {
       const b = reels[i] || {};
-      const sig = `r:${String(b.product_id || '').toLowerCase()}:${String(b.horse_name || '').trim().toLowerCase()}`;
+      const sig = `r:${String(b.product_id || '').toLowerCase()}:${String(b.rider_name || '').trim().toLowerCase()}:${String(b.horse_name || '').trim().toLowerCase()}`;
       if (seen.has(sig)) fail(items.length + i, 400, 'duplicate pre-book in cart — remove it and retry');
       seen.add(sig);
       try {

@@ -258,12 +258,12 @@ async function checkoutUrl(lead, req) {
 }
 
 // EQMedia pre-books (reel_orders) of this show paid with the entry's email for
-// one of its horses. Linked by match, not by id: EQMedia's own pre-book stays
+// one of its horses (the page pairs them with the rider). Linked by match, not by id: EQMedia's own pre-book stays
 // untouched, and a booking made on EQMedia first still shows here.
 async function mediaBookings(db, eventId, email, cart) {
   const horses = [...new Set(cart.map((x) => x.horse_name.trim().toLowerCase()))];
   const { rows } = await db.query(
-    `SELECT ro.horse_name, ro.status, rp.name AS product_name FROM reel_orders ro JOIN reel_products rp ON rp.id = ro.product_id
+    `SELECT ro.rider_name, ro.horse_name, ro.status, rp.name AS product_name FROM reel_orders ro JOIN reel_products rp ON rp.id = ro.product_id
       WHERE ro.event_id = $1 AND lower(ro.buyer_email) = lower($2) AND lower(trim(ro.horse_name)) = ANY($3::TEXT[])
         AND ro.status NOT IN ('awaiting_payment', 'cancelled')
       ORDER BY ro.created_at`, [eventId, email, horses]);

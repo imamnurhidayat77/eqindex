@@ -1,20 +1,20 @@
 'use client';
-// Entry order page: book EQMedia photo/video coverage for the horse(s) of a
-// paid entry. Own checkout (EQMedia is paid, not the organiser), prefilled
+// Entry order page: book EQMedia photo/video coverage for the rider + horse
+// pair(s) of a paid entry. Own checkout (EQMedia is paid, not the organiser), prefilled
 // from the entry, back to this page after paying. See lib/media-prebook.mjs.
 import { useEffect, useState } from 'react';
 import { API } from '../lib/api';
 import { BTN_PRIMARY, CARD, H2 } from '../lib/tokens';
 import { money } from '../lib/live.mjs';
 import { MEDIA_NAME } from '../lib/bossmedia';
-import { bookedFor, prebookBody, prebookHorses } from '../lib/media-prebook.mjs';
+import { bookedFor, prebookBody, prebookPairs } from '../lib/media-prebook.mjs';
 
 const STATUS = { pending: 'Booked', in_production: 'Being edited', ready: 'Ready', delivered: 'Delivered' };
 
 export default function MediaPrebook({ o, token, justBooked }) {
   const [products, setProducts] = useState(null);
-  const horses = prebookHorses(o);
-  const [horseName, setHorseName] = useState(horses[0]?.horse_name || '');
+  const pairs = prebookPairs(o);
+  const [pairKey, setPairKey] = useState(pairs[0]?.key || '');
   const [productId, setProductId] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -33,16 +33,17 @@ export default function MediaPrebook({ o, token, justBooked }) {
 
   const bookings = o.media?.bookings || [];
   if (!products || (!products.length && !bookings.length)) return null;
-  const horse = horses.find((h) => h.horse_name === horseName) || horses[0];
+  const pair = pairs.find((x) => x.key === pairKey) || pairs[0];
   const product = products.find((p) => p.id === productId);
-  const already = bookedFor(bookings, horse.horse_name);
+  const already = bookedFor(bookings, pair);
+  const pairName = `${pair.rider_name} on ${pair.horse_name}`;
 
   async function book() {
     setBusy(true); setErr('');
     try {
       const r = await fetch(`${API}/api/reel-orders`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(prebookBody({ o, horse, product, token, origin: window.location.origin })),
+        body: JSON.stringify(prebookBody({ o, pair, product, token, origin: window.location.origin })),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ? `${j.error.charAt(0).toUpperCase()}${j.error.slice(1)}` : 'That did not work, try again');
@@ -59,7 +60,7 @@ export default function MediaPrebook({ o, token, justBooked }) {
         <ul className="mt-3 divide-y divide-rowline rounded-lg border border-moss/40 bg-greenbg px-3">
           {bookings.map((b, i) => (
             <li key={i} className="flex items-center justify-between gap-3 py-2 text-[14px]">
-              <span className="min-w-0 [overflow-wrap:anywhere]">{b.product_name} <span className="text-muted">for</span> {b.horse_name}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{b.product_name} <span className="text-muted">for</span> {b.rider_name ? <>{b.rider_name} <span className="text-muted">on</span> </> : null}{b.horse_name}</span>
               <span className="shrink-0 whitespace-nowrap text-[13px] font-medium text-moss">{STATUS[b.status] || 'Booked'}</span>
             </li>
           ))}
@@ -70,12 +71,12 @@ export default function MediaPrebook({ o, token, justBooked }) {
       )}
       {products.length > 0 && (
         <>
-          {horses.length > 1 && (
-            <div className="mt-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Horse">
-              {horses.map((h) => (
-                <label key={h.horse_name} className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-[14px] [overflow-wrap:anywhere] ${h.horse_name === horse.horse_name ? 'border-white' : 'border-line'}`}>
-                  <input type="radio" name="media-horse" className="accent-white" checked={h.horse_name === horse.horse_name} onChange={() => setHorseName(h.horse_name)} />
-                  {h.horse_name}
+          {pairs.length > 1 && (
+            <div className="mt-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Rider and horse">
+              {pairs.map((x) => (
+                <label key={x.key} className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-[14px] [overflow-wrap:anywhere] ${x.key === pair.key ? 'border-white' : 'border-line'}`}>
+                  <input type="radio" name="media-pair" className="shrink-0 accent-white" checked={x.key === pair.key} onChange={() => setPairKey(x.key)} />
+                  <span>{x.rider_name} <span className="text-muted">on</span> {x.horse_name}</span>
                 </label>
               ))}
             </div>
@@ -94,10 +95,10 @@ export default function MediaPrebook({ o, token, justBooked }) {
           {err && <p role="alert" className="mt-3 text-[14px] text-blood">{err}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" className={`${BTN_PRIMARY} h-11 px-5`} onClick={book} disabled={busy || !product}>
-              {busy ? 'Opening checkout…' : `Book for ${horse.horse_name.length > 24 ? 'this horse' : horse.horse_name}${product ? ` · ${money(product.price_cents)}` : ''}`}
+              {busy ? 'Opening checkout…' : `Book${pairs.length > 1 && pair.horse_name.length <= 24 ? ` for ${pair.horse_name}` : ''}${product ? ` · ${money(product.price_cents)}` : ''}`}
             </button>
             <span className="text-[13px] text-muted">
-              {already.length ? `${horse.horse_name} already has a booking. This adds another.` : `Paid to ${MEDIA_NAME} on its own, separate from your entry.`}
+              {already.length ? `${pairName} already has a booking. This adds another.` : `For ${pairName}. Paid to ${MEDIA_NAME} on its own, separate from your entry.`}
             </span>
           </div>
         </>
