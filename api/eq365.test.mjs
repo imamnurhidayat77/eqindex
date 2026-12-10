@@ -158,3 +158,32 @@ test('horse claim: relation required, ESNZ number checked, note trimmed', () => 
     { relation: 'co_owner', esnz_number: 'NZ-1234', note: 'hi' });
   assert.equal(E.cleanHorseClaim({ relation: 'agent' }).esnz_number, null);
 });
+
+test('cleanManualHorse: name required, sex and year checked, blanks dropped', () => {
+  const h = E.cleanManualHorse({ name: ' Big Red ', sex: 'Mare', year_of_birth: '2016', breed: '', sire: 'Cassini II', esnz_number: 'NZ 123' }, 2026);
+  assert.deepEqual(h, { name: 'Big Red', sex: 'Mare', year_of_birth: 2016, sire: 'Cassini II', esnz_number: 'NZ 123' });
+  assert.throws(() => E.cleanManualHorse({}), /Horse name/);
+  assert.throws(() => E.cleanManualHorse({ name: 'X', sex: 'Unicorn' }), /Sex/);
+  assert.throws(() => E.cleanManualHorse({ name: 'X', year_of_birth: 1970 }, 2026), /1990/);
+  assert.throws(() => E.cleanManualHorse({ name: 'X', year_of_birth: 2030 }, 2026), /Year of birth/);
+  assert.throws(() => E.cleanManualHorse({ name: 'X', esnz_number: '<b>' }), /ESNZ/);
+});
+
+test('cleanEqxListing: type allowlist, price on request, shares only for syndication', () => {
+  const base = { listing_type: 'syndicate', region: 'Waikato', description: 'Scopey', seller_name: 'Kate' };
+  assert.equal(E.cleanEqxListing({ ...base, shares: '4' }).shares, 4);
+  assert.equal(E.cleanEqxListing({ ...base, listing_type: 'sale', shares: '4' }).shares, null);
+  assert.equal(E.cleanEqxListing({ ...base, price_cents: 500000, price_on_request: true }).price_cents, null);
+  assert.equal(E.cleanEqxListing({ ...base, price_cents: 500000 }).price_cents, 500000);
+  assert.throws(() => E.cleanEqxListing({ ...base, shares: 0 }), /at least 1/);
+  assert.throws(() => E.cleanEqxListing({ ...base, listing_type: 'embryo' }), /Listing type/);
+  assert.throws(() => E.cleanEqxListing({ ...base, region: '' }), /Region/);
+  assert.throws(() => E.cleanEqxListing({ ...base, video_url: 'https://evil.example/x' }), /YouTube or Vimeo/);
+});
+
+test('eqxStartStatus: manual horses and unverified members wait for review', () => {
+  assert.equal(E.eqxStartStatus({ isHorseOwner: true }), 'live');
+  assert.equal(E.eqxStartStatus({ isHorseOwner: true, manual: true }), 'draft');
+  assert.equal(E.eqxStartStatus({ isAdmin: true, manual: true }), 'live');
+  assert.equal(E.eqxStartStatus({}), 'draft');
+});

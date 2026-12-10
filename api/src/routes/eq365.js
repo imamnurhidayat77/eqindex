@@ -647,16 +647,50 @@ module.exports = function mountEq365Routes(app) {
   };
   // Site base for links in emails: the site the request came from.
   const originBase = (req) => pickEntryBase((req.headers.origin || req.headers.referer) || '', { webOrigins: WEB_ORIGINS, appUrl: APP_URL });
-  const listingLink = (base, p) => (p.market === 'x' ? `${base}/horses/${p.horse_slug || p.horse_id}` : `${base}/eq365/p/${p.slug}`);
+  const listingLink = (base, p) => (p.market === 'x' ? `${base}/eqx/horse/${p.slug}` : `${base}/eq365/p/${p.slug}`);
 
   const CLAIM_LABEL = { owner: 'owner', co_owner: 'co-owner', agent: 'agent (selling for the owner)' };
 
-  async function tellAdminsNew(req, p) {
+  async function tellAdminsNew(req, p, note = null) {
     if (p.status !== 'draft') return;
     const site = p.market === 'x' ? 'EQX' : 'EQ365';
     await mail(await adminEmails(), `${site} listing waiting for review: ${p.title}`, [
-      `${p.seller_name} posted "${p.title}" on ${site}. It stays hidden until an admin approves it.`,
-      `Review it in Admin > ${p.market === 'x' ? 'EQX listings' : 'EQ365 > Listings'}.`]);
+      `${p.seller_name} posted "${p.title}" on ${site}. It stays hidden until an admin approves it.`, note,
+      `Review it in Admin > ${p.market === 'x' ? 'EQX horses' : 'EQ365 > Listings'}.`].filter(Boolean));
+  }
+
+  // A member's claim on a horse (migration 159), new or asked again.
+  const upsertClaim = (db, horseId, uid, v) => db.query(
+    `INSERT INTO horse_claims (horse_id, user_id, relation, esnz_number, note) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (horse_id, user_id) DO UPDATE SET relation = EXCLUDED.relation, esnz_number = EXCLUDED.esnz_number,
+       note = EXCLUDED.note, status = 'pending', created_at = NOW(), decided_at = NULL
+     RETURNING status, relation, created_at`, [horseId, uid, v.relation, v.esnz_number, v.note]);
+
+  // EQX cards and the listing page: an EQIndex horse shows its own record,
+  // a manual horse ("not on EQIndex yet") only what the member typed.
+  const BIRTH_YEAR_SQL = `COALESCE(h.year_of_birth, CASE WHEN p.details->>'year_of_birth' ~ '^[0-9]{4}$' THEN (p.details->>'year_of_birth')::INT END)`;
+  const AGE_SQL = `COALESCE(EXTRACT(YEAR FROM NOW())::INT - ${BIRTH_YEAR_SQL}, h.age)`;
+  const EQX_SQL = `SELECT p.*, h.name AS horse_name, h.slug AS horse_slug, h.gender, h.sire AS h_sire, h.dam AS h_dam, h.breed AS h_breed,
+      h.color AS h_colour, h.height AS h_height, ${AGE_SQL} AS age,
+      s.starts, s.clears, s.clear_pct, s.wins, s.best_place, s.last_start
+    FROM eq365_products p LEFT JOIN horses h ON h.id = p.horse_id
+    LEFT JOIN LATERAL (SELECT starts, clears, clear_pct, wins, best_place, last_start FROM horse_stats WHERE horse_id = h.id) s ON TRUE`;
+  function eqxCard(r, { full = false } = {}) {
+    const d = r.details || {};
+    const linked = !!r.horse_id;
+    const images = (r.images || []).map(imageUrl).filter(Boolean);
+    return {
+      id: r.id, slug: r.slug, status: r.status, listing_type: r.listing_type, price_cents: r.price_cents, shares: d.shares ?? null,
+      region: r.region, description: r.description, seller_name: r.seller_name, created_at: r.created_at,
+      horse_name: r.horse_name || r.title, on_eqindex: linked, horse_id: r.horse_id, horse_slug: r.horse_slug || null,
+      age: r.age ?? null, gender: (linked ? r.gender : d.sex) || null, sire: (linked ? r.h_sire : d.sire) || null,
+      dam: (linked ? r.h_dam : d.dam) || null, breed: (linked ? r.h_breed : d.breed) || null,
+      colour: (linked ? r.h_colour : d.colour) || null, height: (linked ? r.h_height : d.height) || null,
+      discipline: d.discipline || null, level: d.level || null,
+      record: linked ? { starts: Number(r.starts) || 0, clears: Number(r.clears) || 0, clear_pct: r.clear_pct, wins: Number(r.wins) || 0, best_place: r.best_place, last_start: r.last_start } : null,
+      image: images[0] || null,
+      ...(full ? { images, video_url: r.video_url || null } : {}),
+    };
   }
 
   // Public: which horses have a live EQX status, for the icon next to names.
@@ -667,24 +701,201 @@ module.exports = function mountEq365Routes(app) {
     res.json({ data: Object.fromEntries(rows.map((r) => [r.horse_id, r.listing_type])) });
   }));
 
-  // Public: the EQX page, every live horse with its EQIndex record. ?type= &limit= &offset=
+  // Public: the EQX page. ?type= &price= &region= &age= &sort= &limit= &offset=
+  // (bands in lib/eq365.js). Horses not on EQIndex are listed too.
   app.get('/api/eqx/listings', asyncH(async (req, res) => {
-    const type = E.EQX_TYPES.includes(req.query.type) ? req.query.type : null;
-    const limit = Math.min(PAGE_MAX, Math.max(1, Number(req.query.limit) || 24));
-    const offset = Math.max(0, Number(req.query.offset) || 0);
-    const where = `p.market = 'x' AND p.status = 'live' AND ($1::TEXT IS NULL OR p.listing_type = $1)`;
+    const q = req.query;
+    const where = [`p.market = 'x' AND p.status = 'live'`];
+    const params = [];
+    const add = (sql, ...vals) => { let out = sql; for (const v of vals) { params.push(v); out = out.replace('?', `$${params.length}`); } where.push(out); };
+    if (E.EQX_TYPES.includes(q.type)) add('p.listing_type = ?', q.type);
+    const price = E.EQX_PRICE_BANDS[q.price];
+    if (price) add('p.price_cents >= ? AND (?::INT IS NULL OR p.price_cents < ?)', price[0] * 100, price[1] && price[1] * 100, price[1] && price[1] * 100);
+    const age = E.EQX_AGE_BANDS[q.age];
+    if (age) add(`${AGE_SQL} >= ? AND (?::INT IS NULL OR ${AGE_SQL} <= ?)`, age[0], age[1], age[1]);
+    if (q.region) add('p.region ILIKE ?', String(q.region).trim().slice(0, 60).replace(/[%_\\]/g, '\\$&'));
+    const sort = { new: 'p.created_at DESC', 'price-asc': 'p.price_cents ASC NULLS LAST, p.created_at DESC', 'price-desc': 'p.price_cents DESC NULLS LAST, p.created_at DESC' }[E.EQX_SORTS.includes(q.sort) ? q.sort : 'new'];
+    const limit = Math.min(PAGE_MAX, Math.max(1, Number(q.limit) || 24));
+    const offset = Math.max(0, Number(q.offset) || 0);
     const [rows, total] = await Promise.all([
-      pool.query(
-        `SELECT p.id, p.listing_type, p.price_cents, p.region, p.description, p.seller_name, p.created_at,
-           h.id AS horse_id, h.name AS horse_name, h.slug AS horse_slug, h.age, h.gender, h.sire, h.dam,
-           s.starts, s.clears, s.clear_pct, s.wins, s.last_start
-         FROM eq365_products p JOIN horses h ON h.id = p.horse_id
-         LEFT JOIN LATERAL (SELECT * FROM horse_stats WHERE horse_id = h.id) s ON TRUE
-         WHERE ${where} ORDER BY p.created_at DESC LIMIT ${limit} OFFSET ${offset}`, [type]),
-      pool.query(`SELECT COUNT(*)::INT AS n FROM eq365_products p JOIN horses h ON h.id = p.horse_id WHERE ${where}`, [type]),
+      pool.query(`${EQX_SQL} WHERE ${where.join(' AND ')} ORDER BY ${sort} LIMIT ${limit} OFFSET ${offset}`, params),
+      pool.query(`SELECT COUNT(*)::INT AS n FROM eq365_products p LEFT JOIN horses h ON h.id = p.horse_id WHERE ${where.join(' AND ')}`, params),
     ]);
     res.setHeader('Cache-Control', 'public, max-age=30');
-    res.json({ data: rows.rows, total: total.rows[0].n });
+    res.json({ data: rows.rows.map((r) => eqxCard(r)), total: total.rows[0].n });
+  }));
+
+  // Public: one EQX listing (live, or sold so old links still explain).
+  app.get('/api/eqx/listings/:slug', asyncH(async (req, res) => {
+    const r = (await pool.query(`${EQX_SQL} WHERE p.market = 'x' AND p.slug = $1 AND p.status IN ('live', 'sold')`, [String(req.params.slug).slice(0, 90)])).rows[0];
+    if (!r) return res.status(404).json({ error: 'This horse is not listed any more' });
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    res.json({ data: eqxCard(r, { full: true }) });
+  }));
+
+  // Signed in: EQIndex horses to pick from when listing. Shows what tells
+  // two same-named horses apart (sire, birth year, starts) and whether the
+  // horse is already listed or owned by someone else.
+  app.get('/api/eqx/horse-search', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    // ?id= preselects one horse (/eqx/list?horse=<id>, the EQIndex profile button).
+    const id = UUID_RE.test(String(req.query.id || '')) ? String(req.query.id) : null;
+    const term = String(req.query.q || '').trim().slice(0, 80);
+    if (!id && term.length < 2) return res.json({ data: [] });
+    const like = term.replace(/[%_\\]/g, '\\$&');
+    const { rows } = await pool.query(
+      `SELECT h.id, h.name, h.slug, h.sire, h.year_of_birth, h.age, h.gender, h.owner_id,
+         (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.horse_id = h.id) AS starts,
+         (SELECT MAX(c.class_date) FROM round_results rr JOIN classes c ON c.id = rr.class_id WHERE rr.horse_id = h.id) AS last_start,
+         EXISTS (SELECT 1 FROM eq365_products p WHERE p.market = 'x' AND p.horse_id = h.id AND p.status IN ('draft', 'live')) AS listed
+       FROM horses h
+       WHERE ($4::UUID IS NOT NULL AND h.id = $4 OR $4::UUID IS NULL AND h.name ILIKE $1) AND COALESCE(h.visibility, 'public') <> 'anonymous'
+       ORDER BY (LOWER(h.name) = LOWER($2)) DESC, (h.name ILIKE $3) DESC, h.name LIMIT 8`, [`%${like}%`, term, `${like}%`, id]);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ data: rows.map(({ owner_id: ownerId, ...h }) => ({ ...h, owner: ownerId ? (ownerId === uid ? 'you' : 'other') : null })) });
+  }));
+
+  // Signed in: horses this member entered on EQEvents (their entries and
+  // saved horses), matched to EQIndex by name when exactly one horse has it.
+  // Migration 164 (another thread) adds entry_orders.horse_id: use the link
+  // when the column is there, name matching until then.
+  // Only "yes" is remembered, so the link is picked up once 164 is applied.
+  let entryHorseLink = false;
+  const hasEntryHorseId = async () => {
+    if (!entryHorseLink) {
+      entryHorseLink = (await pool.query(
+        `SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'entry_orders' AND column_name = 'horse_id'`)).rowCount > 0;
+    }
+    return entryHorseLink;
+  };
+  app.get('/api/eqx/my-horses', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    const linked = await hasEntryHorseId();
+    const { rows: mine } = await pool.query(
+      `SELECT LOWER(BTRIM(name)) AS key, MIN(name) AS name, SUM(shows)::INT AS shows, MAX(last_at) AS last_at,
+         ${linked ? '(ARRAY_AGG(horse_id) FILTER (WHERE horse_id IS NOT NULL))[1]' : 'NULL::UUID'} AS horse_id FROM (
+         SELECT horse_name AS name, COUNT(DISTINCT event_id) AS shows, MAX(created_at) AS last_at, ${linked ? 'horse_id' : 'NULL::UUID AS horse_id'}
+           FROM entry_orders WHERE user_id = $1 AND status <> 'cancelled' GROUP BY horse_name${linked ? ', horse_id' : ''}
+         UNION ALL SELECT name, 0, created_at, NULL::UUID FROM saved_entrants WHERE user_id = $1 AND kind = 'horse'
+       ) x GROUP BY LOWER(BTRIM(name)) ORDER BY MAX(last_at) DESC LIMIT 20`, [uid]).catch(noTableYet);
+    const byKey = new Map();
+    const byId = new Map();
+    if (mine.length) {
+      const { rows: horses } = await pool.query(
+        `SELECT LOWER(BTRIM(h.name)) AS key, h.id, h.name, h.slug, h.sire, h.year_of_birth, h.owner_id,
+           (SELECT COUNT(*)::INT FROM round_results rr WHERE rr.horse_id = h.id) AS starts,
+           EXISTS (SELECT 1 FROM eq365_products p WHERE p.market = 'x' AND p.horse_id = h.id AND p.status IN ('draft', 'live')) AS listed
+         FROM horses h WHERE (LOWER(BTRIM(h.name)) = ANY($1::TEXT[]) OR h.id = ANY($2::UUID[])) AND COALESCE(h.visibility, 'public') <> 'anonymous'`,
+        [mine.map((m) => m.key), mine.map((m) => m.horse_id).filter(Boolean)]);
+      for (const h of horses) {
+        byId.set(h.id, h);
+        byKey.set(h.key, [...(byKey.get(h.key) || []), h]);
+      }
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ data: mine.map((m) => {
+      const hits = byKey.get(m.key) || [];
+      // Linked entry first; otherwise a name only counts when it is unique.
+      const h = (m.horse_id && byId.get(m.horse_id)) || (hits.length === 1 ? hits[0] : null);
+      return { name: m.name, shows: m.shows, last_at: m.last_at,
+        horse: h && { id: h.id, name: h.name, slug: h.slug, sire: h.sire, year_of_birth: h.year_of_birth, starts: h.starts, listed: h.listed,
+          owner: h.owner_id ? (h.owner_id === uid ? 'you' : 'other') : null } };
+    }) });
+  }));
+
+  // List a horse from EQX's own page: an EQIndex horse (the verified owner
+  // goes live; anyone else sends a claim with it and both wait for an admin)
+  // or a horse not on EQIndex (always waits for an admin).
+  app.post('/api/eqx/listings', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    if (await throttled(pool, `${uid}`, 'member-listing', 20)) return res.status(429).json({ error: 'Too many changes, please wait a few minutes' });
+    const b = req.body || {};
+    const isAdmin = req.authUser.role === 'ADMIN';
+    let v, manual = null, claim = null, horse = null;
+    try {
+      v = E.cleanEqxListing(b);
+      if (!b.horse_id) manual = E.cleanManualHorse(b.horse);
+    } catch (e) { if (inputError(res, e)) return; }
+    if (b.horse_id) {
+      horse = UUID_RE.test(String(b.horse_id)) ? (await pool.query('SELECT id, name, slug, owner_id FROM horses WHERE id = $1', [b.horse_id])).rows[0] : null;
+      if (!horse) return res.status(404).json({ error: 'That EQIndex horse was not found' });
+      if (horse.owner_id !== uid && !isAdmin) {
+        if (horse.owner_id) return res.status(409).json({ error: 'This horse already has a verified owner on EQIndex. Contact us if that is wrong.' });
+        try { claim = E.cleanHorseClaim(b.claim); } catch (e) { if (inputError(res, e)) return; }
+      }
+      const open = (await pool.query(
+        `SELECT submitted_by FROM eq365_products WHERE market = 'x' AND horse_id = $1 AND status IN ('draft', 'live')`, [horse.id])).rows[0];
+      if (open) return res.status(409).json({ error: open.submitted_by === uid ? 'You already listed this horse: change it in My listings' : 'This horse is already on EQX' });
+    }
+    const status = E.eqxStartStatus({ isAdmin, isHorseOwner: !!horse && horse.owner_id === uid, manual: !horse });
+    const details = { ...(manual || {}), ...(v.shares ? { shares: v.shares } : {}) };
+    const title = (horse ? horse.name : manual.name).slice(0, 120);
+    const email = (await pool.query('SELECT email FROM users WHERE id = $1', [uid])).rows[0]?.email || null;
+    const client = await pool.connect();
+    let id;
+    try {
+      await client.query('BEGIN');
+      id = (await client.query(
+        `INSERT INTO eq365_products (slug, market, title, sale_mode, listing_type, price_cents, description, region, seller_name, seller_email,
+           horse_id, details, video_url, status, submitted_by)
+         VALUES ($1, 'x', $2, 'enquire', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+        [E.memberSlug(title), title, v.listing_type, v.price_cents, v.description, v.region, v.seller_name, email,
+          horse?.id || null, JSON.stringify(details), v.video_url, status, uid])).rows[0].id;
+      if (claim) await upsertClaim(client, horse.id, uid, claim);
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      if (e.code === '23505') return res.status(409).json({ error: 'This horse is already on EQX' });
+      throw e;
+    } finally { client.release(); }
+    const row = (await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [id])).rows[0];
+    audit(req, 'eqx.listing.create', 'eq365_product', id, { horse_id: horse?.id || null, manual: !horse, claim: claim?.relation || null, status });
+    if (claim) audit(req, 'horse.claim', 'horse', horse.id, { relation: claim.relation, with_listing: id });
+    await tellAdminsNew(req, row, !horse
+      ? 'This horse is not on EQIndex: check the details look real before approving.'
+      : claim ? `They also claim to be the ${CLAIM_LABEL[claim.relation]}${claim.esnz_number ? ` (ESNZ ${claim.esnz_number})` : ''}. Approving the listing approves the claim too.` : null);
+    res.status(201).json({ data: { ...memberView(row), claim: claim ? { status: 'pending', relation: claim.relation } : null } });
+  }));
+
+  // Change your own EQX listing (its horse stays the same).
+  app.put('/api/eqx/listings/:id', asyncH(async (req, res) => {
+    const p = await ownListing(req, res); if (!p) return;
+    if (p.market !== 'x') return res.status(404).json({ error: 'Listing not found' });
+    if (p.status === 'sold') return res.status(409).json({ error: 'A sold listing cannot be changed' });
+    let v, manual = null;
+    try {
+      v = E.cleanEqxListing(req.body);
+      if (!p.horse_id) manual = E.cleanManualHorse(req.body?.horse);
+    } catch (e) { if (inputError(res, e)) return; }
+    const { shares: _old, ...kept } = p.details || {};
+    const details = { ...(manual || kept), ...(v.shares ? { shares: v.shares } : {}), ...(kept.paused ? { paused: true } : {}) };
+    await pool.query(
+      `UPDATE eq365_products SET title = COALESCE($2, title), listing_type = $3, price_cents = $4, description = $5, region = $6,
+         seller_name = $7, video_url = $8, details = $9, updated_at = NOW() WHERE id = $1`,
+      [p.id, manual?.name || null, v.listing_type, v.price_cents, v.description, v.region, v.seller_name, v.video_url, JSON.stringify(details)]);
+    audit(req, 'eqx.listing.edit', 'eq365_product', p.id, { listing_type: v.listing_type });
+    res.json({ data: memberView((await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [p.id])).rows[0]) });
+  }));
+
+  // Pause a live listing (hidden, kept) or put a paused one back live. No
+  // new review: it was approved before it was paused.
+  app.post('/api/eqx/listings/:id/pause', asyncH(async (req, res) => {
+    const p = await ownListing(req, res); if (!p) return;
+    const pause = req.body?.paused === true;
+    const paused = (p.details || {}).paused === true;
+    if (p.market !== 'x' || (pause ? p.status !== 'live' : !(p.status === 'archived' && paused))) {
+      return res.status(409).json({ error: pause ? 'Only a live listing can be paused' : 'This listing is not paused' });
+    }
+    try {
+      await pool.query(
+        `UPDATE eq365_products SET status = $2, details = CASE WHEN $3 THEN details || '{"paused": true}'::JSONB ELSE details - 'paused' END, updated_at = NOW() WHERE id = $1`,
+        [p.id, pause ? 'archived' : 'live', pause]);
+    } catch (e) {
+      if (e.code === '23505') return res.status(409).json({ error: 'This horse is already on EQX in another listing' });
+      throw e;
+    }
+    audit(req, pause ? 'eqx.listing.pause' : 'eqx.listing.resume', 'eq365_product', p.id, {});
+    res.json({ data: memberView((await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [p.id])).rows[0]) });
   }));
 
   // One horse: its live listing (public), and for a signed-in member their
@@ -728,11 +939,7 @@ module.exports = function mountEq365Routes(app) {
     const horse = (await pool.query('SELECT id, name, owner_id FROM horses WHERE id = $1', [req.params.horseId])).rows[0];
     if (!horse) return res.status(404).json({ error: 'Horse not found' });
     if (horse.owner_id === uid) return res.status(409).json({ error: 'You are already this horse\'s owner' });
-    const row = (await pool.query(
-      `INSERT INTO horse_claims (horse_id, user_id, relation, esnz_number, note) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (horse_id, user_id) DO UPDATE SET relation = EXCLUDED.relation, esnz_number = EXCLUDED.esnz_number,
-         note = EXCLUDED.note, status = 'pending', created_at = NOW(), decided_at = NULL
-       RETURNING status, relation, created_at`, [horse.id, uid, v.relation, v.esnz_number, v.note])).rows[0];
+    const row = (await upsertClaim(pool, horse.id, uid, v)).rows[0];
     audit(req, 'horse.claim', 'horse', horse.id, { relation: v.relation });
     const who = (await pool.query('SELECT name FROM users WHERE id = $1', [uid])).rows[0]?.name || 'A member';
     await mail(await adminEmails(), `Horse claim waiting for review: ${horse.name}`, [
@@ -792,7 +999,7 @@ module.exports = function mountEq365Routes(app) {
   app.get('/api/my-listings', asyncH(async (req, res) => {
     const uid = needUser(req, res); if (!uid) return;
     const { rows } = await pool.query(
-      `${MEMBER_SQL} WHERE p.submitted_by = $1 AND p.status <> 'archived' ORDER BY p.created_at DESC LIMIT 100`, [uid]);
+      `${MEMBER_SQL} WHERE p.submitted_by = $1 AND (p.status <> 'archived' OR p.details->>'paused' = 'true') ORDER BY p.created_at DESC LIMIT 100`, [uid]);
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ data: rows.map(memberView) });
   }));
@@ -839,7 +1046,7 @@ module.exports = function mountEq365Routes(app) {
     const p = await ownListing(req, res); if (!p) return;
     const to = String(req.body?.status || '');
     if (!E.MEMBER_CLOSE.includes(to)) return res.status(400).json({ error: 'Choose sold or withdraw' });
-    await pool.query('UPDATE eq365_products SET status = $2, updated_at = NOW() WHERE id = $1', [p.id, to]);
+    await pool.query(`UPDATE eq365_products SET status = $2, details = details - 'paused', updated_at = NOW() WHERE id = $1`, [p.id, to]);
     audit(req, 'eq365.listing.close', 'eq365_product', p.id, { status: to });
     res.json({ data: { ok: true, status: to } });
   }));
@@ -862,17 +1069,48 @@ module.exports = function mountEq365Routes(app) {
     const { rows } = await pool.query(
       `${MEMBER_SQL} WHERE p.submitted_by IS NOT NULL AND ($1::TEXT IS NULL OR p.market = $1) AND ($2::TEXT IS NULL OR p.status = $2)
        ORDER BY (p.status = 'draft') DESC, p.created_at DESC LIMIT 500`, [market, status]);
+    // A listing sent with a claim on its horse is reviewed as one item.
+    const horseIds = [...new Set(rows.filter((p) => p.horse_id && p.status === 'draft').map((p) => p.horse_id))];
+    const claims = new Map();
+    if (horseIds.length) {
+      const { rows: cs } = await pool.query(
+        `SELECT horse_id, user_id, relation, esnz_number FROM horse_claims WHERE status = 'pending' AND horse_id = ANY($1::UUID[])`, [horseIds]);
+      for (const c of cs) claims.set(`${c.horse_id}|${c.user_id}`, { relation: c.relation, esnz_number: c.esnz_number });
+    }
     adminJson(res);
-    res.json({ data: rows.map((p) => ({ ...memberView(p), seller_email: p.seller_email })) });
+    res.json({ data: rows.map((p) => ({
+      ...memberView(p), seller_email: p.seller_email, on_eqindex: !!p.horse_id,
+      claim: (p.status === 'draft' && claims.get(`${p.horse_id}|${p.submitted_by}`)) || null,
+    })) });
   }));
 
   // Approve (live) or turn down (archived) a member listing; the member hears by email.
   app.post('/admin/member-listings/:id/decision', admin, asyncH(async (req, res) => {
     const to = String(req.body?.status || '');
     if (!UUID_RE.test(req.params.id) || !['live', 'archived'].includes(to)) return res.status(400).json({ error: 'Unknown listing or decision' });
-    const row = (await pool.query(
-      `UPDATE eq365_products SET status = $2, updated_at = NOW() WHERE id = $1 AND submitted_by IS NOT NULL RETURNING id`, [req.params.id, to])).rows[0];
+    // Approving a listing sent with a claim approves the claim too (the
+    // member becomes the horse's owner); turning it down leaves the claim.
+    const client = await pool.connect();
+    let row, claimed = null;
+    try {
+      await client.query('BEGIN');
+      row = (await client.query(
+        `UPDATE eq365_products SET status = $2, details = details - 'paused', updated_at = NOW() WHERE id = $1 AND submitted_by IS NOT NULL
+         RETURNING id, horse_id, submitted_by`, [req.params.id, to])).rows[0];
+      if (row && to === 'live' && row.horse_id) {
+        claimed = (await client.query(
+          `UPDATE horse_claims SET status = 'approved', decided_at = NOW() WHERE horse_id = $1 AND user_id = $2 AND status = 'pending' RETURNING id`,
+          [row.horse_id, row.submitted_by])).rows[0] || null;
+        if (claimed) await client.query('UPDATE horses SET owner_id = $2 WHERE id = $1', [row.horse_id, row.submitted_by]);
+      }
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      if (e.code === '23505') return res.status(409).json({ error: 'This horse already has another open listing' });
+      throw e;
+    } finally { client.release(); }
     if (!row) return res.status(404).json({ error: 'Listing not found' });
+    if (claimed) audit(req, 'horse.claim.approve', 'horse', row.horse_id, { user: row.submitted_by, with_listing: row.id });
     const p = (await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [row.id])).rows[0];
     audit(req, 'eq365.listing.decision', 'eq365_product', p.id, { status: to, market: p.market });
     const site = p.market === 'x' ? 'EQX' : 'EQ365';
@@ -907,7 +1145,13 @@ module.exports = function mountEq365Routes(app) {
       c = (await client.query(
         `UPDATE horse_claims SET status = $2, decided_at = NOW() WHERE id = $1 AND status = 'pending'
          RETURNING id, horse_id, user_id, relation`, [req.params.id, approve ? 'approved' : 'rejected'])).rows[0];
-      if (c && approve) await client.query('UPDATE horses SET owner_id = $2 WHERE id = $1', [c.horse_id, c.user_id]);
+      if (c && approve) {
+        await client.query('UPDATE horses SET owner_id = $2 WHERE id = $1', [c.horse_id, c.user_id]);
+        // The verified owner's listing goes live without a second review.
+        await client.query(
+          `UPDATE eq365_products SET status = 'live', updated_at = NOW() WHERE market = 'x' AND horse_id = $1 AND submitted_by = $2 AND status = 'draft'`,
+          [c.horse_id, c.user_id]);
+      }
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
     if (!c) return res.status(404).json({ error: 'Claim not found or already decided' });
@@ -916,7 +1160,7 @@ module.exports = function mountEq365Routes(app) {
       'SELECT h.name, h.slug, u.name AS who, u.email FROM horses h, users u WHERE h.id = $1 AND u.id = $2', [c.horse_id, c.user_id])).rows[0];
     if (info) {
       await mail(info.email, approve ? `You are now listed as ${info.name}'s owner` : `Your claim on ${info.name} was not approved`, approve
-        ? [`Hi ${info.who},`, `Your claim on ${info.name} is approved. You can now list the horse on EQX from its profile.`, `${originBase(req)}/horses/${info.slug || c.horse_id}`]
+        ? [`Hi ${info.who},`, `Your claim on ${info.name} is approved. If you sent a listing with it, it is live on EQX now. Your listings:`, `${originBase(req)}/eqx/mine`]
         : [`Hi ${info.who},`, `We could not confirm your claim on ${info.name}. Reply to this email with anything that shows you own or sell the horse, like its ESNZ registration.`]);
     }
     res.json({ ok: true, approved: approve });

@@ -277,6 +277,59 @@ function cleanTackListing(body) {
   };
 }
 
+// ---- EQX's own "List your horse" flow (Imam 2026-12-11) ----
+// A listing is tied to an EQIndex horse, or describes a horse that is not on
+// EQIndex yet ("manual", kept in products.details, never a horses row).
+const MANUAL_SEXES = ['Mare', 'Gelding', 'Stallion'];
+const MIN_BIRTH_YEAR = 1990;
+const MAX_SHARES = 100;
+const ESNZ_RE = /^[A-Za-z0-9 ./-]+$/;
+
+function cleanManualHorse(body, nowYear = new Date().getFullYear()) {
+  const b = body && typeof body === 'object' ? body : {};
+  const yob = wholeOrNull(b.year_of_birth, 'Year of birth', nowYear);
+  if (yob !== null && yob < MIN_BIRTH_YEAR) fail(`Year of birth must be ${MIN_BIRTH_YEAR} or later`);
+  const sex = text(b.sex, 20);
+  if (sex && !MANUAL_SEXES.includes(sex)) fail(`Sex must be one of ${MANUAL_SEXES.join(', ')}`);
+  const esnz = text(b.esnz_number, 40);
+  if (esnz && !ESNZ_RE.test(esnz)) fail('ESNZ number can only use letters, numbers, spaces, dots, slashes and dashes');
+  const out = {
+    name: required(b.name, 120, 'Horse name'),
+    sex, year_of_birth: yob, breed: text(b.breed, 60), colour: text(b.colour, 40), height: text(b.height, 20),
+    sire: text(b.sire, 80), dam: text(b.dam, 80), discipline: text(b.discipline, 60), level: text(b.level, 60), esnz_number: esnz,
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
+}
+
+// The listing half of the form: type, price (or price on enquiry), shares on
+// offer for a syndication, where the horse is, text and an optional video.
+function cleanEqxListing(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const listingType = oneOf(b.listing_type, EQX_TYPES, 'Listing type');
+  const shares = listingType === 'syndicate' ? wholeOrNull(b.shares, 'Shares on offer', MAX_SHARES) : null;
+  if (shares === 0) fail('Shares on offer must be at least 1');
+  return {
+    listing_type: listingType,
+    price_cents: b.price_on_request === true ? null : cents(b.price_cents, 'Price'),
+    shares,
+    region: required(b.region, 60, 'Region'),
+    description: required(b.description, 4000, 'Description'),
+    video_url: cleanVideoUrl(b.video_url),
+    seller_name: required(b.seller_name, 100, 'Your name'),
+  };
+}
+
+// Where a new EQX listing starts: live for an admin or the horse's verified
+// owner, waiting for review for everyone else and for every manual horse.
+const eqxStartStatus = ({ isAdmin, isHorseOwner, manual }) => (isAdmin || (isHorseOwner && !manual) ? 'live' : 'draft');
+
+// Price filter on the EQX page, in whole dollars (max null = no top).
+const EQX_PRICE_BANDS = {
+  'under-10k': [0, 10_000], '10k-25k': [10_000, 25_000], '25k-50k': [25_000, 50_000], '50k-plus': [50_000, null],
+};
+const EQX_AGE_BANDS = { 'up-to-6': [0, 6], '7-10': [7, 10], '11-plus': [11, null] };
+const EQX_SORTS = ['new', 'price-asc', 'price-desc'];
+
 // A claim on a horse (migration 159): how the member is linked to it, an
 // optional ESNZ registration number and a note for the admin.
 const CLAIM_RELATIONS = ['owner', 'co_owner', 'agent'];
@@ -316,6 +369,6 @@ const nzd = (c) => `NZ$${(Number(c) / 100).toFixed(2)}`;
 module.exports = {
   MARKETS, STATUSES, LISTING_TYPES, ORDER_STATUSES, ENQUIRY_STATUSES, ENQUIRY_KINDS, REVIEW_STATUSES, MAX_IMAGES, HORSE_DETAILS,
   Eq365InputError, cleanProduct, cleanCategory, cleanBanner, cleanLink, cleanOrder, priceOrder, cleanEnquiry, cleanReview, firstName,
-  EQX_TYPES, MEMBER_CLOSE, CLAIM_RELATIONS, cleanHorseClaim, cleanHorseListing, cleanTackListing, memberStartStatus, memberSlug,
+  EQX_TYPES, MEMBER_CLOSE, MANUAL_SEXES, cleanManualHorse, cleanEqxListing, eqxStartStatus, EQX_PRICE_BANDS, EQX_AGE_BANDS, EQX_SORTS, CLAIM_RELATIONS, cleanHorseClaim, cleanHorseListing, cleanTackListing, memberStartStatus, memberSlug,
   slugify, cleanVideoUrl, newRef, REF_RE, newToken, tokenMatches, nextOrderStatus, nzd,
 };
