@@ -214,7 +214,8 @@ export default function EqxPanel({ horseId, horseName }) {
               List {horseName} on EQX and buyers message you directly.
             </p>
           </div>
-          <button type="button" className={`${BTN} shrink-0`} onClick={() => setMode('form')}>List on EQX</button>
+          {/* Listing happens on EQX's own page (Imam 2026-12-11), this horse preselected. */}
+          <Link href={hrefFor(`/eqx/list?horse=${horseId}`)} className={`${BTN} shrink-0 no-underline`}>List on EQX</Link>
         </div>
       ) : (
         <div className="flex !max-w-none flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-black/20 px-4 py-3">
