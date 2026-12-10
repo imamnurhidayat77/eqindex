@@ -9,6 +9,8 @@ import { AREA, FIELD, FormField } from '../AdminForm';
 import { useAdminApi } from '../useAdminApi';
 import { useLiveConsole } from '../../lib/live-console';
 import Dropdown from '../Dropdown';
+import Combobox from '../Combobox';
+import { useNameLookup } from '../useNameLookup';
 import Modal, { BTN_OUTLINE, ConfirmDialog } from '../Modal';
 import { fmtDay, nzDateTime } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
@@ -276,11 +278,24 @@ function MoveDialog({ view, moving, busy, onClose, onMove }) {
   );
 }
 
+// Rider or horse box for the office: suggests EQIndex records; a pick keeps
+// its id (onChange(name, id)), typing drops it and the name goes as text.
+function LinkedName({ type, label, value, linkedId, onChange }) {
+  const options = useNameLookup(type, value);
+  return (
+    <>
+      <Combobox value={value} onChange={(v) => onChange(v, null)} onSelect={(o) => onChange(o.label, o.id || null)} options={options} allowCreate
+        createLabel={type === 'horse' ? 'New horse:' : 'New rider:'} ariaLabel={label} maxLength={120} />
+      {linkedId && <p className="mt-1 text-[12px] text-moss">Linked to EQIndex</p>}
+    </>
+  );
+}
+
 // Late or on-the-day entry taken by the show office.
 function OfficeEntry({ view, onClose, onSaved }) {
   const call = useAdminApi();
   const live = useLiveConsole();
-  const [form, setForm] = useState({ rider_name: '', horse_name: '', email: '', phone: '', note: '', payment: 'cash' });
+  const [form, setForm] = useState({ rider_name: '', rider_id: null, horse_name: '', horse_id: null, email: '', phone: '', note: '', payment: 'cash' });
   const [classIds, setClassIds] = useState([]);
   const [extras, setExtras] = useState([]);
   const [extraIds, setExtraIds] = useState([]);
@@ -319,8 +334,12 @@ function OfficeEntry({ view, onClose, onSaved }) {
         <button type="button" className={BTN_PRIMARY} onClick={save} disabled={busy || !classIds.length}>{busy ? 'Saving…' : 'Add entry'}</button>
       </>}>
       <div className="grid gap-4 md:grid-cols-2">
-        <FormField label="Rider" required><input className={FIELD} value={form.rider_name} onChange={set('rider_name')} maxLength={120} /></FormField>
-        <FormField label="Horse" required><input className={FIELD} value={form.horse_name} onChange={set('horse_name')} maxLength={120} /></FormField>
+        <FormField label="Rider" required>
+          <LinkedName type="rider" label="Rider" value={form.rider_name} linkedId={form.rider_id} onChange={(v, id) => setForm((f) => ({ ...f, rider_name: v, rider_id: id }))} />
+        </FormField>
+        <FormField label="Horse" required>
+          <LinkedName type="horse" label="Horse" value={form.horse_name} linkedId={form.horse_id} onChange={(v, id) => setForm((f) => ({ ...f, horse_name: v, horse_id: id }))} />
+        </FormField>
         <FormField label="Email" optional><input type="email" className={FIELD} value={form.email} onChange={set('email')} maxLength={200} /></FormField>
         <FormField label="Phone" optional><input className={FIELD} value={form.phone} onChange={set('phone')} maxLength={40} inputMode="tel" /></FormField>
         <FormField label="Payment">

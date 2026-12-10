@@ -102,6 +102,12 @@ function linkRecords(items, records) {
   });
 }
 
+// A saved name already there (same name, other row) when a record is picked
+// for a saved rider/horse: the two rows are the same horse when the one there
+// has no link yet or the same link, so they merge into it. Another link: a clash.
+const sameSavedEntrant = (existingLinkId, pickedId) =>
+  !!pickedId && (!existingLinkId || String(existingLinkId) === String(pickedId));
+
 // GET /me/horses: one row per linked horse (from entries, saved horses and
 // horses the user owns) and the names entered or saved with no link yet.
 // entries: [{ horse_id, horse_name, entered_at }], saved: [{ id, horse_id, name }],
@@ -357,7 +363,7 @@ const prebookOpenSql = (ev = 'e') => `(${ev}.prebook_open IS TRUE OR (${ev}.preb
   SELECT 1 FROM live_classes pb WHERE pb.event_id = ${ev}.id AND pb.entry_fee_cents IS NOT NULL)))`;
 
 module.exports = {
-  prebookOpenSql, optionalRecordId, linkRecords, assertNoRepeats, groupMyHorses,
+  prebookOpenSql, optionalRecordId, linkRecords, assertNoRepeats, groupMyHorses, sameSavedEntrant,
   entryBase, pickEntryBase,
   cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 };

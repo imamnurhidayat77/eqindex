@@ -225,3 +225,10 @@ test('groupMyHorses: linked horses with owner, claim and listing; typed names ap
   ]);
   assert.deepEqual(E.groupMyHorses(null, {}), { linked: [], unlinked: [] });
 });
+
+test('sameSavedEntrant: a picked record merges into a saved row with no link or the same link', () => {
+  assert.equal(E.sameSavedEntrant(null, h1), true);
+  assert.equal(E.sameSavedEntrant(h1, h1), true);
+  assert.equal(E.sameSavedEntrant(r1, h1), false); // saved under that name, linked to another record
+  assert.equal(E.sameSavedEntrant(null, null), false); // a typed rename never merges
+});

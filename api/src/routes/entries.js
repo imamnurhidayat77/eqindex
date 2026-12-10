@@ -15,7 +15,7 @@ const { both, loadAccess, allowed, showById, canShow } = require('../lib/liveAcc
 const { throttled } = require('../lib/ratelimit');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
-  entryBase, cleanEntry, cleanCart, linkRecords, assertNoRepeats, optionalRecordId, groupMyHorses, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, prebookOpenSql, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
+  entryBase, cleanEntry, cleanCart, linkRecords, assertNoRepeats, optionalRecordId, groupMyHorses, sameSavedEntrant, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, prebookOpenSql, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
@@ -471,8 +471,13 @@ function mountEntryRoutes(app) {
     const { rows } = await pool.query(
       `INSERT INTO saved_entrants (user_id, kind, name, ${kind}_id) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING
        RETURNING id, kind, name, horse_id, rider_id`, [uid, kind, n, id]);
-    if (!rows.length) throw refuse(409, `${n} is already saved`);
-    res.status(201).json({ data: rows[0] });
+    if (rows.length) return res.status(201).json({ data: rows[0] });
+    // Picked a record already saved by its name: that row takes the link (when it has none or the same).
+    const same = id && (await pool.query(
+      `UPDATE saved_entrants SET ${kind}_id = $4 WHERE user_id = $1 AND kind = $2 AND lower(name) = lower($3)
+          AND (${kind}_id IS NULL OR ${kind}_id = $4) RETURNING id, kind, name, horse_id, rider_id`, [uid, kind, n, id])).rows[0];
+    if (!same) throw refuse(409, `${n} is already saved`);
+    res.json({ data: same });
   }));
 
   app.patch('/me/entrants/:id', asyncH(async (req, res) => {
@@ -482,6 +487,18 @@ function mountEntryRoutes(app) {
     if (!row) throw refuse(404, 'Not found');
     // A new typed name drops the link; a picked record sets it (and its name).
     const { n, id } = await savedName(row.kind, req.body);
+    // "Find on EQIndex" picked a record already saved under its name: keep
+    // that row (with the link), drop this text-only one.
+    const other = (await pool.query(
+      `SELECT id, ${row.kind}_id AS link FROM saved_entrants WHERE user_id = $1 AND kind = $2 AND lower(name) = lower($3) AND id <> $4`,
+      [uid, row.kind, n, req.params.id])).rows[0];
+    if (other && sameSavedEntrant(other.link, id)) {
+      await inTx(async (client) => {
+        await client.query(`UPDATE saved_entrants SET ${row.kind}_id = $2 WHERE id = $1`, [other.id, id]);
+        await client.query('DELETE FROM saved_entrants WHERE id = $1 AND user_id = $2', [req.params.id, uid]);
+      });
+      return res.json({ data: { id: other.id, kind: row.kind, name: n, horse_id: row.kind === 'horse' ? id : null, rider_id: row.kind === 'rider' ? id : null, merged_from: req.params.id } });
+    }
     const { rowCount } = await pool.query(
       `UPDATE saved_entrants SET name = $3, ${row.kind}_id = $5 WHERE id = $1 AND user_id = $2
          AND NOT EXISTS (SELECT 1 FROM saved_entrants o WHERE o.user_id = $2 AND o.kind = $4 AND lower(o.name) = lower($3) AND o.id <> $1)`,
@@ -802,7 +819,8 @@ function mountEntryRoutes(app) {
   // Show office: an entry taken by hand (late, on the day, phone). Goes on
   // the start lists at once when paid (cash, bank, free), else waits unpaid.
   both(app, 'post', '/events/:id/office-entries', 'event', asyncH(async (req, res) => {
-    const v = cleanEntry({ ...req.body, event_id: req.params.id }, { office: true });
+    // A rider or horse picked from the lookup keeps its EQIndex link, as online.
+    const [v] = await linked(pool, [cleanEntry({ ...req.body, event_id: req.params.id }, { office: true })]);
     const method = cleanPayment(req.body?.payment);
     const note = String(req.body?.note || '').trim().slice(0, 300) || null;
     const { settings, extras } = await showSetup(pool, v.event_id);
@@ -812,9 +830,9 @@ function mountEntryRoutes(app) {
       const priced = priceEntry(v.event_id, v.class_ids, locked, { extras, chosen: v.extra_ids, hc: v.hc_class_ids, settings, office: true });
       await assertNotEntered(client, v);
       const id = (await client.query(
-        `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, phone, total_cents, source, note, office_fee_cents)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'office',$9,$10) RETURNING id`,
-        [ref, token, v.event_id, v.rider_name, v.horse_name, v.email, v.phone, priced.total, note, priced.office_fee_cents])).rows[0].id;
+        `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, phone, total_cents, source, note, office_fee_cents, horse_id, rider_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'office',$9,$10,$11,$12) RETURNING id`,
+        [ref, token, v.event_id, v.rider_name, v.horse_name, v.email, v.phone, priced.total, note, priced.office_fee_cents, v.horse_id, v.rider_id])).rows[0].id;
       await insertClassLines(client, id, priced.classes);
       for (const x of priced.extras) {
         await client.query('INSERT INTO entry_order_extras (order_id, extra_id, name, price_cents) VALUES ($1,$2,$3,$4)', [id, x.id, x.name, x.price_cents]);
