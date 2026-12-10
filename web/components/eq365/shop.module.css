@@ -175,34 +175,53 @@ textarea.input { min-height: 120px; padding: 12px 14px; resize: vertical; }
 .sent { border: 1px solid rgba(255,196,0,.35); border-radius: 12px; padding: 20px; }
 @media (prefers-reduced-motion: reduce) { .input { transition: none; } }
 
-/* ---- Home intro (2026-12-10): headline, search, checks; carousel or steps beside ---- */
-.intro { display: grid; gap: 40px; align-items: center; padding: 24px 0 8px; }
-.introSplit { composes: intro; }
-@media (min-width: 1024px) { .intro { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; } }
-.introText { display: grid; gap: 18px; min-width: 0; }
-.introTitle { margin: 0; font-size: clamp(36px, 4.6vw, 64px); line-height: 1; letter-spacing: -.045em; font-weight: 700; color: #fff; max-width: 14ch; }
-.introTitle em { font-style: normal; color: #ffc400; }
-.introSearch { display: flex; gap: 8px; max-width: 520px; margin-top: 6px; }
-.introInput { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; background: #141414; border: 1px solid rgba(255,255,255,.16); color: #fff; font-size: 15px; transition: border-color 150ms ease-out; }
+/* ---- Home (2026-12-10 v2): no hero. Slim search row, photo category tiles,
+   four-up product rows, sell band. Motion: transform and color only,
+   200ms or less, ease-out; hover only on real pointers. ---- */
+.searchRow { display: grid; gap: 14px; padding: 8px 0 0; }
+.searchTitle { margin: 0; font-size: clamp(22px, 2.2vw, 30px); line-height: 1.15; letter-spacing: -.025em; font-weight: 800; color: #fff; max-width: 44ch; text-wrap: balance; }
+.introSearch { display: flex; gap: 8px; max-width: 640px; }
+.introInput { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; background: #141414; border: 1px solid rgba(255,255,255,.16); color: #fff; font-size: 16px; transition: border-color 150ms ease-out; }
 .introInput::placeholder { color: #777; }
 .introInput:focus { outline: none; border-color: #ffc400; }
-.checks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; font-weight: 600; color: #aaa; }
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; font-weight: 600; color: #aaa; }
 .checks li { display: inline-flex; align-items: center; gap: 7px; }
 .checkIcon { color: #ffc400; flex: none; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid rgba(255,255,255,.12); background: #101010; }
-.step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 22px 24px; }
-.step + .step { border-top: 1px solid rgba(255,255,255,.08); }
-.stepNo { font-size: 13px; font-weight: 800; color: #ffc400; padding-top: 2px; }
-.stepTitle { margin: 0; font-size: 16px; font-weight: 700; color: #fff; }
-.stepLine { margin: 0; font-size: 14px; line-height: 1.5; color: #aaa; }
+
+/* Category tiles: photo, dark fade at the bottom, name and count on it. Five
+   in a row on desktop; two columns on phones with the fifth full width. */
 .catGrid { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 768px) { .catGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .catGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.catTile { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 104px; padding: 18px; border: 1px solid rgba(255,255,255,.12); background: #101010; color: #fff; text-decoration: none; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
-.catTile:hover { border-color: rgba(255,196,0,.6); background: #141414; }
+.catGrid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.catGrid > li:last-child:nth-child(odd) .catTile { aspect-ratio: 2 / 1; }
+@media (min-width: 1024px) {
+  .catGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+  .catGrid > li:last-child:nth-child(odd) { grid-column: auto; }
+  .catGrid > li:last-child:nth-child(odd) .catTile { aspect-ratio: 4 / 5; }
+}
+.catTile { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; aspect-ratio: 4 / 5; padding: 16px; overflow: hidden; border-radius: 12px; background: #141414; color: #fff; text-decoration: none; isolation: isolate; }
+.catTile::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.55) 65%, rgba(0,0,0,.88) 100%); }
+.catTile:hover { color: #fff; }
 .catTile:focus-visible { outline: 2px solid #ffc400; outline-offset: 3px; }
-.catName { font-size: 16px; font-weight: 700; line-height: 1.2; }
-.catGo { color: #777; transition: color 150ms ease-out, transform 150ms cubic-bezier(.23, 1, .32, 1); }
-.catTile:hover .catGo { color: #ffc400; transform: translateX(2px); }
+.catImg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform 200ms cubic-bezier(.23, 1, .32, 1); }
+.catText { display: grid; gap: 4px; min-width: 0; }
+.catName { font-size: 18px; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.catCount { font-size: 12px; font-weight: 600; color: #ccc; }
+.catGo { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: rgba(16,16,16,.7); color: #fff; font-size: 14px; transition: color 150ms ease-out, transform 150ms cubic-bezier(.23, 1, .32, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .catTile:hover .catImg { transform: scale(1.03); }
+  .catTile:hover .catGo { color: #ffc400; transform: translateX(2px); }
+}
+@media (max-width: 560px) { .catTile { padding: 12px; } .catName { font-size: 15px; } .catGo { width: 28px; height: 28px; } }
+
+/* Product rows: four up on desktop, two on phones. Featured is one row. */
+.homeGrid { list-style: none; margin: 0; padding: 0; display: grid; column-gap: clamp(16px, 2vw, 28px); row-gap: 40px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1024px) { .homeGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .homeGrid { column-gap: 10px; row-gap: 24px; } }
+@media (max-width: 1023px) { .featuredRow > li:nth-child(n+3) { display: none; } }
+
 .sellBand { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; padding: 32px; border: 1px solid rgba(255,196,0,.35); background: linear-gradient(90deg, rgba(255,196,0,.08), rgba(255,196,0,0) 70%); }
-@media (prefers-reduced-motion: reduce) { .catTile, .catGo, .introInput { transition: none; } .catTile:hover .catGo { transform: none; } }
+@media (max-width: 560px) { .sellBand { padding: 24px 20px; } }
+@media (prefers-reduced-motion: reduce) {
+  .catImg, .catGo, .introInput { transition: none; }
+  .catTile:hover .catImg, .catTile:hover .catGo { transform: none; }
+}

@@ -14,19 +14,29 @@ const mediaStore = require('../src/lib/mediaStore');
 const DEMO_EMAIL = 'eq365-demo@example.com';
 
 // Free Pexels photos (pexels.com/license, no attribution needed), linked from
-// their CDN. The API passes full URLs through unchanged
-// (mediaStore.publicUrlOrPassthrough), so they need no upload.
+// their CDN, for the horse listings. The API passes full URLs through
+// unchanged (mediaStore.publicUrlOrPassthrough), so they need no upload.
 const pexels = (...ids) => ids.map((id) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1200`);
-// Made-up packshots for products no stock photo shows (demo brands only),
-// in demo-eq365-photos/. Seed uploads them to the public bucket like the
-// admin photo upload does and stores the key.
+// Photos in demo-eq365-photos/: real tack photos (Pexels, downloaded) and
+// made-up packshots for products no stock photo shows (demo brands only).
+// Seed uploads them to the public bucket like the admin photo upload does
+// and stores the key.
 const PACKSHOT_DIR = path.join(__dirname, 'demo-eq365-photos');
 const packshot = (name) => [{ file: `${name}.jpg` }];
 const PHOTOS = {
-  'Close contact jumping saddle 17"': pexels(7883480),
-  'Lightweight turnout rug 6\'3"': packshot('rug'),
-  'Open front tendon boots, pair': packshot('boots'),
-  'Anatomic snaffle bridle, cob': pexels(7882336, 12906028),
+  'Close contact jumping saddle 17"': packshot('jumping-saddle'),
+  'Vintage general purpose saddle 16.5"': packshot('gp-saddle'),
+  'Leather trail saddle with girth': packshot('trail-saddle'),
+  'Saddle pad set, 3 colours': packshot('saddle-pads'),
+  'Anatomic snaffle bridle, cob': packshot('snaffle-bridle'),
+  'Flash noseband bridle, full': packshot('flash-bridle'),
+  'Braided rope headcollar': packshot('rope-headcollar'),
+  'Leather headcollar, teal': packshot('leather-headcollar'),
+  'Lightweight turnout rug 6\'3"': packshot('turnout-rug'),
+  'Plaid stable rug 6\'6"': packshot('stable-rug'),
+  'Winter turnout rug with neck cover': packshot('winter-rug'),
+  'Open front tendon boots, pair': packshot('tendon-boots'),
+  'Long leather riding boots, size 39': packshot('riding-boots'),
   'Competition jacket, navy, size 10': packshot('jacket'),
   'Show season farrier package': packshot('farrier'),
   'Joint support pellets 3 kg': packshot('joint'),
@@ -39,13 +49,26 @@ const PHOTOS = {
   'Demo Horse: embryo from a 1.50m mare': pexels(16813027, 37593725),
 };
 
+// Second-hand tack as riders post it: used unless said, contact the seller.
+const tack = (cat, title, summary, price, seller, region, x = {}) => (
+  ['market', cat, title, summary, price, null, null, { condition: 'used', sale_mode: 'enquire', seller, region, ...x }]);
+
 // [market, category slug, title, summary, price NZ$, delivery NZ$, stock, extra]
 const PRODUCTS = [
-  ['market', 'saddles', 'Close contact jumping saddle 17"', 'French-made, medium tree, one season of use.', 2450, 45, 1, { condition: 'used', brand: 'Demo Saddlery', featured: true }],
-  ['market', 'rugs', 'Lightweight turnout rug 6\'3"', 'Waterproof 1200D shell with 50 g fill.', 189, 15, 8, { condition: 'new', brand: 'Southern Rugs' }],
-  ['market', 'boots-protection', 'Open front tendon boots, pair', 'Shock-absorbing liner, size full.', 129, 9, 12, { condition: 'new', brand: 'Leap Equine' }],
-  ['market', 'bridles-tack', 'Anatomic snaffle bridle, cob', 'Padded headpiece, rubber reins included.', 245, 12, 2, { condition: 'new', brand: 'Demo Saddlery' }],
-  ['market', 'rider-wear', 'Competition jacket, navy, size 10', 'Worn twice, dry cleaned.', 160, 9, 1, { condition: 'used' }],
+  tack('saddles', 'Close contact jumping saddle 17"', 'French-made, medium tree, one season of use.', 2450, 'Demo Saddlery', 'Waikato', { featured: true }),
+  tack('saddles', 'Vintage general purpose saddle 16.5"', 'Well kept older saddle, wide tree, recently restuffed.', 980, 'Demo Tack Room', 'Canterbury'),
+  tack('saddles', 'Leather trail saddle with girth', 'Comfortable for long hacks, girth and stirrups included.', 620, 'Demo Tack Room', 'Otago'),
+  tack('saddles', 'Saddle pad set, 3 colours', 'Like new, washed once. Navy, brown and black.', 85, 'Demo Saddlery', 'Auckland'),
+  tack('bridles-tack', 'Anatomic snaffle bridle, cob', 'Padded headpiece, rubber reins included.', 140, 'Demo Saddlery', 'Waikato', { featured: true }),
+  tack('bridles-tack', 'Flash noseband bridle, full', 'Supple leather, flash strap and laced reins.', 120, 'Demo Tack Room', 'Hawke\'s Bay'),
+  tack('bridles-tack', 'Braided rope headcollar', 'Hand-braided and adjustable, never used.', 45, 'Demo Tack Room', 'Northland', { condition: 'new' }),
+  tack('bridles-tack', 'Leather headcollar, teal', 'Brass fittings, name plate removed.', 60, 'Demo Saddlery', 'Manawatu'),
+  tack('rugs', 'Lightweight turnout rug 6\'3"', 'Breathable summer sheet with leg straps.', 95, 'Demo Rug Room', 'Waikato', { featured: true }),
+  tack('rugs', 'Plaid stable rug 6\'6"', 'Cotton stable rug, washed and repaired.', 70, 'Demo Rug Room', 'Bay of Plenty'),
+  tack('rugs', 'Winter turnout rug with neck cover', 'Heavy fill, waterproof, neck cover attached.', 130, 'Demo Rug Room', 'Southland'),
+  tack('boots-protection', 'Open front tendon boots, pair', 'Shock-absorbing liner, size full.', 55, 'Demo Saddlery', 'Canterbury', { featured: true }),
+  tack('rider-wear', 'Long leather riding boots, size 39', 'Worn one season, zips work well.', 210, 'Demo Rider Wear', 'Wellington'),
+  tack('rider-wear', 'Competition jacket, navy, size 10', 'Worn twice, dry cleaned.', 160, 'Demo Rider Wear', 'Auckland', { featured: true }),
   ['market', 'sponsor-deals', 'Show season farrier package', '20% off shoeing for EQIndex members this season. Ask for the code.', null, null, null, { sale_mode: 'enquire', featured: true }],
   ['supplements', 'joints-mobility', 'Joint support pellets 3 kg', 'Glucosamine, MSM and hyaluronic acid. 60 days for a 500 kg horse.', 119, 12, 20, { brand: 'Kiwi Equine Nutrition', featured: true }],
   ['supplements', 'calming', 'Calming paste, 3 syringes', 'Magnesium and tryptophan for show days.', 54, 6, 30, { brand: 'Kiwi Equine Nutrition' }],
@@ -106,7 +129,7 @@ async function seed(db) {
     ...PRODUCTS.map(([market, cat, title, summary, price, ship, stock, x]) => ({
       market, category_id: cats.get(`${market}/${cat}`), title, summary, brand: x.brand || null, condition: x.condition || 'new',
       sale_mode: x.sale_mode || 'buy', price_cents: cents(price), shipping_cents: cents(ship) || 0, stock,
-      listing_type: null, details: {}, region: null, featured: !!x.featured, seller_name: x.brand || 'EQ365',
+      listing_type: null, details: {}, region: x.region || null, featured: !!x.featured, seller_name: x.seller || x.brand || 'EQ365',
     })),
     ...HORSES.map(([cat, title, summary, price, type, details, region]) => ({
       market: 'x', category_id: cats.get(`x/${cat}`), title, summary, brand: null, condition: null, sale_mode: 'enquire',

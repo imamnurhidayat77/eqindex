@@ -6,7 +6,7 @@ const path = require('path');
   const out = process.argv[2];
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1200, height: 900 } });
-  for (const k of ['joint','paste','hoof','electro','rug','jacket','farrier','boots']) {
+  for (const k of ['joint','paste','hoof','electro','farrier']) {
     await p.goto('file://' + path.join(__dirname, 'scene.html') + '?p=' + k);
     await p.waitForTimeout(600);
     await p.screenshot({ path: path.join(out, k + '.jpg'), type: 'jpeg', quality: 86 });

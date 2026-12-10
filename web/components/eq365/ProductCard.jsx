@@ -76,9 +76,10 @@ export function EqindexRecord({ horse, className = 'absolute left-3 top-3 z-10' 
   );
 }
 
-export function ProductGrid({ items, oneRow = false }) {
+// className replaces the default grid (the home lays out its own rows).
+export function ProductGrid({ items, oneRow = false, className = `${css.grid} ${oneRow ? css.oneRow : ''}` }) {
   return (
-    <ul className={`${css.grid} ${oneRow ? css.oneRow : ''}`}>
+    <ul className={className}>
       {items.map((p) => <ProductCard key={p.id} p={p} />)}
     </ul>
   );

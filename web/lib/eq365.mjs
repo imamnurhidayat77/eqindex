@@ -22,9 +22,6 @@ export function horseFacts(p) {
     .map((v) => String(v || '').trim()).filter(Boolean).join(' · ');
 }
 
-// Tack a rider packs for a show, one item per category.
-export const SHOW_KIT = [['market', 'boots-protection'], ['market', 'rugs'], ['market', 'saddles'], ['market', 'bridles-tack']];
-
 const NZ_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' });
 // Whole days from today to a show's start, both counted as New Zealand dates.
 export function daysUntil(dateStart, now = new Date()) {
