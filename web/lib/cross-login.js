@@ -12,6 +12,10 @@ import { PRODUCT_NAMES, currentProduct, otherProduct, productUrls } from './prod
 export const CONTINUE_PATH = '/auth/continue';
 export const HANDOFF_PATH = '/auth/handoff';
 const STATE_COOKIE = 'eq_handoff';
+// Set once a handshake has run (logged in or not), so a logged-out visitor
+// is asked the sister site at most once per half hour, never in a loop.
+export const TRIED_COOKIE = 'eq_sso_tried';
+const TRIED_SECONDS = 1800;
 const STATE_SECONDS = 300;
 const STATE_RE = /^[A-Za-z0-9_-]{32,128}$/;
 const CODE_RE = /^[a-f0-9]{64}$/;
@@ -52,6 +56,9 @@ export async function continueHere(req, apiBase) {
     const state = req.cookies.get(STATE_COOKIE)?.value || '';
     const res = go(req, next);
     res.cookies.set(STATE_COOKIE, '', { path: CONTINUE_PATH, maxAge: 0 });
+    res.cookies.set(TRIED_COOKIE, '1', {
+      httpOnly: true, sameSite: 'lax', secure: req.nextUrl.protocol === 'https:', path: '/', maxAge: TRIED_SECONDS,
+    });
     if (!code || !CODE_RE.test(code) || !STATE_RE.test(state) || !here) return res;
     try {
       const r = await api(`${apiBase}/auth/handoff/redeem`, { origin: here, body: { code, state } });
@@ -71,6 +78,18 @@ export async function continueHere(req, apiBase) {
     httpOnly: true, sameSite: 'lax', secure: req.nextUrl.protocol === 'https:', path: CONTINUE_PATH, maxAge: STATE_SECONDS,
   });
   return res;
+}
+
+// A visitor who opens a page here without a session may be logged in on the
+// sister site: send them through the handshake once (step 1) instead of
+// waiting for a cross-site link. Only real page loads in a browser (no
+// prefetch, no crawler: those send no sec-fetch-dest), never the handshake.
+export function silentLoginUrl(req, product = currentProduct(), urls = productUrls()) {
+  const { pathname, search } = req.nextUrl;
+  if (req.method !== 'GET' || req.cookies.get('eq_session') || req.cookies.get(TRIED_COOKIE)) return null;
+  if (req.headers.get('sec-fetch-dest') !== 'document' || req.headers.get('sec-purpose')) return null;
+  if (pathname.startsWith('/auth/') || !sites(null, product, urls).there) return null;
+  return new URL(`${CONTINUE_PATH}?next=${encodeURIComponent(pathname + search)}`, req.url);
 }
 
 // Step 2, on the site the visitor came from.

@@ -109,7 +109,9 @@ export function hrefFor(path, product = currentProduct(), urls = productUrls()) 
 export const onSite = (itemProduct, product = currentProduct()) =>
   !product || !itemProduct || itemProduct === SHARED || itemProduct === product;
 
-export const otherProduct = (product) => (product === EQEVENTS ? EQINDEX : product === EQINDEX ? EQEVENTS : null);
+// The site whose login a visitor brings along: EQIndex and EQEvents pair up,
+// every other product (EQ365, EQX, PIX6) logs in through EQIndex.
+export const otherProduct = (product) => (!product ? null : product === EQINDEX ? EQEVENTS : EQINDEX);
 
 // The other split sites that have a URL, e.g. for "<name> admin" links.
 export const otherSites = (product = currentProduct(), urls = productUrls()) =>

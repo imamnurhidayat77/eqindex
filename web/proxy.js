@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { isPublicPath } from './lib/public-paths';
 import { currentProduct, productUrls, redirectFor } from './lib/products';
-import { CONTINUE_PATH, HANDOFF_PATH, continueHere, handOff } from './lib/cross-login';
+import { CONTINUE_PATH, HANDOFF_PATH, continueHere, handOff, silentLoginUrl } from './lib/cross-login';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
@@ -22,6 +22,9 @@ export async function proxy(req) {
   // 308 keeps old links, QR codes and printed show documents working.
   const elsewhere = redirectFor(pathname, search, currentProduct(), productUrls());
   if (elsewhere) return NextResponse.redirect(elsewhere, 308);
+  // No session here yet: pick up the login from the sister site, once.
+  const silent = silentLoginUrl(req);
+  if (silent) return NextResponse.redirect(silent);
   // Logged-in visitors have no business on login/register — bounce them forward.
   if (pathname === '/login' || pathname === '/register') {
     const token = req.cookies.get('eq_session')?.value;
