@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { H1, SUB } from '../lib/tokens';
 import { mergeShows } from '../lib/live.mjs';
-import { hrefFor } from '../lib/products';
 import { ShowCards, getData } from './UpcomingShows';
 
 export default function EventsHome() {
@@ -29,7 +28,6 @@ export default function EventsHome() {
         </section>
       )}
       {shows?.length > 0 && <ShowCards shows={shows} title="Shows to enter" allLink={false} />}
-      <p className="text-[13px] text-muted">New to EQEvents? <Link href={hrefFor('/about')} className="text-body underline decoration-line underline-offset-4 hover:decoration-muted">How it works</Link></p>
     </div>
   );
 }
