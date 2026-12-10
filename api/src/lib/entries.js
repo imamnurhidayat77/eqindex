@@ -22,6 +22,13 @@ function name(v, label) {
   return t;
 }
 
+// Optional link to an EQIndex horse or rider record. No id = a typed name.
+function optionalRecordId(v, label) {
+  if (v === null || v === undefined || v === '') return null;
+  if (!UUID_RE.test(String(v))) throw new LiveInputError(`Unknown ${label}, pick it again or type the name`);
+  return String(v);
+}
+
 // POST /entries body -> clean order input.
 function cleanEntry(body, { office = false } = {}) {
   const b = body && typeof body === 'object' ? body : {};
@@ -42,6 +49,7 @@ function cleanEntry(body, { office = false } = {}) {
   return {
     event_id: b.event_id, class_ids: ids, hc_class_ids: hcIds, extra_ids: extraIds, email, phone: phone || null,
     rider_name: name(b.rider_name, 'Rider name'), horse_name: name(b.horse_name, 'Horse name'),
+    rider_id: optionalRecordId(b.rider_id, 'rider'), horse_id: optionalRecordId(b.horse_id, 'horse'),
     pay: b.pay === 'bank' ? 'bank' : 'card',
   };
 }
@@ -58,6 +66,12 @@ function cleanCart(body) {
   if (!list.length || list.length > MAX_CART) throw new LiveInputError(`Enter between 1 and ${MAX_CART} riders per order`);
   const { event_id, email, phone, pay } = b;
   const entries = list.map((e) => cleanEntry({ ...(e && typeof e === 'object' ? e : {}), event_id, email, phone, pay }));
+  assertNoRepeats(entries);
+  return entries;
+}
+
+// The same rider and horse twice in one class of one order is a mistake.
+function assertNoRepeats(entries) {
   const seen = new Set();
   for (const v of entries) {
     for (const id of v.class_ids) {
@@ -66,7 +80,62 @@ function cleanCart(body) {
       seen.add(key);
     }
   }
-  return entries;
+}
+
+// Picked horses and riders: each id must be a record EQIndex has and shows
+// (not anonymous); the record's own name replaces what the client sent.
+// records: { horses: [{ id, name, visibility }], riders: [...] } loaded by id.
+// Works on any object with horse_id/horse_name and rider_id/rider_name.
+function linkRecords(items, records) {
+  const byId = (rows) => new Map((rows || []).map((r) => [String(r.id), r]));
+  const sets = { horse: byId(records?.horses), rider: byId(records?.riders) };
+  return items.map((v) => {
+    const out = { ...v };
+    for (const kind of ['horse', 'rider']) {
+      const id = v[`${kind}_id`];
+      if (!id) continue;
+      const rec = sets[kind].get(String(id));
+      if (!rec || rec.visibility === 'anonymous') throw new LiveInputError(`That ${kind} is not on EQIndex any more. Pick it again or type the name.`);
+      out[`${kind}_name`] = rec.name;
+    }
+    return out;
+  });
+}
+
+// GET /me/horses: one row per linked horse (from entries, saved horses and
+// horses the user owns) and the names entered or saved with no link yet.
+// entries: [{ horse_id, horse_name, entered_at }], saved: [{ id, horse_id, name }],
+// horses: [{ id, name, slug, owner_id, claim_status, listed }] (the linked records).
+function groupMyHorses(userId, { entries = [], saved = [], horses = [] }) {
+  const linked = new Map(horses.map((h) => [String(h.id), {
+    id: h.id, name: h.name, slug: h.slug, last_entered: null, saved_id: null,
+    verified_owner: !!userId && h.owner_id === userId, claim_status: h.claim_status || null, listed: !!h.listed,
+  }]));
+  const later = (a, b) => (!a || (b && String(b) > String(a)) ? b : a);
+  const loose = new Map(); // name key -> { name, saved_id, last_entered }
+  const looseRow = (n) => {
+    const key = String(n).trim().toLowerCase();
+    if (!loose.has(key)) loose.set(key, { name: String(n).trim(), saved_id: null, last_entered: null });
+    return loose.get(key);
+  };
+  for (const e of entries) {
+    const day = e.entered_at ? new Date(e.entered_at).toISOString() : null;
+    const h = e.horse_id && linked.get(String(e.horse_id));
+    if (h) h.last_entered = later(h.last_entered, day);
+    else if (!e.horse_id && e.horse_name) { const r = looseRow(e.horse_name); r.last_entered = later(r.last_entered, day); }
+  }
+  for (const s of saved) {
+    const h = s.horse_id && linked.get(String(s.horse_id));
+    if (h) h.saved_id = h.saved_id || s.id;
+    else if (!s.horse_id && s.name) looseRow(s.name).saved_id = s.id;
+  }
+  // A typed name that is also the name of a linked horse is that horse.
+  const linkedNames = new Set([...linked.values()].map((h) => String(h.name).trim().toLowerCase()));
+  const byRecent = (a, b) => String(b.last_entered || '').localeCompare(String(a.last_entered || '')) || a.name.localeCompare(b.name);
+  return {
+    linked: [...linked.values()].sort(byRecent),
+    unlinked: [...loose.entries()].filter(([k]) => !linkedNames.has(k)).map(([, v]) => v).sort(byRecent),
+  };
 }
 
 // Card fee the rider adds on top of the entry (percent + fixed cents, rounded up).
@@ -288,7 +357,7 @@ const prebookOpenSql = (ev = 'e') => `(${ev}.prebook_open IS TRUE OR (${ev}.preb
   SELECT 1 FROM live_classes pb WHERE pb.event_id = ${ev}.id AND pb.entry_fee_cents IS NOT NULL)))`;
 
 module.exports = {
-  prebookOpenSql,
+  prebookOpenSql, optionalRecordId, linkRecords, assertNoRepeats, groupMyHorses,
   entryBase, pickEntryBase,
   cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 };

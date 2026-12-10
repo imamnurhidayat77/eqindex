@@ -17,21 +17,24 @@ import { MEDIA_NAME } from '../../../../lib/bossmedia';
 import { cardFee, classFee, dayArenas, entryTotal, money, nzDateTime, placesText, refundLines } from '../../../../lib/live.mjs';
 
 const MAX_RIDERS = 10; // same as the API's cart limit
-const newEntry = () => ({ key: Math.random().toString(36).slice(2), rider_name: '', horse_name: '', picked: new Set(), hc: new Set(), extras: new Set() });
+const newEntry = () => ({ key: Math.random().toString(36).slice(2), rider_name: '', horse_name: '', rider_id: null, horse_id: null, picked: new Set(), hc: new Set(), extras: new Set() });
 const flipIn = (set, key) => { const n = new Set(set); if (n.has(key)) n.delete(key); else n.add(key); return n; };
 
 // Name box that suggests riders or horses EQIndex already knows, so results
-// land on one profile. A name that is not there is typed in as it is.
-function NameField({ type, value, onChange, label, saved = [] }) {
+// land on one profile. Picking one keeps its EQIndex id (onChange(name, id));
+// typing changes the name and drops the id, a new name is sent as text.
+function NameField({ type, value, linkedId, onChange, label, saved = [] }) {
   const options = useNameLookup(type, value);
+  const savedId = (x) => x[`${type}_id`] || null;
   return (
     <>
-      <Combobox value={value} onChange={onChange} options={options} allowCreate createLabel={type === 'horse' ? 'New horse:' : 'New rider:'}
-        ariaLabel={label} maxLength={120} inputClassName="!h-11 !text-[16px]" />
+      <Combobox value={value} onChange={(v) => onChange(v, null)} onSelect={(o) => onChange(o.label, o.id || null)} options={options} allowCreate
+        createLabel={type === 'horse' ? 'New horse:' : 'New rider:'} ariaLabel={label} maxLength={120} inputClassName="!h-11 !text-[16px]" />
+      {linkedId && <p className="mt-1.5 text-[12px] text-moss">Linked to EQIndex</p>}
       {saved.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Your saved ${type}s`}>
           {saved.map((x) => (
-            <button key={x.id} type="button" onClick={() => onChange(x.name)} aria-pressed={value === x.name}
+            <button key={x.id} type="button" onClick={() => onChange(x.name, savedId(x))} aria-pressed={value === x.name}
               className={`h-8 max-w-full cursor-pointer truncate border px-2.5 text-[13px] transition-colors duration-150 ${value === x.name ? 'border-white bg-white text-black' : 'border-line text-muted hover:text-white'}`}>{x.name}</button>
           ))}
         </div>
@@ -89,7 +92,7 @@ export default function EnterShow() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
         body: JSON.stringify({
           event_id: id, ...form, pay,
-          entries: entries.map((x) => ({ rider_name: x.rider_name, horse_name: x.horse_name, class_ids: [...x.picked], hc_class_ids: [...x.hc].filter((c) => x.picked.has(c)), extra_ids: [...x.extras] })),
+          entries: entries.map((x) => ({ rider_name: x.rider_name, rider_id: x.rider_id, horse_name: x.horse_name, horse_id: x.horse_id, class_ids: [...x.picked], hc_class_ids: [...x.hc].filter((c) => x.picked.has(c)), extra_ids: [...x.extras] })),
         }),
       });
       const j = await r.json().catch(() => ({}));
@@ -135,7 +138,6 @@ export default function EnterShow() {
             </div>
             <p className="mb-4 text-[13px] text-muted">
               Add each rider and horse you are entering, with their classes. You pay once for all of them.
-              {!user && <> <Link className="underline decoration-line underline-offset-4" href="/login">Sign in</Link> to keep your riders and horses for next time.</>}
             </p>
             {entries.map((en, i) => {
               const isActive = active === i;
@@ -152,10 +154,10 @@ export default function EnterShow() {
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField label="Rider name" required hint="Pick your name if it shows, so your results stay on one profile.">
-                      <NameField type="rider" label={`Rider name ${i + 1}`} value={en.rider_name} saved={saved.riders} onChange={(v) => patch(i, { rider_name: v })} />
+                      <NameField type="rider" label={`Rider name ${i + 1}`} value={en.rider_name} linkedId={en.rider_id} saved={saved.riders} onChange={(v, rid) => patch(i, { rider_name: v, rider_id: rid })} />
                     </FormField>
                     <FormField label="Horse name" required hint="Not in the list? Type the full registered name.">
-                      <NameField type="horse" label={`Horse name ${i + 1}`} value={en.horse_name} saved={saved.horses} onChange={(v) => patch(i, { horse_name: v })} />
+                      <NameField type="horse" label={`Horse name ${i + 1}`} value={en.horse_name} linkedId={en.horse_id} saved={saved.horses} onChange={(v, hid) => patch(i, { horse_name: v, horse_id: hid })} />
                     </FormField>
                   </div>
                   {!isActive ? (

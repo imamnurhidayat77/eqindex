@@ -20,6 +20,8 @@ if (!/^\d+_[a-z0-9_]+\.sql$/.test(name) || !fs.existsSync(file)) {
 (async () => {
   const url = process.env.DATABASE_URL;
   const c = new Client({ connectionString: url, ssl: url.includes('supabase') ? { rejectUnauthorized: false } : undefined });
+  // RAISE NOTICE lines (e.g. backfill counts) are printed.
+  c.on('notice', (n) => console.log(n.message));
   await c.connect();
   try {
     await c.query('BEGIN');

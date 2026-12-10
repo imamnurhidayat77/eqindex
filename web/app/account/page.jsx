@@ -1,6 +1,6 @@
 'use client';
-// A rider's own page: every entry made while signed in, and the riders and
-// horses saved for the next entry. Signed-out visitors are sent to log in by the proxy.
+// A rider's own page: every entry made while signed in, their horses (linked
+// to EQIndex, with claim / EQX steps) and the riders and horses saved for the next entry. Signed-out visitors are sent to log in by the proxy.
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { API } from '../../lib/api';
@@ -8,6 +8,7 @@ import { BTN, BTN_PRIMARY, CARD, H1, H2 } from '../../lib/tokens';
 import { FIELD } from '../../components/AdminForm';
 import Combobox from '../../components/Combobox';
 import { useNameLookup } from '../../components/useNameLookup';
+import MyHorses from '../../components/MyHorses';
 import { useConfirm } from '../../components/useConfirm';
 import { fmtDay } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
@@ -180,11 +181,12 @@ function Names({ kind, items, onAdd, onRemove, onRename }) {
 export default function Account() {
   const [entries, setEntries] = useState(null);
   const [saved, setSaved] = useState(null);
+  const [horses, setHorses] = useState(null);
   const [err, setErr] = useState('');
   const [confirm, confirmDialog] = useConfirm();
   useEffect(() => {
-    Promise.all([api('/me/entries'), api('/me/entrants')])
-      .then(([e, s]) => { setEntries(e); setSaved(s); })
+    Promise.all([api('/me/entries'), api('/me/entrants'), api('/me/horses')])
+      .then(([e, s, h]) => { setEntries(e); setSaved(s); setHorses(h); })
       .catch((x) => setErr(x.message));
   }, []);
 
@@ -195,6 +197,13 @@ export default function Account() {
   const rename = (kind) => async (id, name) => {
     const row = await api(`/me/entrants/${id}`, { method: 'PATCH', body: { name } });
     setSaved((s) => ({ ...s, [`${kind}s`]: s[`${kind}s`].map((r) => (r.id === id ? row : r)).sort((a, b) => a.name.localeCompare(b.name)) }));
+  };
+  // "Find on EQIndex": the typed name's saved horse gets the picked record (saved first if it was only entered).
+  const linkHorse = async (row, horseId) => {
+    if (row.saved_id) await api(`/me/entrants/${row.saved_id}`, { method: 'PATCH', body: { horse_id: horseId } });
+    else await api('/me/entrants', { method: 'POST', body: { kind: 'horse', horse_id: horseId } });
+    const [h, s] = await Promise.all([api('/me/horses'), api('/me/entrants')]);
+    setHorses(h); setSaved(s);
   };
   const remove = (kind) => async (x) => {
     if (!(await confirm({ title: `Remove ${x.name}?`, body: `${x.name} leaves your saved ${kind}s. Entries already made are not changed.`, confirmLabel: 'Remove' }))) return;
@@ -208,10 +217,11 @@ export default function Account() {
       <h1 className={H1}>My entries</h1>
       <p className="mb-5 text-[14px] text-muted">Your entries, with payment status and start times. One account can enter any number of riders and horses.</p>
       {err && <p role="alert" className="mb-4 text-[14px] text-blood">{err}</p>}
-      {!entries || !saved ? (!err && <p className="text-[13px] text-muted">Loading…</p>) : (
+      {!entries || !saved || !horses ? (!err && <p className="text-[13px] text-muted">Loading…</p>) : (
         <>
           <Entries rows={entries} />
           {entries.length > 0 && <p className="mb-8 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={hrefFor('/enter')}>Enter another show</Link></p>}
+          <MyHorses data={horses} onLink={linkHorse} />
           <details className="group" open={saved.riders.length + saved.horses.length === 0}>
             <summary className="mb-3 cursor-pointer text-[14px] font-semibold text-white">
               Saved riders and horses <span className="ml-1 tabular-nums text-faint">{saved.riders.length} riders · {saved.horses.length} horses</span>

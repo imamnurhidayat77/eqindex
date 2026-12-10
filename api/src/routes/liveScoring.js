@@ -404,7 +404,9 @@ module.exports = function mountLiveScoringRoutes(app) {
       if (removed.length) await client.query('DELETE FROM live_entries WHERE id = ANY($1::UUID[])', [removed.map((e) => e.id)]);
       for (const [i, e] of list.entries()) {
         if (e.id) {
-          await client.query('UPDATE live_entries SET start_order = $2, rider_name = $3, horse_name = $4, scratched = $5 WHERE id = $1',
+          // A renamed rider or horse is someone else: drop its EQIndex link (migration 164).
+          await client.query(`UPDATE live_entries SET start_order = $2, rider_name = $3, horse_name = $4, scratched = $5,
+              rider_id = CASE WHEN rider_name = $3 THEN rider_id END, horse_id = CASE WHEN horse_name = $4 THEN horse_id END WHERE id = $1`,
             [e.id, i + 1, e.rider_name, e.horse_name, e.scratched]);
         } else {
           await client.query('INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, scratched) VALUES ($1,$2,$3,$4,$5)',

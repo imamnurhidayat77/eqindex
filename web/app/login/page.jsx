@@ -6,6 +6,7 @@ import { useAuth, safeNext } from '../../components/auth';
 import AuthShell, { FIELD, INPUT_H, SUBMIT, ERROR_BOX } from '../../components/AuthShell';
 import { H1, INP, BTN, BTN_PRIMARY, LINK } from '../../lib/tokens';
 import { SITE_NAME } from '../../lib/products';
+import { loginReason } from '../../lib/public-paths';
 
 // An explicit ?next= wins. Without one, admins land on the admin dashboard,
 // show organisers on their organiser console, everyone else on the home page.
@@ -121,6 +122,7 @@ function LoginForm() {
   return (
     <AuthShell>
       <h1 className={H1}>Log in</h1>
+      {loginReason(asked) && <p role="status" className="mb-3 border border-line px-3 py-2 text-sm leading-relaxed text-body">{loginReason(asked)}</p>}
       <p className="mb-7 text-sm leading-relaxed text-muted">Welcome back. Use the email you signed up with.</p>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <label className={FIELD}>Email address

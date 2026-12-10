@@ -13,7 +13,7 @@ const c2 = '33333333-3333-4333-8333-333333333333';
 const ok = { event_id: ev, class_ids: [c1, c2, c1], rider_name: ' Ann  Lee ', horse_name: 'Bo Peep', email: 'Ann@Example.com ' };
 
 test('cleanEntry: trims, lowercases email, drops duplicate classes', () => {
-  assert.deepEqual(E.cleanEntry(ok), { event_id: ev, class_ids: [c1, c2], hc_class_ids: [], extra_ids: [], email: 'ann@example.com', phone: null, rider_name: 'Ann Lee', horse_name: 'Bo Peep', pay: 'card' });
+  assert.deepEqual(E.cleanEntry(ok), { event_id: ev, class_ids: [c1, c2], hc_class_ids: [], extra_ids: [], email: 'ann@example.com', phone: null, rider_name: 'Ann Lee', horse_name: 'Bo Peep', rider_id: null, horse_id: null, pay: 'card' });
   assert.equal(E.cleanEntry({ ...ok, pay: 'bank' }).pay, 'bank');
   assert.equal(E.cleanEntry({ ...ok, pay: 'cheque' }).pay, 'card');
 });
@@ -172,4 +172,56 @@ test('prebookOpenSql: Show or Auto with online entries, Hide always wins, alias 
   assert.match(sql, /ev\.prebook_open IS NULL AND EXISTS/);
   assert.match(sql, /pb\.event_id = ev\.id AND pb\.entry_fee_cents IS NOT NULL/);
   assert.doesNotMatch(sql, /IS FALSE/); // FALSE is simply not listed
+});
+
+const h1 = '44444444-4444-4444-8444-444444444444';
+const r1 = '55555555-5555-4555-8555-555555555555';
+
+test('cleanEntry: keeps a picked horse/rider id, refuses one that is not an id', () => {
+  const v = E.cleanEntry({ ...ok, horse_id: h1, rider_id: '' });
+  assert.equal(v.horse_id, h1);
+  assert.equal(v.rider_id, null);
+  assert.throws(() => E.cleanEntry({ ...ok, horse_id: 'drop table' }), /Unknown horse/);
+  assert.throws(() => E.cleanEntry({ ...ok, rider_id: 42 }), /Unknown rider/);
+});
+
+test('linkRecords: the record name wins, unknown or anonymous records are refused, typed names pass', () => {
+  const recs = { horses: [{ id: h1, name: 'BO PEEP (NZL)', visibility: 'public' }], riders: [{ id: r1, name: 'Ann Lee', visibility: 'anonymous' }] };
+  const [linked] = E.linkRecords([{ horse_id: h1, horse_name: 'bo peep', rider_id: null, rider_name: 'Ann' }], recs);
+  assert.equal(linked.horse_name, 'BO PEEP (NZL)');
+  assert.equal(linked.rider_name, 'Ann');
+  assert.throws(() => E.linkRecords([{ horse_id: r1, horse_name: 'X' }], recs), /horse is not on EQIndex/);
+  assert.throws(() => E.linkRecords([{ rider_id: r1, rider_name: 'Ann Lee' }], recs), /rider is not on EQIndex/);
+  assert.deepEqual(E.linkRecords([{ horse_id: null, horse_name: 'New One' }], recs), [{ horse_id: null, horse_name: 'New One' }]);
+});
+
+test('assertNoRepeats: the same pair twice in one class is refused', () => {
+  const line = { class_ids: [c1], rider_name: 'Ann Lee', horse_name: 'Bo Peep' };
+  assert.throws(() => E.assertNoRepeats([line, { ...line, horse_name: 'bo  peep' }]), /twice/);
+  assert.doesNotThrow(() => E.assertNoRepeats([line, { ...line, class_ids: [c2] }]));
+});
+
+test('groupMyHorses: linked horses with owner, claim and listing; typed names apart', () => {
+  const uid = 'u1';
+  const out = E.groupMyHorses(uid, {
+    entries: [
+      { horse_id: h1, horse_name: 'Bo Peep', entered_at: '2026-11-01T00:00:00Z' },
+      { horse_id: h1, horse_name: 'Bo Peep', entered_at: '2026-12-01T00:00:00Z' },
+      { horse_id: null, horse_name: 'Typed Horse', entered_at: '2026-10-01T00:00:00Z' },
+      { horse_id: null, horse_name: 'bo peep', entered_at: '2026-09-01T00:00:00Z' }, // same name as a linked horse
+    ],
+    saved: [{ id: 's1', horse_id: h1, name: 'Bo Peep' }, { id: 's2', horse_id: null, name: 'typed horse' }, { id: 's3', horse_id: null, name: 'Saved Only' }],
+    horses: [
+      { id: h1, name: 'Bo Peep', slug: 'bo-peep', owner_id: null, claim_status: 'pending', listed: false },
+      { id: 'h2', name: 'Owned', slug: 'owned', owner_id: uid, claim_status: null, listed: true },
+    ],
+  });
+  assert.deepEqual(out.linked.map((h) => [h.name, h.verified_owner, h.claim_status, h.listed, h.saved_id]),
+    [['Bo Peep', false, 'pending', false, 's1'], ['Owned', true, null, true, null]]);
+  assert.equal(out.linked[0].last_entered, '2026-12-01T00:00:00.000Z');
+  assert.deepEqual(out.unlinked, [
+    { name: 'Typed Horse', saved_id: 's2', last_entered: '2026-10-01T00:00:00.000Z' },
+    { name: 'Saved Only', saved_id: 's3', last_entered: null },
+  ]);
+  assert.deepEqual(E.groupMyHorses(null, {}), { linked: [], unlinked: [] });
 });

@@ -1,7 +1,8 @@
 // Online entries into live classes (migration 138), the first step of the
 // show journey demo: a rider picks classes, pays with Stripe Checkout, and
-// on payment joins the start list of every class. No account needed: the
-// order page link carries a secret token.
+// on payment joins the start list of every class. Entering needs an account
+// (the office can still enter riders without one); the order page link
+// carries a secret token, so it also opens without logging in.
 //
 // Paid by: the Stripe webhook (routes/media.js calls markEntryPaid) or the
 // "Check payment" button (asks Stripe directly), whichever comes first.
@@ -14,7 +15,7 @@ const { both, loadAccess, allowed, showById, canShow } = require('../lib/liveAcc
 const { throttled } = require('../lib/ratelimit');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
-  entryBase, cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, prebookOpenSql, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
+  entryBase, cleanEntry, cleanCart, linkRecords, assertNoRepeats, optionalRecordId, groupMyHorses, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, prebookOpenSql, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
@@ -124,6 +125,17 @@ async function cartOf(db, o, { lock = false } = {}) {
   for (const r of refs) out.push(r.ref === o.ref && !lock ? o : await orderByRef(db, r.ref, { lock }));
   return out;
 }
+// The horse and rider records picked on a form (by id), for linkRecords.
+async function recordsFor(db, items) {
+  const ids = (k) => [...new Set(items.map((v) => v[k]).filter(Boolean))];
+  const load = async (table, list) => (list.length
+    ? (await db.query(`SELECT id, name, visibility FROM ${table} WHERE id = ANY($1::UUID[])`, [list])).rows : []);
+  return { horses: await load('horses', ids('horse_id')), riders: await load('riders', ids('rider_id')) };
+}
+async function linked(db, items) {
+  try { return linkRecords(items, await recordsFor(db, items)); } catch (e) { throw refuse(400, e.message); }
+}
+
 // The order that carries the payment of a cart: its lead.
 const leadOf = async (db, o) => (o.group_ref && o.group_ref !== o.ref ? orderByRef(db, o.group_ref) : o);
 const sumTotal = (orders) => orders.reduce((n, x) => n + x.total_cents, 0);
@@ -210,9 +222,9 @@ async function settleOrder(client, o, session, method) {
     const names = (await client.query('SELECT rider_name, horse_name FROM live_entries WHERE live_class_id = $1', [c.id])).rows;
     if (names.some((r) => pairKey(r.rider_name, r.horse_name) === pairKey(o.rider_name, o.horse_name))) continue;
     await client.query(
-      `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, entry_order_id, hc)
-       SELECT $1, COALESCE(MAX(start_order), 0) + 1, $2, $3, $4, $5 FROM live_entries WHERE live_class_id = $1`,
-      [c.id, o.rider_name, o.horse_name, o.id, !!c.hc]);
+      `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, entry_order_id, hc, horse_id, rider_id)
+       SELECT $1, COALESCE(MAX(start_order), 0) + 1, $2, $3, $4, $5, $6, $7 FROM live_entries WHERE live_class_id = $1`,
+      [c.id, o.rider_name, o.horse_name, o.id, !!c.hc, o.horse_id || null, o.rider_id || null]);
     await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [c.id]);
   }
 }
@@ -286,11 +298,20 @@ async function insertClassLines(client, orderId, lines) {
   }
 }
 
-// A logged-in rider's riders and horses are kept for the next entry.
+// A logged-in rider's riders and horses are kept for the next entry, with
+// their EQIndex link. A name saved before without a link gets it now.
 async function saveEntrants(db, userId, entries) {
-  for (const [kind, names] of [['rider', entries.map((v) => v.rider_name)], ['horse', entries.map((v) => v.horse_name)]]) {
-    for (const n of new Set(names)) {
-      await db.query('INSERT INTO saved_entrants (user_id, kind, name) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [userId, kind, n]);
+  for (const kind of ['rider', 'horse']) {
+    const byName = new Map();
+    for (const v of entries) {
+      const n = v[`${kind}_name`];
+      if (!byName.get(n)) byName.set(n, v[`${kind}_id`] || null);
+    }
+    for (const [n, id] of byName) {
+      await db.query(
+        `INSERT INTO saved_entrants (user_id, kind, name, ${kind}_id) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (user_id, kind, lower(name)) DO UPDATE SET ${kind}_id = COALESCE(saved_entrants.${kind}_id, EXCLUDED.${kind}_id)`,
+        [userId, kind, n, id]);
     }
   }
 }
@@ -357,6 +378,19 @@ async function scratchLine(o, classId, scratched, { byRider = false } = {}) {
   return due;
 }
 
+// A saved rider or horse from the account page: a typed name, or a picked
+// EQIndex record (its own name is stored). Returns { n, id }.
+async function savedName(kind, body) {
+  let v;
+  try {
+    const id = optionalRecordId(body?.[`${kind}_id`], kind);
+    const n = id ? '' : kind === 'horse' ? cleanHorseName(body?.name) : cleanRiderName(body?.name);
+    v = { [`${kind}_id`]: id, [`${kind}_name`]: n };
+  } catch (e) { throw refuse(400, e.message); }
+  const [out] = await linked(pool, [v]);
+  return { n: out[`${kind}_name`], id: out[`${kind}_id`] };
+}
+
 function mountEntryRoutes(app) {
   // Entry page: the show and its classes with a fee.
   app.get('/entries/events/:id', asyncH(async (req, res) => {
@@ -399,9 +433,9 @@ function mountEntryRoutes(app) {
     if (await throttled(pool, req.ip || 'x', 'entry-lookup', LOOKUP_PER_10_MIN)) throw refuse(429, 'Too many searches, wait a few minutes');
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const sql = type === 'rider'
-      ? `SELECT name, region AS meta FROM riders WHERE name ILIKE $1 AND COALESCE(visibility, 'public') <> 'anonymous'
+      ? `SELECT id, name, region AS meta FROM riders WHERE name ILIKE $1 AND COALESCE(visibility, 'public') <> 'anonymous'
           ORDER BY (lower(name) LIKE lower($2) || '%') DESC, name LIMIT ${LOOKUP_ROWS}`
-      : `SELECT name, NULLIF(concat_ws(' · ', year_of_birth::TEXT, CASE WHEN sire IS NOT NULL THEN 'by ' || sire END), '') AS meta
+      : `SELECT id, name, NULLIF(concat_ws(' · ', year_of_birth::TEXT, CASE WHEN sire IS NOT NULL THEN 'by ' || sire END), '') AS meta
            FROM horses WHERE name ILIKE $1 AND COALESCE(visibility, 'public') <> 'anonymous'
           ORDER BY (lower(name) LIKE lower($2) || '%') DESC, name LIMIT ${LOOKUP_ROWS}`;
     const { rows } = await pool.query(sql, [like, q]);
@@ -424,7 +458,7 @@ function mountEntryRoutes(app) {
   // ---- A rider's own account: saved riders and horses, and all their entries.
   app.get('/me/entrants', asyncH(async (req, res) => {
     const uid = needUser(req, res); if (!uid) return;
-    const { rows } = await pool.query('SELECT id, kind, name FROM saved_entrants WHERE user_id = $1 ORDER BY lower(name)', [uid]);
+    const { rows } = await pool.query('SELECT id, kind, name, horse_id, rider_id FROM saved_entrants WHERE user_id = $1 ORDER BY lower(name)', [uid]);
     res.set('Cache-Control', 'private, no-store');
     res.json({ data: { riders: rows.filter((r) => r.kind === 'rider'), horses: rows.filter((r) => r.kind === 'horse') } });
   }));
@@ -432,11 +466,11 @@ function mountEntryRoutes(app) {
   app.post('/me/entrants', asyncH(async (req, res) => {
     const uid = needUser(req, res); if (!uid) return;
     const kind = req.body?.kind === 'horse' ? 'horse' : 'rider';
-    let n;
-    try { n = kind === 'horse' ? cleanHorseName(req.body?.name) : cleanRiderName(req.body?.name); } catch (e) { throw refuse(400, e.message); }
+    const { n, id } = await savedName(kind, req.body);
     if ((await pool.query('SELECT COUNT(*)::INT AS n FROM saved_entrants WHERE user_id = $1', [uid])).rows[0].n >= MAX_SAVED) throw refuse(409, 'You have saved the most names allowed. Remove one first.');
     const { rows } = await pool.query(
-      'INSERT INTO saved_entrants (user_id, kind, name) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id, kind, name', [uid, kind, n]);
+      `INSERT INTO saved_entrants (user_id, kind, name, ${kind}_id) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING
+       RETURNING id, kind, name, horse_id, rider_id`, [uid, kind, n, id]);
     if (!rows.length) throw refuse(409, `${n} is already saved`);
     res.status(201).json({ data: rows[0] });
   }));
@@ -446,13 +480,14 @@ function mountEntryRoutes(app) {
     if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Not found');
     const row = (await pool.query('SELECT kind FROM saved_entrants WHERE id = $1 AND user_id = $2', [req.params.id, uid])).rows[0];
     if (!row) throw refuse(404, 'Not found');
-    let n;
-    try { n = row.kind === 'horse' ? cleanHorseName(req.body?.name) : cleanRiderName(req.body?.name); } catch (e) { throw refuse(400, e.message); }
+    // A new typed name drops the link; a picked record sets it (and its name).
+    const { n, id } = await savedName(row.kind, req.body);
     const { rowCount } = await pool.query(
-      'UPDATE saved_entrants SET name = $3 WHERE id = $1 AND user_id = $2 AND NOT EXISTS (SELECT 1 FROM saved_entrants o WHERE o.user_id = $2 AND o.kind = $4 AND lower(o.name) = lower($3) AND o.id <> $1)',
-      [req.params.id, uid, n, row.kind]);
+      `UPDATE saved_entrants SET name = $3, ${row.kind}_id = $5 WHERE id = $1 AND user_id = $2
+         AND NOT EXISTS (SELECT 1 FROM saved_entrants o WHERE o.user_id = $2 AND o.kind = $4 AND lower(o.name) = lower($3) AND o.id <> $1)`,
+      [req.params.id, uid, n, row.kind, id]);
     if (!rowCount) throw refuse(409, `${n} is already saved`);
-    res.json({ data: { id: req.params.id, kind: row.kind, name: n } });
+    res.json({ data: { id: req.params.id, kind: row.kind, name: n, horse_id: row.kind === 'horse' ? id : null, rider_id: row.kind === 'rider' ? id : null } });
   }));
 
   app.delete('/me/entrants/:id', asyncH(async (req, res) => {
@@ -480,12 +515,40 @@ function mountEntryRoutes(app) {
     res.json({ data: rows });
   }));
 
+  // "My horses" on the account page: horses this user entered or saved
+  // (linked to EQIndex), horses they own, and names not linked yet. Each
+  // linked horse says whether the user is its verified owner, their claim
+  // status, and whether it has a live EQX listing.
+  app.get('/me/horses', asyncH(async (req, res) => {
+    const uid = needUser(req, res); if (!uid) return;
+    const [entries, saved] = await Promise.all([
+      pool.query('SELECT horse_id, horse_name, created_at AS entered_at FROM entry_orders WHERE user_id = $1 AND status <> \'cancelled\' ORDER BY created_at DESC LIMIT 500', [uid]),
+      pool.query("SELECT id, horse_id, name FROM saved_entrants WHERE user_id = $1 AND kind = 'horse'", [uid]),
+    ]);
+    const ids = [...new Set([...entries.rows, ...saved.rows].map((r) => r.horse_id).filter(Boolean))];
+    const horses = await pool.query(
+      `SELECT h.id, h.name, h.slug, h.owner_id,
+              (SELECT c.status FROM horse_claims c WHERE c.horse_id = h.id AND c.user_id = $2) AS claim_status,
+              EXISTS (SELECT 1 FROM eq365_products p WHERE p.horse_id = h.id AND p.market = 'x' AND p.status = 'live') AS listed
+         FROM horses h
+        WHERE h.owner_id = $2 OR (h.id = ANY($1::UUID[]) AND COALESCE(h.visibility, 'public') <> 'anonymous')`, [ids, uid]);
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: groupMyHorses(uid, { entries: entries.rows, saved: saved.rows, horses: horses.rows }) });
+  }));
+
   // Create the order(s), then send the rider to Stripe (or mark a free entry paid).
   // One order per rider/horse; a cart of several shares one payment, carried by its lead (the first).
+  // Online entries need an account (Imam 2026-12-11: no guest entries), so the
+  // horses and riders entered are known to EQIndex. The show office still
+  // enters riders without one (office-entries below).
   app.post('/entries', asyncH(async (req, res) => {
+    const userId = needUser(req, res); if (!userId) return;
     if (await throttled(pool, req.ip || 'x', 'entry-create', 20)) throw refuse(429, 'Too many tries, wait a few minutes');
     let entries;
     try { entries = cleanCart(req.body); } catch (e) { throw refuse(400, e.message); }
+    entries = await linked(pool, entries);
+    // A picked record's own name may now match another line of the cart.
+    try { assertNoRepeats(entries); } catch (e) { throw refuse(400, e.message); }
     const v0 = entries[0];
     const { settings, extras, pay } = await showSetup(pool, v0.event_id);
     const late = assertWindowOpen(settings) === 'late';
@@ -506,7 +569,6 @@ function mountEntryRoutes(app) {
     if (total > 0 && !bank) stripe();
     const account = total > 0 && !bank ? (await cardRoute(pool, v0.event_id)).account : null;
     const cardFee = total > 0 && !bank ? cardFeeCents(total, settings) : 0;
-    const userId = req.authUser?.id || null;
     const token = newToken();
     const refs = entries.map(newRef);
     const groupRef = entries.length > 1 ? refs[0] : null;
@@ -518,20 +580,20 @@ function mountEntryRoutes(app) {
         const priced = priceEntry(v.event_id, v.class_ids, locked, howFor(v));
         if (priced.total !== totals[i]) throw refuse(409, 'The entry changed while you were sending it. Check it and try again.');
         const id = (await client.query(
-          `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, phone, total_cents, office_fee_cents, payment_method, card_fee_cents, stripe_account, user_id, group_ref)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+          `INSERT INTO entry_orders (ref, token, event_id, rider_name, horse_name, email, phone, total_cents, office_fee_cents, payment_method, card_fee_cents, stripe_account, user_id, group_ref, horse_id, rider_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
           [refs[i], token, v.event_id, v.rider_name, v.horse_name, v.email, v.phone, priced.total, priced.office_fee_cents, bank ? 'bank' : null,
-            i === 0 ? cardFee : 0, account, userId, groupRef])).rows[0].id;
+            i === 0 ? cardFee : 0, account, userId, groupRef, v.horse_id, v.rider_id])).rows[0].id;
         await insertClassLines(client, id, priced.classes);
         for (const x of priced.extras) {
           await client.query('INSERT INTO entry_order_extras (order_id, extra_id, name, price_cents) VALUES ($1,$2,$3,$4)', [id, x.id, x.name, x.price_cents]);
         }
         ids.push(id);
       }
-      if (userId) await saveEntrants(client, userId, entries);
+      await saveEntrants(client, userId, entries);
       return ids;
     });
-    await audit(req, 'entry.create', 'entry_order', orderIds[0], { ref: refs[0], riders: entries.length, total_cents: total, late, pay: bank ? 'bank' : 'card', card_fee_cents: cardFee, account: !!userId });
+    await audit(req, 'entry.create', 'entry_order', orderIds[0], { ref: refs[0], riders: entries.length, total_cents: total, late, pay: bank ? 'bank' : 'card', card_fee_cents: cardFee, account: true });
     const back = `${entryBase(req)}/enter/order/${refs[0]}?t=${token}`;
     if (total === 0) {
       await markEntryPaid(req, refs[0], null);
@@ -645,8 +707,12 @@ function mountEntryRoutes(app) {
     const o = await viewable(req);
     if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
     if (o.status !== 'paid') throw refuse(409, 'Pay the entry first, or make a new one with the other horse');
-    let horse;
-    try { horse = cleanHorseName(req.body?.horse_name); } catch (e) { throw refuse(400, e.message); }
+    let pick;
+    try {
+      const id = optionalRecordId(req.body?.horse_id, 'horse');
+      pick = { horse_id: id, horse_name: id ? '' : cleanHorseName(req.body?.horse_name) }; // a picked record brings its own name
+    } catch (e) { throw refuse(400, e.message); }
+    const [{ horse_name: horse, horse_id: horseId }] = await linked(pool, [pick]);
     const { settings } = await showSetup(pool, o.event_id);
     if (settings?.change_fee_cents) throw refuse(409, `This show charges NZ$${(settings.change_fee_cents / 100).toFixed(2)} for a change. Ask the show office.`);
     const moved = await inTx(async (client) => {
@@ -659,13 +725,13 @@ function mountEntryRoutes(app) {
         const clash = (await client.query('SELECT rider_name, horse_name FROM live_entries WHERE live_class_id = $1 AND id <> $2', [r.live_class_id, r.id])).rows
           .some((x) => pairKey(x.rider_name, x.horse_name) === pairKey(o.rider_name, horse));
         if (clash) throw refuse(409, `${o.rider_name} on ${horse} is already entered in ${r.name}`);
-        await client.query('UPDATE live_entries SET horse_name = $2 WHERE id = $1', [r.id, horse]);
+        await client.query('UPDATE live_entries SET horse_name = $2, horse_id = $3 WHERE id = $1', [r.id, horse, horseId]);
         await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = $1', [r.live_class_id]);
       }
-      await client.query('UPDATE entry_orders SET horse_name = $2 WHERE id = $1', [o.id, horse]);
+      await client.query('UPDATE entry_orders SET horse_name = $2, horse_id = $3 WHERE id = $1', [o.id, horse, horseId]);
       return rows.length;
     });
-    await audit(req, 'entry.horse.rider', 'entry_order', o.id, { ref: o.ref, from: o.horse_name, to: horse, classes: moved });
+    await audit(req, 'entry.horse.rider', 'entry_order', o.id, { ref: o.ref, from: o.horse_name, to: horse, horse_id: horseId, classes: moved });
     res.json({ data: { ok: true, classes: moved } });
   }));
 
@@ -857,9 +923,9 @@ function mountEntryRoutes(app) {
         if (scored.rows.length) throw refuse(409, 'This rider already has a score in that class, scratch instead');
         await client.query('DELETE FROM live_entries WHERE id = $1', [le.id]);
         await client.query(
-          `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, entry_order_id, hc)
-           SELECT $1, COALESCE(MAX(start_order), 0) + 1, $2, $3, $4, $5 FROM live_entries WHERE live_class_id = $1`,
-          [to, o.rider_name, o.horse_name, o.id, moved.rows[0].hc]);
+          `INSERT INTO live_entries (live_class_id, start_order, rider_name, horse_name, entry_order_id, hc, horse_id, rider_id)
+           SELECT $1, COALESCE(MAX(start_order), 0) + 1, $2, $3, $4, $5, $6, $7 FROM live_entries WHERE live_class_id = $1`,
+          [to, o.rider_name, o.horse_name, o.id, moved.rows[0].hc, o.horse_id || null, o.rider_id || null]);
         await client.query('UPDATE live_classes SET updated_at = NOW() WHERE id = ANY($1::UUID[])', [[from, to]]);
       }
     });
