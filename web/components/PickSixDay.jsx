@@ -1,5 +1,5 @@
 'use client';
-// One Picks day (Charles 2026-12-10): the six featured classes with the
+// One PIX6 day (Charles 2026-12-10): the six featured classes with the
 // player's picks, and the daily leaderboard. Taps change the lineup at once
 // (local state); Save and Submit go to the API, which has the final say.
 // Refreshes while the tab is open so locks, Dark Horses and results appear
@@ -72,7 +72,7 @@ export default function PickSixDay() {
   return (
     <main className="max-w-shell mx-auto flex flex-col gap-6 px-4 md:px-7 py-8">
       <div>
-        <p className="eyebrow"><Link href="/picks" className="no-underline text-muted hover:text-white">Picks</Link> · {fmtDay(view.date)}{view.event.venue ? ` · ${view.event.venue}` : ''}</p>
+        <p className="eyebrow"><Link href="/picks" className="no-underline text-muted hover:text-white">PIX6</Link> · {fmtDay(view.date)}{view.event.venue ? ` · ${view.event.venue}` : ''}</p>
         <h1 className={`${H1} mt-3 [overflow-wrap:anywhere]`}>{view.event.name}</h1>
         <p className="text-[15px] text-muted">Pick five. Name your White Knight. Draw your Dark Horse.</p>
       </div>
@@ -100,7 +100,7 @@ export default function PickSixDay() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Picks" className="flex gap-6 border-b border-line">
+      <div role="tablist" aria-label="PIX6" className="flex gap-6 border-b border-line">
         {[['picks', 'My picks'], ['board', `Leaderboard${view.leaderboard.length ? ` (${view.leaderboard.length})` : ''}`]].map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`-mb-px cursor-pointer border-b-2 px-1 pb-3 text-[14px] font-medium transition-colors duration-150 ${tab === k ? 'border-white text-white' : 'border-transparent text-muted hover:text-white'}`}>{label}</button>
@@ -151,7 +151,7 @@ function ClassCard({ c, signedIn, open, onToggle, draft, setDraft, clearDraft, o
       {open && (
         <div id={bodyId} className="border-t border-line px-4 py-4">
           {c.status === 'open' && <Picker c={c} signedIn={signedIn} draft={draft} setDraft={setDraft} clearDraft={clearDraft} onSaved={onSaved} reload={reload} />}
-          {c.status === 'cancelled' && <p className="text-[14px] text-muted">The organiser cancelled this class for Picks. It counts 0 for every player.</p>}
+          {c.status === 'cancelled' && <p className="text-[14px] text-muted">The organiser cancelled this class for PIX6. It counts 0 for every player.</p>}
           {(c.status === 'locked' || c.status === 'scored') && (c.mine?.final ? <FinalLineup final={c.mine.final} scored={c.status === 'scored'} /> : (
             <p className="text-[14px] text-muted">{c.mine && !c.mine.submitted ? 'Your draft was not submitted before the class started, so it does not count.' : 'You did not enter this class.'}</p>
           ))}

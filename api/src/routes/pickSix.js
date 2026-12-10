@@ -55,7 +55,7 @@ async function dayGames(db, eventId, date) {
 async function lockClass(id, source, actor = null) {
   return inTx(async (client) => {
     const game = (await client.query('SELECT * FROM pick_six_classes WHERE live_class_id = $1 FOR UPDATE', [id])).rows[0];
-    if (!game) throw refuse(404, 'This class is not in Picks');
+    if (!game) throw refuse(404, 'This class is not in PIX6');
     if (game.locked_at || game.cancelled_at) return { locked: false };
     const all = (await client.query(
       'SELECT id, horse_name, rider_name, scratched, hc FROM live_entries WHERE live_class_id = $1 ORDER BY start_order', [id])).rows;
@@ -176,8 +176,8 @@ module.exports = function mountPickSixRoutes(app) {
 
   // Save a draft or submit. Editable until the class locks.
   app.put('/pick-six/classes/:id/entry', asyncH(async (req, res) => {
-    if (!req.authUser) throw refuse(401, 'Log in to play Picks');
-    if (!UUID_RE.test(req.params.id)) throw refuse(404, 'This class is not in Picks');
+    if (!req.authUser) throw refuse(401, 'Log in to play PIX6');
+    if (!UUID_RE.test(req.params.id)) throw refuse(404, 'This class is not in PIX6');
     if (await throttled(pool, req.authUser.id, 'pick-six-save', SAVES_PER_10_MIN)) throw refuse(429, 'Too many saves, wait a few minutes');
     let entry;
     try { entry = P.cleanEntry(req.body); } catch (e) { throw refuse(e.status || 400, e.message); }
@@ -185,11 +185,11 @@ module.exports = function mountPickSixRoutes(app) {
     const out = await inTx(async (client) => {
       const g = (await client.query(`${GAME_SQL} JOIN events e ON e.id = pc.event_id
         WHERE pc.live_class_id = $1 AND e.is_active IS NOT FALSE FOR UPDATE OF pc`, [req.params.id])).rows[0];
-      if (!g) throw refuse(404, 'This class is not in Picks');
+      if (!g) throw refuse(404, 'This class is not in PIX6');
       const { rows: [{ n }] } = await client.query(
         'SELECT COUNT(*)::INT AS n FROM pick_six_classes WHERE event_id = $1 AND game_date = $2', [g.event_id, g.game_date]);
       if (n !== P.CLASSES_PER_DAY) throw refuse(409, 'This game day is not open yet');
-      if (g.cancelled_at) throw refuse(409, 'This class was cancelled for Picks');
+      if (g.cancelled_at) throw refuse(409, 'This class was cancelled for PIX6');
       if (g.locked_at || P.hasStarted(g)) { started = !g.locked_at; throw refuse(409, 'This class has started, so picks are locked'); }
       const entries = (await client.query(
         'SELECT id, horse_name, rider_name, scratched, hc FROM live_entries WHERE live_class_id = $1', [g.id])).rows;
@@ -264,7 +264,7 @@ module.exports = function mountPickSixRoutes(app) {
         'SELECT live_class_id, locked_at FROM pick_six_classes WHERE event_id = $1 AND game_date = $2', [req.params.id, date])).rows;
       const keep = new Set(ids);
       const stuck = current.filter((c) => c.locked_at && !keep.has(c.live_class_id));
-      if (stuck.length) throw refuse(409, 'A class that has locked stays in Picks. Cancel it instead.');
+      if (stuck.length) throw refuse(409, 'A class that has locked stays in PIX6. Cancel it instead.');
       const drop = current.filter((c) => !keep.has(c.live_class_id)).map((c) => c.live_class_id);
       if (drop.length) await client.query('DELETE FROM pick_six_classes WHERE live_class_id = ANY($1)', [drop]);
       for (const id of ids) {
@@ -290,7 +290,7 @@ module.exports = function mountPickSixRoutes(app) {
     const cancelled = req.body?.cancelled !== false;
     const { rowCount } = await pool.query(
       `UPDATE pick_six_classes SET cancelled_at = ${cancelled ? 'COALESCE(cancelled_at, NOW())' : 'NULL'} WHERE live_class_id = $1`, [req.params.id]);
-    if (!rowCount) throw refuse(404, 'This class is not in Picks');
+    if (!rowCount) throw refuse(404, 'This class is not in PIX6');
     await audit(req, cancelled ? 'picksix.cancel' : 'picksix.restore', 'live_class', req.params.id, {});
     res.json({ data: { cancelled } });
   }), 'manage');

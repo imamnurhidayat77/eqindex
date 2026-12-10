@@ -11,7 +11,7 @@ import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
 import { PublicChrome, MainArea } from '../components/SiteChrome';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
-import { BRAND_TAIL, EQ365, EQEVENTS, EQX, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
+import { BRAND_HEAD, BRAND_TAIL, EQ365, EQEVENTS, EQX, PIX6, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
 
 const PRODUCT = currentProduct();
 const SITE_URL = productUrls()[PRODUCT];
@@ -27,6 +27,9 @@ const COPY = {
   [EQX]: ['EQX · Horses for sale, lease and syndication in New Zealand',
     'New Zealand show jumpers for sale, lease or syndication, each with its EQIndex competition record. Message the owner directly.',
     'Horses for sale, lease and syndication'],
+  [PIX6]: ['PIX6 · Pick the horses, beat your friends',
+    'A free game on New Zealand show jumping: pick five horses in each featured class, name a White Knight, draw a Dark Horse.',
+    'Free picking game on New Zealand show jumping'],
 };
 const [TITLE, DESCRIPTION, TAGLINE] = COPY[PRODUCT] || ['EQIndex · NZ show jumping results and ratings',
   'New Zealand show jumping results, horse and rider ratings, series standings and event photos.',
@@ -75,14 +78,14 @@ export default function RootLayout({ children }) {
         <footer className="border-t border-rowline mt-12 flex justify-center">
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
-              <div className="font-semibold text-[15px] tracking-[-0.03em]"><span className="text-white">EQ</span><span className="text-[#FFD700]">{BRAND_TAIL}</span></div>
+              <div className="font-semibold text-[15px] tracking-[-0.03em]"><span className="text-white">{BRAND_HEAD}</span><span className="text-[#FFD700]">{BRAND_TAIL}</span></div>
               <p className="text-faint text-xs mt-1">{TAGLINE} · © 2026</p>
             </div>
             <nav className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
               <Link className="text-muted no-underline" href="/about">About</Link>
               <Link className="text-muted no-underline" href="/privacy">Privacy</Link>
               <Link className="text-muted no-underline" href="/terms">Terms</Link>
-              {PRODUCT !== EQ365 && PRODUCT !== EQX && <Link className="text-muted no-underline" href={hrefFor('/glossary')}>Glossary</Link>}
+              {![EQ365, EQX, PIX6].includes(PRODUCT) && <Link className="text-muted no-underline" href={hrefFor('/glossary')}>Glossary</Link>}
               <Link className="text-muted no-underline" href="/contact">Contact</Link>
               <a className="text-muted no-underline" href={BOSSMEDIA_URL}>{MEDIA_NAME} <span aria-hidden="true">↗</span></a>
             </nav>

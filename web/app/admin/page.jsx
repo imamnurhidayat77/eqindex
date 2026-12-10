@@ -8,7 +8,7 @@ import AdminCharts from '../../components/AdminCharts';
 import AdminIcon from '../../components/AdminIcon';
 import ShowsAdminOverview from '../../components/live/ShowsAdminOverview';
 import { redirect } from 'next/navigation';
-import { EQ365, EQEVENTS, EQX, currentProduct } from '../../lib/products';
+import { EQ365, EQEVENTS, EQX, PIX6, currentProduct, hrefFor } from '../../lib/products';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +39,8 @@ export default async function AdminOverview() {
   // The EQ365 site's admin home is the shop overview.
   if (currentProduct() === EQ365) redirect('/admin/eq365');
   if (currentProduct() === EQX) redirect('/admin/eqx');
+  // PIX6 has no admin of its own: organisers feature classes in the EQEvents console.
+  if (currentProduct() === PIX6) redirect(hrefFor('/admin/live'));
   const token = (await cookies()).get('eq_session')?.value;
   let d = null;
   // Photographers work in Boss Media studio now (overview APIs stay

@@ -87,10 +87,10 @@ test('EQ365: its page is its own product, served here until it has a URL', async
 test('sisterSites: other products with a URL, EQ365 always', async () => {
   const { EQ365, sisterSites } = await import('../products.js');
   const hrefs = (product, urls) => sisterSites(product, urls).map((s) => `${s.label} ${s.href}`);
-  assert.deepEqual(hrefs(null, {}), ['EQ365 /eq365', 'EQX /eqx']);
-  assert.deepEqual(hrefs(EQINDEX, URLS), ['EQEvents https://eqevents.example/auth/continue?next=%2F&from=eqindex', 'EQ365 /eq365', 'EQX /eqx']);
+  assert.deepEqual(hrefs(null, {}), ['EQ365 /eq365', 'EQX /eqx', 'PIX6 /picks']);
+  assert.deepEqual(hrefs(EQINDEX, URLS), ['EQEvents https://eqevents.example/auth/continue?next=%2F&from=eqindex', 'EQ365 /eq365', 'EQX /eqx', 'PIX6 /picks']);
   assert.deepEqual(hrefs(EQ365, { ...URLS, [EQ365]: 'https://eq365.example' }),
-    ['EQIndex https://eqindex.example/auth/continue?next=%2F&from=eq365', 'EQEvents https://eqevents.example/auth/continue?next=%2F&from=eq365', 'EQX /eqx']);
+    ['EQIndex https://eqindex.example/auth/continue?next=%2F&from=eq365', 'EQEvents https://eqevents.example/auth/continue?next=%2F&from=eq365', 'EQX /eqx', 'PIX6 /picks']);
 });
 
 test('otherSites: the other split sites that have a URL', async () => {
@@ -114,4 +114,18 @@ test('EQX: its own site (Charles 2026-12-10), served here until it has a URL', a
   assert.equal(hrefFor('/eqx?type=lease', EQINDEX, all), 'https://eqx.example/auth/continue?next=%2Feqx%3Ftype%3Dlease&from=eqindex');
   assert.equal(hrefFor('/eqx?type=lease', EQX, all), '/eqx?type=lease');
   assert.equal(redirectFor('/horses/pania', '', EQX, all), 'https://eqindex.example/auth/continue?next=%2Fhorses%2Fpania&from=eqx');
+});
+
+test('PIX6: its own site (Charles 2026-12-10), served here until it has a URL', async () => {
+  const { PIX6, brandParts } = await import('../products.js');
+  assert.equal(productOf('/picks'), PIX6);
+  assert.equal(productOf('/picks/5/2026-12-12'), PIX6);
+  assert.equal(productOf('/pick-six'), PIX6);
+  assert.equal(currentProduct('pix6'), PIX6);
+  assert.equal(redirectFor('/picks', '', EQEVENTS, URLS), null);
+  const all = { ...URLS, [PIX6]: 'https://pix6.example' };
+  assert.equal(redirectFor('/picks', '', EQEVENTS, all), 'https://pix6.example/auth/continue?next=%2Fpicks&from=eqevents');
+  assert.equal(redirectFor('/live/4', '', PIX6, all), 'https://eqevents.example/auth/continue?next=%2Flive%2F4&from=pix6');
+  assert.deepEqual(brandParts('PIX6'), ['PIX', '6']);
+  assert.deepEqual(brandParts('EQEvents'), ['EQ', 'Events']);
 });

@@ -1,5 +1,5 @@
 'use client';
-// Picks (Charles 2026-12-10): the game days open now and coming up, and
+// PIX6, was Picks (Charles 2026-12-10): the game days open now and coming up, and
 // how to play. Free, no prizes. Each day has its own leaderboard.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,7 @@ import { useAuth } from '../../components/auth';
 const RULES = [
   ['Pick five', 'Each featured class, choose five horses. No more than two ridden by the same rider.'],
   ['Name your White Knight', 'One of your five scores double points.'],
-  ['Draw your Dark Horse', 'When the class starts, EQEvents draws a sixth horse for you at random.'],
+  ['Draw your Dark Horse', 'When the class starts, PIX6 draws a sixth horse for you at random.'],
   ['Score', '10, 8, 6, 4, 2 and 1 points for 1st to 6th in the official results. Highest total across six classes wins the day.'],
 ];
 
@@ -30,7 +30,7 @@ export default function PickSixHome() {
     <main className="max-w-shell mx-auto flex flex-col gap-8 px-4 md:px-7 py-8">
       <div>
         <p className="eyebrow">Free to play</p>
-        <h1 className={`${H1} mt-3`}>Picks</h1>
+        <h1 className={`${H1} mt-3`}>PIX6</h1>
         <p className="max-w-[60ch] text-[15px] text-muted">Pick five horses. Name your White Knight. Draw your Dark Horse.</p>
       </div>
 
@@ -40,7 +40,7 @@ export default function PickSixHome() {
         {err && <p role="alert" className="text-[13px] text-blood">Game days could not be loaded. Refresh to try again.</p>}
         {days?.length === 0 && !err && (
           <div className="rounded-2xl border border-line bg-card px-6 py-10 text-center">
-            <p className="font-display text-[18px] font-semibold text-white">No Picks game day is open right now</p>
+            <p className="font-display text-[18px] font-semibold text-white">No PIX6 game day is open right now</p>
             <p className="mx-auto mt-2 max-w-[50ch] text-[14px] text-muted">Organisers open a game day when the start lists are ready. Check back on show days.</p>
           </div>
         )}
@@ -55,7 +55,7 @@ export default function PickSixHome() {
                     <span className="block text-[13px] text-muted">{[fmtDay(d.game_date), d.venue, d.first_start ? `first class ${d.first_start}` : null].filter(Boolean).join(' · ')}</span>
                     {user && <span className="block text-[13px] text-muted">{d.my_entries} of 6 classes entered</span>}
                   </span>
-                  <span className={badge(d.open_classes ? BADGE.gold : BADGE.gray)}>{d.open_classes ? `${d.open_classes} open` : 'Picks closed'}</span>
+                  <span className={badge(d.open_classes ? BADGE.gold : BADGE.gray)}>{d.open_classes ? `${d.open_classes} open` : 'Closed'}</span>
                   <span aria-hidden="true" className="text-muted transition-transform duration-150 group-hover:translate-x-0.5">→</span>
                 </Link>
               </li>

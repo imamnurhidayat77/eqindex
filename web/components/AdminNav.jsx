@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { API } from '../lib/api';
 import { SHOP_ADMIN, SHOP_ADMIN_NAV, activeAdminHref, adminNavFor, isShopAdmin } from '../lib/admin-nav';
-import { BRAND_TAIL, EQ365, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, otherSites, productUrls } from '../lib/products';
+import { BRAND_HEAD, BRAND_TAIL, EQ365, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, otherSites, productUrls } from '../lib/products';
 
 // Split deploy: this admin's own pages, plus links to the other sites' admins.
 const NAV = adminNavFor(currentProduct());
@@ -22,7 +22,7 @@ function Brand({ className = '', shop = false }) {
   return (
     <Link href={shop ? SHOP_ADMIN : '/admin'} className={`${className} flex items-center gap-2 no-underline font-semibold text-[15px] whitespace-nowrap`}>
       <span className="text-gold border-[1.5px] border-gold rounded-full w-[20px] h-[20px] inline-flex items-center justify-center text-[11px]" aria-hidden="true">✕</span>
-      <span><span className="text-white">EQ</span><span className="text-gold">{shop ? PRODUCT_NAMES[EQ365].slice(2) : BRAND_TAIL}</span></span>
+      <span><span className="text-white">{shop ? 'EQ' : BRAND_HEAD}</span><span className="text-gold">{shop ? PRODUCT_NAMES[EQ365].slice(2) : BRAND_TAIL}</span></span>
       <span className="hidden sm:inline rounded border border-line px-1.5 py-px text-[11px] font-semibold text-muted">Admin</span>
     </Link>
   );

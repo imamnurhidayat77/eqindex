@@ -1,5 +1,5 @@
 'use client';
-// Picks setup (Charles 2026-12-10): per show day, feature six classes for
+// PIX6 setup (Charles 2026-12-10): per show day, feature six classes for
 // the free game, then watch each one lock (automatically when the first rider
 // starts, or by hand) and score. Cancelling a class scores it 0 for everyone.
 import { useCallback, useEffect, useState } from 'react';
@@ -26,12 +26,12 @@ export default function PickSixTab({ showId }) {
   }, [showId]);
   useEffect(() => { load(); }, [load]);
 
-  if (!data) return err ? <Note err={err} /> : <p className="text-[14px] text-muted" aria-busy="true">Loading Picks…</p>;
+  if (!data) return err ? <Note err={err} /> : <p className="text-[14px] text-muted" aria-busy="true">Loading PIX6…</p>;
   return (
     <>
       <section className={CARD}>
         <p className="eyebrow">Free game for spectators and riders</p>
-        <h2 className={`${SECTION_TITLE} mt-2`}>Picks</h2>
+        <h2 className={`${SECTION_TITLE} mt-2`}>PIX6</h2>
         <p className="mt-2 max-w-[70ch] text-[14px] text-body">
           Feature {data.classes_per_day} classes per day. Players pick five horses per class and name a White Knight for double points.
           A class locks when its first rider starts (or when you lock it), then every player gets a random Dark Horse.
@@ -134,7 +134,7 @@ function ClassActions({ c, reload }) {
     const ask = kind === 'lock'
       ? { title: `Lock ${c.name} now?`, body: 'Picks close and every player gets their Dark Horse. This cannot be undone.', confirmLabel: 'Lock now', danger: false }
       : c.cancelled_at ? null
-        : { title: `Cancel ${c.name} in Picks?`, body: 'The class scores 0 for every player. You can restore it later.', confirmLabel: 'Cancel class' };
+        : { title: `Cancel ${c.name} in PIX6?`, body: 'The class scores 0 for every player. You can restore it later.', confirmLabel: 'Cancel class' };
     if (ask && !(await confirm(ask))) return;
     setBusy(kind); setErr('');
     try {

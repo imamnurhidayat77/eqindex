@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 import { groupNav } from '../lib/nav-groups.mjs';
-import { BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, EQX, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, hrefFor, onSite, productOf, productUrls, sisterSites } from '../lib/products';
+import { BRAND_HEAD, BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, EQX, PIX6, PRODUCT_NAMES, brandParts, SITE_NAME, crossUrl, currentProduct, hrefFor, onSite, productOf, productUrls, sisterSites } from '../lib/products';
 import { SHOP_NAV, SavedLink, ShopSearch } from './eq365/ShopHeader';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
@@ -46,11 +46,16 @@ const ALL_NAV = [
   // EQIndex has no Home tab: its logo goes home (Imam 2026-12-10, fewer tabs).
   { href: '/', label: 'Shows', match: (p) => p === '/', only: EQEVENTS },
   { href: '/events', label: 'Events', match: (p) => p.startsWith('/events') },
-  // Riders enter shows here, spectators follow the ring (both public).
-  { href: '/enter', label: 'Enter', match: (p) => p.startsWith('/enter') },
+  // Shows lists the shows to enter, so EQEvents has no separate Enter tab
+  // (Charles 2026-12-10 "Is Show and Enter the same thing??"). The combined
+  // site keeps it, its home is results.
+  { href: '/enter', label: 'Enter', match: (p) => p.startsWith('/enter'), not: EQEVENTS },
   { href: '/live', label: 'Live', match: (p) => p.startsWith('/live') },
-  // Free fantasy game on featured classes (Charles 2026-12-10).
-  { href: '/picks', label: 'Picks', match: (p) => p.startsWith('/picks') },
+  // Free picking game on featured classes (Charles 2026-12-10), its own
+  // site since then: a header chip elsewhere, a tab only in combined mode.
+  { href: '/picks', label: 'PIX6', match: (p) => p.startsWith('/picks'), not: PIX6 },
+  // The PIX6 site's own tab: its game days.
+  { href: '/', label: 'Game days', match: (p) => p === '/' || p.startsWith('/picks'), only: PIX6 },
   // Sponsors and their season and show deals (Charles 2026-12-10).
   { href: '/market', label: 'EQMarket', match: (p) => p.startsWith('/market') },
   { href: '/riders', label: 'Riders', match: (p) => p.startsWith('/riders') },
@@ -290,12 +295,12 @@ function MoreMenu({ label = 'More', items, pathname, linkCls }) {
 export function SiteBrand() {
   const shop = useShopHeader();
   const name = shop ? PRODUCT_NAMES[EQ365] : SITE_NAME;
-  const tail = shop ? name.slice(2) : BRAND_TAIL;
+  const [head, tail] = shop ? brandParts(name) : [BRAND_HEAD, BRAND_TAIL];
   const home = shop && PRODUCT !== EQ365 ? '/eq365' : '/';
   return (
     <Link href={home} aria-label={`${name} home`} className="flex items-center gap-2 no-underline font-semibold text-[18px] tracking-[-0.03em] whitespace-nowrap">
       <span className="text-[#FFD700] border-[1.5px] border-[#FFD700] rounded-full w-[24px] h-[24px] inline-flex items-center justify-center text-[13px]" aria-hidden="true">✕</span>
-      <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{tail}</span></span>
+      <span><span className="text-white">{head}</span><span className="text-[#FFD700]">{tail}</span></span>
     </Link>
   );
 }
@@ -304,18 +309,19 @@ export function SiteBrand() {
 // on shop pages, the horse/rider/event search on EQIndex, nothing on EQEvents.
 export function HeaderTools() {
   if (useShopHeader()) return <span className="flex shrink-0 items-center gap-2"><ShopSearch /><SavedLink /></span>;
-  return PRODUCT === EQEVENTS || PRODUCT === EQ365 || PRODUCT === EQX ? null : <NavSearchButton />;
+  return PRODUCT && PRODUCT !== EQINDEX ? null : <NavSearchButton />;
 }
 
 // Sister site as a small outlined chip with its wordmark ("EQ" white, tail
 // gold), so it reads as a different site and not as one more tab.
 export function SisterLink({ site, arrow = true }) {
+  const [head, tail] = brandParts(site.label);
   return (
     <a
       href={site.href}
       className="inline-flex items-center gap-1.5 h-9 px-3 border border-white/30 text-[14px] font-semibold tracking-[-0.02em] no-underline whitespace-nowrap transition-[border-color,background-color,transform] duration-150 ease-out hover:border-white hover:bg-white/[0.06] active:scale-[0.97] motion-reduce:active:scale-100"
     >
-      <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{site.label.slice(2)}</span></span>
+      <span><span className="text-white">{head}</span><span className="text-[#FFD700]">{tail}</span></span>
       {arrow && <span aria-hidden="true" className="text-white/60 text-[12px]">↗</span>}
     </a>
   );
@@ -337,7 +343,7 @@ function SisterMenu({ sites, className = '' }) {
         <span className={`absolute left-0 top-[calc(100%+8px)] z-20 flex min-w-[180px] flex-col border border-line bg-navbg p-1 shadow-[0_12px_32px_rgba(0,0,0,0.5)]`}>
           {sites.map((site) => (
             <a key={site.href} href={site.href} onClick={close} className="flex items-center justify-between gap-3 px-3 py-2 text-[14px] font-semibold no-underline hover:bg-white/[0.06]">
-              <span><span className="text-white">EQ</span><span className="text-[#FFD700]">{site.label.slice(2)}</span></span>
+              <span><span className="text-white">{head}</span><span className="text-[#FFD700]">{tail}</span></span>
               <span aria-hidden="true" className="text-white/60 text-[12px]">↗</span>
             </a>
           ))}

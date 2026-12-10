@@ -1,4 +1,4 @@
-// One codebase, four sites (EQIndex, EQEvents, EQ365, EQX) (Charles 2026-12-08): EQIndex is performance
+// One codebase, five sites (EQIndex, EQEvents, EQ365, EQX, PIX6) (Charles 2026-12-08): EQIndex is performance
 // analysis (results, series, rankings), EQEvents runs shows (entries, live
 // scoring, organiser console). Each Vercel project sets NEXT_PUBLIC_PRODUCT;
 // without it (local dev, old deploys) the app is one combined site.
@@ -14,13 +14,21 @@ export const EQ365 = 'eq365';
 // lease or syndication. Owners still mark a horse from its EQIndex profile,
 // the coloured pill next to horse names links here.
 export const EQX = 'eqx';
+// PIX6 (Charles 2026-12-10, "could run as its own app"): the free picking
+// game on featured classes. Organisers still choose the classes in their
+// EQEvents console. Until it has a URL its pages are served by EQEvents.
+export const PIX6 = 'pix6';
 export const SHARED = 'shared';
-export const PRODUCTS = [EQINDEX, EQEVENTS, EQ365, EQX];
+export const PRODUCTS = [EQINDEX, EQEVENTS, EQ365, EQX, PIX6];
 
-export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents', [EQ365]: 'EQ365', [EQX]: 'EQX' };
+export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents', [EQ365]: 'EQ365', [EQX]: 'EQX', [PIX6]: 'PIX6' };
+
+// Wordmark as [white part, gold part]: "EQ" + the rest, PIX + 6.
+export const brandParts = (name) => (name.startsWith('EQ') ? ['EQ', name.slice(2)] : [name.slice(0, -1), name.slice(-1)]);
 
 // Sections that belong to EQEvents, every page under them included.
-const EVENTS_PREFIXES = ['/enter', '/live', '/picks', '/pick-six', '/market', '/organizer', '/admin/live', '/admin/organizers'];
+const EVENTS_PREFIXES = ['/enter', '/live', '/market', '/organizer', '/admin/live', '/admin/organizers'];
+const PIX6_PREFIXES = ['/picks', '/pick-six'];
 const EQ365_PREFIXES = ['/eq365', '/admin/eq365'];
 const EQX_PREFIXES = ['/eqx', '/admin/eqx', '/admin/horse-claims'];
 
@@ -41,6 +49,7 @@ export function productOf(pathname) {
   if (EVENTS_PREFIXES.some((x) => under(p, x))) return EQEVENTS;
   if (EQ365_PREFIXES.some((x) => under(p, x))) return EQ365;
   if (EQX_PREFIXES.some((x) => under(p, x))) return EQX;
+  if (PIX6_PREFIXES.some((x) => under(p, x))) return PIX6;
   return EQINDEX;
 }
 
@@ -58,12 +67,14 @@ export function productUrls(env = {
   NEXT_PUBLIC_EQEVENTS_URL: process.env.NEXT_PUBLIC_EQEVENTS_URL,
   NEXT_PUBLIC_EQ365_URL: process.env.NEXT_PUBLIC_EQ365_URL,
   NEXT_PUBLIC_EQX_URL: process.env.NEXT_PUBLIC_EQX_URL,
+  NEXT_PUBLIC_PIX6_URL: process.env.NEXT_PUBLIC_PIX6_URL,
 }) {
   return {
     [EQINDEX]: cleanBase(env.NEXT_PUBLIC_EQINDEX_URL),
     [EQEVENTS]: cleanBase(env.NEXT_PUBLIC_EQEVENTS_URL),
     [EQ365]: cleanBase(env.NEXT_PUBLIC_EQ365_URL),
     [EQX]: cleanBase(env.NEXT_PUBLIC_EQX_URL),
+    [PIX6]: cleanBase(env.NEXT_PUBLIC_PIX6_URL),
   };
 }
 
@@ -105,8 +116,8 @@ export const otherSites = (product = currentProduct(), urls = productUrls()) =>
   (product ? PRODUCTS.filter((p) => p !== product && urls[p]) : []);
 
 // The other products, as header chips: each one whose site is known, plus
-// EQ365 and EQX always (their page is served here until they have a domain).
-const LOCAL_HOME = { [EQ365]: '/eq365', [EQX]: '/eqx' };
+// EQ365, EQX and PIX6 always (their page is served here until they have a domain).
+const LOCAL_HOME = { [EQ365]: '/eq365', [EQX]: '/eqx', [PIX6]: '/picks' };
 export function sisterSites(product = currentProduct(), urls = productUrls()) {
   return PRODUCTS
     .filter((p) => p !== product)
@@ -116,4 +127,4 @@ export function sisterSites(product = currentProduct(), urls = productUrls()) {
 
 // This site's name, for titles and the wordmark ("EQ" + tail).
 export const SITE_NAME = PRODUCT_NAMES[currentProduct()] || PRODUCT_NAMES[EQINDEX];
-export const BRAND_TAIL = SITE_NAME.slice(2);
+export const [BRAND_HEAD, BRAND_TAIL] = brandParts(SITE_NAME);
