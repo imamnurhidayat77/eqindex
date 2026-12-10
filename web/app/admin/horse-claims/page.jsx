@@ -9,6 +9,7 @@ import { useAdminApi } from '../../../components/useAdminApi';
 import { TableRowsSk } from '../../../components/Skeletons';
 import { fmtDay } from '../../../lib/dates';
 import { useConfirm } from '../../../components/useConfirm';
+import { hrefFor } from '../../../lib/products';
 
 const RELATION = { owner: 'Owner', co_owner: 'Co-owner', agent: 'Agent for the owner' };
 const TABS = [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Turned down']];
@@ -55,7 +56,7 @@ export default function AdminHorseClaims() {
               {(rows || []).map((c) => (
                 <tr key={c.id}>
                   <td className={TD}>
-                    <Link href={`/horses/${c.horse_slug || c.horse_id}`} className="font-semibold text-white no-underline hover:underline">{c.horse_name}</Link>
+                    <Link href={hrefFor(`/horses/${c.horse_slug || c.horse_id}`)} className="font-semibold text-white no-underline hover:underline">{c.horse_name}</Link>
                     {c.current_owner && <div className="text-[12px] text-muted">Owner now: {c.current_owner}</div>}
                   </td>
                   <td className={TD}>{c.claimant}<div className="text-[12px] text-muted">{c.claimant_email}</div></td>

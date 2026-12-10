@@ -1,7 +1,7 @@
 // Frame for the log in / create account / reset pages: a quiet side panel
 // that says what the account is for, and the form. Square, hairlines,
 // no gold here (gold stays on the form's primary button).
-import { EQ365, SITE_NAME, currentProduct } from '../lib/products';
+import { EQ365, EQX, SITE_NAME, currentProduct } from '../lib/products';
 
 // Each site says what its own account is for (EQ365 is a shop, not shows).
 const SHOWS = {
@@ -20,8 +20,16 @@ const SHOP = {
     ['Message sellers', 'Ask about any listing, the seller replies by email.'],
   ],
 };
-const ON_SHOP = currentProduct() === EQ365;
-const COPY = ON_SHOP ? SHOP : SHOWS;
+const HORSES = {
+  headline: 'Horses for sale, lease and syndication, with their record.',
+  points: [
+    ['Every start on record', 'Each horse shows its EQIndex results, clears and wins.'],
+    ['Message the owner', 'Ask about any horse, the owner replies by email.'],
+    ['List your own horse', 'Claim it on its EQIndex profile, then mark it for sale or lease.'],
+  ],
+};
+const PRODUCT = currentProduct();
+const COPY = PRODUCT === EQ365 ? SHOP : PRODUCT === EQX ? HORSES : SHOWS;
 
 export default function AuthShell({ children }) {
   return (
@@ -41,7 +49,7 @@ export default function AuthShell({ children }) {
             </li>
           ))}
         </ul>
-        <p className="mt-auto pt-10 text-[12px] text-faint">{ON_SHOP ? 'One login for EQIndex, EQEvents and EQ365.' : 'One login for EQIndex and EQEvents.'}</p>
+        <p className="mt-auto pt-10 text-[12px] text-faint">One login for EQIndex, EQEvents, EQ365 and EQX.</p>
       </aside>
       <section className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
         <div className="mx-auto w-full max-w-[400px]">{children}</div>

@@ -14,6 +14,7 @@ import { toCents, toDollars } from '../lib/eq365.mjs';
 import { eqxCall } from '../lib/eqx-api';
 import { EqxIcon } from './EqxTag';
 import EqxContact from './EqxContact';
+import { hrefFor } from '../lib/products';
 
 function ListingForm({ horseId, mine, user, onSaved, onCancel }) {
   const [f, setF] = useState({
@@ -194,7 +195,7 @@ export default function EqxPanel({ horseId, horseName }) {
             ? <EqxContact listing={listing} horseName={horseName} />
             : <div className="flex flex-wrap items-center gap-2">
                 <button type="button" className={BTN_PRIMARY} onClick={() => setMode('contact')}>Message the owner</button>
-                <Link href="/eqx" className={BTN_GHOST}>More horses on EQX</Link>
+                <Link href={hrefFor('/eqx')} className={BTN_GHOST}>More horses on EQX</Link>
               </div>}
         </div>
       ) : d.claim?.status === 'pending' ? (

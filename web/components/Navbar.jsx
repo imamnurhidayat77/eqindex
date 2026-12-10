@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 import { groupNav } from '../lib/nav-groups.mjs';
-import { BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, onSite, productOf, productUrls, sisterSites } from '../lib/products';
+import { BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, EQX, PRODUCT_NAMES, SITE_NAME, crossUrl, currentProduct, hrefFor, onSite, productOf, productUrls, sisterSites } from '../lib/products';
 import { SHOP_NAV, SavedLink, ShopSearch } from './eq365/ShopHeader';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
@@ -31,12 +31,13 @@ const PRODUCT = currentProduct();
 
 // Sister sites at the end of the nav: the other products (lib/products.js)
 // and EQMedia, the photo and merch shop (Charles 2026-12-08). EQ365 goes
-// last so the marketplace button stands at the end (Charles 2026-12-09).
+// and EQX (horses, Charles 2026-12-10) go last, the two marketplaces side by side.
 const PRODUCT_SITES = sisterSites(PRODUCT);
+const MARKETS = [EQ365, EQX];
 const SISTER_SITES = [
-  ...PRODUCT_SITES.filter((s) => s.product !== EQ365),
+  ...PRODUCT_SITES.filter((s) => !MARKETS.includes(s.product)),
   { href: BOSSMEDIA_URL, label: MEDIA_NAME },
-  ...PRODUCT_SITES.filter((s) => s.product === EQ365),
+  ...PRODUCT_SITES.filter((s) => MARKETS.includes(s.product)),
 ];
 
 // Flat interest-group tabs. On a split deploy each site keeps its own tabs
@@ -61,8 +62,13 @@ const ALL_NAV = [
   { href: '/standings', label: 'Standings', group: 'Rankings', match: (p) => p.startsWith('/standings') },
   // The whole sport in numbers plus a per-venue breakdown (Charles 2026-12-09).
   { href: '/industry', label: 'Industry', match: (p) => p.startsWith('/industry') },
-  // Horses for sale, lease or syndication (Charles 2026-12-09), public.
-  { href: '/eqx', label: 'EQX', match: (p) => p.startsWith('/eqx') },
+  // Horses for sale, lease or syndication (Charles 2026-12-09), public. Its
+  // own site since 2026-12-10: a header chip elsewhere, a tab only in combined mode.
+  { href: '/eqx', label: 'EQX', match: (p) => p.startsWith('/eqx'), not: EQX },
+  // The EQX site's own tabs: its horse list, and listing a horse, which
+  // starts from the horse's EQIndex profile.
+  { href: '/', label: 'Horses', match: (p) => p === '/' || p.startsWith('/eqx'), only: EQX },
+  { href: hrefFor('/horses'), label: 'List your horse', match: () => false, only: EQX },
   // Watchlist sits in the account menu (UserMenu), not in the tabs.
   // A tab only on EQEvents: the combined site reaches it from the user menu.
   { href: '/account', label: 'My entries', match: (p) => p.startsWith('/account'), only: EQEVENTS },
@@ -79,9 +85,9 @@ export function useShopHeader() {
 
 // From the shop: the other two products (their own site when it has a URL,
 // else this deploy when it serves them) and EQMedia.
-const homeHere = { [EQINDEX]: '/', [EQEVENTS]: '/enter' };
+const homeHere = { [EQINDEX]: '/', [EQEVENTS]: '/enter', [EQX]: '/eqx' };
 export const SHOP_SISTERS = [
-  ...[EQINDEX, EQEVENTS].map((p) => {
+  ...[EQINDEX, EQEVENTS, EQX].map((p) => {
     const url = productUrls()[p];
     const href = url ? crossUrl(url, '/') : !PRODUCT || PRODUCT === p ? homeHere[p] : null;
     return { href, label: PRODUCT_NAMES[p] };
@@ -89,7 +95,8 @@ export const SHOP_SISTERS = [
   { href: BOSSMEDIA_URL, label: MEDIA_NAME },
 ];
 
-export const NAV = ALL_NAV.filter((item) => (item.only ? item.only === PRODUCT : onSite(productOf(item.href), PRODUCT)));
+export const NAV = ALL_NAV.filter((item) => (item.only ? item.only === PRODUCT
+  : item.not !== PRODUCT && onSite(productOf(item.href), PRODUCT)));
 
 // Tabs a visitor without an account can open (everything else asks to log in).
 export const PUBLIC_NAV = NAV.filter((item) => isPublicPath(item.href));
@@ -297,7 +304,7 @@ export function SiteBrand() {
 // on shop pages, the horse/rider/event search on EQIndex, nothing on EQEvents.
 export function HeaderTools() {
   if (useShopHeader()) return <span className="flex shrink-0 items-center gap-2"><ShopSearch /><SavedLink /></span>;
-  return PRODUCT === EQEVENTS || PRODUCT === EQ365 ? null : <NavSearchButton />;
+  return PRODUCT === EQEVENTS || PRODUCT === EQ365 || PRODUCT === EQX ? null : <NavSearchButton />;
 }
 
 // Sister site as a small outlined chip with its wordmark ("EQ" white, tail

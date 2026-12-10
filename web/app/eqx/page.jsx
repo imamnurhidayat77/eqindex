@@ -4,7 +4,8 @@
 // owner; EQIndex is not part of the sale.
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { EQX, currentProduct, hrefFor } from '../../lib/products';
 import { CARD, H1, SUB, BTN, BTN_PRIMARY } from '../../lib/tokens';
 import { EQX_STATUS, EQX_TYPES, eqxFacts, eqxPrice } from '../../lib/eqx.mjs';
 import { API } from '../../lib/api';
@@ -13,6 +14,7 @@ import { EqxIcon } from '../../components/EqxTag';
 import EqxContact from '../../components/EqxContact';
 
 const PAGE = 24;
+const OWN_SITE = currentProduct() === EQX;
 const TABS = [{ key: '', label: 'All' }, ...EQX_TYPES];
 const pct = (v) => (v === null || v === undefined ? '–' : `${Math.round(Number(v))}%`);
 
@@ -33,7 +35,7 @@ function Record({ l }) {
 function HorseCard({ l, signedIn }) {
   const [contact, setContact] = useState(false);
   const s = EQX_STATUS[l.listing_type];
-  const href = `/horses/${l.horse_slug || l.horse_id}`;
+  const href = hrefFor(`/horses/${l.horse_slug || l.horse_id}`);
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-card p-5 transition-colors duration-150 hover:border-white/25">
       <div className="flex items-start justify-between gap-3">
@@ -67,7 +69,9 @@ function EqxList() {
   // ?type= comes from the EQX tag next to a horse's name.
   const fromUrl = useSearchParams().get('type');
   const type = EQX_STATUS[fromUrl] ? fromUrl : '';
-  const setType = (k) => router.replace(k ? `/eqx?type=${k}` : '/eqx', { scroll: false });
+  // The EQX site lists its horses on its home page, other sites on /eqx.
+  const base = usePathname() === '/' ? '/' : '/eqx';
+  const setType = (k) => router.replace(k ? `${base}?type=${k}` : base, { scroll: false });
   const [rows, setRows] = useState(null);
   const [total, setTotal] = useState(0);
   const [more, setMore] = useState(false);
@@ -97,11 +101,11 @@ function EqxList() {
     <>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
         <div className="min-w-0 max-w-[62ch]">
-          <h1 className={H1}>EQX</h1>
-          <p className={`${SUB} mb-0`}>Horses for sale, lease or syndication, each with its real EQIndex competition record. Talk to the owner directly: EQIndex is not part of the sale.</p>
+          <h1 className={H1}>{OWN_SITE ? 'Horses for sale, lease and syndication' : 'EQX'}</h1>
+          <p className={`${SUB} mb-0`}>{OWN_SITE ? 'New Zealand show jumpers' : 'Horses for sale, lease or syndication'}, each with its real EQIndex competition record. Talk to the owner directly: EQX is not part of the sale.</p>
         </div>
         <div className="flex flex-col items-start gap-1.5">
-          <Link href="/horses" className={`${BTN_PRIMARY} no-underline`}>List your horse</Link>
+          <Link href={hrefFor('/horses')} className={`${BTN_PRIMARY} no-underline`}>List your horse</Link>
           <p className="m-0 text-[12px] text-faint">Claim your horse on its EQIndex profile, then list it.</p>
         </div>
       </header>
@@ -134,7 +138,7 @@ function EqxList() {
         <section className={`${CARD} text-center`}>
           <p className="text-[15px] font-semibold text-white">{type ? `No horses ${EQX_STATUS[type].label.toLowerCase()} right now.` : 'No horses on EQX yet.'}</p>
           <p className="mt-1 text-sm text-muted">Owners list a horse from its EQIndex profile.</p>
-          <Link href="/horses" className={`${BTN} mt-4 inline-flex no-underline`}>Find your horse</Link>
+          <Link href={hrefFor('/horses')} className={`${BTN} mt-4 inline-flex no-underline`}>Find your horse</Link>
         </section>
       )}
     </>

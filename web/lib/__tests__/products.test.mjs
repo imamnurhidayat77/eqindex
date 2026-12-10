@@ -68,6 +68,8 @@ test('adminNavFor: each admin lists only its own pages plus the shared ones', ()
   const data = hrefs(EQINDEX);
   assert.ok(!data.includes('/admin/live') && !data.includes('/admin/organizers'));
   assert.ok(data.includes('/admin/horses') && data.includes('/admin/users') && data.includes('/admin/data'));
+  assert.ok(!data.includes('/admin/eqx') && !data.includes('/admin/horse-claims'));
+  assert.deepEqual(hrefs('eqx'), ['/admin/eqx', '/admin/horse-claims', '/admin/users', '/admin/activity', '/admin/settings']);
   assert.equal(hrefs(null).length, ADMIN_ITEMS.length - EQ365_ADMIN.length + 1);
   assert.ok(adminNavFor(EQEVENTS).every((s) => s.items.length), 'no empty sections');
 });
@@ -85,10 +87,10 @@ test('EQ365: its page is its own product, served here until it has a URL', async
 test('sisterSites: other products with a URL, EQ365 always', async () => {
   const { EQ365, sisterSites } = await import('../products.js');
   const hrefs = (product, urls) => sisterSites(product, urls).map((s) => `${s.label} ${s.href}`);
-  assert.deepEqual(hrefs(null, {}), ['EQ365 /eq365']);
-  assert.deepEqual(hrefs(EQINDEX, URLS), ['EQEvents https://eqevents.example/auth/continue?next=%2F&from=eqindex', 'EQ365 /eq365']);
+  assert.deepEqual(hrefs(null, {}), ['EQ365 /eq365', 'EQX /eqx']);
+  assert.deepEqual(hrefs(EQINDEX, URLS), ['EQEvents https://eqevents.example/auth/continue?next=%2F&from=eqindex', 'EQ365 /eq365', 'EQX /eqx']);
   assert.deepEqual(hrefs(EQ365, { ...URLS, [EQ365]: 'https://eq365.example' }),
-    ['EQIndex https://eqindex.example/auth/continue?next=%2F&from=eq365', 'EQEvents https://eqevents.example/auth/continue?next=%2F&from=eq365']);
+    ['EQIndex https://eqindex.example/auth/continue?next=%2F&from=eq365', 'EQEvents https://eqevents.example/auth/continue?next=%2F&from=eq365', 'EQX /eqx']);
 });
 
 test('otherSites: the other split sites that have a URL', async () => {
@@ -97,4 +99,19 @@ test('otherSites: the other split sites that have a URL', async () => {
   assert.deepEqual(otherSites(EQ365, all), [EQINDEX, EQEVENTS]);
   assert.deepEqual(otherSites(EQINDEX, URLS), [EQEVENTS]);
   assert.deepEqual(otherSites(null, all), []);
+});
+
+test('EQX: its own site (Charles 2026-12-10), served here until it has a URL', async () => {
+  const { EQX, hrefFor } = await import('../products.js');
+  assert.equal(productOf('/eqx'), EQX);
+  assert.equal(productOf('/admin/eqx'), EQX);
+  assert.equal(productOf('/admin/horse-claims'), EQX);
+  assert.equal(productOf('/horses/pania'), EQINDEX);
+  assert.equal(currentProduct('eqx'), EQX);
+  assert.equal(redirectFor('/eqx', '?type=sale', EQINDEX, URLS), null);
+  const all = { ...URLS, [EQX]: 'https://eqx.example' };
+  assert.equal(redirectFor('/eqx', '?type=sale', EQINDEX, all), 'https://eqx.example/auth/continue?next=%2Feqx%3Ftype%3Dsale&from=eqindex');
+  assert.equal(hrefFor('/eqx?type=lease', EQINDEX, all), 'https://eqx.example/auth/continue?next=%2Feqx%3Ftype%3Dlease&from=eqindex');
+  assert.equal(hrefFor('/eqx?type=lease', EQX, all), '/eqx?type=lease');
+  assert.equal(redirectFor('/horses/pania', '', EQX, all), 'https://eqindex.example/auth/continue?next=%2Fhorses%2Fpania&from=eqx');
 });

@@ -86,6 +86,7 @@ export default function UserMenu() {
                 <>
                   <Link href="/admin" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Admin console</Link>
                   <Link href={hrefFor('/admin/review')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">Review queue</Link>
+                  <Link href={hrefFor('/admin/eqx')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-muted no-underline hover:text-white">EQX admin</Link>
                 </>
               )}
             </>

@@ -2,7 +2,7 @@
 // section picker and the ⌘K palette all read this list.
 // Item: { href, label, icon, hint, badge? } — badge is a key of the counts
 // AdminNav loads from /admin/overview.
-import { EQ365, onSite, productOf } from './products.js';
+import { EQ365, EQX, onSite, productOf } from './products.js';
 
 export const ADMIN_NAV = [
   { title: null, items: [
@@ -29,10 +29,13 @@ export const ADMIN_NAV = [
     { href: '/admin/eq365/banners', label: 'Home banners', icon: 'sparkle', hint: 'Carousel slides and sponsor ads on the EQ365 home' },
     { href: '/admin/eq365/categories', label: 'Categories', icon: 'layers', hint: 'Tack categories' },
   ]},
+  // EQX horses for sale, lease or syndication: its own admin on its own site.
+  { title: 'EQX', items: [
+    { href: '/admin/eqx', label: 'EQX horses', icon: 'horse', hint: 'Horses marked for sale, lease or syndication', badge: 'eqxListings' },
+    { href: '/admin/horse-claims', label: 'Horse claims', icon: 'badge', hint: 'Owners claiming a horse to list it on EQX', badge: 'horseClaims' },
+  ]},
   { title: 'Queues', items: [
-    { href: '/admin/eqx', label: 'EQX horses', icon: 'horse', hint: 'Approve horses marked for sale, lease or syndication', badge: 'eqxListings' },
     { href: '/admin/review', label: 'Naming review', icon: 'type', hint: 'Resolve ambiguous names', badge: 'review' },
-    { href: '/admin/horse-claims', label: 'Horse claims', icon: 'horse', hint: 'Owners claiming a horse to list it on EQX', badge: 'horseClaims' },
     { href: '/admin/claims', label: 'Rider claims', icon: 'badge', hint: 'Approve ownership', badge: 'claims' },
     { href: '/admin/corrections', label: 'Corrections', icon: 'inbox', hint: 'Triage public reports', badge: 'corrections' },
     { href: '/admin/breeders/missing', label: 'Missing breeders', icon: 'horse', hint: 'New horses with no breeder', badge: 'breeders' },
@@ -80,7 +83,7 @@ export function adminNavFor(product) {
   const shows = (href) => {
     const owner = productOf(href);
     // The EQ365 site's /admin redirects to the shop overview, so no second "Overview".
-    if (product === EQ365 && href === '/admin') return false;
+    if ((product === EQ365 || product === EQX) && href === '/admin') return false;
     // EQ365 pages only in the EQ365 admin (or combined local mode); other
     // admins don't mention the shop (Imam 2026-12-09). Before EQ365 has its
     // own site, the shop admin opens from the account menu on shop pages.

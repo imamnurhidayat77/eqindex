@@ -3,7 +3,7 @@ import { getJSON } from '../../lib/api';
 import { CARD, H1, H2, SUB, LINK, badge, BADGE } from '../../lib/tokens';
 import { StatCard, StatGrid } from '../../components/StatCard';
 
-import { EQ365, currentProduct } from '../../lib/products';
+import { EQ365, EQX, currentProduct, hrefFor } from '../../lib/products';
 
 export const revalidate = 30;
 
@@ -16,7 +16,7 @@ function ShopAbout() {
       <p className={SUB}>Second-hand tack from New Zealand riders.</p>
       <section className={CARD}>
         <h2 className={H2}>How it works</h2>
-        <p className="text-muted text-sm">Riders post the tack they no longer use, the EQ365 team approves each listing, and buyers message the seller directly. EQ365 is a service: it takes no payment and sells nothing itself. Horses for sale, lease or syndication are on EQX in EQIndex.</p>
+        <p className="text-muted text-sm">Riders post the tack they no longer use, the EQ365 team approves each listing, and buyers message the seller directly. EQ365 is a service: it takes no payment and sells nothing itself. Horses for sale, lease or syndication are on <a className={LINK} href={hrefFor('/eqx')}>EQX</a>.</p>
       </section>
       <section className={CARD}>
         <h2 className={H2}>Selling or a question</h2>
@@ -26,8 +26,28 @@ function ShopAbout() {
   );
 }
 
+// The EQX site: what it is and how a horse gets on it.
+function EqxAbout() {
+  return (
+    <>
+      <div className="mb-1 text-[12px] text-faint">EQX <span className="text-gold">/</span> ABOUT</div>
+      <h1 className={H1}>About EQX</h1>
+      <p className={SUB}>Horses for sale, lease and syndication in New Zealand.</p>
+      <section className={CARD}>
+        <h2 className={H2}>How it works</h2>
+        <p className="text-muted text-sm">Every horse on EQX is an EQIndex horse with its real competition record. Its owner claims it on its EQIndex profile, an admin checks the claim, then the owner marks it for sale, lease or syndication. Buyers message the owner directly. EQX is a service: it takes no payment and is not part of the sale.</p>
+      </section>
+      <section className={CARD}>
+        <h2 className={H2}>Listing a horse or a question</h2>
+        <p className="text-muted text-sm">Find your horse on EQIndex to start. <a className={LINK} href={hrefFor('/horses')}>Find your horse →</a> Anything else: <Link className={LINK} href="/contact">Contact →</Link></p>
+      </section>
+    </>
+  );
+}
+
 export default async function About() {
   if (currentProduct() === EQ365) return <ShopAbout />;
+  if (currentProduct() === EQX) return <EqxAbout />;
   const [horses, riders, events, classes, stats] = await Promise.all([
     getJSON('/rankings/horses?limit=500').catch(() => ({ data: [] })),
     getJSON('/rankings/riders?limit=500').catch(() => ({ data: [] })),

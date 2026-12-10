@@ -11,7 +11,7 @@ import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
 import { PublicChrome, MainArea } from '../components/SiteChrome';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
-import { BRAND_TAIL, EQ365, EQEVENTS, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
+import { BRAND_TAIL, EQ365, EQEVENTS, EQX, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
 
 const PRODUCT = currentProduct();
 const SITE_URL = productUrls()[PRODUCT];
@@ -24,6 +24,9 @@ const COPY = {
   [EQ365]: ['EQ365 · Second-hand tack from New Zealand riders',
     'Buy and sell second-hand saddles, bridles, rugs and boots. Riders post, buyers message them directly.',
     'Second-hand tack from New Zealand riders'],
+  [EQX]: ['EQX · Horses for sale, lease and syndication in New Zealand',
+    'New Zealand show jumpers for sale, lease or syndication, each with its EQIndex competition record. Message the owner directly.',
+    'Horses for sale, lease and syndication'],
 };
 const [TITLE, DESCRIPTION, TAGLINE] = COPY[PRODUCT] || ['EQIndex · NZ show jumping results and ratings',
   'New Zealand show jumping results, horse and rider ratings, series standings and event photos.',
@@ -79,7 +82,7 @@ export default function RootLayout({ children }) {
               <Link className="text-muted no-underline" href="/about">About</Link>
               <Link className="text-muted no-underline" href="/privacy">Privacy</Link>
               <Link className="text-muted no-underline" href="/terms">Terms</Link>
-              {PRODUCT !== EQ365 && <Link className="text-muted no-underline" href={hrefFor('/glossary')}>Glossary</Link>}
+              {PRODUCT !== EQ365 && PRODUCT !== EQX && <Link className="text-muted no-underline" href={hrefFor('/glossary')}>Glossary</Link>}
               <Link className="text-muted no-underline" href="/contact">Contact</Link>
               <a className="text-muted no-underline" href={BOSSMEDIA_URL}>{MEDIA_NAME} <span aria-hidden="true">↗</span></a>
             </nav>
