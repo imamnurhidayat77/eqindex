@@ -26,7 +26,7 @@ export default function PickSixDemo() {
     <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-gold/40 bg-goldbg/40 px-5 py-4">
       <span className="rounded-full bg-gold px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-black">Demo</span>
       <p className="min-w-0 flex-1 basis-[28ch] text-[14px] text-white">
-        Practice day with fictional horses and riders. Submit a class and it runs at once against five sample players. Nothing leaves this browser and it never counts on the real leaderboards.
+        Practice day with fictional horses and riders. Confirm a team and the class runs at once against five sample players. Nothing leaves this browser and it never counts on the real leaderboards.
       </p>
       <button type="button" onClick={reset}
         className="h-10 shrink-0 cursor-pointer rounded-lg border border-line px-4 text-[13px] font-semibold text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-card2 active:scale-[0.97] motion-reduce:active:scale-100">
