@@ -50,7 +50,9 @@ function provider() {
   return p;
 }
 
-async function sendMail({ to, subject, html, text }) {
+// cc and replyTo are optional (Sponsor Exchange relay: a reply goes to the sender).
+async function sendMail({ to, cc, replyTo, subject, html, text }) {
+  const extra = { ...(cc ? { cc } : {}), ...(replyTo ? { replyTo } : {}) };
   const p = provider();
   if (p === 'console') {
     console.log(`[mail:console] to=${to} subject=${subject}`);
@@ -62,7 +64,7 @@ async function sendMail({ to, subject, html, text }) {
     // a setup error (fail closed), a failed delivery is a 502.
     const transport = smtp();
     try {
-      await transport.sendMail({ from: mailFrom(), to, subject, html, text });
+      await transport.sendMail({ from: mailFrom(), to, ...extra, subject, html, text });
       return;
     } catch (e) {
       const err = new Error(`email failed: ${e.message || 'smtp error'}`);
@@ -70,7 +72,7 @@ async function sendMail({ to, subject, html, text }) {
       throw err;
     }
   }
-  const { error } = await resend().emails.send({ from: mailFrom(), to, subject, html, text });
+  const { error } = await resend().emails.send({ from: mailFrom(), to, ...extra, subject, html, text });
   if (error) {
     const e = new Error(`email failed: ${error.message || 'resend error'}`);
     e.status = 502;

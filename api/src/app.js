@@ -27,6 +27,7 @@ const mountShowSponsorRoutes = require('./routes/showSponsors');
 const mountShowDocumentRoutes = require('./routes/showDocuments');
 const mountShowHelpRoutes = require('./routes/showHelp');
 const mountEq365Routes = require('./routes/eq365');
+const mountSponsorExchangeRoutes = require('./routes/sponsorExchange');
 const mountPickSixRoutes = require('./routes/pickSix');
 
 // Mount order mirrors the original index.js registration order.
@@ -72,6 +73,7 @@ function createApp() {
   mountShowDocumentRoutes(app);
   mountShowHelpRoutes(app);
   mountEq365Routes(app);
+  mountSponsorExchangeRoutes(app);
   mountPickSixRoutes(app);
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
