@@ -178,15 +178,26 @@ textarea.input { min-height: 120px; padding: 12px 14px; resize: vertical; }
 /* ---- Home (2026-12-10 v2): no hero. Slim search row, photo category tiles,
    four-up product rows, sell band. Motion: transform and color only,
    200ms or less, ease-out; hover only on real pointers. ---- */
-.searchRow { display: grid; gap: 14px; padding: 8px 0 0; }
-.searchTitle { margin: 0; font-size: clamp(22px, 2.2vw, 30px); line-height: 1.15; letter-spacing: -.025em; font-weight: 800; color: #fff; max-width: 44ch; text-wrap: balance; }
-.introSearch { display: flex; gap: 8px; max-width: 640px; }
-.introInput { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; background: #141414; border: 1px solid rgba(255,255,255,.16); color: #fff; font-size: 16px; transition: border-color 150ms ease-out; }
-.introInput::placeholder { color: #777; }
-.introInput:focus { outline: none; border-color: #ffc400; }
-.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; font-weight: 600; color: #aaa; }
+/* Intro card: its own deep navy so it reads apart from the black page and
+   the photo tiles; gold stays the accent. All text centred. */
+.searchRow { display: grid; justify-items: center; gap: 16px; padding: clamp(36px, 5vw, 64px) clamp(20px, 4vw, 56px); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; text-align: center; background: radial-gradient(90% 120% at 50% 0%, rgba(255,196,0,.10), rgba(255,196,0,0) 60%), linear-gradient(160deg, #13233b 0%, #0f1b2d 55%, #0c1524 100%); }
+.searchEyebrow { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #ffc400; }
+.searchTitle { margin: 0; font-size: clamp(28px, 3.6vw, 48px); line-height: 1.06; letter-spacing: -.035em; font-weight: 800; color: #fff; max-width: 20ch; text-wrap: balance; }
+.searchLine { margin: 0; font-size: 16px; line-height: 1.5; color: #c4cdda; max-width: 52ch; text-wrap: balance; }
+/* Input and button read as one control. */
+.introSearch { display: flex; width: 100%; max-width: 640px; margin-top: 8px; padding: 5px; background: #fff; border-radius: 12px; border: 2px solid transparent; transition: border-color 150ms ease-out; }
+.introSearch:focus-within { border-color: #ffc400; }
+.introInput { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; background: transparent; border: 0; color: #101010; font-size: 16px; }
+.introInput::placeholder { color: #6b6b6b; }
+.introInput:focus { outline: none; }
+.searchBtn { flex: none; min-height: 46px; padding: 0 22px; border: 0; border-radius: 8px; background: #101010; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color 150ms ease-out, transform 150ms cubic-bezier(.23, 1, .32, 1); }
+.searchBtn:hover { background: #2a2a2a; }
+.searchBtn:active { transform: scale(.97); }
+.searchBtn:focus-visible { outline: 2px solid #ffc400; outline-offset: 2px; }
+.checks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 13px; font-weight: 600; color: #c4cdda; }
 .checks li { display: inline-flex; align-items: center; gap: 7px; }
 .checkIcon { color: #ffc400; flex: none; }
+@media (max-width: 560px) { .searchBtn { padding: 0 16px; } .checks { gap: 6px 16px; } }
 
 /* Category tiles: photo, dark fade at the bottom, name and count on it. Five
    in a row on desktop; two columns on phones with the fifth full width. */
@@ -222,6 +233,7 @@ textarea.input { min-height: 120px; padding: 12px 14px; resize: vertical; }
 .sellBand { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; padding: 32px; border: 1px solid rgba(255,196,0,.35); background: linear-gradient(90deg, rgba(255,196,0,.08), rgba(255,196,0,0) 70%); }
 @media (max-width: 560px) { .sellBand { padding: 24px 20px; } }
 @media (prefers-reduced-motion: reduce) {
-  .catImg, .catGo, .introInput { transition: none; }
+  .catImg, .catGo, .introSearch, .searchBtn { transition: none; }
+  .searchBtn:active { transform: none; }
   .catTile:hover .catImg, .catTile:hover .catGo { transform: none; }
 }
