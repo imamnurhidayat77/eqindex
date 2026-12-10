@@ -5,6 +5,13 @@ module.exports = {
   // The project root AGENTS.md governs agents; keep `next dev` from writing
   // its own copy into this folder.
   agentRules: false,
+  // Pick Six was renamed Picks (Charles 2026-12-10): old links keep working.
+  async redirects() {
+    return [
+      { source: '/pick-six', destination: '/picks', permanent: true },
+      { source: '/pick-six/:path*', destination: '/picks/:path*', permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       // Same-origin API proxy: browser calls /api/* (first-party cookies,

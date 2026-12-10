@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { API } from '../../../lib/api';
 import { CARD, H1, H2, INP } from '../../../lib/tokens';
 import { fmtDay } from '../../../lib/dates';
-import { POLL_MS, SECOND_ROUND, delayText, matchesRider } from '../../../lib/live.mjs';
+import { POLL_MS, SECOND_ROUND, delayText, matchesRider, ringLabel } from '../../../lib/live.mjs';
 import { PlacingsTable, Score } from '../../../components/LiveBits';
 import { FollowStar } from '../../../components/Following';
 import { logoSrc } from '../../../lib/sponsors.mjs';
@@ -67,7 +67,7 @@ export default function LiveClass() {
   return (
     <main className="max-w-shell mx-auto px-4 md:px-7 py-8">
       <Link href="/live" className="mb-2 inline-block text-[13px] text-muted no-underline hover:text-white">← Live results</Link>
-      <p className="text-[13px] text-muted [overflow-wrap:anywhere]">{data.event.name} · {fmtDay(c.class_date)}{c.ring ? ` · ${c.ring}` : ''}</p>
+      <p className="text-[13px] text-muted [overflow-wrap:anywhere]">{data.event.name} · {fmtDay(c.class_date)} · <span className="font-semibold text-gold">{ringLabel(c.ring)}</span></p>
       <h1 className={`${H1} [overflow-wrap:anywhere]`}>{c.name}</h1>
       {data.sponsor && <ClassSponsorLine s={data.sponsor} />}
       <ShowNotices notices={data.notices} />

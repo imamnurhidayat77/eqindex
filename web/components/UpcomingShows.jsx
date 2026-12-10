@@ -32,7 +32,7 @@ export function EntryLine({ s }) {
   );
 }
 
-export function ShowCards({ shows, headingClass = H1, title = 'Enter a show' }) {
+export function ShowCards({ shows, headingClass = H1, title = 'Enter a show', allLink = true }) {
   return (
     <section aria-labelledby="coming-up">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -40,7 +40,7 @@ export function ShowCards({ shows, headingClass = H1, title = 'Enter a show' }) 
           <h2 id="coming-up" className={headingClass}>{title}</h2>
           <p className="text-[14px] text-muted">Shows taking online entries on {PRODUCT_NAMES[EQEVENTS]}.</p>
         </div>
-        <Link href={hrefFor('/enter')} className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>
+        {allLink && <Link href={hrefFor('/enter')} className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>}
       </div>
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {shows.map((s) => (

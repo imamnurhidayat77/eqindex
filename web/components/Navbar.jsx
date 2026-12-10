@@ -50,7 +50,7 @@ const ALL_NAV = [
   { href: '/enter', label: 'Enter', match: (p) => p.startsWith('/enter') },
   { href: '/live', label: 'Live', match: (p) => p.startsWith('/live') },
   // Free fantasy game on featured classes (Charles 2026-12-10).
-  { href: '/pick-six', label: 'Pick Six', match: (p) => p.startsWith('/pick-six') },
+  { href: '/picks', label: 'Picks', match: (p) => p.startsWith('/picks') },
   // Sponsors and their season and show deals (Charles 2026-12-10).
   { href: '/market', label: 'EQMarket', match: (p) => p.startsWith('/market') },
   { href: '/riders', label: 'Riders', match: (p) => p.startsWith('/riders') },

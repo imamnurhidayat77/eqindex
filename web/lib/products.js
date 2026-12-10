@@ -20,7 +20,7 @@ export const PRODUCTS = [EQINDEX, EQEVENTS, EQ365, EQX];
 export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents', [EQ365]: 'EQ365', [EQX]: 'EQX' };
 
 // Sections that belong to EQEvents, every page under them included.
-const EVENTS_PREFIXES = ['/enter', '/live', '/pick-six', '/market', '/organizer', '/admin/live', '/admin/organizers'];
+const EVENTS_PREFIXES = ['/enter', '/live', '/picks', '/pick-six', '/market', '/organizer', '/admin/live', '/admin/organizers'];
 const EQ365_PREFIXES = ['/eq365', '/admin/eq365'];
 const EQX_PREFIXES = ['/eqx', '/admin/eqx', '/admin/horse-claims'];
 

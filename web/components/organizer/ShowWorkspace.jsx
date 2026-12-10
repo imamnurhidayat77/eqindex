@@ -1,6 +1,6 @@
 'use client';
 // One show, one workspace (ESNZ spec 6.1): lifecycle tabs Overview, Build,
-// Entries, Communications, Sponsors, Volunteers, Run event, Pick Six, Results, Finance, Close, and the build
+// Entries, Communications, Sponsors, Volunteers, Run event, Picks, Results, Finance, Close, and the build
 // checklist beside every tab so the organiser always sees what is missing
 // and what comes next. Each person sees the tabs their role allows.
 import Link from 'next/link';

@@ -243,3 +243,13 @@ export function matchesRider(row, query) {
   const hay = `${row.rider_name || ''} ${row.horse_name || ''}`.toLowerCase();
   return words.every((w) => hay.includes(w));
 }
+
+// The ring a class runs in, as spectators read it (Charles 2026-12-10: two
+// classes can run at once, so every live class names its ring). Matches the
+// organiser programme: no ring = Main arena, a bare number = "Ring 2".
+export const MAIN_ARENA = 'Main arena';
+export function ringLabel(ring) {
+  const r = String(ring || '').trim();
+  if (!r) return MAIN_ARENA;
+  return /^\d+$/.test(r) ? `Ring ${r}` : r;
+}

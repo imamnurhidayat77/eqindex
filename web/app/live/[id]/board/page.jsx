@@ -5,7 +5,7 @@
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { API } from '../../../../lib/api';
-import { POLL_MS, SECOND_ROUND, faultsText, timeText } from '../../../../lib/live.mjs';
+import { POLL_MS, SECOND_ROUND, faultsText, timeText, ringLabel } from '../../../../lib/live.mjs';
 import { logoSrc } from '../../../../lib/sponsors.mjs';
 
 const TOP = 5; // fits a 16:9 screen with the Next block
@@ -71,7 +71,7 @@ export default function Scoreboard() {
     <div className={shell} style={{ fontFamily: 'inherit' }}>
       <header className="flex items-center justify-between gap-[2vw] border-b border-neutral-800 px-[3vw] py-[1.6vw]">
         <div className="min-w-0">
-          <p className="truncate text-[1.4vw] uppercase tracking-[0.12em] text-neutral-400">{d.event.name}{c.ring ? ` · ${c.ring}` : ''}</p>
+          <p className="truncate text-[1.4vw] uppercase tracking-[0.12em] text-neutral-400">{d.event.name} · {ringLabel(c.ring)}</p>
           <h1 className="truncate text-[3.4vw] font-semibold leading-tight tracking-[-0.03em]">{c.class_no ? `${c.class_no}. ` : ''}{c.name}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-[2vw]">

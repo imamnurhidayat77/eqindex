@@ -3,7 +3,8 @@ import { getJSON } from '../../lib/api';
 import { CARD, H1, H2, SUB, LINK, badge, BADGE } from '../../lib/tokens';
 import { StatCard, StatGrid } from '../../components/StatCard';
 
-import { EQ365, EQX, currentProduct, hrefFor } from '../../lib/products';
+import EventsAbout from '../../components/EventsAbout';
+import { EQ365, EQEVENTS, EQX, currentProduct, hrefFor } from '../../lib/products';
 
 export const revalidate = 30;
 
@@ -48,6 +49,7 @@ function EqxAbout() {
 export default async function About() {
   if (currentProduct() === EQ365) return <ShopAbout />;
   if (currentProduct() === EQX) return <EqxAbout />;
+  if (currentProduct() === EQEVENTS) return <EventsAbout />;
   const [horses, riders, events, classes, stats] = await Promise.all([
     getJSON('/rankings/horses?limit=500').catch(() => ({ data: [] })),
     getJSON('/rankings/riders?limit=500').catch(() => ({ data: [] })),

@@ -1,7 +1,7 @@
 // Unit: live scoring display helpers (paste parser, score text, reorder).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStartList, faultsText, timeText, move, delayText, shiftTime, delayShort, moveTo, refundEstimate } from '../live.mjs';
+import { parseStartList, faultsText, timeText, move, delayText, shiftTime, delayShort, moveTo, refundEstimate, ringLabel } from '../live.mjs';
 
 test('start list paste: slash, dash, tab and comma, start numbers dropped, bad lines reported', () => {
   const { rows, errors } = parseStartList('1. Ann Lee / Bo Peep\n2) Tom Ray - Kahu\nSam\tNZPH Zip\n\nJo Smith, Tui\nOnlyOneName');
@@ -179,4 +179,11 @@ test('showLinks: entry window, class live now and live-page presence per show', 
   assert.deepEqual(showLinks('b', entries, live), { entry: null, live: null, onLive: true });
   assert.deepEqual(showLinks('z', entries, live), { entry: null, live: null, onLive: false });
   assert.deepEqual(showLinks('z'), { entry: null, live: null, onLive: false });
+});
+
+test('ringLabel names the ring like the organiser programme', () => {
+  assert.equal(ringLabel(null), 'Main arena');
+  assert.equal(ringLabel('  '), 'Main arena');
+  assert.equal(ringLabel('2'), 'Ring 2');
+  assert.equal(ringLabel(' Grass ring '), 'Grass ring');
 });
