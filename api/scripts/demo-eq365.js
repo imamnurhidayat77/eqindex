@@ -88,6 +88,11 @@ const HORSES = [
     { breed: 'NZ Warmblood', dam: 'Demo Dam' }, 'Manawatu'],
 ];
 
+// EQ365 now sells second-hand tack only (migration 157 archived supplements,
+// sponsor deals and horses without an EQIndex horse): those demo rows stay
+// archived so a reseed does not bring them back.
+const isTack = (market, cat) => market === 'market' && cat !== 'sponsor-deals';
+
 const slug = (s) => `demo-${s.toLowerCase().replace(/^demo horse: /, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 90);
 const cents = (d) => (d === null || d === undefined ? null : Math.round(d * 100));
 
@@ -130,11 +135,12 @@ async function seed(db) {
       market, category_id: cats.get(`${market}/${cat}`), title, summary, brand: x.brand || null, condition: x.condition || 'new',
       sale_mode: x.sale_mode || 'buy', price_cents: cents(price), shipping_cents: cents(ship) || 0, stock,
       listing_type: null, details: {}, region: x.region || null, featured: !!x.featured, seller_name: x.seller || x.brand || 'EQ365',
+      status: isTack(market, cat) ? 'live' : 'archived',
     })),
     ...HORSES.map(([cat, title, summary, price, type, details, region]) => ({
       market: 'x', category_id: cats.get(`x/${cat}`), title, summary, brand: null, condition: null, sale_mode: 'enquire',
       price_cents: cents(price), shipping_cents: 0, stock: null, listing_type: type, details,
-      region, featured: type === 'sale', seller_name: 'Demo seller',
+      region, featured: type === 'sale', seller_name: 'Demo seller', status: 'archived',
     })),
   ];
   const missing = rows.filter((p) => !PHOTOS[p.title]).map((p) => p.title);
@@ -151,11 +157,11 @@ async function seed(db) {
       await db.query(
         `INSERT INTO eq365_products (slug, market, category_id, title, summary, description, brand, condition, sale_mode, price_cents,
            shipping_cents, stock, listing_type, details, seller_name, seller_email, region, featured, images, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'live')`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
         [slug(p.title), p.market, p.category_id || null, p.title, p.summary,
           `${p.summary}\n\nDemo listing for the EQ365 presentation, not a real item.`, p.brand, p.condition, p.sale_mode,
           p.price_cents, p.shipping_cents, p.stock, p.listing_type, JSON.stringify(p.details), p.seller_name, DEMO_EMAIL,
-          p.region, p.featured, p.images]);
+          p.region, p.featured, p.images, p.status]);
     }
     await db.query('COMMIT');
   } catch (e) { await db.query('ROLLBACK').catch(() => {}); await deletePhotos(uploaded); throw e; }
