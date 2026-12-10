@@ -178,3 +178,24 @@ test('selection: at most six distinct classes; leaderboard names are first name 
   assert.equal(P.displayName('Cher'), 'Cher');
   assert.equal(P.displayName(''), 'Player');
 });
+
+test('season board sums every game day per player, ties like a day, counts day wins', () => {
+  const day1 = [
+    { user_id: 'u1', name: 'Alpha', total: 30, firsts: 2, seconds: 0, rank: 1 },
+    { user_id: 'u2', name: 'Bravo', total: 20, firsts: 1, seconds: 1, rank: 2 },
+  ];
+  const day2 = [
+    { user_id: 'u2', name: 'Bravo', total: 10, firsts: 0, seconds: 1, rank: 1 },
+    { user_id: 'u3', name: 'Cat', total: 0, firsts: 0, seconds: 0, rank: 2 },
+  ];
+  const rows = P.seasonBoard([day1, day2]);
+  assert.deepEqual(rows.map((r) => [r.name, r.total, r.days, r.day_wins, r.rank, r.shared]),
+    [['Alpha', 30, 1, 1, 1, false], ['Bravo', 30, 2, 1, 2, false], ['Cat', 0, 1, 0, 3, false]]);
+  assert.deepEqual(P.seasonBoard([]), []);
+});
+
+test('season starts 1 August NZ', () => {
+  assert.equal(P.seasonStart('2026-12-11'), '2026-08-01');
+  assert.equal(P.seasonStart('2027-07-31'), '2026-08-01');
+  assert.equal(P.seasonStart('2027-08-01'), '2027-08-01');
+});

@@ -183,3 +183,17 @@ test('stage 3: official result scores, correction re-scores without double count
   assert.equal(v3.data.leaderboard.length, 2);
   assert.ok(v3.data.leaderboard.every((r) => r.name.endsWith('P.')));
 });
+
+test('season: the day shows with its podium, the season board sums it and marks me', { skip }, async () => {
+  const day = (await call('p1', 'GET', `/pick-six/days/${ids.event}/${DAY}`)).data;
+  const s = await call('p1', 'GET', '/pick-six/season');
+  assert.equal(s.status, 200);
+  const row = s.data.days.find((d) => d.event_id === ids.event && d.game_date === DAY);
+  assert.ok(row);
+  assert.equal(row.final, true);
+  assert.equal(row.players, day.leaderboard.length);
+  assert.equal(row.podium[0]?.total ?? 0, day.leaderboard[0].total > 0 ? day.leaderboard[0].total : 0);
+  assert.equal(s.data.leaderboard.filter((r) => r.me).length, 1);
+  assert.ok(s.data.leaderboard.every((r) => !('user_id' in r)));
+  assert.equal((await call(null, 'GET', '/pick-six/season')).data.leaderboard.some((r) => r.me), false);
+});

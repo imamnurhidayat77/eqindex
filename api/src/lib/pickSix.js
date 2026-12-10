@@ -177,6 +177,37 @@ function leaderboard(classes, entries) {
 const dayFinal = (statuses) => statuses.length === CLASSES_PER_DAY
   && statuses.every((s) => s === STATUS.scored || s === STATUS.cancelled);
 
+// First day of the NZ show season (August to July) that `day` falls in.
+function seasonStart(day) {
+  const y = Number(day.slice(0, 4));
+  return Number(day.slice(5, 7)) >= 8 ? `${y}-08-01` : `${y - 1}-08-01`;
+}
+
+// Season leaderboard: every game day's board (leaderboard() rows) summed per
+// player. Same ties as a day: most first places, then most seconds.
+function seasonBoard(dayBoards) {
+  const players = new Map();
+  for (const board of dayBoards) {
+    for (const r of board) {
+      const p = players.get(r.user_id) || { user_id: r.user_id, name: r.name, total: 0, firsts: 0, seconds: 0, days: 0, day_wins: 0 };
+      players.set(r.user_id, p);
+      p.total += r.total;
+      p.firsts += r.firsts;
+      p.seconds += r.seconds;
+      p.days += 1;
+      if (r.rank === 1 && r.total > 0) p.day_wins += 1;
+    }
+  }
+  const rows = [...players.values()].sort((a, b) => b.total - a.total || b.firsts - a.firsts || b.seconds - a.seconds
+    || String(a.name).localeCompare(String(b.name)));
+  const same = (a, b) => a.total === b.total && a.firsts === b.firsts && a.seconds === b.seconds;
+  rows.forEach((p, i) => {
+    p.rank = i > 0 && same(p, rows[i - 1]) ? rows[i - 1].rank : i + 1;
+    p.shared = (i > 0 && same(p, rows[i - 1])) || (i < rows.length - 1 && same(p, rows[i + 1]));
+  });
+  return rows;
+}
+
 // Organiser selection body -> live class ids (at most six, no repeats).
 function cleanSelection(body) {
   const list = body && Array.isArray(body.class_ids) ? body.class_ids.map(String) : null;
@@ -197,5 +228,5 @@ function displayName(name) {
 module.exports = {
   PICKS, CLASSES_PER_DAY, MAX_PER_RIDER, POINTS, STATUS, PickSixError,
   eligible, pointsFor, playerStatus, hasStarted, shouldLock, cleanEntry, checkLineup,
-  resolveLineup, scoreLineup, leaderboard, dayFinal, cleanSelection, displayName, horseKey,
+  resolveLineup, scoreLineup, leaderboard, seasonBoard, seasonStart, dayFinal, cleanSelection, displayName, horseKey,
 };

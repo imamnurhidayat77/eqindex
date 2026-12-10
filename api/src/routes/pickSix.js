@@ -1,6 +1,7 @@
 // Pick Six (Charles 2026-12-10, migration 160). Rules in lib/pickSix.js.
 //
-// Players (logged in): GET /pick-six (game days), GET /pick-six/days/:eventId/:date
+// Players (logged in): GET /pick-six (game days), GET /pick-six/season (season
+// leaderboard + past days), GET /pick-six/days/:eventId/:date
 // (classes, start lists, own picks, leaderboard), PUT /pick-six/classes/:id/entry.
 // Organiser (both consoles): GET /shows/:id/pick-six, PUT /shows/:id/pick-six/days/:date,
 // POST /pick-six/classes/:id/lock, POST /pick-six/classes/:id/cancel.
@@ -97,6 +98,56 @@ async function officialPlaces(id) {
   return new Map(ranked.filter((r) => r.place).map((r) => [r.entry.id, r.place]));
 }
 
+// A day's leaderboard from its six featured classes (locked lineups only).
+async function scoreDay(games) {
+  const locked = (await pool.query(
+    `SELECT pe.user_id, pe.live_class_id, pe.final, u.name FROM pick_six_entries pe JOIN users u ON u.id = pe.user_id
+      WHERE pe.live_class_id = ANY($1) AND pe.final IS NOT NULL`, [games.map((g) => g.id)])).rows;
+  const classes = [];
+  for (const g of games) {
+    const status = P.playerStatus(g, g);
+    classes.push({ id: g.id, status, places: status === P.STATUS.scored ? await officialPlaces(g.id) : null });
+  }
+  return { classes, board: P.leaderboard(classes, locked.map((r) => ({ ...r, name: P.displayName(r.name) }))) };
+}
+
+// Season page: every game day from 1 August (NZ) to today, newest first,
+// with its top three, plus the season leaderboard. Public and the same for
+// everyone apart from the "me" flag, so it is worked out at most once a minute.
+const SEASON_CACHE_MS = 60 * 1000;
+const SEASON_BOARD_ROWS = 50;
+const PODIUM = 3;
+let seasonCache = null;
+
+async function seasonData() {
+  if (seasonCache && Date.now() - seasonCache.at < SEASON_CACHE_MS) return seasonCache.data;
+  const { rows: [{ today }] } = await pool.query(`SELECT (NOW() AT TIME ZONE 'Pacific/Auckland')::DATE::TEXT AS today`);
+  const from = P.seasonStart(today);
+  const { rows } = await pool.query(
+    `SELECT pc.event_id, pc.game_date::TEXT AS game_date, e.name AS event_name, e.venue
+       FROM pick_six_classes pc JOIN events e ON e.id = pc.event_id
+      WHERE e.is_active IS NOT FALSE AND pc.game_date BETWEEN $1 AND $2
+      GROUP BY pc.event_id, pc.game_date, e.name, e.venue
+     HAVING COUNT(*) = ${P.CLASSES_PER_DAY}
+      ORDER BY pc.game_date DESC, e.name`, [from, today]);
+  const days = [];
+  const boards = [];
+  for (const d of rows) {
+    const { classes, board } = await scoreDay(await dayGames(pool, d.event_id, d.game_date));
+    boards.push(board);
+    days.push({
+      ...d,
+      final: P.dayFinal(classes.map((c) => c.status)),
+      players: board.length,
+      podium: board.filter((r) => r.rank <= PODIUM && r.total > 0).slice(0, PODIUM)
+        .map(({ name, total, rank, shared }) => ({ name, total, rank, shared })),
+    });
+  }
+  const data = { season: `${from.slice(0, 4)}-${Number(from.slice(0, 4)) + 1}`, days, board: P.seasonBoard(boards) };
+  seasonCache = { at: Date.now(), data };
+  return data;
+}
+
 const PUBLIC_EVENT = 'SELECT id, name, venue, slug FROM events WHERE id = $1 AND is_active IS NOT FALSE';
 
 async function dayView(eventId, date, userId) {
@@ -111,15 +162,7 @@ async function dayView(eventId, date, userId) {
   const mine = userId ? (await pool.query(
     'SELECT live_class_id, picks, white_knight, submitted_at, final FROM pick_six_entries WHERE user_id = $1 AND live_class_id = ANY($2)',
     [userId, ids])).rows : [];
-  const locked = (await pool.query(
-    `SELECT pe.user_id, pe.live_class_id, pe.final, u.name FROM pick_six_entries pe JOIN users u ON u.id = pe.user_id
-      WHERE pe.live_class_id = ANY($1) AND pe.final IS NOT NULL`, [ids])).rows;
-  const classes = [];
-  for (const g of games) {
-    const status = P.playerStatus(g, g);
-    classes.push({ id: g.id, status, places: status === P.STATUS.scored ? await officialPlaces(g.id) : null });
-  }
-  const board = P.leaderboard(classes, locked.map((r) => ({ ...r, name: P.displayName(r.name) })));
+  const { classes, board } = await scoreDay(games);
   const myRow = new Map(mine.map((m) => [m.live_class_id, m]));
   const myBoard = board.find((r) => r.user_id === userId);
   return {
@@ -163,6 +206,16 @@ module.exports = function mountPickSixRoutes(app) {
         ORDER BY pc.game_date, e.name`, [DAYS_BACK, DAYS_AHEAD, req.authUser?.id || null]);
     res.set('Cache-Control', 'private, no-store');
     res.json({ data: rows });
+  }));
+
+  app.get('/pick-six/season', asyncH(async (req, res) => {
+    const { season, days, board } = await seasonData();
+    const uid = req.authUser?.id || null;
+    const strip = ({ user_id, ...r }) => ({ ...r, me: !!uid && user_id === uid });
+    const top = board.slice(0, SEASON_BOARD_ROWS).map(strip);
+    const mine = uid ? board.slice(SEASON_BOARD_ROWS).find((r) => r.user_id === uid) : null;
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: { season, days, leaderboard: mine ? [...top, strip(mine)] : top, players: board.length } });
   }));
 
   app.get('/pick-six/days/:eventId/:date', asyncH(async (req, res) => {

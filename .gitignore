@@ -23,7 +23,7 @@ PRODUCT.md
 # Playwright verification outputs (screenshots, snapshots, console logs).
 .playwright-mcp/
 # Demo recordings and scratch plans.
-demo/
+/demo/
 openscreen-demo-plan.md
 
 # local backups and scratch
