@@ -58,20 +58,22 @@ function Badges({ e, today }) {
 const hrefOf = (e) => `/events/${e.slug || e.id}`;
 // Shows taking entries or running live on EQEvents open there, not on EQIndex.
 const eqHref = (e, links) => hrefFor(links.live ? `/live/${links.live.id}` : links.entry ? `/enter/${e.id}` : '/live');
+const isOnEq = (links) => !!(links && (links.entry || links.onLive));
+const eqLabel = (links) => (links.live ? 'Running live now' : links.entry ? 'Taking entries' : 'Results on EQEvents');
 const statLine = (e) =>
   [e.class_count ? `${e.class_count} classes` : null, e.round_count ? `${e.round_count} rounds` : null]
     .filter(Boolean).join(' · ');
 
 function EventCard({ e, today, links }) {
   const st = statusOf(e, today);
-  const eq = !!(links && (links.entry || links.onLive));
+  const eq = isOnEq(links);
   return (
     <article className="group relative flex h-full gap-4 rounded-2xl border border-line bg-card p-5 transition-[border-color,background-color] duration-150 hover:border-muted/40 hover:bg-card2/40">
       <DateTile start={e.date_start} accent={st === 'live'} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex min-h-6 items-center justify-between gap-2">
           <span className="text-[13px] tabular-nums text-muted">{eventRange(e)}</span>
-          {st === 'live' && <Badges e={e} today={today} />}
+          {(st === 'live' || (eq && st === 'upcoming')) && <Badges e={e} today={today} />}
         </div>
         {/* The title link stretches over the whole card (after:inset-0). */}
         <Link href={eq ? eqHref(e, links) : hrefOf(e)} className="mt-1 block text-[16px] font-semibold leading-[1.3] tracking-tight text-white no-underline line-clamp-2 transition-colors group-hover:underline underline-offset-4 decoration-1 after:absolute after:inset-0 after:rounded-2xl after:content-['']">
@@ -79,7 +81,7 @@ function EventCard({ e, today, links }) {
         </Link>
         <div className="mt-1 truncate text-[13px] text-muted">{[e.venue || 'Venue TBC', e.region].filter(Boolean).join(' · ')}</div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[13px]">
-          <span className="tabular-nums text-body">{statLine(e) || (eq ? 'On EQEvents' : 'No results yet')}</span>
+          <span className="tabular-nums text-body">{eq ? eqLabel(links) : statLine(e) || 'No results yet'}</span>
           {eq
             ? <span className="relative z-10"><ShowActions eventId={e.id} links={links} /></span>
             : <span aria-hidden="true" className="text-muted transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-white motion-reduce:transition-none">→</span>}
@@ -90,7 +92,7 @@ function EventCard({ e, today, links }) {
 }
 
 function EventRow({ e, today, links }) {
-  const eq = !!(links && (links.entry || links.onLive));
+  const eq = isOnEq(links);
   return (
     <article className="group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-2 py-3.5 last:border-0 transition-colors hover:bg-white/[0.02]">
       <div className="min-w-0 flex-1">
@@ -144,17 +146,22 @@ export default function EventViews() {
   }, []);
   const linksOf = (e) => showLinks(e.id, eqData.entries, eqData.live);
 
+  // Shows taking entries or live on EQEvents sit above Results, soonest first (Imam 2026-12-10).
+  const eqShows = useMemo(() => rows
+    .filter((x) => isOnEq(showLinks(x.id, eqData.entries, eqData.live)))
+    .sort((a, b) => String(a.date_start || '').localeCompare(String(b.date_start || ''))), [rows, eqData]);
+
   const filtered = useMemo(() => {
-    // Events with results, plus shows taking entries or live on EQEvents.
-    const onEq = (x) => { const l = showLinks(x.id, eqData.entries, eqData.live); return !!(l.entry || l.onLive); };
-    const scoped = rows.filter((x) => hasData(x) || onEq(x));
+    // Results: events with published results that are not already shown on top.
+    const onTop = new Set(eqShows.map((x) => x.id));
+    const scoped = rows.filter((x) => hasData(x) && !onTop.has(x.id));
     const s = q.trim().toLowerCase();
     const hit = s ? scoped.filter((x) =>
       (x.name || '').toLowerCase().includes(s) ||
       (x.venue || '').toLowerCase().includes(s) ||
       (x.region || '').toLowerCase().includes(s)) : scoped;
     return [...hit].sort((a, b) => String(b.date_start || '').localeCompare(String(a.date_start || '')));
-  }, [rows, q, eqData]);
+  }, [rows, q, eqShows]);
 
   // Calendar index: day ISO -> events (multi-day spans counted each day, capped).
   const byDay = useMemo(() => {
@@ -198,9 +205,23 @@ export default function EventViews() {
 
   return (
     <>
+      {eqShows.length > 0 && (
+        <section className="mb-10" aria-labelledby="eq-shows">
+          <h2 id="eq-shows" className={H1}>On EQEvents</h2>
+          <p className="mb-4 text-[14px] text-muted">Shows taking entries or running live. Enter and follow them on EQEvents.</p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {eqShows.map((e) => (
+              <div key={e.id} className="flex min-w-0 flex-col">
+                <EventCard e={e} today={today} links={linksOf(e)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div>
         <h2 className={H1}>Results</h2>
-        <p className="text-[14px] text-muted">NZ shows with published results, newest first. Shows taking entries or live on EQEvents are included.</p>
+        <p className="text-[14px] text-muted">NZ shows with published results, newest first.</p>
       </div>
 
       <div className="mt-4 mb-4 flex flex-wrap items-center gap-3">
