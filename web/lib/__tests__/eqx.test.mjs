@@ -18,3 +18,20 @@ test('price and facts lines', () => {
   assert.equal(eqxFacts({ age: 9, gender: 'Mare', sire: 'Cassini', region: 'Waikato' }), '9yo · Mare · by Cassini · Waikato');
   assert.equal(eqxFacts({ gender: 'Unknown' }), '');
 });
+
+test('eqxFilters keeps known values only, eqxQuery drops blanks', async () => {
+  const { eqxFilters, eqxQuery } = await import('../eqx.mjs');
+  const url = new URLSearchParams('type=lease&price=10k-25k&region=Waikato&age=old&sort=new&x=1');
+  const f = eqxFilters((k) => url.get(k));
+  assert.deepEqual(f, { type: 'lease', price: '10k-25k', region: 'Waikato' });
+  assert.equal(eqxQuery(f), 'type=lease&price=10k-25k&region=Waikato');
+  assert.equal(eqxQuery({}), '');
+});
+
+test('eqxShares and horseHint', async () => {
+  const { eqxShares, horseHint } = await import('../eqx.mjs');
+  assert.equal(eqxShares({ listing_type: 'syndicate', shares: 4 }), '4 shares on offer');
+  assert.equal(eqxShares({ listing_type: 'sale', shares: 4 }), null);
+  assert.equal(horseHint({ sire: 'Cassini', year_of_birth: 2016, starts: 1, last_start: '2026-03-01' }), 'by Cassini · born 2016 · 1 start · last 2026');
+  assert.equal(horseHint({}), '0 starts');
+});

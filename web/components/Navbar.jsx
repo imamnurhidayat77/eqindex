@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss';
 import { isPublicPath } from '../lib/public-paths';
 import AdminIcon from './AdminIcon';
 import { groupNav } from '../lib/nav-groups.mjs';
-import { BRAND_HEAD, BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, EQX, PIX6, PRODUCT_NAMES, brandParts, SITE_NAME, crossUrl, currentProduct, hrefFor, onSite, productOf, productUrls, sisterSites } from '../lib/products';
+import { BRAND_HEAD, BRAND_TAIL, EQ365, EQEVENTS, EQINDEX, EQX, PIX6, PRODUCT_NAMES, brandParts, SITE_NAME, crossUrl, currentProduct, onSite, productOf, productUrls, sisterSites } from '../lib/products';
 import { SHOP_NAV, SavedLink, ShopSearch } from './eq365/ShopHeader';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 
@@ -70,10 +70,11 @@ const ALL_NAV = [
   // Horses for sale, lease or syndication (Charles 2026-12-09), public. Its
   // own site since 2026-12-10: a header chip elsewhere, a tab only in combined mode.
   { href: '/eqx', label: 'EQX', match: (p) => p.startsWith('/eqx'), not: EQX },
-  // The EQX site's own tabs: its horse list, and listing a horse, which
-  // starts from the horse's EQIndex profile.
-  { href: '/', label: 'Horses', match: (p) => p === '/' || p.startsWith('/eqx'), only: EQX },
-  { href: hrefFor('/horses'), label: 'List your horse', match: () => false, only: EQX },
+  // The EQX site's own tabs: its horse list, listing a horse (on EQX itself,
+  // Imam 2026-12-11) and the member's own listings.
+  { href: '/', label: 'Horses', match: (p) => p === '/' || p === '/eqx' || p.startsWith('/eqx/horse'), only: EQX },
+  { href: '/eqx/list', label: 'List your horse', match: (p) => p.startsWith('/eqx/list'), only: EQX },
+  { href: '/eqx/mine', label: 'My listings', match: (p) => p.startsWith('/eqx/mine'), only: EQX },
   // Watchlist sits in the account menu (UserMenu), not in the tabs.
   // A tab only on EQEvents: the combined site reaches it from the user menu.
   { href: '/account', label: 'My entries', match: (p) => p.startsWith('/account'), only: EQEVENTS },

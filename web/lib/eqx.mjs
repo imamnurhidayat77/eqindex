@@ -26,3 +26,37 @@ export function eqxFacts(l) {
   return [l?.age ? `${l.age}yo` : null, l?.gender && l.gender !== 'Unknown' ? l.gender : null, l?.sire ? `by ${l.sire}` : null, l?.region]
     .filter(Boolean).join(' · ');
 }
+
+// EQX filters (keys match EQX_PRICE_BANDS / EQX_AGE_BANDS / EQX_SORTS in
+// api/src/lib/eq365.js). Imam 2026-12-11.
+export const EQX_PRICES = [
+  { key: 'under-10k', label: 'Under $10k' }, { key: '10k-25k', label: '$10k–25k' },
+  { key: '25k-50k', label: '$25k–50k' }, { key: '50k-plus', label: '$50k+' },
+];
+export const EQX_AGES = [{ key: 'up-to-6', label: 'Up to 6yo' }, { key: '7-10', label: '7–10yo' }, { key: '11-plus', label: '11yo+' }];
+export const EQX_SORTS = [{ key: 'new', label: 'Newest' }, { key: 'price-asc', label: 'Price, low to high' }, { key: 'price-desc', label: 'Price, high to low' }];
+export const NZ_REGIONS = ['Northland', 'Auckland', 'Waikato', 'Bay of Plenty', 'Gisborne', "Hawke's Bay", 'Taranaki', 'Manawatū-Whanganui',
+  'Wellington', 'Tasman', 'Nelson', 'Marlborough', 'West Coast', 'Canterbury', 'Otago', 'Southland'];
+const FILTER_KEYS = ['type', 'price', 'region', 'age', 'sort'];
+
+// Filters from the page URL, only known values (anything else is dropped).
+export function eqxFilters(get) {
+  const ok = {
+    type: (v) => !!EQX_STATUS[v], price: (v) => EQX_PRICES.some((x) => x.key === v), age: (v) => EQX_AGES.some((x) => x.key === v),
+    sort: (v) => v !== 'new' && EQX_SORTS.some((x) => x.key === v), region: (v) => NZ_REGIONS.includes(v),
+  };
+  return Object.fromEntries(FILTER_KEYS.map((k) => [k, get(k)]).filter(([k, v]) => v && ok[k](v)));
+}
+
+// Query string for a filter set, empty values left out ("" when none).
+export const eqxQuery = (f) => new URLSearchParams(FILTER_KEYS.filter((k) => f[k]).map((k) => [k, f[k]])).toString();
+
+// "4 shares on offer" for a syndication, else null.
+export const eqxShares = (l) => (l?.listing_type === 'syndicate' && l.shares ? `${l.shares} ${l.shares === 1 ? 'share' : 'shares'} on offer` : null);
+
+// One line that tells same-named EQIndex horses apart in the picker.
+export function horseHint(h) {
+  const year = h?.last_start ? new Date(h.last_start).getUTCFullYear() : null;
+  return [h?.sire ? `by ${h.sire}` : null, h?.year_of_birth ? `born ${h.year_of_birth}` : null,
+    `${h?.starts || 0} ${h?.starts === 1 ? 'start' : 'starts'}`, year ? `last ${year}` : null].filter(Boolean).join(' · ');
+}
