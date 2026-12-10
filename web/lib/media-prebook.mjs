@@ -1,9 +1,9 @@
 // EQMedia pre-book from a show entry (Charles 2026-12-10: "your prebook for
 // Media can be linked into your Events entry"). The entry pays the organiser,
-// a pre-book pays EQMedia, so it is its own checkout on EQMedia's
-// /api/reel-orders. One booking per rider + horse pair, like the start list
-// the film crew works from (Imam 2026-12-10: the rider is the one filmed).
-// The order page finds bookings again by show + email + pair.
+// a pre-book pays EQMedia, so the order page sends the rider to EQMedia's own
+// pre-book page with the entry filled in (Imam 2026-12-10), and finds the
+// booking again by show + email + pair. One booking per rider + horse pair,
+// like the start list the film crew works from.
 
 const norm = (s) => String(s || '').trim().toLowerCase();
 const pairKey = (rider, horse) => `${norm(rider)}|${norm(horse)}`;
@@ -25,24 +25,13 @@ export function prebookPairs(o) {
 export const bookedFor = (bookings, pair) => (bookings || []).filter((b) =>
   norm(b.horse_name) === norm(pair.horse_name) && (!b.rider_name || norm(b.rider_name) === norm(pair.rider_name)));
 
-// The /api/reel-orders body. Same entry + pair + product = same key, so a
-// double tap or a second try reuses the open checkout instead of a second booking.
-export function prebookBody({ o, pair, product, token, origin }) {
-  const dates = pair.classes.map((c) => c.class_date).filter(Boolean).sort();
-  const back = `/enter/order/${encodeURIComponent(o.ref)}?t=${encodeURIComponent(token)}`;
-  const pairNo = prebookPairs(o).findIndex((p) => p.key === pair.key);
-  return {
-    product_id: product.id,
-    event_id: o.event_id,
-    email: o.email,
-    rider_name: pair.rider_name,
-    horse_name: pair.horse_name,
-    class_name: pair.classes.map((c) => c.name).join('; ').slice(0, 160) || null,
-    shooting_date: dates[0] || null,
-    music_mode: 'choose_for_me',
-    return_base: origin,
-    success_path: `${back}&media=1`,
-    cancel_path: back,
-    idempotency_key: `en${o.ref.replace(/[^A-Za-z0-9]/g, '')}${String(product.id).replace(/-/g, '')}p${Math.max(pairNo, 0)}`,
-  };
+// EQMedia's own pre-book page for this pair: the show is chosen and rider,
+// horse, classes and the earliest class date are filled in (still editable there).
+export function prebookUrl(base, o, pair) {
+  const q = new URLSearchParams({ event: o.event_id, rider: pair.rider_name, horse: pair.horse_name });
+  const classes = pair.classes.map((c) => c.name).join('; ').slice(0, 160);
+  if (classes) q.set('class', classes);
+  const date = pair.classes.map((c) => c.class_date).filter(Boolean).sort()[0];
+  if (date) q.set('date', date);
+  return `${base}/pre-book?${q}`;
 }

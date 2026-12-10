@@ -33,7 +33,12 @@ export default function PreBookClient({ events, products }) {
   const router = useRouter();
   // The chosen event lives in the URL (?event=) so the browser back button
   // returns to the event list and a link can open the form preselected.
-  const eventId = useSearchParams().get('event');
+  const search = useSearchParams();
+  const eventId = search.get('event');
+  // EQEvents sends riders here from a paid entry with the pair and classes
+  // filled in (?rider=&horse=&class=&date=). Still editable.
+  const prefill = (key, max) => String(search.get(key) || '').slice(0, max);
+  const prefillDate = /^\d{4}-\d{2}-\d{2}$/.test(search.get('date') || '') ? search.get('date') : '';
   const [productId, setProductId] = useState(products[0]?.id || '');
   const [music, setMusic] = useState('choose_for_me');
   const [added, setAdded] = useState(false);
@@ -244,11 +249,11 @@ export default function PreBookClient({ events, products }) {
                 <div><h2>Rider details</h2><p>Help our photographer find you on the day.</p></div>
               </div>
               <div className="booking-fields">
-                <label className="booking-field"><span>Rider name</span><input name="rider" required maxLength={MAX_LEN.name} autoComplete="name" autoCapitalize="words" placeholder="e.g. Amelia Green" /></label>
-                <label className="booking-field"><span>Horse</span><input name="horse" required maxLength={MAX_LEN.name} autoComplete="off" autoCapitalize="words" placeholder="e.g. Apollo" /></label>
-                <label className="booking-field"><span>Class</span><input name="className" maxLength={MAX_LEN.className} placeholder="e.g. 1.30m Grand Prix" /></label>
+                <label className="booking-field"><span>Rider name</span><input name="rider" required defaultValue={prefill('rider', MAX_LEN.name)} maxLength={MAX_LEN.name} autoComplete="name" autoCapitalize="words" placeholder="e.g. Amelia Green" /></label>
+                <label className="booking-field"><span>Horse</span><input name="horse" required defaultValue={prefill('horse', MAX_LEN.name)} maxLength={MAX_LEN.name} autoComplete="off" autoCapitalize="words" placeholder="e.g. Apollo" /></label>
+                <label className="booking-field"><span>Class</span><input name="className" defaultValue={prefill('class', MAX_LEN.className)} maxLength={MAX_LEN.className} placeholder="e.g. 1.30m Grand Prix" /></label>
                 <label className="booking-field"><span>Back number</span><input name="backNumber" maxLength={MAX_LEN.backNumber} inputMode="numeric" autoComplete="off" placeholder="e.g. 214" /></label>
-                <label className="booking-field"><span>Competition date</span><DateField name="date" key={event.id} defaultValue={(event.date_start || '').slice(0, 10)} /></label>
+                <label className="booking-field"><span>Competition date</span><DateField name="date" key={event.id} defaultValue={prefillDate || (event.date_start || '').slice(0, 10)} /></label>
                 <label className="booking-field"><span>Phone</span><input name="phone" required type="tel" maxLength={MAX_LEN.phone} autoComplete="tel" placeholder="+64" /></label>
                 {!user && <label className="booking-field"><span>Email for receipt</span><input name="email" required type="email" autoComplete="email" placeholder="you@example.nz" /></label>}
               </div>

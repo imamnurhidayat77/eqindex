@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prebookPairs, bookedFor, prebookBody } from '../media-prebook.mjs';
+import { prebookPairs, bookedFor, prebookUrl } from '../media-prebook.mjs';
 
 const single = {
   ref: 'EN-ABC123', event_id: 'ev1', email: 'r@x.nz', rider_name: 'Ann Lee', horse_name: 'Apollo', cart: null,
@@ -38,17 +38,18 @@ test('bookedFor: matches rider + horse, an older booking without rider counts fo
   assert.equal(bookedFor(undefined, pair).length, 0);
 });
 
-test('prebookBody: prefilled from the entry with the rider, earliest class date, stable key', () => {
-  const pair = prebookPairs(single)[0];
-  const product = { id: '11111111-2222-3333-4444-555555555555' };
-  const b = prebookBody({ o: single, pair, product, token: 't/k', origin: 'https://eqevents.vercel.app' });
-  assert.equal(b.rider_name, 'Ann Lee');
-  assert.equal(b.horse_name, 'Apollo');
-  assert.equal(b.email, 'r@x.nz');
-  assert.equal(b.class_name, '1.20m; GP');
-  assert.equal(b.shooting_date, '2026-12-12');
-  assert.equal(b.cancel_path, '/enter/order/EN-ABC123?t=t%2Fk');
-  assert.equal(b.success_path, '/enter/order/EN-ABC123?t=t%2Fk&media=1');
-  assert.match(b.idempotency_key, /^[A-Za-z0-9_-]{8,128}$/);
-  assert.equal(b.idempotency_key, prebookBody({ o: single, pair, product, token: 'x', origin: '' }).idempotency_key);
+test('prebookUrl: EQMedia pre-book page with the pair, classes and earliest date', () => {
+  const u = new URL(prebookUrl('https://media.example', single, prebookPairs(single)[0]));
+  assert.equal(u.origin + u.pathname, 'https://media.example/pre-book');
+  assert.equal(u.searchParams.get('event'), 'ev1');
+  assert.equal(u.searchParams.get('rider'), 'Ann Lee');
+  assert.equal(u.searchParams.get('horse'), 'Apollo');
+  assert.equal(u.searchParams.get('class'), '1.20m; GP');
+  assert.equal(u.searchParams.get('date'), '2026-12-12');
+});
+
+test('prebookUrl: no classes means no class or date', () => {
+  const u = new URL(prebookUrl('https://m.x', { ...single, classes: [] }, prebookPairs({ ...single, classes: [] })[0]));
+  assert.equal(u.searchParams.has('class'), false);
+  assert.equal(u.searchParams.has('date'), false);
 });

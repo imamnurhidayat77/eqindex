@@ -25,7 +25,6 @@ export default function EntryOrder() {
   const search = useSearchParams();
   const token = search.get('t') || '';
   const justPaid = search.get('paid') === '1';
-  const justBooked = search.get('media') === '1';
   const [o, setO] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
@@ -64,11 +63,7 @@ export default function EntryOrder() {
   }
   useEffect(() => {
     let t;
-    load().then((d) => {
-      if (justPaid && d.status === 'pending') t = setTimeout(check, CHECK_AFTER_RETURN_MS);
-      // Back from the EQMedia checkout: its webhook may still be on its way.
-      else if (justBooked && !d.media?.bookings?.length) t = setTimeout(() => load().catch(() => {}), CHECK_AFTER_RETURN_MS);
-    })
+    load().then((d) => { if (justPaid && d.status === 'pending') t = setTimeout(check, CHECK_AFTER_RETURN_MS); })
       .catch((x) => setErr(x.message));
     return () => clearTimeout(t);
   }, [ref]);
@@ -117,7 +112,7 @@ export default function EntryOrder() {
           <p className="mt-3 text-[12px] text-faint">Start times are estimates and move if the ring runs late. The live page always has the latest.</p>
         </section>
       )}
-      {paid && (o.media?.prebook_open || o.media?.bookings?.length > 0) && <MediaPrebook o={o} token={token} justBooked={justBooked} />}
+      {paid && (o.media?.prebook_open || o.media?.bookings?.length > 0) && <MediaPrebook o={o} />}
       {byBank && (
         <section className={CARD}>
           <h2 className="mb-2 text-[15px] font-semibold">Pay by bank transfer</h2>
