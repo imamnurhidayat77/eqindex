@@ -9,6 +9,8 @@ import { EmptyState } from './EmptyState';
 import DateTile from './DateTile';
 import { nzDay, fmtDay, fmtRange } from '../lib/dates';
 import { tidyName } from '../lib/event-highlights.mjs';
+import { showLinks } from '../lib/live.mjs';
+import ShowActions from './ShowActions';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -57,7 +59,7 @@ const statLine = (e) =>
   [e.class_count ? `${e.class_count} classes` : null, e.round_count ? `${e.round_count} rounds` : null]
     .filter(Boolean).join(' · ');
 
-function EventCard({ e, today }) {
+function EventCard({ e, today, links }) {
   const st = statusOf(e, today);
   return (
     <article className="group relative flex h-full gap-4 rounded-2xl border border-line bg-card p-5 transition-[border-color,background-color] duration-150 hover:border-muted/40 hover:bg-card2/40">
@@ -73,15 +75,17 @@ function EventCard({ e, today }) {
         </Link>
         <div className="mt-1 truncate text-[13px] text-muted">{[e.venue || 'Venue TBC', e.region].filter(Boolean).join(' · ')}</div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[13px]">
-          <span className="tabular-nums text-body">{statLine(e) || 'No results yet'}</span>
-          <span aria-hidden="true" className="text-muted transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-white motion-reduce:transition-none">→</span>
+          <span className="tabular-nums text-body">{statLine(e) || (st === 'upcoming' ? 'Upcoming' : 'No results yet')}</span>
+          {links && (links.entry || links.onLive)
+            ? <span className="relative z-10"><ShowActions eventId={e.id} links={links} /></span>
+            : <span aria-hidden="true" className="text-muted transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-white motion-reduce:transition-none">→</span>}
         </div>
       </div>
     </article>
   );
 }
 
-function EventRow({ e, today }) {
+function EventRow({ e, today, links }) {
   return (
     <article className="group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-2 py-3.5 last:border-0 transition-colors hover:bg-white/[0.02]">
       <div className="min-w-0 flex-1">
@@ -94,6 +98,7 @@ function EventRow({ e, today }) {
           {statLine(e) ? ` · ${statLine(e)}` : ''}
         </div>
       </div>
+      {links && (links.entry || links.onLive) && <ShowActions eventId={e.id} links={links} />}
       <Link href={hrefOf(e)} aria-label={`${e.name} — view details`} className="shrink-0 text-[13px] font-medium text-body no-underline hover:text-white">View details <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-1">→</span></Link>
     </article>
   );
@@ -112,6 +117,8 @@ export default function EventViews() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [mode, setMode] = useState('cards'); // cards | list | calendar
+  const [when, setWhen] = useState('upcoming'); // upcoming | results
+  const [eq, setEq] = useState({ entries: [], live: [] });
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(9);
   const [ym, setYm] = useState(() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() }; });
@@ -126,16 +133,25 @@ export default function EventViews() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Entry and live state from EQEvents, so an upcoming show can be entered from here.
+  useEffect(() => {
+    const get = (path) => fetch(`${API}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => j.data || []).catch(() => []);
+    Promise.all([get('/entries/events'), get('/live')]).then(([entries, live]) => setEq({ entries, live }));
+  }, []);
+  const linksOf = (e) => showLinks(e.id, eq.entries, eq.live);
+
   const filtered = useMemo(() => {
-    // Home shows only events that already have results (like before).
-    const scoped = rows.filter((x) => hasData(x));
+    // Upcoming: fixtures not yet finished, soonest first. Results: events with results, newest first.
+    const upcoming = when === 'upcoming';
+    const scoped = rows.filter((x) => (upcoming ? ['upcoming', 'live'].includes(statusOf(x, today)) : hasData(x)));
     const s = q.trim().toLowerCase();
     const hit = s ? scoped.filter((x) =>
       (x.name || '').toLowerCase().includes(s) ||
       (x.venue || '').toLowerCase().includes(s) ||
       (x.region || '').toLowerCase().includes(s)) : scoped;
-    return [...hit].sort((a, b) => String(b.date_start || '').localeCompare(String(a.date_start || '')));
-  }, [rows, q]);
+    const byDate = (a, b) => String(a.date_start || '').localeCompare(String(b.date_start || ''));
+    return [...hit].sort(upcoming ? byDate : (a, b) => byDate(b, a));
+  }, [rows, q, when, today]);
 
   // Calendar index: day ISO -> events (multi-day spans counted each day, capped).
   const byDay = useMemo(() => {
@@ -180,11 +196,18 @@ export default function EventViews() {
   return (
     <>
       <div>
-        <h2 className={H1}>Results</h2>
-        <p className="text-[14px] text-muted">NZ shows with published results, newest first.</p>
+        <h2 className={H1}>{when === 'upcoming' ? 'Upcoming' : 'Results'}</h2>
+        <p className="text-[14px] text-muted">
+          {when === 'upcoming' ? 'NZ shows still to come, soonest first.' : 'NZ shows with published results, newest first.'}
+        </p>
       </div>
 
       <div className="mt-4 mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex overflow-hidden rounded-lg border border-line bg-card" role="tablist" aria-label="Upcoming or results">
+          {[['upcoming', 'Upcoming'], ['results', 'Results']].map(([v, lbl]) => (
+            <button key={v} role="tab" aria-selected={when === v} onClick={() => { setWhen(v); setPage(1); }} className={segBtn(when === v)}>{lbl}</button>
+          ))}
+        </div>
         <input value={q} onChange={(e) => { setQ(e.target.value); resetPage(); }}
           placeholder="Search events, venues, regions…"
           aria-label="Search events"
@@ -236,7 +259,7 @@ export default function EventViews() {
             <div className="mb-2 text-[14px] font-semibold text-white">
               {activeDay ? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][parseDay(activeDay).getDay()]} ${fmtDay(activeDay)}` : 'Select a day'}
             </div>
-            {dayEvents.length ? dayEvents.map((e) => <EventRow key={e.id} e={e} today={today} />) : (
+            {dayEvents.length ? dayEvents.map((e) => <EventRow key={e.id} e={e} today={today} links={linksOf(e)} />) : (
               <EmptyState title={loading ? 'Loading events…' : 'No events this day'} hint="Pick a highlighted date to see its events." />
             )}
           </div>
@@ -252,15 +275,15 @@ export default function EventViews() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {view.map((e, i) => (
                   <div key={e.id} className="rise flex min-w-0 flex-col" style={{ animationDelay: `${Math.min(i * 40, 240)}ms` }}>
-                    <EventCard e={e} today={today} />
+                    <EventCard e={e} today={today} links={linksOf(e)} />
                   </div>
                 ))}
               </div>
             ) : (
-              <div>{view.map((e) => <EventRow key={e.id} e={e} today={today} />)}</div>
+              <div>{view.map((e) => <EventRow key={e.id} e={e} today={today} links={linksOf(e)} />)}</div>
             )
           ) : (
-            <EmptyState title="No events match your search" hint="Try a different event, venue or region — or clear the search." />
+            <EmptyState title={q ? 'No events match your search' : `No ${when} events`} hint={q ? 'Try a different event, venue or region — or clear the search.' : 'Check back soon.'} />
           )}
           <Pagination page={safePage} pages={pages} setPage={setPage} perPage={perPage} setPerPage={setPerPage}
             total={filtered.length} perPageOptions={mode === 'cards' ? [9, 18, 36] : [10, 25, 50]} />
