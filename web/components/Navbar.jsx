@@ -63,8 +63,8 @@ const ALL_NAV = [
   { href: '/horses', label: 'All horses', group: 'Horses', match: (p) => p.startsWith('/horses') },
   { href: '/stallions', label: 'Stallions', group: 'Horses', match: (p) => p.startsWith('/stallions') },
   { href: '/breeders', label: 'Breeders / Producers', group: 'Horses', match: (p) => p.startsWith('/breeders') },
-  { href: '/series', label: 'Series', group: 'Rankings', match: (p) => p.startsWith('/series') },
-  { href: '/standings', label: 'Standings', group: 'Rankings', match: (p) => p.startsWith('/standings') },
+  { href: '/series', label: 'Series', match: (p) => p.startsWith('/series') },
+  { href: '/standings', label: 'Standings', match: (p) => p.startsWith('/standings') },
   // The whole sport in numbers plus a per-venue breakdown (Charles 2026-12-09).
   { href: '/industry', label: 'Industry', match: (p) => p.startsWith('/industry') },
   // Horses for sale, lease or syndication (Charles 2026-12-09), public. Its
@@ -266,7 +266,7 @@ const Chevron = () => (
   <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
 );
 
-// A dropdown of tabs: a group (Horses, Rankings) or the "More" overflow.
+// A dropdown of tabs: a group (Horses) or the "More" overflow.
 function MoreMenu({ label = 'More', items, pathname, linkCls }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
