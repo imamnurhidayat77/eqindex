@@ -4,9 +4,10 @@
 // (local state); Save and Submit go to the API, which has the final say.
 // Refreshes while the tab is open so locks, Dark Horses and results appear
 // without a reload; a lineup being edited is never overwritten by a refresh.
+// `source` swaps the API for another backend (the PIX6 demo plays in the browser).
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API } from '../lib/api';
 import { H1, BTN, BTN_PRIMARY, badge, BADGE } from '../lib/tokens';
 import { fmtDay } from '../lib/dates';
@@ -24,8 +25,14 @@ async function api(path, opts = {}) {
   return j.data;
 }
 
-export default function PickSixDay() {
+const apiSource = (eventId, date) => ({
+  load: () => api(`/pick-six/days/${eventId}/${date}`),
+  save: (classId, body) => api(`/pick-six/classes/${classId}/entry`, { method: 'PUT', body: JSON.stringify(body) }),
+});
+
+export default function PickSixDay({ source: given = null, banner = null }) {
   const { eventId, date } = useParams();
+  const source = useMemo(() => given || apiSource(eventId, date), [given, eventId, date]);
   const [view, setView] = useState(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState('picks');
@@ -34,9 +41,9 @@ export default function PickSixDay() {
   const [drafts, setDrafts] = useState({});
 
   const load = useCallback(async () => {
-    try { setView(await api(`/pick-six/days/${eventId}/${date}`)); setErr(''); }
+    try { setView(await source.load()); setErr(''); }
     catch (e) { setErr(e.status === 404 ? 'missing' : e.message); }
-  }, [eventId, date]);
+  }, [source]);
   useEffect(() => {
     load();
     const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, REFRESH_MS);
@@ -76,6 +83,7 @@ export default function PickSixDay() {
         <h1 className={`${H1} mt-3 [overflow-wrap:anywhere]`}>{view.event.name}</h1>
         <p className="text-[15px] text-muted">Pick five. Name your White Knight. Draw your Dark Horse.</p>
       </div>
+      {banner}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className={`${PANEL} px-5 py-4`}>
@@ -113,7 +121,7 @@ export default function PickSixDay() {
             <ClassCard key={c.id} c={c} signedIn={view.signed_in} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)}
               draft={drafts[c.id]} setDraft={(d) => setDraft(c.id, d)} clearDraft={() => clearDraft(c.id)}
               onSaved={(mine) => setView((v) => ({ ...v, classes: v.classes.map((x) => (x.id === c.id ? { ...x, mine } : x)) }))}
-              reload={load} />
+              save={source.save} reload={load} />
           ))}
         </ul>
       )}
@@ -133,7 +141,7 @@ function summary(c) {
   return c.status === 'scored' ? `${m.final.points} points` : 'Picks locked, waiting for the official result';
 }
 
-function ClassCard({ c, signedIn, open, onToggle, draft, setDraft, clearDraft, onSaved, reload }) {
+function ClassCard({ c, signedIn, open, onToggle, draft, setDraft, clearDraft, onSaved, save, reload }) {
   const bodyId = `class-${c.id}`;
   return (
     <li className={PANEL}>
@@ -150,7 +158,7 @@ function ClassCard({ c, signedIn, open, onToggle, draft, setDraft, clearDraft, o
       </button>
       {open && (
         <div id={bodyId} className="border-t border-line px-4 py-4">
-          {c.status === 'open' && <Picker c={c} signedIn={signedIn} draft={draft} setDraft={setDraft} clearDraft={clearDraft} onSaved={onSaved} reload={reload} />}
+          {c.status === 'open' && <Picker c={c} signedIn={signedIn} draft={draft} setDraft={setDraft} clearDraft={clearDraft} onSaved={onSaved} send={save} reload={reload} />}
           {c.status === 'cancelled' && <p className="text-[14px] text-muted">The organiser cancelled this class for PIX6. It counts 0 for every player.</p>}
           {(c.status === 'locked' || c.status === 'scored') && (c.mine?.final ? <FinalLineup final={c.mine.final} scored={c.status === 'scored'} /> : (
             <p className="text-[14px] text-muted">{c.mine && !c.mine.submitted ? 'Your draft was not submitted before the class started, so it does not count.' : 'You did not enter this class.'}</p>
@@ -161,7 +169,7 @@ function ClassCard({ c, signedIn, open, onToggle, draft, setDraft, clearDraft, o
   );
 }
 
-function Picker({ c, signedIn, draft, setDraft, clearDraft, onSaved, reload }) {
+function Picker({ c, signedIn, draft, setDraft, clearDraft, onSaved, send, reload }) {
   const saved = { picks: c.mine?.picks || [], white_knight: c.mine?.white_knight || null };
   const state = draft || saved;
   const [busy, setBusy] = useState('');
@@ -175,10 +183,11 @@ function Picker({ c, signedIn, draft, setDraft, clearDraft, onSaved, reload }) {
   async function save(submit) {
     setBusy(submit ? 'submit' : 'draft'); setMsg({});
     try {
-      await api(`/pick-six/classes/${c.id}/entry`, { method: 'PUT', body: JSON.stringify({ ...state, submit }) });
+      const out = await send(c.id, { ...state, submit });
       onSaved({ picks: state.picks, white_knight: state.white_knight, submitted: submit, final: null });
       clearDraft();
       setMsg({ ok: submit ? 'Picks submitted. You can change them until the class starts.' : 'Draft saved. Submit it before the class starts to play.' });
+      if (out?.reload) reload();
     } catch (e) {
       setMsg({ err: e.message });
       if (e.status === 409) reload();
