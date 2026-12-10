@@ -213,6 +213,10 @@ export function showLinks(eventId, entryShows = [], liveRows = []) {
   };
 }
 
+// Shows worth a card: live now or taking online entries (EQEvents home and
+// the EQIndex home). mergeShows already puts live shows first.
+export const liveOrEntry = (shows) => shows.filter((s) => s.entry || s.live);
+
 // Entry window not open yet.
 export const opensLater = (s, now = Date.now()) => !!s.entry?.opens_at && new Date(s.entry.opens_at).getTime() > now;
 

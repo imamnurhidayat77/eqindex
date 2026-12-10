@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { API } from '../lib/api';
 import { H1, badge, BADGE } from '../lib/tokens';
 import { fmtRange } from '../lib/dates';
-import { mergeShows, nzDateTime, opensLater } from '../lib/live.mjs';
+import { liveOrEntry, mergeShows, nzDateTime, opensLater } from '../lib/live.mjs';
 import { closesIn } from '../lib/events-home.mjs';
 import DateTile from './DateTile';
 import { EQEVENTS, PRODUCT_NAMES, hrefFor } from '../lib/products';
@@ -16,7 +16,25 @@ const HOME_SHOWS = 6;
 
 export const getData = (path) => fetch(`${API}${path}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).then((j) => j.data || []).catch(() => []);
 
-export function EntryLine({ s }) {
+const PRESS = 'inline-flex h-9 items-center rounded-lg px-4 text-[13px] font-semibold no-underline transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100';
+
+// EQEvents Shows page (Imam 2026-12-11): a live card keeps its Enter button
+// when entries are still open, next to a Live results button.
+function LiveFooter({ s }) {
+  const enter = s.entry && !opensLater(s);
+  return (
+    <span className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-[13px] text-moss">Classes underway</span>
+      <span className="flex gap-2">
+        <Link href={hrefFor('/live')} className={`${PRESS} border border-line text-moss hover:border-moss/60 hover:text-moss`}>Live results</Link>
+        {enter && <Link href={hrefFor(`/enter/${s.id}`)} className={`${PRESS} bg-gold text-ink hover:text-ink hover:brightness-110`}>Enter</Link>}
+      </span>
+    </span>
+  );
+}
+
+export function EntryLine({ s, liveResults = false }) {
+  if (s.live && liveResults) return <LiveFooter s={s} />;
   if (s.live) return <Link href={hrefFor('/live')} className="text-[13px] font-semibold text-moss no-underline hover:text-white">Follow live scoring →</Link>;
   if (!s.entry) return <span className="text-[13px] text-faint">Online entry not open</span>;
   const soon = opensLater(s);
@@ -25,20 +43,20 @@ export function EntryLine({ s }) {
       <span className="text-[13px] text-muted">
         {soon ? `Entries open ${nzDateTime(s.entry.opens_at)}` : s.entry.closes_at ? `${closesIn(s.entry.closes_at) || 'Closes'} · ${nzDateTime(s.entry.closes_at)}` : 'Entries open'}
       </span>
-      <Link href={hrefFor(`/enter/${s.id}`)} className="inline-flex h-9 items-center rounded-lg bg-gold px-4 text-[13px] font-semibold text-ink no-underline transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-ink hover:brightness-110 active:scale-[0.97] motion-reduce:active:scale-100">
+      <Link href={hrefFor(`/enter/${s.id}`)} className={`${PRESS} bg-gold text-ink hover:text-ink hover:brightness-110`}>
         {soon ? 'See classes' : 'Enter'}
       </Link>
     </span>
   );
 }
 
-export function ShowCards({ shows, headingClass = H1, title = 'Enter a show', allLink = true }) {
+export function ShowCards({ shows, headingClass = H1, title = 'Enter a show', subtitle = `Shows taking online entries on ${PRODUCT_NAMES[EQEVENTS]}.`, allLink = true, liveResults = false }) {
   return (
     <section aria-labelledby="coming-up">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="coming-up" className={headingClass}>{title}</h2>
-          <p className="text-[14px] text-muted">Shows taking online entries on {PRODUCT_NAMES[EQEVENTS]}.</p>
+          <p className="text-[14px] text-muted">{subtitle}</p>
         </div>
         {allLink && <Link href={hrefFor('/enter')} className="text-[13px] text-muted no-underline hover:text-white">All shows taking entries <span aria-hidden="true">→</span></Link>}
       </div>
@@ -61,7 +79,7 @@ export function ShowCards({ shows, headingClass = H1, title = 'Enter a show', al
                 )}
               </div>
             </div>
-            <div className="mt-auto border-t border-rowline pt-4"><EntryLine s={s} /></div>
+            <div className="mt-auto border-t border-rowline pt-4"><EntryLine s={s} liveResults={liveResults} /></div>
           </li>
         ))}
       </ul>
@@ -76,7 +94,7 @@ export default function UpcomingShows() {
       // Imam 2026-12-07: Home lists only shows riders can enter here (or
       // that are live now), not every fixture.
       .then(([fixtures, entryShows, live]) => setShows(
-        mergeShows(fixtures, entryShows, live, Infinity).filter((s) => s.entry || s.live).slice(0, HOME_SHOWS)));
+        liveOrEntry(mergeShows(fixtures, entryShows, live, Infinity)).slice(0, HOME_SHOWS)));
   }, []);
   if (!shows?.length) return null;
   return <ShowCards shows={shows} />;
