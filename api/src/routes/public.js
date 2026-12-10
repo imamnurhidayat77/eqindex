@@ -1,5 +1,6 @@
 const pool = require('../db');
 const { showSponsorsOf } = require('../lib/showSponsors');
+const { prebookOpenSql } = require('../lib/entries');
 const privacy = require('../privacy');
 const { asyncH } = require('../lib/async');
 const { paging, numOrNull } = require('../lib/http');
@@ -574,13 +575,13 @@ module.exports = function mountPublicRoutes(app) {
     // ?has_data=1 is accepted as an explicit alias of the default.
     const wantUpcoming = req.query.upcoming === '1' || req.query.upcoming === 'true';
     const wantFinished = req.query.finished === '1' || req.query.finished === 'true';
-    // ?prebook=1 → the pre-book listing, curated by admins via
-    // events.prebook_open. Only explicitly enabled events (TRUE) show —
-    // everything else (FALSE or NULL) stays hidden. Implies include_empty
+    // ?prebook=1 → the pre-book listing: events an admin set to Show (TRUE),
+    // plus Auto (NULL) events that take online entries; Hide (FALSE) stays
+    // hidden (see prebookOpenSql). Implies include_empty
     // (listed events may have no results yet).
     const wantPrebook = req.query.prebook === '1' || req.query.prebook === 'true';
     if (wantPrebook) {
-      conds.push('e.prebook_open IS TRUE');
+      conds.push(prebookOpenSql('e'));
     } else if (wantUpcoming) {
       // Fixtures not yet started. They have no results by definition,
       // so this implies include_empty.

@@ -621,14 +621,15 @@ function Events() {
     setQrBusy(false);
   }
 
-  // Pre-book visibility: hidden by default, only enabled events show.
-  const pbVal = (ev) => (ev.prebook_open === true ? 'show' : 'hide');
+  // Pre-book visibility: Auto lists shows that take online entries on EQEvents,
+  // Show pins any event, Hide removes it.
+  const pbVal = (ev) => (ev.prebook_open === true ? 'show' : ev.prebook_open === false ? 'hide' : 'auto');
   async function setPrebook(ev, v) {
     try {
-      const j = await studio.patch(`/admin/events/${ev.id}`, { prebook_open: v === 'show' });
+      const j = await studio.patch(`/admin/events/${ev.id}`, { prebook_open: v === 'show' ? true : v === 'hide' ? false : null });
       const updated = j.data || j;
       setRows((xs) => (xs || []).map((x) => (x.id === ev.id ? { ...x, prebook_open: updated.prebook_open } : x)));
-      notify(v === 'show' ? 'Shown in pre-book' : 'Hidden from pre-book');
+      notify(v === 'show' ? 'Shown in pre-book' : v === 'hide' ? 'Hidden from pre-book' : 'Pre-book follows online entries');
     } catch (e) { notify(e.message, true); }
   }
 
@@ -657,7 +658,7 @@ function Events() {
                   </td>
                   <td style={{ minWidth: 130 }}>
                     <SearchSelect value={pbVal(ev)} clearable={false} placeholder="Pre-book"
-                      options={[{ id: 'show', label: 'Show' }, { id: 'hide', label: 'Hide' }]}
+                      options={[{ id: 'auto', label: 'Auto' }, { id: 'show', label: 'Show' }, { id: 'hide', label: 'Hide' }]}
                       onChange={(id) => setPrebook(ev, id)} />
                   </td>
                   <td style={{ minWidth: 170 }}>
@@ -677,7 +678,7 @@ function Events() {
           </table></div>
           <Pager total={rows.length} limit={PAGE} offset={safe} onPage={setOffset} />
           <p style={{ color: '#777', fontSize: 12, padding: '0 0 12px' }}>
-            Pre-book is opt-in: only events set to Show appear on the pre-book page. Linking gives the organizer this event — no cloning, no name clashes.
+            Pre-book: Auto lists shows with online entries on EQEvents, Show pins any event, Hide removes it. Linking gives the organizer this event — no cloning, no name clashes.
           </p>
         </div>
       )}

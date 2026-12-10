@@ -14,7 +14,7 @@ const { both, loadAccess, allowed, showById, canShow } = require('../lib/liveAcc
 const { throttled } = require('../lib/ratelimit');
 const { UUID_RE, pairKey } = require('../lib/liveScoring');
 const {
-  entryBase, cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
+  entryBase, cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, prebookOpenSql, newRef, newToken, tokenMatches, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 } = require('../lib/entries');
 const { cleanPayment } = require('../lib/organiserShow');
 const SP = require('../lib/showSponsors');
@@ -363,7 +363,7 @@ function mountEntryRoutes(app) {
     if (!UUID_RE.test(req.params.id)) throw refuse(404, 'Show not found');
     const ev = (await pool.query(
       `SELECT e.id, e.name, e.venue, e.region, e.description, e.date_start::TEXT AS date_start, e.date_end::TEXT AS date_end,
-              e.is_active, e.prebook_open, s.contact_name, s.contact_phone, s.published_at, s.closed_at
+              e.is_active, ${prebookOpenSql('e')} AS prebook_open, s.contact_name, s.contact_phone, s.published_at, s.closed_at
          FROM events e LEFT JOIN show_state s ON s.event_id = e.id WHERE e.id = $1`, [req.params.id])).rows[0];
     // A draft (or hidden) show: only its organiser, team or an admin may preview it.
     const preview = ev && ev.is_active === false;
@@ -547,7 +547,7 @@ function mountEntryRoutes(app) {
     const o = await viewable(req);
     if (!o) throw refuse(404, 'Entry not found. Use the link from your confirmation.');
     const ev = (await pool.query(
-      'SELECT e.name, e.prebook_open, g.name AS organizer_name FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1', [o.event_id])).rows[0];
+      `SELECT e.name, ${prebookOpenSql('e')} AS prebook_open, g.name AS organizer_name FROM events e LEFT JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1`, [o.event_id])).rows[0];
     const { settings, pay } = await showSetup(pool, o.event_id, { all: true });
     res.set('Cache-Control', 'private, no-store');
     const ticket = o.status === 'paid' ? await T.loadTicket(pool, o) : null;

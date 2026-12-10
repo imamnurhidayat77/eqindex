@@ -165,3 +165,11 @@ test('entry links: EVENTS_URL wins, else the allowed origin, else a non Boss Med
   assert.equal(pickEntryBase('', cfg), 'https://eqindex.example');
   assert.equal(pickEntryBase('not a url', { appUrl: 'https://bm.example' }), 'https://bm.example');
 });
+
+test('prebookOpenSql: Show or Auto with online entries, Hide always wins, alias is used', () => {
+  const sql = E.prebookOpenSql('ev');
+  assert.match(sql, /ev\.prebook_open IS TRUE/);
+  assert.match(sql, /ev\.prebook_open IS NULL AND EXISTS/);
+  assert.match(sql, /pb\.event_id = ev\.id AND pb\.entry_fee_cents IS NOT NULL/);
+  assert.doesNotMatch(sql, /IS FALSE/); // FALSE is simply not listed
+});

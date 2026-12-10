@@ -281,7 +281,14 @@ function entryBase(req) {
   return pickEntryBase(raw, { eventsUrl: EVENTS_URL, webOrigins: WEB_ORIGINS, appUrl: APP_URL });
 }
 
+// EQMedia pre-book is open for a show when an admin set it to Show, or left
+// it on Auto (NULL) and the show takes online entries (a class with an entry
+// fee). Hide (FALSE) always wins. Imam 2026-12-10: no manual switch per show.
+const prebookOpenSql = (ev = 'e') => `(${ev}.prebook_open IS TRUE OR (${ev}.prebook_open IS NULL AND EXISTS (
+  SELECT 1 FROM live_classes pb WHERE pb.event_id = ${ev}.id AND pb.entry_fee_cents IS NOT NULL)))`;
+
 module.exports = {
+  prebookOpenSql,
   entryBase, pickEntryBase,
   cleanEntry, cleanCart, priceEntry, windowState, refundDue, refundable, cleanRefund, cleanHorseName, cleanRiderName, placesLeft, cleanSettings, cleanExtra, newRef, newToken, tokenMatches, MAX_CLASSES, HOLD_MINUTES, cardFeeCents, holdMinutes, scheduleParts,
 };
