@@ -67,7 +67,7 @@ export default function ShopHome() {
         <h1 id="eq365-search" className={css.searchTitle}>Second-hand tack from riders across New Zealand</h1>
         <p className={css.searchLine}>Saddles, bridles, rugs and rider wear, each listing checked before it goes live.</p>
         <form action={SHOP} method="get" role="search" className={css.introSearch}>
-          <input type="search" name="q" placeholder="Search saddles, bridles, rugs" aria-label="Search tack" className={css.introInput} />
+          <input type="search" name="q" placeholder="Search saddles, rugs, boots" aria-label="Search tack" className={css.introInput} />
           <button type="submit" className={css.searchBtn}>Search</button>
         </form>
         <ul className={css.checks} aria-label="About EQ365">
