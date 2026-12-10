@@ -63,7 +63,7 @@ function EventsHorses({ rows, onPick }) {
     <section aria-labelledby="ev-h" className="mb-6">
       <h2 id="ev-h" className="mb-1 text-[15px] font-semibold text-white">Your horses from EQEvents</h2>
       <p className="mb-3 text-[13px] text-muted">Horses you entered in shows.</p>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {rows.map((r) => {
           const shows = r.shows ? `Entered at ${r.shows} ${r.shows === 1 ? 'show' : 'shows'}` : 'Saved horse';
           return (
@@ -115,7 +115,7 @@ function SearchHorses({ onPick }) {
       </div>
       {err && <p role="alert" className="mt-2 text-[13px] text-blood">{err}</p>}
       {rows && !busy && (rows.length ? (
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {rows.map((h) => (
             <li key={h.id}>
               <HorseOption title={h.name} hint={horseHint(h)} blocked={blockedWhy(h)} badge={h.owner === 'you' ? 'Your horse →' : null}
@@ -205,9 +205,9 @@ function StepListing({ pick, user, onBack, onDone }) {
               </label>
             ))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <FormField label="ESNZ number" optional><input className={FIELD} maxLength={40} value={claim.esnz_number} onChange={(e) => setClaim({ ...claim, esnz_number: e.target.value })} /></FormField>
-            <FormField label="Note for our team" optional><textarea className={AREA} rows={1} maxLength={500} value={claim.note} onChange={(e) => setClaim({ ...claim, note: e.target.value })} /></FormField>
+            <FormField label="Note for our team" optional className="lg:col-span-2"><textarea className={AREA} rows={1} maxLength={500} value={claim.note} onChange={(e) => setClaim({ ...claim, note: e.target.value })} /></FormField>
           </div>
         </fieldset>
       )}
@@ -268,7 +268,7 @@ function ListYourHorse() {
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step]);
 
   return (
-    <div className="mx-auto max-w-[760px]">
+    <div>
       <header className="mb-5">
         <h1 className={H1}>List your horse</h1>
         <p className={`${SUB} mb-0`}>For sale, lease or syndication. Free to list, and buyers talk to you directly.</p>

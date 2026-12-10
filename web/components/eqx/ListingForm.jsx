@@ -15,6 +15,10 @@ export const MAX_PHOTOS = 8;
 const SEXES = ['Mare', 'Gelding', 'Stallion'];
 const SELECT = `${FIELD} w-full`;
 
+// Fields sit in 2 columns on tablets, 3 on desktop; WIDE spans the whole row.
+const GRID = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
+const WIDE = 'lg:col-span-full';
+
 // Blank (or saved) manual horse, as the inputs hold it.
 export const manualHorse = (d = {}) => ({
   name: d.name || '', sex: d.sex || '', year_of_birth: d.year_of_birth ? String(d.year_of_birth) : '', breed: d.breed || '',
@@ -25,7 +29,7 @@ export const manualHorse = (d = {}) => ({
 export function ManualHorseFields({ value, onChange }) {
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value });
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className={GRID}>
       <FormField label="Horse name" required wide>
         <input className={FIELD} required maxLength={120} value={value.name} onChange={set('name')} placeholder="As on its papers" />
       </FormField>
@@ -71,8 +75,8 @@ export function ListingFields({ value, onChange }) {
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const lease = value.listing_type === 'lease';
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <fieldset className="sm:col-span-2">
+    <div className={GRID}>
+      <fieldset className={`sm:col-span-2 ${WIDE}`}>
         <legend className="mb-2 text-[13px] font-medium text-body">Listing type</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {EQX_TYPES.map((t) => {
@@ -95,25 +99,25 @@ export function ListingFields({ value, onChange }) {
         <input type="checkbox" checked={value.on_request} onChange={set('on_request')} className="h-4 w-4 accent-[#F5B700]" />
         Price on enquiry
       </label>
+      <FormField label="Region" required>
+        <Dropdown variant="input" block ariaLabel="Region" value={value.region || null} placeholder="Where the horse is"
+          options={NZ_REGIONS.map((r) => ({ value: r, label: r }))} onSelect={(o) => onChange({ ...value, region: o.value })} />
+      </FormField>
+      <FormField label="Description" required wide className={WIDE} hint="Temperament, level, why it is for sale or lease, vetting, anything a buyer asks first.">
+        <textarea className={AREA} rows={5} required maxLength={4000} value={value.description} onChange={set('description')} />
+      </FormField>
       {value.listing_type === 'syndicate' && (
         <FormField label="Shares on offer" optional hint="How many shares buyers can take.">
           <input className={FIELD} inputMode="numeric" maxLength={3} value={value.shares} onChange={set('shares')} placeholder="4" />
         </FormField>
       )}
-      <FormField label="Region" required>
-        <Dropdown variant="input" block ariaLabel="Region" value={value.region || null} placeholder="Where the horse is"
-          options={NZ_REGIONS.map((r) => ({ value: r, label: r }))} onSelect={(o) => onChange({ ...value, region: o.value })} />
-      </FormField>
-      <FormField label="Description" required wide hint="Temperament, level, why it is for sale or lease, vetting, anything a buyer asks first.">
-        <textarea className={AREA} rows={5} required maxLength={4000} value={value.description} onChange={set('description')} />
-      </FormField>
       <FormField label="Video link" optional hint="YouTube or Vimeo.">
         <input className={FIELD} type="url" maxLength={300} value={value.video_url} onChange={set('video_url')} placeholder="https://youtu.be/…" />
       </FormField>
       <FormField label="Your name, shown to buyers" required>
         <input className={FIELD} required maxLength={100} autoComplete="name" value={value.seller_name} onChange={set('seller_name')} />
       </FormField>
-      <p className="text-[12px] leading-relaxed text-faint sm:col-span-2">
+      <p className={`text-[12px] leading-relaxed text-faint sm:col-span-2 ${WIDE}`}>
         Buyers message you through EQX. Your email stays hidden and replies go straight to you. EQX takes no part in the deal.
       </p>
     </div>

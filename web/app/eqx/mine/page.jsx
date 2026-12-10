@@ -127,7 +127,7 @@ export default function MyEqxListings() {
   const update = (row) => setRows((rs) => rs.map((x) => (x.id === row.id ? { ...x, ...row } : x)));
 
   return (
-    <div className="mx-auto max-w-[860px]">
+    <div>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={H1}>My listings</h1>
