@@ -68,7 +68,7 @@ function EventCard({ e, today, links }) {
   const st = statusOf(e, today);
   const eq = isOnEq(links);
   return (
-    <article className="group relative flex h-full gap-4 rounded-2xl border border-line bg-card p-5 transition-[border-color,background-color] duration-150 hover:border-muted/40 hover:bg-card2/40">
+    <article className="group relative isolate flex h-full gap-4 rounded-2xl border border-line bg-card p-5 transition-[border-color,background-color] duration-150 hover:border-muted/40 hover:bg-card2/40">
       <DateTile start={e.date_start} accent={st === 'live'} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-h-6 items-center justify-between gap-2">
