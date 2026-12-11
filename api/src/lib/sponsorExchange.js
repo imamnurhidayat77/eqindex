@@ -1,4 +1,4 @@
-// Sponsor Exchange on EQMarket (migration 165): the rules, no database here.
+// Sponsor Exchange on EQMarket (migration 166): the rules, no database here.
 // Riders with an approved claim put up a sponsor profile, brands post
 // ambassador briefs, riders apply. EQ only relays the first message by email.
 const { EMAIL_RE } = require('./auth');
