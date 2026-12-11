@@ -60,3 +60,14 @@ export function horseHint(h) {
   return [h?.sire ? `by ${h.sire}` : null, h?.year_of_birth ? `born ${h.year_of_birth}` : null,
     `${h?.starts || 0} ${h?.starts === 1 ? 'start' : 'starts'}`, year ? `last ${year}` : null].filter(Boolean).join(' · ');
 }
+
+// A horse claim's proof (Imam 2026-12-11): the ESNZ number, or "Not
+// registered with ESNZ" with a short note. The API checks the same rule.
+export const UNREGISTERED_NOTE_MIN = 10;
+export function claimProofError(c) {
+  if (!c?.relation) return 'Tell us how you are linked to the horse';
+  if (c.esnz_unregistered) {
+    return String(c.note || '').trim().length < UNREGISTERED_NOTE_MIN ? 'Tell us in a sentence why the horse is not registered with ESNZ' : null;
+  }
+  return String(c.esnz_number || '').trim() ? null : 'Add the horse\'s ESNZ registration number, or tick "Not registered with ESNZ"';
+}

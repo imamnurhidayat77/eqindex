@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { API } from '../../../../lib/api';
 import { useAuth } from '../../../../components/auth';
-import { EqxIcon } from '../../../../components/EqxTag';
+import { AgentBadge, EqxIcon } from '../../../../components/EqxTag';
 import EqxContact from '../../../../components/EqxContact';
 import { BTN, CARD } from '../../../../lib/tokens';
 import { EQX_STATUS, eqxPrice, eqxShares } from '../../../../lib/eqx.mjs';
@@ -137,6 +137,7 @@ export default function EqxListingPage() {
         </p>
         <h1 className="mt-3 font-display text-[30px] font-semibold leading-[1.1] tracking-[-0.03em] text-white [overflow-wrap:anywhere] md:text-[38px]">{l.horse_name}</h1>
         <p className="mt-2 text-[22px] font-semibold tabular-nums text-white">{eqxPrice(l)}</p>
+        {l.listed_via_agent && <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted"><AgentBadge />{l.seller_name && <span className="[overflow-wrap:anywhere]">{l.seller_name} sells for the owner</span>}</p>}
         {eqxShares(l) && <p className="text-[14px] text-muted">{eqxShares(l)}</p>}
         <div className="my-6 border-y border-line py-5"><Facts l={l} /></div>
         {/* Phones: the story right after the facts, not above the price. */}

@@ -12,7 +12,7 @@ import { EQX_AGES, EQX_PRICES, EQX_SORTS, EQX_STATUS, EQX_TYPES, NZ_REGIONS, eqx
 import { API } from '../../lib/api';
 import { useAuth } from '../../components/auth';
 import Dropdown from '../../components/Dropdown';
-import { EqxIcon } from '../../components/EqxTag';
+import { AgentBadge, EqxIcon } from '../../components/EqxTag';
 import EqxContact from '../../components/EqxContact';
 
 const PAGE = 24;
@@ -75,7 +75,7 @@ function HorseCard({ l }) {
         </div>
         <Record l={l} />
         {l.description && <p className="line-clamp-3 whitespace-pre-line text-[14px] leading-relaxed text-body">{l.description}</p>}
-        <p className="text-[12px] text-faint">Listed by {l.seller_name}</p>
+        <p className="flex flex-wrap items-center gap-2 text-[12px] text-faint"><span className="[overflow-wrap:anywhere]">Listed by {l.seller_name}</span>{l.listed_via_agent && <AgentBadge />}</p>
         <div className="mt-auto">
           {contact ? <EqxContact listing={l} horseName={l.horse_name} /> : (
             <div className="flex flex-wrap gap-2">

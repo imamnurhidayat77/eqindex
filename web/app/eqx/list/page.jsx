@@ -8,10 +8,11 @@ import Link from 'next/link';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../../components/auth';
-import { AREA, FIELD, FormField } from '../../../components/AdminForm';
+import { FIELD } from '../../../components/AdminForm';
+import ClaimProof from '../../../components/eqx/ClaimProof';
 import { ListingFields, ManualHorseFields, Photos, listingBody, listingDraft, manualHorse } from '../../../components/eqx/ListingForm';
 import { BTN, BTN_GHOST, BTN_PRIMARY, H1, SUB } from '../../../lib/tokens';
-import { horseHint } from '../../../lib/eqx.mjs';
+import { claimProofError, horseHint } from '../../../lib/eqx.mjs';
 import { eqxCall } from '../../../lib/eqx-api';
 
 const PANEL = 'rounded-xl border border-line bg-card p-5 md:p-6';
@@ -176,7 +177,7 @@ function PickedHorse({ pick, onChange }) {
 function StepListing({ pick, user, onBack, onDone }) {
   const needsClaim = pick.kind === 'eqindex' && pick.horse.owner !== 'you' && user.role !== 'ADMIN';
   const [f, setF] = useState(() => listingDraft(null, user));
-  const [claim, setClaim] = useState({ relation: '', esnz_number: '', note: '' });
+  const [claim, setClaim] = useState({ relation: '', esnz_number: '', esnz_unregistered: false, note: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function submit(e) {
@@ -184,7 +185,8 @@ function StepListing({ pick, user, onBack, onDone }) {
     if (busy) return;
     const body = listingBody(f);
     if (body.error) { setErr(body.error); return; }
-    if (needsClaim && !claim.relation) { setErr('Tell us how you are linked to the horse'); return; }
+    const why = needsClaim && claimProofError(claim);
+    if (why) { setErr(why); return; }
     setBusy(true); setErr('');
     try {
       const horse = pick.kind === 'eqindex' ? { horse_id: pick.horse.id } : { horse: pick.horse };
@@ -205,9 +207,8 @@ function StepListing({ pick, user, onBack, onDone }) {
               </label>
             ))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <FormField label="ESNZ number" optional><input className={FIELD} maxLength={40} value={claim.esnz_number} onChange={(e) => setClaim({ ...claim, esnz_number: e.target.value })} /></FormField>
-            <FormField label="Note for our team" optional className="lg:col-span-2"><textarea className={AREA} rows={1} maxLength={500} value={claim.note} onChange={(e) => setClaim({ ...claim, note: e.target.value })} /></FormField>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ClaimProof value={claim} onChange={setClaim} />
           </div>
         </fieldset>
       )}

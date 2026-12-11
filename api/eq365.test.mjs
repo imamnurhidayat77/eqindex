@@ -158,8 +158,12 @@ test('horse claim: relation required, ESNZ number checked, note trimmed', () => 
   assert.throws(() => E.cleanHorseClaim({ relation: 'friend' }), /how you are linked/);
   assert.throws(() => E.cleanHorseClaim({ relation: 'owner', esnz_number: '<b>' }), /ESNZ number/);
   assert.deepEqual(E.cleanHorseClaim({ relation: 'co_owner', esnz_number: ' NZ-1234 ', note: ' hi ' }),
-    { relation: 'co_owner', esnz_number: 'NZ-1234', note: 'hi' });
-  assert.equal(E.cleanHorseClaim({ relation: 'agent' }).esnz_number, null);
+    { relation: 'co_owner', esnz_number: 'NZ-1234', esnz_unregistered: false, note: 'hi' });
+  // Proof: an ESNZ number, or "not registered" with a short note.
+  assert.throws(() => E.cleanHorseClaim({ relation: 'agent' }), /ESNZ registration number/);
+  assert.throws(() => E.cleanHorseClaim({ relation: 'owner', esnz_unregistered: true, note: 'no' }), /not registered/);
+  assert.deepEqual(E.cleanHorseClaim({ relation: 'owner', esnz_unregistered: true, esnz_number: '123', note: 'Imported from Australia last month' }),
+    { relation: 'owner', esnz_number: null, esnz_unregistered: true, note: 'Imported from Australia last month' });
 });
 
 test('cleanManualHorse: name required, sex and year checked, blanks dropped', () => {

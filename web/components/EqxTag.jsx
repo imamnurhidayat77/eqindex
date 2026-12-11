@@ -13,6 +13,16 @@ export function EqxIcon({ status, size = 15 }) {
   );
 }
 
+// "Listed via agent" (Imam 2026-12-11): the EQX listing is run by the
+// owner's agent, not the owner.
+export function AgentBadge() {
+  return (
+    <span className="inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-full border border-line px-2 py-px text-[11px] font-semibold leading-[16px] text-muted">
+      Listed via agent
+    </span>
+  );
+}
+
 // A small pill (icon + status word), so it reads without hovering
 // (Imam 2026-12-10: the icon alone was easy to miss).
 export default function EqxTag({ status }) {

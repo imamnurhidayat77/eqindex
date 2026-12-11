@@ -35,3 +35,12 @@ test('eqxShares and horseHint', async () => {
   assert.equal(horseHint({ sire: 'Cassini', year_of_birth: 2016, starts: 1, last_start: '2026-03-01' }), 'by Cassini · born 2016 · 1 start · last 2026');
   assert.equal(horseHint({}), '0 starts');
 });
+
+test('claimProofError: an ESNZ number, or "not registered" with a short note', async () => {
+  const { claimProofError } = await import('../eqx.mjs');
+  assert.match(claimProofError({}), /how you are linked/);
+  assert.match(claimProofError({ relation: 'owner', esnz_number: '  ' }), /ESNZ registration number/);
+  assert.equal(claimProofError({ relation: 'owner', esnz_number: 'NZ-1' }), null);
+  assert.match(claimProofError({ relation: 'agent', esnz_unregistered: true, note: 'import' }), /not registered/);
+  assert.equal(claimProofError({ relation: 'agent', esnz_unregistered: true, note: 'Imported from Australia in May' }), null);
+});

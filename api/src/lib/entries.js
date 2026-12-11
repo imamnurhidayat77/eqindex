@@ -111,11 +111,15 @@ const sameSavedEntrant = (existingLinkId, pickedId) =>
 // GET /me/horses: one row per linked horse (from entries, saved horses and
 // horses the user owns) and the names entered or saved with no link yet.
 // entries: [{ horse_id, horse_name, entered_at }], saved: [{ id, horse_id, name }],
-// horses: [{ id, name, slug, owner_id, claim_status, listed }] (the linked records).
+// horses: [{ id, name, slug, owner_id, claim_status, listed }] (the linked records),
+// plus the Garage fields (migration 168): relation, is_primary,
+// can_manage_listing, transfer, conflict, people (primary owner only).
 function groupMyHorses(userId, { entries = [], saved = [], horses = [] }) {
   const linked = new Map(horses.map((h) => [String(h.id), {
     id: h.id, name: h.name, slug: h.slug, last_entered: null, saved_id: null,
     verified_owner: !!userId && h.owner_id === userId, claim_status: h.claim_status || null, listed: !!h.listed,
+    relation: h.relation || null, is_primary: !!h.is_primary, can_manage_listing: !!h.can_manage_listing,
+    transfer: h.transfer || null, conflict: !!h.conflict, people: h.people || null,
   }]));
   const later = (a, b) => (!a || (b && String(b) > String(a)) ? b : a);
   const loose = new Map(); // name key -> { name, saved_id, last_entered }

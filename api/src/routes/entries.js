@@ -23,6 +23,7 @@ const { listOf: showDocumentsOf } = require('./showDocuments');
 const T = require('../lib/entryTicket');
 const PS = require('../lib/platformSettings');
 const { sendEntryConfirmation, sendStartTimes, sendRiderPaid } = require('../lib/entryNotify');
+const HP = require('../lib/horse-people');
 
 const STRIPE_MIN_CENTS = 50; // Stripe's smallest NZD charge
 const REF_RE = /^EN-[A-Z0-9]{6}$/;
@@ -532,25 +533,44 @@ function mountEntryRoutes(app) {
     res.json({ data: rows });
   }));
 
-  // "My horses" on the account page: horses this user entered or saved
-  // (linked to EQIndex), horses they own, and names not linked yet. Each
-  // linked horse says whether the user is its verified owner, their claim
-  // status, and whether it has a live EQX listing.
+  // "My horses" (the Garage) on the account page: horses this user entered
+  // or saved (linked to EQIndex), horses they are linked to (owner,
+  // co-owner, agent: migration 168) or are offered by transfer, and names
+  // not linked yet. Each linked horse says how the user is linked, their
+  // claim status, any open transfer, and whether it has a live EQX listing;
+  // the primary owner also gets the horse's other people.
   app.get('/me/horses', asyncH(async (req, res) => {
     const uid = needUser(req, res); if (!uid) return;
+    await HP.expireTransfers(pool);
     const [entries, saved] = await Promise.all([
       pool.query('SELECT horse_id, horse_name, created_at AS entered_at FROM entry_orders WHERE user_id = $1 AND status <> \'cancelled\' ORDER BY created_at DESC LIMIT 500', [uid]),
       pool.query("SELECT id, horse_id, name FROM saved_entrants WHERE user_id = $1 AND kind = 'horse'", [uid]),
     ]);
     const ids = [...new Set([...entries.rows, ...saved.rows].map((r) => r.horse_id).filter(Boolean))];
     const horses = await pool.query(
-      `SELECT h.id, h.name, h.slug, h.owner_id,
+      `SELECT h.id, h.name, h.slug, h.owner_id, hp.relation, COALESCE(hp.is_primary, FALSE) AS is_primary,
+              COALESCE(hp.can_manage_listing, FALSE) AS can_manage_listing,
               (SELECT c.status FROM horse_claims c WHERE c.horse_id = h.id AND c.user_id = $2) AS claim_status,
-              EXISTS (SELECT 1 FROM eq365_products p WHERE p.horse_id = h.id AND p.market = 'x' AND p.status = 'live') AS listed
-         FROM horses h
-        WHERE h.owner_id = $2 OR (h.id = ANY($1::UUID[]) AND COALESCE(h.visibility, 'public') <> 'anonymous')`, [ids, uid]);
+              EXISTS (SELECT 1 FROM eq365_products p WHERE p.horse_id = h.id AND p.market = 'x' AND p.status = 'live') AS listed,
+              (SELECT jsonb_build_object('id', t.id, 'incoming', t.to_user = $2, 'keep_as_co_owner', t.keep_as_co_owner, 'created_at', t.created_at,
+                      'expires_at', t.created_at + make_interval(days => $3), 'from_name', f.name, 'to_name', r.name, 'to_email', r.email)
+                 FROM horse_transfers t JOIN users f ON f.id = t.from_user JOIN users r ON r.id = t.to_user
+                WHERE t.horse_id = h.id AND t.status = 'pending' AND (t.from_user = $2 OR t.to_user = $2)) AS transfer
+         FROM horses h LEFT JOIN horse_people hp ON hp.horse_id = h.id AND hp.user_id = $2
+        WHERE h.owner_id = $2 OR hp.user_id IS NOT NULL
+           OR h.id IN (SELECT horse_id FROM horse_transfers WHERE to_user = $2 AND status = 'pending')
+           OR (h.id = ANY($1::UUID[]) AND COALESCE(h.visibility, 'public') <> 'anonymous')`, [ids, uid, HP.TRANSFER_DAYS]);
+    // The primary owner sees everyone else linked to their horses.
+    const mine = horses.rows.filter((h) => h.is_primary).map((h) => h.id);
+    const people = mine.length ? (await pool.query(
+      `SELECT hp.horse_id, hp.user_id, hp.relation, hp.can_manage_listing, u.name, u.email
+         FROM horse_people hp JOIN users u ON u.id = hp.user_id
+        WHERE hp.horse_id = ANY($1::UUID[]) AND NOT hp.is_primary ORDER BY hp.created_at`, [mine])).rows : [];
+    const conflicts = await HP.conflictedHorses(pool, horses.rows.map((h) => h.id));
+    const rows = horses.rows.map((h) => ({ ...h, conflict: conflicts.has(h.id),
+      people: h.is_primary ? people.filter((p) => String(p.horse_id) === String(h.id)).map(({ horse_id: _h, ...p }) => p) : null }));
     res.set('Cache-Control', 'private, no-store');
-    res.json({ data: groupMyHorses(uid, { entries: entries.rows, saved: saved.rows, horses: horses.rows }) });
+    res.json({ data: groupMyHorses(uid, { entries: entries.rows, saved: saved.rows, horses: rows }) });
   }));
 
   // Create the order(s), then send the rider to Stripe (or mark a free entry paid).

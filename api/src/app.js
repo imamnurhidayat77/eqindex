@@ -29,6 +29,7 @@ const mountShowHelpRoutes = require('./routes/showHelp');
 const mountEq365Routes = require('./routes/eq365');
 const mountSponsorExchangeRoutes = require('./routes/sponsorExchange');
 const mountPickSixRoutes = require('./routes/pickSix');
+const mountGarageRoutes = require('./routes/garage');
 
 // Mount order mirrors the original index.js registration order.
 // No two route files share a path prefix, so relative order across files
@@ -75,6 +76,7 @@ function createApp() {
   mountEq365Routes(app);
   mountSponsorExchangeRoutes(app);
   mountPickSixRoutes(app);
+  mountGarageRoutes(app);
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     console.error('[api]', err.message);

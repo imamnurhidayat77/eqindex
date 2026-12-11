@@ -1,7 +1,10 @@
 'use client';
 // Horse claims (Imam 2026-12-10, migration 159): members asking to be
-// recorded as a horse's owner, co-owner or agent. Approving makes them the
-// owner, so they can list the horse on EQX without a second review.
+// recorded as a horse's owner, co-owner or agent. Every claim carries an
+// ESNZ number or "not registered" with a note (168). Approving an owner
+// claim makes them the primary owner; a co-owner or agent is added beside
+// the owner. Conflict: two people say they own the horse; its EQX listing
+// waits paused until one claim is decided.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CARD, EMPTY, H1, SUB, TABLE, TABLEWRAP, TD, TH, BTN_PRIMARY, BTN_DANGER } from '../../../lib/admin-tokens';
@@ -28,7 +31,7 @@ export default function AdminHorseClaims() {
   }
   useEffect(() => { setRows(null); load(status); }, [status]);
   async function decide(c, approve) {
-    if (approve && c.current_owner && !(await confirm({ title: `Replace ${c.current_owner} as owner?`, body: `${c.horse_name} already has a verified owner. Approving makes ${c.claimant} the owner instead.`, confirmLabel: 'Approve claim' }))) return;
+    if (approve && c.relation === 'owner' && c.current_owner && !(await confirm({ title: `Replace ${c.current_owner} as owner?`, body: `${c.horse_name} already has a primary owner. Approving makes ${c.claimant} the primary owner and removes ${c.current_owner}.`, confirmLabel: 'Approve claim' }))) return;
     if (!approve && !(await confirm({ title: 'Turn down this claim?', body: `${c.claimant} gets an email asking for anything that shows they own or sell ${c.horse_name}.`, confirmLabel: 'Turn down' }))) return;
     setBusy(c.id); setErr('');
     // Optimistic: the row leaves the Waiting list at once.
@@ -40,7 +43,7 @@ export default function AdminHorseClaims() {
   return (
     <>
       <h1 className={H1}>Horse claims</h1>
-      <p className={SUB}>Members asking to be recorded as a horse&apos;s owner. Check the name against the ESNZ register when a number is given. Approving lets them list the horse on EQX.</p>
+      <p className={SUB}>Members asking to be recorded as a horse&apos;s owner. Check the ESNZ number against the register; a horse marked not registered needs a convincing note. Approving an owner makes them the primary owner, who lists the horse on EQX.</p>
       <div className="mb-4 flex w-fit gap-1 rounded-md border border-line bg-card2 p-1" role="tablist" aria-label="Claim status">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={status === k} onClick={() => setStatus(k)}
@@ -58,11 +61,14 @@ export default function AdminHorseClaims() {
                   <td className={TD}>
                     <Link href={hrefFor(`/horses/${c.horse_slug || c.horse_id}`)} className="font-semibold text-white no-underline hover:underline">{c.horse_name}</Link>
                     {c.current_owner && <div className="text-[12px] text-muted">Owner now: {c.current_owner}</div>}
+                    {c.conflict && <span className="mt-1 inline-flex whitespace-nowrap rounded-full border border-ember/60 px-2 py-px text-[11px] font-semibold text-ember" title="More than one person says they own this horse">Ownership conflict</span>}
                   </td>
                   <td className={TD}>{c.claimant}<div className="text-[12px] text-muted">{c.claimant_email}</div></td>
                   <td className={TD}>{RELATION[c.relation] || c.relation}</td>
-                  <td className={`${TD} tabular-nums`}>{c.esnz_number || '–'}</td>
-                  <td className={`${TD} max-w-[320px] text-muted`}>{c.note || '–'}</td>
+                  <td className={`${TD} tabular-nums`}>{c.esnz_unregistered
+                    ? <span className="inline-flex whitespace-nowrap rounded-full border border-gold/50 px-2 py-px text-[11px] font-semibold text-gold">Not registered</span>
+                    : c.esnz_number || '–'}</td>
+                  <td className={`${TD} max-w-[320px] text-muted [overflow-wrap:anywhere]`}>{c.note || '–'}</td>
                   <td className={`${TD} text-muted`}>{fmtDay(c.created_at)}</td>
                   {status === 'pending' && (
                     <td className={TD}>

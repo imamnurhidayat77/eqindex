@@ -221,7 +221,7 @@ export default function Account() {
         <>
           <Entries rows={entries} />
           {entries.length > 0 && <p className="mb-8 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={hrefFor('/enter')}>Enter another show</Link></p>}
-          <MyHorses data={horses} onLink={linkHorse} />
+          <MyHorses data={horses} onLink={linkHorse} api={api} onChange={async () => setHorses(await api('/me/horses'))} />
           <details className="group" open={saved.riders.length + saved.horses.length === 0}>
             <summary className="mb-3 cursor-pointer text-[14px] font-semibold text-white">
               Saved riders and horses <span className="ml-1 tabular-nums text-faint">{saved.riders.length} riders · {saved.horses.length} horses</span>

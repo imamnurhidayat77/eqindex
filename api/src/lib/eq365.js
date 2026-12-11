@@ -334,12 +334,19 @@ const EQX_SORTS = ['new', 'price-asc', 'price-desc'];
 // A claim on a horse (migration 159): how the member is linked to it, an
 // optional ESNZ registration number and a note for the admin.
 const CLAIM_RELATIONS = ['owner', 'co_owner', 'agent'];
+// Proof of ownership (Imam 2026-12-11): the ESNZ registration number, or
+// "Not registered with ESNZ" with a short note. An admin checks every claim.
+const UNREGISTERED_NOTE_MIN = 10;
 function cleanHorseClaim(body) {
   const b = body && typeof body === 'object' ? body : {};
-  const esnz = text(b.esnz_number, 40);
-  if (esnz && !/^[A-Za-z0-9 ./-]+$/.test(esnz)) fail('ESNZ number can only use letters, numbers, spaces, dots, slashes and dashes');
   if (!CLAIM_RELATIONS.includes(b.relation)) fail('Choose how you are linked to the horse');
-  return { relation: b.relation, esnz_number: esnz, note: text(b.note, 500) };
+  const unregistered = b.esnz_unregistered === true;
+  const note = text(b.note, 500);
+  const esnz = unregistered ? null : text(b.esnz_number, 40);
+  if (esnz && !/^[A-Za-z0-9 ./-]+$/.test(esnz)) fail('ESNZ number can only use letters, numbers, spaces, dots, slashes and dashes');
+  if (unregistered && (note || '').length < UNREGISTERED_NOTE_MIN) fail('Tell us in a sentence why the horse is not registered with ESNZ');
+  if (!unregistered && !esnz) fail('Add the horse\'s ESNZ registration number, or tick "Not registered with ESNZ"');
+  return { relation: b.relation, esnz_number: esnz, esnz_unregistered: unregistered, note };
 }
 
 // A new member listing goes live at once only for an admin, or for the

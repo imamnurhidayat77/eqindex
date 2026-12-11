@@ -77,7 +77,7 @@ export default function MemberListingsReview({ market, title, intro }) {
                         {[p.seller_name, p.seller_email, p.region, p.category?.name, `posted ${fmtDay(p.created_at)}`].filter(Boolean).join(' · ')}
                       </p>
                       {market === 'x' && !p.horse && manualLine(p.details) && <p className="mt-1 text-[13px] text-body [overflow-wrap:anywhere]">{manualLine(p.details)}</p>}
-                      {p.claim && <p className="mt-1 text-[13px] text-body">Claims to be the {CLAIM[p.claim.relation] || p.claim.relation}{p.claim.esnz_number ? ` (ESNZ ${p.claim.esnz_number})` : ''}. Approving makes them the horse’s verified owner; turning it down leaves the claim in Horse claims.</p>}
+                      {p.claim && <p className="mt-1 text-[13px] text-body">Claims to be the {CLAIM[p.claim.relation] || p.claim.relation}{p.claim.esnz_unregistered ? ' (not registered with ESNZ)' : p.claim.esnz_number ? ` (ESNZ ${p.claim.esnz_number})` : ''}.{p.claim.note ? ` “${p.claim.note}”` : ''} Approving {p.claim.relation === 'owner' ? 'makes them the horse’s primary owner' : 'links them to the horse and lets them manage this listing'}; turning it down leaves the claim in Horse claims.</p>}
                       {p.description && <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm text-body [overflow-wrap:anywhere]">{p.description}</p>}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {p.status !== 'live' && <button className={BTN_PRIMARY} disabled={!!busy} onClick={() => decide(p, 'live')}>{busy === `${p.id}:live` ? 'Approving…' : p.claim ? 'Approve claim and listing' : 'Approve'}</button>}
