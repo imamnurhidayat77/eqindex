@@ -12,6 +12,7 @@ import AccountSecurity from '../../components/AccountSecurity';
 import { resetMe, useAuthed } from '../../lib/use-authed';
 import { useDocumentTitle } from '../../lib/use-document-title';
 import { walletTxLabel } from '../../lib/wallet-labels.mjs';
+import { rolesOf } from '../../lib/roles.mjs';
 
 const TABS = [['overview', 'Overview'], ['wallet', 'Wallet'], ['credits', 'Credits'], ['history', 'History'], ['posts', 'Posts'], ['profile', 'Profile']];
 
@@ -197,7 +198,7 @@ export default function AccountPage() {
                         <NameEditor initial={user.name || ''} />
                         <p style={{ margin: '3px 0 0', color: '#999', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</p>
                       </div>
-                      {!!user.role && <span style={rolePill}>{user.role.toLowerCase()}</span>}
+                      {!!rolesOf(user).length && <span style={rolePills}>{rolesOf(user).map((r) => <span key={r} style={rolePill}>{r.toLowerCase()}</span>)}</span>}
                     </div>
                     <p style={{ margin: '14px 0 0', color: '#777', fontSize: 12 }}>
                       Need to change your email? <Link href="/contact" className="text-link">Contact support</Link>, we confirm the new address for you.
@@ -588,7 +589,8 @@ function ActivityPreview({ wallet, photos, onGo }) {
 const linkBtn = { background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' };
 
 const avatarLg = { width: 56, height: 56, borderRadius: '50%', background: '#fff', color: '#101010', display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 700, flex: 'none' };
-const rolePill = { marginLeft: 'auto', flex: 'none', fontSize: 11, fontWeight: 700, textTransform: 'capitalize', letterSpacing: '.06em', color: '#bbb', border: '1px solid #444', borderRadius: 999, padding: '6px 12px' };
+const rolePills = { marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 };
+const rolePill = { flex: 'none', fontSize: 11, fontWeight: 700, textTransform: 'capitalize', letterSpacing: '.06em', color: '#bbb', border: '1px solid #444', borderRadius: 999, padding: '6px 12px' };
 
 function VerifyEmailBanner({ email }) {
   const [state, setState] = useState('idle');

@@ -6,6 +6,7 @@ const { asyncH } = require('../lib/async');
 const { paging, numOrNull } = require('../lib/http');
 const { roundFiltersVis, visSql } = require('../lib/filters');
 const { EMAIL_RE, needRole, ownOrAdmin } = require('../lib/auth');
+const { hasRole } = require('../lib/roles');
 const { throttled } = require('../lib/ratelimit');
 const { audit } = require('../lib/audit');
 const { budgetKindOf, notOwnSponsorSql, PHOTO_BUDGET_LEFT_SQL } = require('../lib/wallet');
@@ -829,7 +830,7 @@ module.exports = function mountPublicRoutes(app) {
   const HORSE_WRITER_ROLES = ['ADMIN', 'COACH', 'OWNER'];
   const horseWriter = (req, res) => {
     if (!req.authUser) { res.status(401).json({ error: 'login required' }); return false; }
-    if (!HORSE_WRITER_ROLES.includes(req.authUser.role)) {
+    if (!HORSE_WRITER_ROLES.some((r) => hasRole(req.authUser, r))) {
       res.status(403).json({ error: 'coach, owner or admin role required' }); return false;
     }
     return true;

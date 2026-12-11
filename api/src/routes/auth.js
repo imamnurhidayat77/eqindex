@@ -5,6 +5,7 @@ const { SESSION_COOKIE, APP_URL, DEV_MAIL_SKIP } = require('../config');
 const { getCookie, clearSessionCookie } = require('../lib/cookies');
 const { asyncH } = require('../lib/async');
 const { newSession, EMAIL_RE } = require('../lib/auth');
+const { holdsPowerRole, rolesSql } = require('../lib/roles');
 const { throttled } = require('../lib/ratelimit');
 const { audit } = require('../lib/audit');
 const { sendMail, emailConfigured } = require('../lib/mailer');
@@ -108,7 +109,7 @@ module.exports = function mountAuthRoutes(app) {
     // account's logins are also locked per email: 10 tries / 15 min. Tradeoff
     // accepted: anyone can trigger a temporary lockout for a target email.
     if (cleanEmail && await throttled(pool, sha256(cleanEmail), 'login-email', 10, 15 * 60e3)) return res.status(429).json({ error: 'too many attempts, try later' });
-    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [cleanEmail]);
+    const { rows } = await pool.query(`SELECT u.*, ${rolesSql('u')} FROM users u WHERE u.email = $1`, [cleanEmail]);
     const u = rows[0];
     const ok = u && u.password_hash && await bcrypt.compare(String(password || ''), u.password_hash);
     if (!ok) return res.status(401).json({ error: 'invalid email or password' });
@@ -123,14 +124,13 @@ module.exports = function mountAuthRoutes(app) {
       return res.json({ data: { mfa_required: true, challenge: raw } });
     }
     await newSession(res, req, u.id);
-    res.json({ data: { id: u.id, name: u.name, email: u.email, role: u.role } });
+    res.json({ data: { id: u.id, name: u.name, email: u.email, role: u.role, roles: u.roles } });
   }));
 
   // ---- TOTP MFA for money/power roles (ADMIN, PHOTOGRAPHER, ORGANIZER, SPONSOR) ----
-  const MFA_ROLES = ['ADMIN', 'PHOTOGRAPHER', 'ORGANIZER', 'SPONSOR'];
   const mfaAllowed = (req, res) => {
     if (!req.authUser) { res.status(401).json({ error: 'login required' }); return false; }
-    if (!MFA_ROLES.includes(req.authUser.role)) {
+    if (!holdsPowerRole(req.authUser)) {
       res.status(403).json({ error: 'MFA is available for admin, photographer, organizer and sponsor accounts' }); return false;
     }
     return true;
@@ -162,7 +162,7 @@ module.exports = function mountAuthRoutes(app) {
     if (!req.authUser) return res.status(401).json({ error: 'login required' });
     const { rows } = await pool.query(
       'SELECT totp_verified_at IS NOT NULL AS enabled FROM users WHERE id = $1', [req.authUser.id]);
-    res.json({ data: { enabled: !!rows[0]?.enabled, eligible: MFA_ROLES.includes(req.authUser.role) } });
+    res.json({ data: { enabled: !!rows[0]?.enabled, eligible: holdsPowerRole(req.authUser) } });
   }));
 
   // Step 2: prove possession — enforcement starts on next login.
@@ -200,7 +200,7 @@ module.exports = function mountAuthRoutes(app) {
     const { challenge, token } = req.body || {};
     if (!challenge || typeof challenge !== 'string') return res.status(400).json({ error: 'need a valid challenge' });
     const { rows } = await pool.query(
-      `SELECT c.id, c.user_id, c.attempts, u.totp_secret, u.totp_verified_at, u.name, u.email, u.role
+      `SELECT c.id, c.user_id, c.attempts, u.totp_secret, u.totp_verified_at, u.name, u.email, u.role, ${rolesSql('u')}
          FROM mfa_challenges c JOIN users u ON u.id = c.user_id
         WHERE c.token_hash = $1 AND c.used_at IS NULL AND c.expires_at > NOW()`,
       [sha256(challenge)]
@@ -215,7 +215,7 @@ module.exports = function mountAuthRoutes(app) {
     await pool.query('DELETE FROM mfa_challenges WHERE user_id = $1 AND id <> $2', [row.user_id, row.id]);
     await newSession(res, req, row.user_id);
     audit(req, 'auth.mfa.challenge', 'user', row.user_id, {});
-    res.json({ data: { id: row.user_id, name: row.name, email: row.email, role: row.role } });
+    res.json({ data: { id: row.user_id, name: row.name, email: row.email, role: row.role, roles: row.roles } });
   }));
 
   app.post('/auth/logout', asyncH(async (req, res) => {
@@ -261,7 +261,7 @@ module.exports = function mountAuthRoutes(app) {
     if (!handoff.redeemable(row, { state, origin: handoff.originOf(req.headers.origin) })) {
       return res.status(400).json({ error: 'link expired, log in again' });
     }
-    const u = await pool.query('SELECT id, name, email, role FROM users WHERE id = $1', [row.user_id]);
+    const u = await pool.query(`SELECT u.id, u.name, u.email, u.role, ${rolesSql('u')} FROM users u WHERE u.id = $1`, [row.user_id]);
     if (!u.rows.length) return res.status(400).json({ error: 'link expired, log in again' });
     await newSession(res, req, row.user_id);
     audit(req, 'auth.handoff', 'user', row.user_id, { site: row.target_origin });

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { needUser } = require('../lib/auth');
+const { hasRole } = require('../lib/roles');
 const { audit } = require('../lib/audit');
 const { UUID_RE } = require('../lib/resolve');
 const mediaStore = require('../lib/mediaStore');
@@ -10,8 +11,8 @@ const { ensureBrandedFile } = require('../lib/communityBrand');
 
 // Community moments post free for everyone except sponsors, who must hold a
 // paid sponsor repost licence first. Studio photos always need ownership.
-function needsPaidLicence(isCommunity, role) {
-  return !isCommunity || role === 'SPONSOR';
+function needsPaidLicence(isCommunity, user) {
+  return !isCommunity || hasRole(user, 'SPONSOR');
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -229,7 +230,7 @@ module.exports = function mountSocialRoutes(app) {
     if (!m.rows.length) return res.status(404).json({ error: 'photo not found' });
     if (!m.rows[0].storage_key) return res.status(409).json({ error: 'original not stored yet' });
     const isCommunity = ['email', 'admin', 'web'].includes(m.rows[0].source) && m.rows[0].price_cents == null;
-    const own = needsPaidLicence(isCommunity, req.authUser.role)
+    const own = needsPaidLicence(isCommunity, req.authUser)
       ? await ownsMedia(uid, media_id) : { ok: true, purchaseId: null };
     if (!own.ok) {
       return res.status(402).json({ error: isCommunity

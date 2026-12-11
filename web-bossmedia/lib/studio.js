@@ -1,6 +1,7 @@
 // Studio data layer: session-auth admin endpoints via same-origin proxy.
 import { useEffect, useState } from 'react';
 import { API } from './api';
+import { canActAs } from './roles.mjs';
 
 export async function studioFetch(path, { method = 'GET', body, form } = {}) {
   const res = await fetch(`${API}${path}`, {
@@ -34,7 +35,7 @@ export function useStudioUser() {
         const u = j?.data;
         if (!u) return setState('login');
         setUser(u);
-        setState(u.role === 'PHOTOGRAPHER' || u.role === 'ADMIN' ? 'ok' : 'denied');
+        setState(canActAs(u, 'PHOTOGRAPHER') ? 'ok' : 'denied');
       })
       .catch(() => setState('login'));
   }, []);

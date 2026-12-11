@@ -14,6 +14,7 @@ import { useAuth } from './auth';
 import AdminIcon from './AdminIcon';
 import CommandPalette, { useCommandPalette } from './CommandPalette';
 import { PALETTE_EVENT } from './AdminTopbar';
+import { hasRole } from '../lib/roles.mjs';
 
 const COLOR_EASE = 'transition-colors duration-150 ease-out';
 const ICON_BTN = `w-8 h-8 shrink-0 rounded-md text-faint hover:text-white hover:bg-white/[0.06] inline-flex items-center justify-center cursor-pointer ${COLOR_EASE}`;
@@ -47,7 +48,8 @@ export default function AdminNav({ user, brandClassName }) {
   // them (the API blocks them from every one anyway), so the nav is empty.
   // Under /admin/eq365 the shop admin shows only its own pages.
   const shop = isShopAdmin(pathname) && currentProduct() !== EQ365;
-  const sections = user?.role === 'PHOTOGRAPHER' ? [] : shop ? SHOP_ADMIN_NAV : NAV;
+  const isAdmin = hasRole(user, 'ADMIN');
+  const sections = !isAdmin ? [] : shop ? SHOP_ADMIN_NAV : NAV;
   // Way out of the shop admin to the main console on this site.
   const backToMain = shop && currentProduct() !== EQ365;
   const current = activeAdminHref(pathname);
@@ -149,13 +151,13 @@ export default function AdminNav({ user, brandClassName }) {
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold text-white" title={user?.name}>{user?.name}</div>
-          <div className="text-[11px] text-faint">{user?.role === 'ADMIN' ? 'Administrator' : 'Photographer'}</div>
+          <div className="text-[11px] text-faint">{isAdmin ? 'Administrator' : 'Photographer'}</div>
         </div>
         <button type="button" onClick={signOut} title="Log out" aria-label="Log out" className={ICON_BTN}>
           <AdminIcon name="logout" />
         </button>
       </div>
-      <CommandPalette open={palOpen} onClose={() => setPalOpen(false)} role={user?.role} />
+      <CommandPalette open={palOpen} onClose={() => setPalOpen(false)} role={isAdmin ? 'ADMIN' : 'PHOTOGRAPHER'} />
     </aside>
   );
 }

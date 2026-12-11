@@ -7,6 +7,7 @@
 // off only when the show allows combined roles (small shows) or when they are
 // on the team in that role. An ADMIN on the organiser routes may do anything.
 const pool = require('../db');
+const { hasRole } = require('./roles');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ADMIN_BASE = '/admin/live';
@@ -44,7 +45,7 @@ function abilities(access, ev) {
 async function loadAccess(db, user) {
   const access = { admin: user.role === 'ADMIN', org: null, team: new Map() };
   if (access.admin) return access;
-  if (user.role === 'ORGANIZER') {
+  if (hasRole(user, 'ORGANIZER')) {
     const { rows } = await db.query('SELECT id FROM organizers WHERE user_id = $1 AND is_active', [user.id]);
     if (rows.length) access.org = rows[0].id;
   }
@@ -64,7 +65,7 @@ function organizerGate(db = pool) {
     try {
       const access = await loadAccess(db, req.authUser);
       if (!access.admin && !access.org && !access.team.size) {
-        return fail(res, 403, req.authUser.role === 'ORGANIZER'
+        return fail(res, 403, hasRole(req.authUser, 'ORGANIZER')
           ? 'Your organiser profile is not active yet'
           : 'This console is for show organisers and their team');
       }

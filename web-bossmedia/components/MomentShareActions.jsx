@@ -7,6 +7,7 @@ import { useAuthed } from '../lib/use-authed';
 import { usePurchasePoll } from '../lib/use-purchase-poll';
 import { PostCta } from './PostToSocial';
 import { useToast } from './Toaster';
+import { hasRole } from '../lib/roles.mjs';
 
 const SPONSOR_REPOST_TIER = 'sponsor-repost';
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -100,7 +101,7 @@ function BuyRepostButton({ mediaId, email }) {
 // Post plus the branded download. media: { media_id, thumb, title, sub, caption }.
 export default function MomentShareActions({ media, kind }) {
   const { user, loading } = useAuthed();
-  const isSponsor = user?.role === 'SPONSOR';
+  const isSponsor = hasRole(user, 'SPONSOR');
   const owned = useOwned(media?.media_id, isSponsor);
   const [purchaseId, setPurchaseId] = useState(null);
   useEffect(() => { setPurchaseId(returnedPurchaseId()); }, []);
@@ -109,7 +110,7 @@ export default function MomentShareActions({ media, kind }) {
 
   const view = momentShareView({
     authLoading: loading,
-    role: user?.role,
+    role: isSponsor ? 'SPONSOR' : user?.role,
     owned,
     purchaseState: isSponsor && purchaseId ? pollState : null,
   });

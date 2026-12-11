@@ -6,6 +6,7 @@ import AdminNav from '../../components/AdminNav';
 import AdminTopbar from '../../components/AdminTopbar';
 import styles from './admin.module.css';
 import { SITE_NAME } from '../../lib/products';
+import { canActAs, roleName, rolesOf } from '../../lib/roles.mjs';
 
 export const metadata = { title: { default: 'Admin', template: `%s · Admin · ${SITE_NAME}` } };
 
@@ -27,7 +28,7 @@ export default async function AdminLayout({ children }) {
   const user = await currentUser();
   // Photographers get the media side of the console (nav filters the rest);
   // every API route still enforces its own role.
-  const allowed = user && (user.role === 'ADMIN' || user.role === 'PHOTOGRAPHER');
+  const allowed = canActAs(user, 'PHOTOGRAPHER');
   if (!allowed) {
     return (
       <div className="max-w-shell mx-auto px-4 md:px-7 py-10">
@@ -35,7 +36,7 @@ export default async function AdminLayout({ children }) {
           <h1 className="font-display text-[24px] font-semibold tracking-tight">Restricted</h1>
           <p className="text-muted text-sm mt-2">
             The admin console requires an <b className="text-body">ADMIN</b> or photographer account.
-            {user ? ` You are signed in as ${user.name} (${user.role}).` : ' You are not signed in.'}{' '}
+            {user ? ` You are signed in as ${user.name} (${rolesOf(user).map(roleName).join(', ') || 'Public'}).` : ' You are not signed in.'}{' '}
             <Link className={LINK} href="/login?next=/admin">Log in →</Link>
             {' · '}<Link className={LINK} href="/">Back to site</Link>
           </p>

@@ -19,10 +19,10 @@ test('migration 085 creates sponsor tables + role check', () => {
 });
 
 test('SPONSOR is an MFA money role with a short session', () => {
-  const auth = src('src/routes/auth.js');
-  assert.match(auth, /MFA_ROLES = \[[^\]]*'SPONSOR'[^\]]*\]/);
-  const session = src('src/middleware/session.js');
-  assert.match(session, /IDLE_MS = \{[^}]*SPONSOR: 12 \* 3600e3[^}]*\}/);
+  // Migration 166: one list of power roles drives MFA and the idle timeout.
+  assert.match(src('src/lib/roles.js'), /POWER_ROLES = \[[^\]]*'SPONSOR'[^\]]*\]/);
+  assert.match(src('src/routes/auth.js'), /holdsPowerRole\(req\.authUser\)/);
+  assert.match(src('src/middleware/session.js'), /POWER_ROLES\.includes/);
 });
 
 test('dummy seed covers the sponsor dashboard', () => {
@@ -114,7 +114,7 @@ test('SPONSOR is never self-registerable, only admin-approved', () => {
   assert.ok(!m[1].includes('SPONSOR'), 'register must not grant SPONSOR');
   const admin = src('src/routes/admin.js');
   assert.ok(admin.includes("app.post('/admin/sponsors/approve'"), 'approve endpoint exists');
-  assert.ok(admin.includes("SET role = 'SPONSOR'"), 'approve grants SPONSOR role');
+  assert.ok(admin.includes("changeRoles(client, user.id, { add: ['SPONSOR'] }"), 'approve grants SPONSOR role');
   const pub = src('src/routes/public.js');
   assert.ok(pub.includes("'sponsor'"), 'corrections inbox accepts sponsor applications');
 });

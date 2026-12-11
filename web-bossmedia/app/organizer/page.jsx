@@ -14,6 +14,7 @@ import { fmtDay } from '../../lib/studio-format.mjs';
 import { daysUntil, eventStatus, sharePercent, splitEvents } from '../../lib/organizer-events.mjs';
 import { walletKindLabel, walletTxLabel } from '../../lib/wallet-labels.mjs';
 import s from '../../components/Organizer.module.css';
+import { canActAs } from '../../lib/roles.mjs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -22,7 +23,7 @@ export default function OrganizerPage() {
   const { user, loading } = useAuthed();
   const state = loading ? 'loading'
     : !user ? 'login'
-    : (user.role === 'ORGANIZER' || user.role === 'ADMIN' ? 'ok' : 'denied');
+    : (canActAs(user, 'ORGANIZER') ? 'ok' : 'denied');
 
   if (state === 'loading') {
     return <div className="studio-page"><main className="section-gutter st-hero"><p className="eyebrow">Organizers</p><p style={{ color: '#777' }}>Loading…</p></main></div>;

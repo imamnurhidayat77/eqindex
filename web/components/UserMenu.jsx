@@ -8,6 +8,7 @@ import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
 import { hrefFor } from '../lib/products';
 import { useShopHeader } from './Navbar';
+import { canActAs, hasRole, roleName, rolesOf } from '../lib/roles.mjs';
 
 // One role gets its own name, several roles get the neutral one.
 const TEAM_LINK = { scorer: 'Scoring', verifier: 'Sign-off', entries: 'Entries' };
@@ -28,14 +29,14 @@ export default function UserMenu() {
   // organiser role: show them the console link when they are on a show team.
   const [teamLink, setTeamLink] = useState('');
   useEffect(() => {
-    if (!user || user.role === 'ADMIN' || user.role === 'ORGANIZER') return undefined;
+    if (!user || canActAs(user, 'ORGANIZER')) return undefined;
     let off = false;
     fetch(`${API}/organizer/live/me`, { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (!off && j?.data?.team?.length) setTeamLink(teamLabel(j.data.team)); })
       .catch(() => {});
     return () => { off = true; };
-  }, [user?.id, user?.role]);
+  }, [user?.id, user?.role, user?.roles?.join()]);
   if (loading) {
     return <span aria-hidden="true" className="w-8 h-8 rounded-full border border-line bg-card2 inline-block" />;
   }
@@ -69,7 +70,7 @@ export default function UserMenu() {
       {open && (
         <span className="absolute right-0 top-10 z-30 w-[210px] block rounded border border-line bg-card2 p-2 shadow-xl">
           <span className="block px-2 py-1.5 text-[13px] font-semibold text-white truncate">{user.name}</span>
-          <span className="block px-2 pb-1.5 text-[11px] text-muted">{user.email} · {user.role}</span>
+          <span className="block px-2 pb-1.5 text-[11px] text-muted">{user.email} · {rolesOf(user).map(roleName).join(', ') || 'Public'}</span>
           {shop ? (
             <>
               <Link href="/eq365/saved" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Saved listings</Link>
@@ -94,10 +95,10 @@ export default function UserMenu() {
           {teamLink && (
             <Link href={hrefFor('/organizer')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">{teamLink}</Link>
           )}
-          {user.role === 'ORGANIZER' && (
+          {hasRole(user, 'ORGANIZER') && (
             <Link href={hrefFor('/organizer')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Organiser console</Link>
           )}
-          {user.role === 'PHOTOGRAPHER' && (
+          {hasRole(user, 'PHOTOGRAPHER') && (
             <a href={`${BOSSMEDIA_URL}/studio`} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Media studio ↗</a>
           )}
           <button onClick={handleLogout} disabled={busy}

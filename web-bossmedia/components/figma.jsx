@@ -11,6 +11,7 @@ import footer from './SiteFooter.module.css';
 import hdr from './SiteHeader.module.css';
 import eventCard from './EventCard.module.css';
 import { fetchMe, peekMe, resetMe, wasSignedIn } from '../lib/use-authed';
+import { canActAs, hasRole, rolesOf } from '../lib/roles.mjs';
 
 export function Icon({ name, size = 18 }) {
   const paths = {
@@ -101,9 +102,9 @@ export function SiteHeader() {
   // dalamnya). My events murni ORGANIZER, Sponsor dashboard murni SPONSOR —
   // ADMIN tidak diberi pintasan menu ke dua itu (buka via URL tetap ikut
   // guard halaman masing-masing).
-  const studio = !!me && (me.role === 'PHOTOGRAPHER' || me.role === 'ADMIN');
-  const organizer = !!me && me.role === 'ORGANIZER';
-  const sponsor = !!me && me.role === 'SPONSOR';
+  const studio = canActAs(me, 'PHOTOGRAPHER');
+  const organizer = hasRole(me, 'ORGANIZER');
+  const sponsor = hasRole(me, 'SPONSOR');
   const active = pathname.startsWith('/events') ? 'events'
     : pathname.startsWith('/raws') ? 'raws'
     : pathname === '/pre-book' ? 'pre-book'
@@ -193,7 +194,7 @@ export function SiteHeader() {
                 <>
                   <button type="button" className="acct-scrim" aria-label="Close account menu" onClick={() => setAcctOpen(false)} tabIndex={-1} />
                   <div className="acct-menu" ref={acctMenuRef} id="acct-menu" role="menu" aria-label="Account menu">
-                    <p className="acct-who">{me.name || me.email}<small>{me.role?.toLowerCase()}</small></p>
+                    <p className="acct-who">{me.name || me.email}<small>{rolesOf(me).join(', ').toLowerCase() || 'public'}</small></p>
                     {studio && <Link href="/studio" role="menuitem" onClick={() => setAcctOpen(false)}>My Studio</Link>}
                     {organizer && <Link href="/organizer" role="menuitem" onClick={() => setAcctOpen(false)}>My events</Link>}
                     {sponsor && <Link href="/sponsor" role="menuitem" onClick={() => setAcctOpen(false)}>Sponsor dashboard</Link>}

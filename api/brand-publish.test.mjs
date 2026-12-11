@@ -69,10 +69,11 @@ test('license default: sponsor repost refused for studio media only', () => {
 const { needsPaidLicence } = require('./src/routes/social.js');
 
 test('social posting: sponsors pay for community moments, everyone else posts free', () => {
-  assert.equal(needsPaidLicence(true, 'SPONSOR'), true);
-  assert.equal(needsPaidLicence(true, 'PUBLIC'), false);
-  assert.equal(needsPaidLicence(true, 'RIDER'), false);
-  assert.equal(needsPaidLicence(false, 'PUBLIC'), true); // studio photos always need ownership
+  assert.equal(needsPaidLicence(true, { role: 'SPONSOR' }), true);
+  assert.equal(needsPaidLicence(true, { role: 'RIDER', roles: ['RIDER', 'SPONSOR'] }), true); // sponsor as a second role
+  assert.equal(needsPaidLicence(true, { role: 'PUBLIC' }), false);
+  assert.equal(needsPaidLicence(true, { role: 'RIDER' }), false);
+  assert.equal(needsPaidLicence(false, { role: 'PUBLIC' }), true); // studio photos always need ownership
 });
 
 const { licenceStatus } = require('./src/routes/social.js');

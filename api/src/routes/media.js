@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../db');
 const { asyncH } = require('../lib/async');
 const { EMAIL_RE, needRole } = require('../lib/auth');
+const { canActAs, hasRole } = require('../lib/roles');
 const { throttled } = require('../lib/ratelimit');
 const { audit } = require('../lib/audit');
 const { recordPurchaseSplit, markPurchasesPaid, reserveBalance, releaseHold, expireHolds, cappedSponsorDiscount, SPONSOR_BUDGET_LIVE_SQL, notOwnSponsorSql, PHOTO_BUDGET_LEFT_SQL, reserveSponsorDiscounts, reversePurchase, getRates, recordStripeFee, STRIPE_FEE_SQL, STRIPE_FEE_ESTIMATED_SQL, photographerNetCents } = require('../lib/wallet');
@@ -80,7 +81,7 @@ const SPONSOR_REPOST_ROLES = ['SPONSOR', 'ADMIN'];
 function sponsorRepostRefusal(tierId, row, authUser) {
   if (tierId !== SPONSOR_REPOST_TIER) return null;
   if (!COMMUNITY_SOURCES.includes(row.source)) return 'The sponsor repost licence applies to Raws only.';
-  if (!authUser || !SPONSOR_REPOST_ROLES.includes(authUser.role)) {
+  if (!authUser || !SPONSOR_REPOST_ROLES.some((r) => hasRole(authUser, r))) {
     return 'The sponsor repost licence is for sponsor accounts only.';
   }
   return null;
@@ -3858,7 +3859,7 @@ module.exports = function mountMediaRoutes(app) {
     if (!bal.rows.length) return res.status(404).json({ error: 'user not found' });
     // Organizers see their live share rate, so the page never promises a
     // hardcoded percentage the admin has since changed.
-    const shareRate = ['ORGANIZER', 'ADMIN'].includes(req.authUser.role) ? (await getRates(pool)).organizer : undefined;
+    const shareRate = canActAs(req.authUser, 'ORGANIZER') ? (await getRates(pool)).organizer : undefined;
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ data: { balance_cents: bal.rows[0].balance_cents, transactions: tx.rows, holds: holds.rows, organizer_share_rate: shareRate } });
   }));

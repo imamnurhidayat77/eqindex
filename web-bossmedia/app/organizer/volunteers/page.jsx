@@ -14,6 +14,7 @@ import { fmtDay } from '../../../lib/studio-format.mjs';
 import { eventStatus } from '../../../lib/organizer-events.mjs';
 import { defaultEventId, initialOf, volunteerError } from '../../../lib/volunteers.mjs';
 import s from '../../../components/Organizer.module.css';
+import { canActAs } from '../../../lib/roles.mjs';
 
 const ROLE_MAX = 200;
 const STATUS_LABEL = { live: 'Live now', upcoming: 'Upcoming', past: 'Finished' };
@@ -23,7 +24,7 @@ export default function VolunteersPage() {
   const { user, loading } = useAuthed();
   const state = loading ? 'loading'
     : !user ? 'login'
-    : (user.role === 'ORGANIZER' || user.role === 'ADMIN' ? 'ok' : 'denied');
+    : (canActAs(user, 'ORGANIZER') ? 'ok' : 'denied');
 
   if (state === 'loading') {
     return <div className="studio-page"><main className="section-gutter st-hero"><p className="eyebrow">Volunteers</p><p style={{ color: '#777' }}>Loading…</p></main></div>;

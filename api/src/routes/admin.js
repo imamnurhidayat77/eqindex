@@ -6,6 +6,7 @@ const { asyncH } = require('../lib/async');
 const { paging, likeTerm } = require('../lib/http');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
+const { ROLES, changeRoles, rolesSql } = require('../lib/roles');
 const { totalFaults } = require('../lib/roundEdit');
 const { bustCache, bustPublic } = require('../middleware/cache');
 const { bustVisibility, excludedClassTypes } = require('../lib/filters');
@@ -22,6 +23,42 @@ const {
 const { scanDuplicates, aiScanConfigured } = require('../lib/duplicateScan');
 const { EVENT_STATUS_SQL, STORED_EVENT_STATUSES } = require('../lib/eventStatus');
 const { applicationOrgName } = require('../lib/applicationName');
+
+async function inTx(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// The profile row a console role needs (organizers / photographers / official
+// sponsors), made or reactivated as the approval flows do. Other roles: none.
+const PROFILE_TABLE = { ORGANIZER: 'organizers', PHOTOGRAPHER: 'photographers', SPONSOR: 'sponsors' };
+async function ensureRoleProfile(client, user, role) {
+  const table = PROFILE_TABLE[role];
+  if (!table) return;
+  const kind = role === 'SPONSOR' ? " AND kind = 'official'" : '';
+  const cur = (await client.query(
+    `SELECT id, is_active FROM ${table} WHERE user_id = $1${kind} ORDER BY is_active DESC LIMIT 1`, [user.id])).rows[0];
+  if (cur?.is_active) return;
+  if (cur) { await client.query(`UPDATE ${table} SET is_active = true WHERE id = $1`, [cur.id]); return; }
+  const name = user.name || user.email;
+  if (role === 'PHOTOGRAPHER') {
+    await client.query(
+      'INSERT INTO photographers (user_id, name, contact_email, commission_rate, is_active) VALUES ($1, $2, $3, 0, true)',
+      [user.id, name, user.email]);
+  } else {
+    await client.query(`INSERT INTO ${table} (user_id, name, contact_email, is_active) VALUES ($1, $2, $3, true)`, [user.id, name, user.email]);
+  }
+}
 
 module.exports = function mountAdminRoutes(app) {
   // ---- Rank snapshots: capture today's points ranks (idempotent per day) ----
@@ -1798,21 +1835,31 @@ module.exports = function mountAdminRoutes(app) {
     const base = term ? [term] : [];
     const params = [...base];
     let where = searchSql;
-    if (role) { params.push(role); where = `${searchSql ? `${searchSql} AND` : 'WHERE'} u.role = $${params.length}`; }
+    // A role filter matches any role the account holds, not only the primary one.
+    if (role) {
+      params.push(role);
+      where = `${searchSql ? `${searchSql} AND` : 'WHERE'} (u.role = $${params.length}
+        OR EXISTS (SELECT 1 FROM user_roles x WHERE x.user_id = u.id AND x.role = $${params.length}))`;
+    }
     const limit = Math.min(parseInt(req.query.limit, 10) || 100, 100);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     params.push(limit, offset);
-    const [{ rows }, counts] = await Promise.all([
+    const [{ rows }, counts, everyone] = await Promise.all([
       pool.query(
-        `SELECT u.id, u.name, u.email, u.role, u.email_verified_at, u.created_at,
+        `SELECT u.id, u.name, u.email, u.role, ${rolesSql('u')}, u.email_verified_at, u.created_at,
            (SELECT COUNT(*)::INT FROM sessions s WHERE s.user_id = u.id AND s.expires_at > NOW()) AS active_sessions
          FROM users u ${where}
          ORDER BY u.created_at DESC, u.id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
         params),
-      pool.query(`SELECT u.role, COUNT(*)::INT AS n FROM users u ${searchSql} GROUP BY u.role`, base),
+      // One count per held role (an account with two roles counts in both).
+      pool.query(
+        `SELECT r AS role, COUNT(DISTINCT u.id)::INT AS n
+         FROM users u CROSS JOIN LATERAL unnest(array_append(ARRAY(SELECT role FROM user_roles WHERE user_id = u.id), u.role)) r
+         ${searchSql} GROUP BY r`, base),
+      pool.query(`SELECT COUNT(*)::INT AS n FROM users u ${searchSql}`, base),
     ]);
     const role_counts = Object.fromEntries(counts.rows.map((r) => [r.role, r.n]));
-    const total = role ? (role_counts[role] || 0) : counts.rows.reduce((s, r) => s + r.n, 0);
+    const total = role ? (role_counts[role] || 0) : everyone.rows[0].n;
     res.json({ data: rows, total, role_counts });
   }));
 
@@ -1824,10 +1871,47 @@ module.exports = function mountAdminRoutes(app) {
     if (req.params.id === req.authUser.id && role !== 'ADMIN') {
       return res.status(400).json({ error: 'cannot demote yourself' });
     }
-    const { rows } = await pool.query('UPDATE users SET role = $2 WHERE id = $1 RETURNING id, name, email, role', [req.params.id, role]);
-    if (!rows.length) return res.status(404).json({ error: 'user not found' });
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'user not found' });
+    // Replaces the primary role (the old one is dropped, as before); any other
+    // roles the account holds stay.
+    const user = await inTx(async (client) => {
+      const cur = (await client.query('SELECT role FROM users WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+      if (!cur) return null;
+      return changeRoles(client, req.params.id, { add: [role], remove: cur.role === role ? [] : [cur.role] }, req.authUser.id);
+    });
+    if (!user) return res.status(404).json({ error: 'user not found' });
     audit(req, 'user.role', 'user', req.params.id, { role });
-    res.json({ data: rows[0] });
+    res.json({ data: user });
+  }));
+
+  // ---- Extra roles: one account can be e.g. organiser + photographer +
+  // sponsor. ADMIN only; ORGANIZER/PHOTOGRAPHER/SPONSOR also get their
+  // profile row (as the approval flows make), so the consoles work at once.
+  const GRANTABLE_ROLES = ROLES.filter((r) => r !== 'PUBLIC');
+  app.post('/admin/users/:id/roles', needRole('ADMIN'), asyncH(async (req, res) => {
+    const role = String(req.body?.role || '');
+    if (!GRANTABLE_ROLES.includes(role)) return res.status(400).json({ error: 'bad role' });
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'user not found' });
+    const user = await inTx(async (client) => {
+      const u = await changeRoles(client, req.params.id, { add: [role] }, req.authUser.id);
+      if (u) await ensureRoleProfile(client, u, role);
+      return u;
+    });
+    if (!user) return res.status(404).json({ error: 'user not found' });
+    audit(req, 'user.role.add', 'user', req.params.id, { role });
+    res.json({ data: user });
+  }));
+  app.delete('/admin/users/:id/roles/:role', needRole('ADMIN'), asyncH(async (req, res) => {
+    const role = String(req.params.role || '');
+    if (!GRANTABLE_ROLES.includes(role)) return res.status(400).json({ error: 'bad role' });
+    if (req.params.id === req.authUser.id && role === 'ADMIN') {
+      return res.status(400).json({ error: 'cannot remove your own admin role' });
+    }
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'user not found' });
+    const user = await inTx((client) => changeRoles(client, req.params.id, { remove: [role] }, req.authUser.id));
+    if (!user) return res.status(404).json({ error: 'user not found' });
+    audit(req, 'user.role.remove', 'user', req.params.id, { role });
+    res.json({ data: user });
   }));
 
   app.delete('/admin/users/:id/sessions', needRole('ADMIN'), asyncH(async (req, res) => {
@@ -1872,18 +1956,14 @@ module.exports = function mountAdminRoutes(app) {
            VALUES ($1, $2, $3, 0, true) RETURNING id, name, contact_email, is_active`,
           [user.id, applicationOrgName(c, user), c.email])).rows[0];
       }
-      let role = user.role;
-      if (role !== 'ADMIN') {
-        role = (await client.query(
-          `UPDATE users SET role = 'PHOTOGRAPHER' WHERE id = $1 RETURNING role`, [user.id])).rows[0].role;
-      }
+      const { role, roles } = await changeRoles(client, user.id, { add: ['PHOTOGRAPHER'] }, req.authUser.id);
       await client.query(
         `UPDATE correction_reports SET status = 'resolved',
            resolved_note = COALESCE(resolved_note || E'\n', '') || $2 WHERE id = $1`,
         [c.id, `Approved as photographer by ${req.authUser.email || req.authUser.id}`]);
       await client.query('COMMIT');
       audit(req, 'photographer.approve', 'photographer', photographer.id, { user_id: user.id });
-      res.status(201).json({ data: { photographer, user: { id: user.id, name: user.name, email: user.email, role } } });
+      res.status(201).json({ data: { photographer, user: { id: user.id, name: user.name, email: user.email, role, roles } } });
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       throw e;
@@ -1923,18 +2003,14 @@ module.exports = function mountAdminRoutes(app) {
            VALUES ($1, $2, $3, true) RETURNING id, name, contact_email, is_active`,
           [user.id, applicationOrgName(c, user), c.email])).rows[0];
       }
-      let role = user.role;
-      if (role !== 'ADMIN') {
-        role = (await client.query(
-          `UPDATE users SET role = 'ORGANIZER' WHERE id = $1 RETURNING role`, [user.id])).rows[0].role;
-      }
+      const { role, roles } = await changeRoles(client, user.id, { add: ['ORGANIZER'] }, req.authUser.id);
       await client.query(
         `UPDATE correction_reports SET status = 'resolved',
            resolved_note = COALESCE(resolved_note || E'\n', '') || $2 WHERE id = $1`,
         [c.id, `Approved as organizer by ${req.authUser.email || req.authUser.id}`]);
       await client.query('COMMIT');
       audit(req, 'organizer.approve', 'organizer', organizer.id, { user_id: user.id });
-      res.status(201).json({ data: { organizer, user: { id: user.id, name: user.name, email: user.email, role } } });
+      res.status(201).json({ data: { organizer, user: { id: user.id, name: user.name, email: user.email, role, roles } } });
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       throw e;
@@ -1976,18 +2052,14 @@ module.exports = function mountAdminRoutes(app) {
            VALUES ($1, $2, $3, true) RETURNING id, name, contact_email, is_active`,
           [user.id, applicationOrgName(c, user), c.email])).rows[0];
       }
-      let role = user.role;
-      if (role !== 'ADMIN') {
-        role = (await client.query(
-          `UPDATE users SET role = 'SPONSOR' WHERE id = $1 RETURNING role`, [user.id])).rows[0].role;
-      }
+      const { role, roles } = await changeRoles(client, user.id, { add: ['SPONSOR'] }, req.authUser.id);
       await client.query(
         `UPDATE correction_reports SET status = 'resolved',
            resolved_note = COALESCE(resolved_note || E'\n', '') || $2 WHERE id = $1`,
         [c.id, `Approved as sponsor by ${req.authUser.email || req.authUser.id}`]);
       await client.query('COMMIT');
       audit(req, 'sponsor.approve', 'sponsor', sponsor.id, { user_id: user.id });
-      res.status(201).json({ data: { sponsor, user: { id: user.id, name: user.name, email: user.email, role } } });
+      res.status(201).json({ data: { sponsor, user: { id: user.id, name: user.name, email: user.email, role, roles } } });
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       throw e;

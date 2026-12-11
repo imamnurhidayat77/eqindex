@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const pool = require('../db');
 const { setSessionCookie } = require('./cookies');
+const { canActAs } = require('./roles');
 
 async function newSession(res, req, userId) {
   const token = crypto.randomBytes(32).toString('hex');
@@ -40,7 +41,7 @@ function needUser(req, res) {
 function needRole(role) {
   return async (req, res, next) => {
     if (!req.authUser) return res.status(401).json({ error: 'login required' });
-    if (req.authUser.role !== role && req.authUser.role !== 'ADMIN') {
+    if (!canActAs(req.authUser, role)) {
       return res.status(403).json({ error: `${role} role required` });
     }
     next();

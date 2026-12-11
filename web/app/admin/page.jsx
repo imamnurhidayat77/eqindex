@@ -9,6 +9,7 @@ import AdminIcon from '../../components/AdminIcon';
 import ShowsAdminOverview from '../../components/live/ShowsAdminOverview';
 import { redirect } from 'next/navigation';
 import { EQ365, EQEVENTS, EQX, PIX6, currentProduct, hrefFor } from '../../lib/products';
+import { hasRole } from '../../lib/roles.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,7 +50,7 @@ export default async function AdminOverview() {
     const me = await fetch(`${API}/auth/me`, {
       headers: { cookie: `eq_session=${token}` }, cache: 'no-store',
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (me?.data?.role === 'PHOTOGRAPHER') {
+    if (!hasRole(me?.data, 'ADMIN') && hasRole(me?.data, 'PHOTOGRAPHER')) {
       const { redirect } = await import('next/navigation');
       const { BOSSMEDIA_URL } = await import('../../lib/bossmedia');
       redirect(`${BOSSMEDIA_URL}/studio`);
