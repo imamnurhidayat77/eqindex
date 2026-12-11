@@ -80,7 +80,7 @@ export default function MarketPage() {
     <>
       <h1 className={H1}>EQMarket</h1>
       <p className={`${SUB} max-w-2xl`}>The businesses that sponsor New Zealand shows, and their deals for riders: some run all season, some at the shows they sponsor. Contact the sponsor to claim a deal.</p>
-      <div className="mb-4 flex w-fit gap-1 overflow-x-auto rounded-md border border-line bg-card2 p-1" role="tablist" aria-label="Deals">
+      <div className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-md border border-line bg-card2 p-1" role="tablist" aria-label="Deals">
         {FILTERS.map(([k, label]) => (
           <button key={k || 'all'} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}
             className={`whitespace-nowrap rounded border-0 px-3.5 py-[7px] text-[13px] transition-colors duration-150 ${filter === k ? 'bg-ink font-medium text-white shadow-sm' : 'bg-transparent text-muted hover:text-white'}`}>{label}</button>
@@ -99,7 +99,17 @@ export default function MarketPage() {
           <p className="mt-1 text-sm text-muted">Sponsors show up here when an organiser adds their deal to a coming show.</p>
         </section>
       )}
-      <section className={`${CARD} mt-6`}>
+      <section className="mt-6 grid gap-4 md:grid-cols-2">
+        <div className={`${CARD} mb-0`}>
+          <h2 className="text-[15px] font-semibold text-white">Looking for riders to sponsor?</h2>
+          <p className="mt-1 text-sm text-muted">See riders open to sponsors with their results card, or post an ambassador brief and let riders apply. <Link href="/market/riders" className="text-body underline decoration-line underline-offset-4 hover:text-white">Browse riders</Link> · <Link href="/market/briefs/new" className="text-body underline decoration-line underline-offset-4 hover:text-white">Post a brief</Link></p>
+        </div>
+        <div className={`${CARD} mb-0`}>
+          <h2 className="text-[15px] font-semibold text-white">Rider looking for a sponsor?</h2>
+          <p className="mt-1 text-sm text-muted">Open your claimed EQIndex profile to sponsors and apply to ambassador briefs. <Link href="/market/sponsor-profile" className="text-body underline decoration-line underline-offset-4 hover:text-white">Set up my sponsor profile</Link> · <Link href="/market/ambassadors" className="text-body underline decoration-line underline-offset-4 hover:text-white">See briefs</Link></p>
+        </div>
+      </section>
+      <section className={`${CARD} mt-4`}>
         <h2 className="text-[15px] font-semibold text-white">Want your business here?</h2>
         <p className="mt-1 text-sm text-muted">Sponsor a show: every show page has a Sponsor this show form, and the organiser adds your logo, story and deals. <Link href="/enter" className="text-body underline decoration-line underline-offset-4 hover:text-white">Find a show</Link></p>
       </section>

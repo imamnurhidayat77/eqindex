@@ -1,8 +1,15 @@
+import MarketNav from '../../components/market/MarketNav';
+
 export const metadata = {
-  title: 'EQMarket · Sponsor deals for riders',
-  description: 'The businesses that sponsor New Zealand shows, and their deals for riders this season and at each show.',
+  title: { default: 'EQMarket · Sponsor deals for riders', template: '%s · EQMarket' },
+  description: 'The businesses that sponsor New Zealand shows, their deals for riders, and the Sponsor Exchange where brands and riders find each other.',
 };
 
 export default function MarketLayout({ children }) {
-  return children;
+  return (
+    <>
+      <MarketNav />
+      {children}
+    </>
+  );
 }

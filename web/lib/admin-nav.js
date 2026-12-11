@@ -19,6 +19,7 @@ export const ADMIN_NAV = [
   { title: 'Shows', items: [
     { href: '/admin/live', label: 'Live shows', icon: 'clock', hint: 'Organiser shows: watch, open, hide' },
     { href: '/admin/organizers', label: 'Organisers', icon: 'badge', hint: 'Approve organisers, link their shows' },
+    { href: '/admin/sponsor-exchange', label: 'Sponsor Exchange', icon: 'users', hint: 'Rider sponsor profiles and brand briefs to check' },
   ]},
   // EQ365 second-hand tack (lib/products.js), its own admin on its own site.
   { title: 'EQ365', items: [

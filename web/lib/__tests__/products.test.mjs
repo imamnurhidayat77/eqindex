@@ -60,7 +60,7 @@ test('adminNavFor: each admin lists only its own pages plus the shared ones', ()
   const hrefs = (product) => adminNavFor(product).flatMap((s) => s.items.map((i) => i.href));
   const EQ365_ADMIN = ['/admin/eq365', '/admin/eq365/listings', '/admin/eq365/products', '/admin/eq365/enquiries', '/admin/eq365/banners', '/admin/eq365/categories'];
   // Other admins don't mention the shop; the shop admin lists its own pages.
-  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', '/admin/users', '/admin/activity', '/admin/settings']);
+  assert.deepEqual(hrefs(EQEVENTS), ['/admin', '/admin/live', '/admin/organizers', '/admin/sponsor-exchange', '/admin/users', '/admin/activity', '/admin/settings']);
   assert.ok(!hrefs(EQINDEX).some((h) => h.startsWith('/admin/eq365')));
   assert.deepEqual(SHOP_ADMIN_NAV.flatMap((s) => s.items.map((i) => i.href)), EQ365_ADMIN);
   assert.ok(isShopAdmin('/admin/eq365/listings') && isShopAdmin('/admin/eq365') && !isShopAdmin('/admin/eq3650') && !isShopAdmin('/admin'));

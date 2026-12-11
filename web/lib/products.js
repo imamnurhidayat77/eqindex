@@ -27,7 +27,7 @@ export const PRODUCT_NAMES = { [EQINDEX]: 'EQIndex', [EQEVENTS]: 'EQEvents', [EQ
 export const brandParts = (name) => (name.startsWith('EQ') ? ['EQ', name.slice(2)] : [name.slice(0, -1), name.slice(-1)]);
 
 // Sections that belong to EQEvents, every page under them included.
-const EVENTS_PREFIXES = ['/enter', '/live', '/market', '/organizer', '/admin/live', '/admin/organizers'];
+const EVENTS_PREFIXES = ['/enter', '/live', '/market', '/organizer', '/admin/live', '/admin/organizers', '/admin/sponsor-exchange'];
 const PIX6_PREFIXES = ['/picks', '/pick-six'];
 const EQ365_PREFIXES = ['/eq365', '/admin/eq365'];
 const EQX_PREFIXES = ['/eqx', '/admin/eqx', '/admin/horse-claims'];
