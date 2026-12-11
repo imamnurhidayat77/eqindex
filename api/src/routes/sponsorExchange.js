@@ -119,7 +119,7 @@ async function performanceCards(riderIds) {
 }
 
 const PROFILE_SQL = `SELECT p.*, r.name AS rider_name, r.slug AS rider_slug FROM rider_sponsor_profiles p JOIN riders r ON r.id = p.rider_id`;
-const BRIEF_SQL = `SELECT b.*, s.logo IS NOT NULL AS has_logo, s.logo_updated_at FROM ambassador_briefs b LEFT JOIN show_sponsors s ON s.id = b.show_sponsor_id`;
+const BRIEF_SQL = `SELECT b.*, s.name AS sponsor_name, s.logo IS NOT NULL AS has_logo, s.logo_updated_at FROM ambassador_briefs b LEFT JOIN show_sponsors s ON s.id = b.show_sponsor_id`;
 
 async function withCards(rows) {
   const cards = await performanceCards(rows.map((p) => p.rider_id));
@@ -137,7 +137,7 @@ function publicBrief(b) {
   };
 }
 // The brand's own view adds what only they and an admin see.
-const ownBrief = (b) => ({ ...publicBrief(b), raw_status: b.status, reject_reason: b.reject_reason, applications: Number(b.applications || 0), new_applications: Number(b.new_applications || 0) });
+const ownBrief = (b) => ({ ...publicBrief(b), sponsor_name: b.sponsor_name || null, raw_status: b.status, reject_reason: b.reject_reason, applications: Number(b.applications || 0), new_applications: Number(b.new_applications || 0) });
 
 // Riders this member has an approved claim on (the only ones they may put up).
 async function claimedRiderIds(uid) {
@@ -303,7 +303,7 @@ module.exports = function mountSponsorExchangeRoutes(app) {
     const uid = needUser(req, res); if (!uid) return;
     await sweepClosed();
     const { rows } = await pool.query(
-      `SELECT b.*, s.logo IS NOT NULL AS has_logo, s.logo_updated_at,
+      `SELECT b.*, s.name AS sponsor_name, s.logo IS NOT NULL AS has_logo, s.logo_updated_at,
               (SELECT COUNT(*) FROM ambassador_applications a WHERE a.brief_id = b.id) AS applications,
               (SELECT COUNT(*) FROM ambassador_applications a WHERE a.brief_id = b.id AND a.status = 'new') AS new_applications
          FROM ambassador_briefs b LEFT JOIN show_sponsors s ON s.id = b.show_sponsor_id
