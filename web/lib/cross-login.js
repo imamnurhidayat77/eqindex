@@ -1,4 +1,6 @@
-// One login across EQIndex, EQEvents and EQ365 (own domains, no shared cookies).
+// One login across EQIndex, EQEvents, EQ365, EQX, PIX6 and EQMedia (own
+// domains, no shared cookies). EQMedia (web-bossmedia) runs the same
+// handshake in its own proxy.js.
 // Handshake, all server side in proxy.js:
 //  1. B /auth/continue?next=P&from=A  no session on B: keep a random state
 //     in an httpOnly cookie, send the browser to A /auth/handoff?state=S&next=P&from=B
@@ -8,6 +10,7 @@
 //     session on B, then P. Any failure just lands on P (logged out).
 import { NextResponse } from 'next/server.js';
 import { PRODUCT_NAMES, currentProduct, otherProduct, productUrls } from './products.js';
+import { BOSSMEDIA_URL, EQMEDIA } from './bossmedia.js';
 
 export const CONTINUE_PATH = '/auth/continue';
 export const HANDOFF_PATH = '/auth/handoff';
@@ -28,10 +31,14 @@ export function safePath(v) {
   return p;
 }
 
-// `from` (a product key from the query) picks the sister site; old links
+// Every site in the handshake: the products of this app plus EQMedia.
+const SISTERS = [...Object.keys(PRODUCT_NAMES), EQMEDIA];
+const handoffUrls = () => ({ ...productUrls(), [EQMEDIA]: BOSSMEDIA_URL });
+
+// `from` (a site key from the query) picks the sister site; old links
 // without it fall back to the EQIndex <-> EQEvents pair.
-export function sites(from, product = currentProduct(), urls = productUrls()) {
-  const sister = from && from !== product && Object.hasOwn(PRODUCT_NAMES, from) ? from : otherProduct(product);
+export function sites(from, product = currentProduct(), urls = handoffUrls()) {
+  const sister = from && from !== product && SISTERS.includes(from) ? from : otherProduct(product);
   return { product, here: urls[product] || '', there: urls[sister] || '' };
 }
 
@@ -84,7 +91,7 @@ export async function continueHere(req, apiBase) {
 // sister site: send them through the handshake once (step 1) instead of
 // waiting for a cross-site link. Only real page loads in a browser (no
 // prefetch, no crawler: those send no sec-fetch-dest), never the handshake.
-export function silentLoginUrl(req, product = currentProduct(), urls = productUrls()) {
+export function silentLoginUrl(req, product = currentProduct(), urls = handoffUrls()) {
   const { pathname, search } = req.nextUrl;
   if (req.method !== 'GET' || req.cookies.get('eq_session') || req.cookies.get(TRIED_COOKIE)) return null;
   if (req.headers.get('sec-fetch-dest') !== 'document' || req.headers.get('sec-purpose')) return null;

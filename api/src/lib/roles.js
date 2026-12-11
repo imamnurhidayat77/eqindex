@@ -37,6 +37,36 @@ async function writeRoles(db, userId, { roles, primary }, actorId = null) {
   await db.query('UPDATE users SET role = $2 WHERE id = $1', [userId, primary]);
 }
 
+// The profile row a console role needs (organizers / photographers / official
+// sponsors), made or reactivated as the approval flows do. Other roles: none.
+const PROFILE_TABLE = { ORGANIZER: 'organizers', PHOTOGRAPHER: 'photographers', SPONSOR: 'sponsors' };
+async function ensureRoleProfile(client, user, role) {
+  const table = PROFILE_TABLE[role];
+  if (!table) return;
+  const kind = role === 'SPONSOR' ? " AND kind = 'official'" : '';
+  const cur = (await client.query(
+    `SELECT id, is_active FROM ${table} WHERE user_id = $1${kind} ORDER BY is_active DESC LIMIT 1`, [user.id])).rows[0];
+  if (cur?.is_active) return;
+  if (cur) { await client.query(`UPDATE ${table} SET is_active = true WHERE id = $1`, [cur.id]); return; }
+  const name = user.name || user.email;
+  if (role === 'PHOTOGRAPHER') {
+    await client.query(
+      'INSERT INTO photographers (user_id, name, contact_email, commission_rate, is_active) VALUES ($1, $2, $3, 0, true)',
+      [user.id, name, user.email]);
+  } else {
+    await client.query(`INSERT INTO ${table} (user_id, name, contact_email, is_active) VALUES ($1, $2, $3, true)`, [user.id, name, user.email]);
+  }
+}
+
+// Console roles a change takes away: their profiles are switched off.
+const droppedProfileRoles = (before, after) =>
+  before.filter((r) => PROFILE_TABLE[r] && !after.includes(r));
+
+async function deactivateProfile(client, userId, role) {
+  const kind = role === 'SPONSOR' ? " AND kind = 'official'" : '';
+  await client.query(`UPDATE ${PROFILE_TABLE[role]} SET is_active = false WHERE user_id = $1 AND is_active${kind}`, [userId]);
+}
+
 // Loads a user's role state (FOR UPDATE inside a transaction), applies the
 // change and writes it. Returns { id, name, email, role, roles } or null.
 async function changeRoles(client, userId, change, actorId) {
@@ -46,6 +76,7 @@ async function changeRoles(client, userId, change, actorId) {
   if (!u) return null;
   const next = nextRoles(u, change);
   await writeRoles(client, userId, next, actorId);
+  for (const r of droppedProfileRoles(rolesOf(u), next.roles)) await deactivateProfile(client, userId, r);
   return { id: u.id, name: u.name, email: u.email, role: next.primary, roles: next.roles };
 }
 
@@ -53,4 +84,7 @@ async function changeRoles(client, userId, change, actorId) {
 const rolesSql = (alias = 'u') =>
   `ARRAY(SELECT DISTINCT r FROM unnest(array_append(ARRAY(SELECT role FROM user_roles WHERE user_id = ${alias}.id), ${alias}.role)) r WHERE r <> 'PUBLIC' ORDER BY r) AS roles`;
 
-module.exports = { ROLES, POWER_ROLES, rolesOf, hasRole, canActAs, holdsPowerRole, primaryRole, nextRoles, writeRoles, changeRoles, rolesSql };
+module.exports = {
+  ROLES, POWER_ROLES, rolesOf, hasRole, canActAs, holdsPowerRole, primaryRole, nextRoles, writeRoles, changeRoles, rolesSql,
+  ensureRoleProfile, droppedProfileRoles,
+};

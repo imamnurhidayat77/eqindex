@@ -14,28 +14,49 @@ import { fmtDay, payoutBreakdown } from '../../../lib/studio-format.mjs';
 import { useDocumentTitle } from '../../../lib/use-document-title';
 import { readQuery, writeQuery } from '../../../lib/url-state.mjs';
 import formRow from '../../../components/FormRow.module.css';
+import { ROLES, rolesOf, roleName } from '../../../lib/roles.mjs';
 
 const SECTIONS = [['commission', 'Commission'], ['orders', 'Merch orders'], ['merch', 'Merch pricing & delivery'], ['catalog', 'Merch catalog'], ['users', 'Users'], ['applications', 'Requests'], ['events', 'Events'], ['sponsors', 'Sponsors']];
-// Pickable roles (mirrors the API allowlist — PHOTOGRAPHER and ORGANIZER are
-// granted only by approving an application, never picked here).
-const ROLES = ['PUBLIC', 'RIDER', 'COACH', 'OWNER', 'BREEDER', 'ADMIN'];
-
-const ROLE_BADGE = {
-  ADMIN: { color: '#e08a8a', border: '#6b3a3a' },
-  PHOTOGRAPHER: { color: '#e3b95c', border: '#6b5326' },
-  ORGANIZER: { color: '#8fc3e8', border: '#2f4d63' },
+// One account can hold several roles (API migration 166). Adding organizer,
+// photographer or sponsor also makes (or reactivates) the profile its console
+// needs; removing it deactivates that profile. Only ADMIN asks first.
+const GRANTABLE = ROLES.filter((r) => r !== 'PUBLIC');
+const POWER = ['ADMIN', 'PHOTOGRAPHER', 'ORGANIZER', 'SPONSOR'];
+const chipX = {
+  marginLeft: 6, minWidth: 24, minHeight: 24, padding: 0, border: 0, background: 'none',
+  color: 'inherit', opacity: 0.7, cursor: 'pointer', fontSize: 14, lineHeight: 1,
 };
-function RoleBadge({ role }) {
-  const s = ROLE_BADGE[role];
-  if (!s) return null;
+
+// Every role a user holds as a chip (primary first), each removable, plus an
+// "Add role" picker with the roles they do not hold yet.
+function RoleChips({ u, self, pending, onAdd, onRemove }) {
+  const held = rolesOf(u).sort((a, b) => (a === u.role ? -1 : b === u.role ? 1 : 0));
+  const missing = GRANTABLE.filter((r) => !held.includes(r));
   return (
-    <span style={{
-      display: 'inline-block', marginTop: 4, fontSize: 10, fontWeight: 700,
-      letterSpacing: '.07em', color: s.color, border: `1px solid ${s.border}`,
-      borderRadius: 999, padding: '2px 8px',
-    }}>
-      {role}
-    </span>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, maxWidth: 380 }}>
+      {!held.length && <span className="st-chip">Public</span>}
+      {held.map((r) => {
+        const busy = pending.has(r);
+        return (
+          <span key={r} className={`st-chip${POWER.includes(r) ? ' amber' : ''}`}
+            title={r === u.role ? 'Primary role: where they land after signing in' : undefined}
+            style={{ display: 'inline-flex', alignItems: 'center', opacity: busy ? 0.5 : 1, transition: 'opacity 150ms ease-out' }}>
+            {roleName(r)}{r === u.role && held.length > 1 && <span className="sr-only"> (primary)</span>}
+            {!(self && r === 'ADMIN') && (
+              <button type="button" style={chipX} disabled={busy} onClick={() => onRemove(u, r)}
+                aria-label={`Remove ${roleName(r)} from ${u.name || u.email}`}>×</button>
+            )}
+          </span>
+        );
+      })}
+      {!!missing.length && (
+        <div style={{ minWidth: 150 }}>
+          <SearchSelect value="" onChange={(id) => id && onAdd(u, id)} placeholder="+ Add role" clearable={false}
+            label={`Add a role to ${u.name || u.email}`}
+            options={missing.map((r) => ({ id: r, label: roleName(r) }))} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -210,14 +231,32 @@ function Users({ selfId }) {
 
   const patchRow = (id, patch) => setRes((r) => r && { ...r, data: r.data.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
 
-  async function setRole(u, role) {
-    if (role === u.role) return;
-    if (!await dialog.confirm({ title: `Set ${u.email} to ${role}?`, message: role === 'ADMIN' ? 'Admins can approve photographers and change money settings.' : undefined, danger: role === 'ADMIN' })) return;
+  const [pending, setPending] = useState({}); // user id -> Set of roles being saved
+  const mark = (id, role, on) => setPending((p) => {
+    const set = new Set(p[id]); if (on) set.add(role); else set.delete(role);
+    return { ...p, [id]: set };
+  });
+  // Optimistic: the chip changes at once, the server's answer (roles and
+  // primary role) replaces it, an error puts the old roles back.
+  async function changeRole(u, role, add) {
+    if (role === 'ADMIN' && !await dialog.confirm({
+      title: add ? `Make ${u.email} an admin?` : `Remove admin from ${u.email}?`,
+      message: add ? 'Admins can change every site, every user and every payout.' : 'They lose the admin console. Their other roles stay.',
+      danger: true,
+    })) return;
+    const before = { role: u.role, roles: u.roles };
+    const roles = add ? [...rolesOf(u), role] : rolesOf(u).filter((r) => r !== role);
+    patchRow(u.id, { roles, role: add ? u.role : (u.role === role ? roles[0] || 'PUBLIC' : u.role) });
+    mark(u.id, role, true);
     try {
-      const updated = await studio.patch(`/admin/users/${u.id}`, { role });
-      patchRow(u.id, { role: updated.role });
-      notify(`Role → ${updated.role}`);
-    } catch (e) { notify(e.message, true); }
+      const saved = add ? await studio.post(`/admin/users/${u.id}/roles`, { role }) : await studio.del(`/admin/users/${u.id}/roles/${role}`);
+      patchRow(u.id, { role: saved.role, roles: saved.roles });
+      notify(`${roleName(role)} ${add ? 'added to' : 'removed from'} ${u.email}`);
+    } catch (e) {
+      patchRow(u.id, before);
+      notify(e.message, true);
+    }
+    mark(u.id, role, false);
   }
 
   async function revoke(u) {
@@ -230,7 +269,8 @@ function Users({ selfId }) {
   }
 
   const counts = res?.role_counts || {};
-  const all = Object.values(counts).reduce((s, n) => s + n, 0);
+  // One account can count under several roles, so "All" is the total, known when unfiltered.
+  const all = view.role ? 0 : res?.total || 0;
   return (
     <>
       <form className="st-form" style={{ marginBottom: 16 }} onSubmit={(e) => { e.preventDefault(); setView({ ...view, q: draft.trim(), page: 0 }); }}>
@@ -252,17 +292,15 @@ function Users({ selfId }) {
             })}
           </div>
           <div className="table-scroll"><table className="st-table">
-            <thead><tr><th>User</th><th>Role</th><th>Sessions</th><th>Joined</th><th></th></tr></thead>
+            <thead><tr><th>User</th><th>Roles</th><th>Sessions</th><th>Joined</th><th></th></tr></thead>
             <tbody>
               {res.data.map((u) => (
                 <tr key={u.id}>
                   <td><div style={{ fontWeight: 600 }}>{u.name}</div>
-                    <div style={{ color: '#777', fontSize: 11 }}>{u.email}</div>
-                    <RoleBadge role={u.role} /></td>
+                    <div style={{ color: '#777', fontSize: 11 }}>{u.email}</div></td>
                   <td>
-                    <SearchSelect value={u.role} disabled={u.id === selfId} onChange={(id) => setRole(u, id)}
-                      placeholder="Role" clearable={false}
-                      options={(ROLES.includes(u.role) ? ROLES : [...ROLES, u.role]).map((r) => ({ id: r, label: r }))} />
+                    <RoleChips u={u} self={u.id === selfId} pending={pending[u.id] || new Set()}
+                      onAdd={(x, r) => changeRole(x, r, true)} onRemove={(x, r) => changeRole(x, r, false)} />
                     {u.id === selfId && <div style={{ color: '#777', fontSize: 11, marginTop: 4 }}>That’s you</div>}
                   </td>
                   <td>{u.active_sessions}</td>
@@ -278,7 +316,7 @@ function Users({ selfId }) {
           {!res.data.length && <p className="empty-note">{view.q || view.role ? 'No users match these filters.' : 'No users yet.'}</p>}
           <Pager total={res.total} limit={USERS_PAGE} offset={view.page * USERS_PAGE} onPage={(o) => setView({ ...view, page: o / USERS_PAGE })} />
           <p style={{ color: '#777', fontSize: 12, padding: '0 0 12px' }}>
-            PHOTOGRAPHER and ORGANIZER are granted only by approving an application — they can’t be picked here.
+            One person can hold several roles. Adding organizer, photographer or sponsor sets up their console; removing it switches that console off.
           </p>
         </div>
       )}
@@ -287,7 +325,7 @@ function Users({ selfId }) {
   );
 }
 
-const ROLE_FILTERS = [['', 'All'], ['PHOTOGRAPHER', 'Photographers'], ['ORGANIZER', 'Organizers'], ['ADMIN', 'Admins']];
+const ROLE_FILTERS = [['', 'All'], ['PHOTOGRAPHER', 'Photographers'], ['ORGANIZER', 'Organizers'], ['SPONSOR', 'Sponsors'], ['ADMIN', 'Admins']];
 
 
 /* ---------- applications: photographer queue (corrections entity_type 'other') ---------- */

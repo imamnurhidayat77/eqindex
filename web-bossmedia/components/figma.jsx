@@ -12,6 +12,7 @@ import hdr from './SiteHeader.module.css';
 import eventCard from './EventCard.module.css';
 import { fetchMe, peekMe, resetMe, wasSignedIn } from '../lib/use-authed';
 import { canActAs, hasRole, rolesOf } from '../lib/roles.mjs';
+import { crossUrl, sisterUrls } from '../lib/sister-sites.mjs';
 
 export function Icon({ name, size = 18 }) {
   const paths = {
@@ -66,14 +67,15 @@ const NAV = [
 
 // Sister sites (Charles 2026-12-08). NEXT_PUBLIC_* must be spelled out in
 // full for Next to inline them, so a new domain is only an env change.
-const siteUrl = (v) => v.replace(/\/+$/, '');
-const EQINDEX_URL = siteUrl(process.env.NEXT_PUBLIC_EQINDEX_URL || 'https://eqindex.vercel.app');
+// Each chip goes through the one-login handshake (lib/cross-login.js), so a
+// visitor signed in here arrives signed in there.
+const SISTERS = sisterUrls();
 const SISTER_SITES = [
-  ['EQ', 'Index', EQINDEX_URL],
-  ['EQ', 'Events', siteUrl(process.env.NEXT_PUBLIC_EQEVENTS_URL || 'https://eqevents.vercel.app')],
+  ['EQ', 'Index', crossUrl(SISTERS.eqindex, '/')],
+  ['EQ', 'Events', crossUrl(SISTERS.eqevents, '/')],
   // EQ365 marketplaces (Charles 2026-12-09): its own domain later, until
   // then the landing page lives on EQIndex.
-  ['EQ', '365', siteUrl(process.env.NEXT_PUBLIC_EQ365_URL || `${EQINDEX_URL}/eq365`)],
+  ['EQ', '365', SISTERS.eq365 ? crossUrl(SISTERS.eq365, '/') : crossUrl(SISTERS.eqindex, '/eq365')],
 ];
 
 function SisterChips({ className }) {

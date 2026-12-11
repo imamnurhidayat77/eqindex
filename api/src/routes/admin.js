@@ -6,7 +6,7 @@ const { asyncH } = require('../lib/async');
 const { paging, likeTerm } = require('../lib/http');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
-const { ROLES, changeRoles, rolesSql } = require('../lib/roles');
+const { ROLES, changeRoles, ensureRoleProfile, rolesSql } = require('../lib/roles');
 const { totalFaults } = require('../lib/roundEdit');
 const { bustCache, bustPublic } = require('../middleware/cache');
 const { bustVisibility, excludedClassTypes } = require('../lib/filters');
@@ -39,26 +39,6 @@ async function inTx(fn) {
   }
 }
 
-// The profile row a console role needs (organizers / photographers / official
-// sponsors), made or reactivated as the approval flows do. Other roles: none.
-const PROFILE_TABLE = { ORGANIZER: 'organizers', PHOTOGRAPHER: 'photographers', SPONSOR: 'sponsors' };
-async function ensureRoleProfile(client, user, role) {
-  const table = PROFILE_TABLE[role];
-  if (!table) return;
-  const kind = role === 'SPONSOR' ? " AND kind = 'official'" : '';
-  const cur = (await client.query(
-    `SELECT id, is_active FROM ${table} WHERE user_id = $1${kind} ORDER BY is_active DESC LIMIT 1`, [user.id])).rows[0];
-  if (cur?.is_active) return;
-  if (cur) { await client.query(`UPDATE ${table} SET is_active = true WHERE id = $1`, [cur.id]); return; }
-  const name = user.name || user.email;
-  if (role === 'PHOTOGRAPHER') {
-    await client.query(
-      'INSERT INTO photographers (user_id, name, contact_email, commission_rate, is_active) VALUES ($1, $2, $3, 0, true)',
-      [user.id, name, user.email]);
-  } else {
-    await client.query(`INSERT INTO ${table} (user_id, name, contact_email, is_active) VALUES ($1, $2, $3, true)`, [user.id, name, user.email]);
-  }
-}
 
 module.exports = function mountAdminRoutes(app) {
   // ---- Rank snapshots: capture today's points ranks (idempotent per day) ----

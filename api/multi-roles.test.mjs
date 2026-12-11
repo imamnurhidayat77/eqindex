@@ -30,3 +30,9 @@ test('nextRoles: ADMIN is always primary; removing the primary falls back to the
   assert.deepEqual(R.nextRoles({ role: 'PHOTOGRAPHER' }, { remove: ['PHOTOGRAPHER'] }), { roles: [], primary: 'PUBLIC' });
   assert.deepEqual(R.nextRoles({ role: 'RIDER' }, { add: ['PUBLIC'] }).roles, ['RIDER']);
 });
+
+test('droppedProfileRoles: only console roles that a change takes away', () => {
+  assert.deepEqual(R.droppedProfileRoles(['ORGANIZER', 'SPONSOR', 'RIDER'], ['SPONSOR']), ['ORGANIZER']);
+  assert.deepEqual(R.droppedProfileRoles(['RIDER', 'ADMIN'], []), []); // no profile rows for these
+  assert.deepEqual(R.droppedProfileRoles(['PHOTOGRAPHER'], ['PHOTOGRAPHER', 'SPONSOR']), []);
+});

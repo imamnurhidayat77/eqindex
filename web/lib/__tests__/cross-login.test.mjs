@@ -25,6 +25,12 @@ test('sites: ?from= picks the sister site, old links keep the EQIndex/EQEvents p
   assert.equal(sites(null, null, urls).there, '');
 });
 
+test('sites: EQMedia is a sister site of every product', () => {
+  const urls = { eqindex: 'https://i.example', eqevents: 'https://e.example', eqmedia: 'https://m.example' };
+  assert.equal(sites('eqmedia', 'eqindex', urls).there, 'https://m.example');
+  assert.equal(sites('eqmedia', 'eqevents', urls).there, 'https://m.example');
+});
+
 test('silentLoginUrl: one handshake on a plain page load without a session', () => {
   const urls = { eqindex: 'https://i.example', eq365: 'https://s.example' };
   const req = ({ method = 'GET', path = '/eq365/p/demo-saddle?x=1', cookies = {}, headers = { 'sec-fetch-dest': 'document' } } = {}) => {

@@ -2,6 +2,8 @@
 // 2026-12-08): EQIndex shows photos, buying happens there.
 // Every photo/reel link in this app points out — nothing is sold here.
 export const MEDIA_NAME = 'EQMedia';
+// Its key in the one-login handshake (lib/cross-login.js, ?from=eqmedia).
+export const EQMEDIA = 'eqmedia';
 // Current live shop. bossmedia.nz is not live yet, so a Vercel project
 // without NEXT_PUBLIC_BOSSMEDIA_URL (EQEvents) linked to a dead site.
 const DEFAULT_MEDIA_URL = 'https://eqindex-t7do.vercel.app';

@@ -36,7 +36,7 @@ const PRODUCT_SITES = sisterSites(PRODUCT);
 const MARKETS = [EQ365, EQX];
 const SISTER_SITES = [
   ...PRODUCT_SITES.filter((s) => !MARKETS.includes(s.product)),
-  { href: BOSSMEDIA_URL, label: MEDIA_NAME },
+  { href: crossUrl(BOSSMEDIA_URL, '/'), label: MEDIA_NAME },
   ...PRODUCT_SITES.filter((s) => MARKETS.includes(s.product)),
 ];
 
@@ -98,7 +98,7 @@ export const SHOP_SISTERS = [
     const href = url ? crossUrl(url, '/') : !PRODUCT || PRODUCT === p ? homeHere[p] : null;
     return { href, label: PRODUCT_NAMES[p] };
   }).filter((s) => s.href),
-  { href: BOSSMEDIA_URL, label: MEDIA_NAME },
+  { href: crossUrl(BOSSMEDIA_URL, '/'), label: MEDIA_NAME },
 ];
 
 export const NAV = ALL_NAV.filter((item) => (item.only ? item.only === PRODUCT

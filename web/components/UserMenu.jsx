@@ -6,7 +6,7 @@ import { API } from '../lib/api';
 import { BOSSMEDIA_URL } from '../lib/bossmedia';
 import { useAuth } from './auth';
 import { useDismiss } from './useDismiss';
-import { hrefFor } from '../lib/products';
+import { crossUrl, hrefFor } from '../lib/products';
 import { useShopHeader } from './Navbar';
 import { canActAs, hasRole, roleName, rolesOf } from '../lib/roles.mjs';
 
@@ -99,7 +99,7 @@ export default function UserMenu() {
             <Link href={hrefFor('/organizer')} onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Organiser console</Link>
           )}
           {hasRole(user, 'PHOTOGRAPHER') && (
-            <a href={`${BOSSMEDIA_URL}/studio`} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Media studio ↗</a>
+            <a href={crossUrl(BOSSMEDIA_URL, '/studio')} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="block px-2 py-1.5 text-[13px] text-body no-underline hover:text-white">Media studio ↗</a>
           )}
           <button onClick={handleLogout} disabled={busy}
             className="flex w-full items-center gap-2 text-left px-2 py-1.5 text-[13px] text-blood bg-none border-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
