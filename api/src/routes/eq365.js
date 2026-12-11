@@ -1021,9 +1021,9 @@ module.exports = function mountEq365Routes(app) {
     const email = (await pool.query('SELECT email FROM users WHERE id = $1', [uid])).rows[0]?.email || null;
     const status = E.memberStartStatus({ isAdmin: req.authUser.role === 'ADMIN' });
     const id = (await pool.query(
-      `INSERT INTO eq365_products (slug, market, category_id, title, brand, description, condition, sale_mode, price_cents, region, seller_name, seller_email, status, submitted_by)
-       VALUES ($1, 'market', $2, $3, $4, $5, 'used', 'enquire', $6, $7, $8, $9, $10, $11) RETURNING id`,
-      [E.memberSlug(v.title), v.category_id, v.title, v.brand, v.description, v.price_cents, v.region, v.seller_name, email, status, uid])).rows[0].id;
+      `INSERT INTO eq365_products (slug, market, category_id, title, brand, description, condition, sale_mode, price_cents, region, seller_name, seller_email, status, submitted_by, video_url)
+       VALUES ($1, 'market', $2, $3, $4, $5, 'used', 'enquire', $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+      [E.memberSlug(v.title), v.category_id, v.title, v.brand, v.description, v.price_cents, v.region, v.seller_name, email, status, uid, v.video_url])).rows[0].id;
     const row = (await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [id])).rows[0];
     audit(req, 'eq365.listing.create', 'eq365_product', id, { title: v.title, status });
     await tellAdminsNew(req, row);
@@ -1035,8 +1035,8 @@ module.exports = function mountEq365Routes(app) {
     if (p.market !== 'market') return res.status(400).json({ error: 'Change a horse listing from its EQIndex page' });
     const v = await cleanTackFor(res, req.body); if (!v) return;
     await pool.query(
-      `UPDATE eq365_products SET category_id = $2, title = $3, brand = $4, description = $5, price_cents = $6, region = $7, seller_name = $8, updated_at = NOW() WHERE id = $1`,
-      [p.id, v.category_id, v.title, v.brand, v.description, v.price_cents, v.region, v.seller_name]);
+      `UPDATE eq365_products SET category_id = $2, title = $3, brand = $4, description = $5, price_cents = $6, region = $7, seller_name = $8, video_url = $9, updated_at = NOW() WHERE id = $1`,
+      [p.id, v.category_id, v.title, v.brand, v.description, v.price_cents, v.region, v.seller_name, v.video_url]);
     audit(req, 'eq365.listing.edit', 'eq365_product', p.id, { title: v.title });
     res.json({ data: memberView((await pool.query(`${MEMBER_SQL} WHERE p.id = $1`, [p.id])).rows[0]) });
   }));

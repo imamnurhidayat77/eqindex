@@ -274,6 +274,7 @@ function cleanTackListing(body) {
     price_cents: price,
     region: required(b.region, 60, 'Region'),
     seller_name: required(b.seller_name, 100, 'Your name'),
+    video_url: cleanVideoUrl(b.video_url),
   };
 }
 

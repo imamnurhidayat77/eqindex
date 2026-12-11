@@ -13,6 +13,8 @@ export const SHOP_NAV = [
   { href: '/eq365', label: 'Home', match: (p) => p === '/eq365' || p === '/' },
   ...MARKETS.map((m) => ({ href: m.path, label: 'Browse tack', match: (p) => p.startsWith(m.path) })),
   { href: '/eq365/sell', label: 'Sell your tack', match: (p) => p === '/eq365/sell' },
+  // Signed-in riders only (Navbar drops it for visitors).
+  { href: '/eq365/mine', label: 'My listings', match: (p) => p === '/eq365/mine', signedIn: true },
 ];
 
 // Bare icons, as Boss Media's header (no boxes).

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import SellPage from '../../../components/eq365/SellPage';
 
 export const metadata = {
@@ -6,5 +7,5 @@ export const metadata = {
 };
 
 export default function Sell() {
-  return <SellPage />;
+  return <Suspense fallback={null}><SellPage /></Suspense>;
 }

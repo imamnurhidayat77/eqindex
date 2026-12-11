@@ -96,6 +96,9 @@ test('cleanTackListing: second-hand tack needs title, description, region and a 
   assert.throws(() => E.cleanTackListing({ ...ok, price_cents: 50 }), /at least NZ\$1/);
   assert.throws(() => E.cleanTackListing({ ...ok, price_cents: '' }), /at least NZ\$1/);
   assert.throws(() => E.cleanTackListing({ ...ok, region: ' ' }), /Region/);
+  assert.equal(E.cleanTackListing(ok).video_url, null);
+  assert.equal(E.cleanTackListing({ ...ok, video_url: 'https://youtu.be/dQw4w9WgXcQ' }).video_url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.throws(() => E.cleanTackListing({ ...ok, video_url: 'https://evil.example/v.mp4' }), /YouTube or Vimeo/);
 });
 
 test('member listings: only admins and verified horse owners skip review', () => {

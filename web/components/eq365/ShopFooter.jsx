@@ -9,7 +9,7 @@ import css from './shop.module.css';
 
 const COLUMNS = [
   ['Buy', [...MARKETS.map((m) => [m.path, 'Browse tack']), ['/eq365/all', 'Search']]],
-  ['Yours', [['/eq365/saved', 'Saved'], ['/eq365/sell', 'My listings']]],
+  ['Yours', [['/eq365/saved', 'Saved'], ['/eq365/mine', 'My listings']]],
   ['Sell and help', [['/eq365/sell', 'Sell your tack'], ['/contact', 'Contact']]],
   ['Legal', [['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/about', 'About']]],
 ];

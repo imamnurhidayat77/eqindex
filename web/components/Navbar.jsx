@@ -113,7 +113,8 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const menuRef = useDismiss(open, () => setOpen(false));
   const shop = useShopHeader();
-  const items = shop ? SHOP_NAV : visitor ? PUBLIC_NAV : NAV;
+  const { user } = useAuth();
+  const items = shop ? SHOP_NAV.filter((i) => !i.signedIn || user) : visitor ? PUBLIC_NAV : NAV;
   const sisters = shop ? SHOP_SISTERS : SISTER_SITES;
   const entries = useMemo(() => (shop ? items : groupNav(items)), [shop, items]);
   // The shop row (tabs, EQ sites, search, saved, cart, log in) needs ~1200px.
