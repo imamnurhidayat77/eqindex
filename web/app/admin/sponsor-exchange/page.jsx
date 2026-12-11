@@ -1,5 +1,5 @@
 'use client';
-// Sponsor Exchange queue (migration 166): rider sponsor profiles the first
+// Sponsor Exchange queue (migration 167): rider sponsor profiles the first
 // time they switch on, and every new ambassador brief. Turning one down needs
 // a reason; the member gets it by email and can change and resend.
 import Link from 'next/link';

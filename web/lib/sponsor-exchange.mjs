@@ -1,6 +1,6 @@
 import { nzDay } from './dates.js';
 
-// Sponsor Exchange on EQMarket (API routes/sponsorExchange.js, migration 166):
+// Sponsor Exchange on EQMarket (API routes/sponsorExchange.js, migration 167):
 // labels for the choices the API allows, and small helpers the pages share.
 export const LEVELS = [['pony', 'Pony'], ['junior', 'Junior'], ['young_rider', 'Young Rider'], ['amateur', 'Amateur'], ['open', 'Open']];
 export const OFFERS = [

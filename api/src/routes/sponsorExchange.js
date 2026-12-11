@@ -1,4 +1,4 @@
-// Sponsor Exchange on EQMarket (migration 166, rules in lib/sponsorExchange.js).
+// Sponsor Exchange on EQMarket (migration 167, rules in lib/sponsorExchange.js).
 // Riders: a sponsor profile on an EQIndex rider they have an approved claim
 // on. Brands: ambassador briefs (any signed-in member, every new brief is
 // checked by an admin). Riders apply to briefs, brands message riders through

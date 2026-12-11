@@ -1,8 +1,8 @@
--- 166: Sponsor Exchange on EQMarket (plan 2026-12-09, P0). Riders who own a
+-- 167: Sponsor Exchange on EQMarket (plan 2026-12-09, P0). Riders who own a
 -- claimed EQIndex profile put up a sponsor profile, brands post ambassador
 -- briefs, riders apply. EQ only introduces and relays the first message:
 -- no money, contracts or goods pass through EQ. Rules: api/src/lib/sponsorExchange.js.
--- Additive and safe to re-run. Rollback: db/rollback/166_sponsor_exchange.sql
+-- Additive and safe to re-run. Rollback: db/rollback/167_sponsor_exchange.sql
 
 -- One sponsor profile per rider, owned by the user with an approved claim.
 -- status: pending (waiting for the first admin check), live, paused (rider

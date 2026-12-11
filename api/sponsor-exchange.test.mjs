@@ -1,4 +1,4 @@
-// Sponsor Exchange (migration 166): the rules (src/lib/sponsorExchange.js) and
+// Sponsor Exchange (migration 167): the rules (src/lib/sponsorExchange.js) and
 // the route guards with a fake DB, mailer and rate limiter (no network).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
