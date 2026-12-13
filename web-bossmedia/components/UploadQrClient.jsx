@@ -58,7 +58,9 @@ const fmtDay = (iso) => {
 // Two doors, same form: venue QR (code) or the Raws page (eventId).
 export default function UploadQrClient({ code, eventId }) {
   const cleanCode = String(code || '').trim().toUpperCase();
-  const eventQuery = eventId ? `event_id=${encodeURIComponent(eventId)}` : `code=${encodeURIComponent(cleanCode)}`;
+  // Ad blockers (EasyPrivacy style rules) block any URL containing
+  // "/event?event_id=", so event_id must never be the first parameter.
+  const eventQuery = eventId ? `door=raws&event_id=${encodeURIComponent(eventId)}` : `code=${encodeURIComponent(cleanCode)}`;
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [unreachable, setUnreachable] = useState(false);
