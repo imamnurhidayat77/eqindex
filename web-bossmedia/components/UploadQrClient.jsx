@@ -61,6 +61,8 @@ export default function UploadQrClient({ code, eventId }) {
   const eventQuery = eventId ? `event_id=${encodeURIComponent(eventId)}` : `code=${encodeURIComponent(cleanCode)}`;
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [form, setForm] = useState({ email: '', phone: '', rider: '', horse: '', consent: false });
   const [photos, setPhotos] = useState([]);
   const [video, setVideo] = useState(null);
@@ -72,15 +74,19 @@ export default function UploadQrClient({ code, eventId }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
+    setLoading(true);
+    setUnreachable(false);
     fetch(`${API}/api/upload/event?${eventQuery}`)
-      .then((r) => r.json().then((j) => ({ ok: r.ok, j })).catch(() => ({ ok: false, j: {} })))
-      .then(({ ok, j }) => {
-        if (!ok) setEvent(false);
+      .then((r) => r.json().then((j) => ({ status: r.status, j })).catch(() => ({ status: r.status, j: {} })))
+      .then(({ status, j }) => {
+        // Only a 404 means the event really is closed. Anything else is the
+        // API being unreachable or failing, which deserves a retry, not a no.
+        if (status !== 200) { setEvent(false); setUnreachable(status !== 404); }
         else setEvent(j.data);
         setLoading(false);
       })
-      .catch(() => { setEvent(false); setLoading(false); });
-  }, [eventQuery]);
+      .catch(() => { setEvent(false); setUnreachable(true); setLoading(false); });
+  }, [eventQuery, retry]);
 
   // Signed in: prefill email + mobile from the account (only empty fields).
   useEffect(() => {
@@ -178,6 +184,12 @@ export default function UploadQrClient({ code, eventId }) {
         <p className={styles.eyebrow}>Boss Media · Raws upload</p>
         {loading ? (
           <p className={styles.lede}>Finding your event…</p>
+        ) : !event && unreachable ? (
+          <>
+            <h1>We couldn’t load this event.</h1>
+            <p className={styles.lede}>Something went wrong on our side or with your connection. Try again in a moment.</p>
+            <p><button type="button" className={styles.primaryLink} onClick={() => setRetry((n) => n + 1)}>Try again</button></p>
+          </>
         ) : !event && eventId ? (
           <>
             <h1>This event isn’t taking uploads.</h1>
