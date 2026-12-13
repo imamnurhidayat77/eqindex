@@ -5,8 +5,10 @@
 // sent to the API, so it never mixes with real games. "Reset demo" (reset())
 // is the whole cleanup.
 //
-// Submitting a class runs it straight away: the Dark Horse is drawn, the
-// class gets a random result and five sample players are scored next to you.
+// Confirming a class only marks its team as picked (Imam 2026-12-13). Once all
+// six classes have a confirmed team the player reveals results: every class
+// runs at once (Dark Horse drawn, random result, five sample players scored)
+// and the leaderboard unlocks. Before that, results, points and rank stay hidden.
 // Same scoring as the real game (api/src/lib/pickSix.js): 10/8/6/4/2/1 for
 // 1st to 6th, White Knight double, ties on most winners then most seconds.
 import { PICKS, MAX_PER_RIDER, blockedReason } from './pick-six.mjs';
@@ -80,17 +82,36 @@ function sampleLineup(starters, rnd) {
 }
 
 // Run one class: draw the Dark Horse, a finishing order and the sample players' lineups.
-export function runClass(state, classId, rnd = randomIndex) {
-  const c = DEMO_CLASSES.find((x) => x.id === classId);
-  const mine = state.classes?.[classId];
-  if (!c || !mine || mine.result) return state;
+function runClass(c, mine, rnd) {
   const order = shuffle(c.starters.map((s) => s.id), rnd);
-  const result = {
+  return {
     places: Object.fromEntries(order.map((id, i) => [id, i + 1])),
     mine: lineupFor(mine.picks, mine.white_knight, c.starters, rnd),
     samples: SAMPLE_PLAYERS.map(() => sampleLineup(c.starters, rnd)),
   };
-  return { ...state, classes: { ...state.classes, [classId]: { ...mine, result } } };
+}
+
+// Saved state from the first demo version ran a class on confirm (a class with
+// a `result` and no `submitted`). Until the player reveals, such a class is just
+// a confirmed team and its old result is dropped.
+function normalize(state) {
+  const classes = {};
+  for (const [id, m] of Object.entries(state?.classes || {})) {
+    if (!m || !Array.isArray(m.picks)) continue;
+    const { result, ...team } = m;
+    classes[id] = state.revealed ? m : { ...team, submitted: !!(m.submitted || result) };
+  }
+  return { classes, revealed: !!state?.revealed };
+}
+
+const pickedCount = (state) => DEMO_CLASSES.filter((c) => state.classes[c.id]?.submitted).length;
+
+// Reveal results: needs a confirmed team in all six classes, then runs them all.
+export function revealDemo(given, rnd = randomIndex) {
+  const state = normalize(given);
+  if (state.revealed || pickedCount(state) < DEMO_CLASSES.length) return state;
+  const classes = Object.fromEntries(DEMO_CLASSES.map((c) => [c.id, { ...state.classes[c.id], result: runClass(c, state.classes[c.id], rnd) }]));
+  return { classes, revealed: true };
 }
 
 // Lineup with places and points, in the shape the day page shows.
@@ -120,12 +141,13 @@ function rankRows(rows) {
 }
 
 // The demo day in the same shape as GET /pick-six/days/:eventId/:date.
-export function demoView(state, date) {
+export function demoView(given, date) {
+  const state = normalize(given);
   const players = [{ name: 'Demo player', me: true }, ...SAMPLE_PLAYERS.map((name) => ({ name: `${name} (sample)`, me: false }))]
     .map((p) => ({ ...p, total: 0, firsts: 0, seconds: 0, classes: {} }));
   const classes = DEMO_CLASSES.map((c) => {
     const m = state.classes?.[c.id];
-    const r = m?.result;
+    const r = state.revealed ? m?.result : null;
     if (r) {
       [r.mine, ...r.samples].forEach((lineup, i) => {
         const s = scored(lineup, c.starters, r.places);
@@ -137,25 +159,28 @@ export function demoView(state, date) {
     return {
       ...c,
       status: r ? 'scored' : 'open',
-      mine: m ? { picks: m.picks, white_knight: m.white_knight, submitted: !!r, final: r ? players[0].classes[c.id] : null } : null,
+      mine: m ? { picks: m.picks, white_knight: m.white_knight, submitted: !!m.submitted, final: r ? players[0].classes[c.id] : null } : null,
     };
   });
-  const played = classes.some((c) => c.status === 'scored');
   return {
     demo: true,
+    reveal: { picked: pickedCount(state), total: DEMO_CLASSES.length, done: state.revealed },
     event: DEMO_EVENT,
     date,
     final: classes.every((c) => c.status === 'scored'),
     classes,
-    leaderboard: played ? rankRows(players) : [],
+    leaderboard: state.revealed ? rankRows(players) : [],
     signed_in: true,
   };
 }
 
-// Save a draft, or submit (which runs the class).
-export function saveEntry(state, classId, { picks, white_knight: wk, submit }, rnd = randomIndex) {
-  const next = { ...state, classes: { ...state.classes, [classId]: { picks: [...picks], white_knight: wk || null } } };
-  return submit ? runClass(next, classId, rnd) : next;
+// Save a draft or confirm a team. Confirming keeps it confirmed; a later draft
+// save never un-confirms it. Nothing changes once results are revealed.
+export function saveEntry(given, classId, { picks, white_knight: wk, submit }) {
+  const state = normalize(given);
+  if (state.revealed || !DEMO_CLASSES.some((c) => c.id === classId)) return state;
+  const submitted = !!submit || !!state.classes[classId]?.submitted;
+  return { ...state, classes: { ...state.classes, [classId]: { picks: [...picks], white_knight: wk || null, submitted } } };
 }
 
-export const emptyDemo = () => ({ classes: {} });
+export const emptyDemo = () => ({ classes: {}, revealed: false });

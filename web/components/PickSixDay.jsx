@@ -42,6 +42,7 @@ export default function PickSixDay({ source: given = null, banner = null }) {
   const [selected, setSelected] = useState(null);
   // Lineups being edited, per class: { picks, white_knight }.
   const [drafts, setDrafts] = useState({});
+  const [revealing, setRevealing] = useState(false);
 
   const load = useCallback(async () => {
     try { setView(await source.load()); setErr(''); }
@@ -76,6 +77,14 @@ export default function PickSixDay({ source: given = null, banner = null }) {
 
   const entered = enteredCount(view.classes);
   const me = view.leaderboard.find((r) => r.me);
+  // Demo only: results stay hidden until every class has a team and the player reveals.
+  const locked = !!view.reveal && !view.reveal.done;
+  async function reveal() {
+    setRevealing(true);
+    try { await source.reveal(); await load(); setSelected(view.classes[0].id); }
+    catch { setErr('Could not reveal the results. Try again.'); }
+    setRevealing(false);
+  }
   const setDraft = (id, d) => setDrafts((all) => ({ ...all, [id]: d }));
   const clearDraft = (id) => setDrafts(({ [id]: _gone, ...rest }) => rest);
   const current = view.classes.find((c) => c.id === selected) || view.classes.find((c) => c.status === 'open' && !c.mine?.submitted) || view.classes[0];
@@ -94,12 +103,12 @@ export default function PickSixDay({ source: given = null, banner = null }) {
 
       <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-line bg-card" aria-label="Your game day">
         <Stat label="Teams picked" value={view.signed_in ? `${entered}/${view.classes.length}` : '–'} />
-        <Stat label="Points" value={me ? me.total : 0} gold />
-        <Stat label="Rank" value={me ? `${me.shared ? '=' : ''}${me.rank}` : '–'} sub={me ? `of ${view.leaderboard.length}` : view.leaderboard.length ? `${view.leaderboard.length} playing` : 'from first start'} />
+        <Stat label="Points" value={locked ? '–' : me ? me.total : 0} sub={locked ? 'after reveal' : null} gold />
+        <Stat label="Rank" value={me ? `${me.shared ? '=' : ''}${me.rank}` : '–'} sub={locked ? 'after reveal' : me ? `of ${view.leaderboard.length}` : view.leaderboard.length ? `${view.leaderboard.length} playing` : 'from first start'} />
       </div>
 
       <div role="tablist" aria-label="PIX6" className="flex gap-6 border-b border-line">
-        {[['picks', 'My teams'], ['board', `Leaderboard${view.leaderboard.length ? ` (${view.leaderboard.length})` : ''}`]].map(([k, label]) => (
+        {[['picks', 'My teams'], ['board', `Leaderboard${locked ? ' (locked)' : view.leaderboard.length ? ` (${view.leaderboard.length})` : ''}`]].map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`-mb-px cursor-pointer border-b-2 px-1 pb-3 text-[14px] font-medium transition-colors duration-150 ${tab === k ? 'border-white text-white' : 'border-transparent text-muted hover:text-white'}`}>{label}</button>
         ))}
@@ -110,15 +119,50 @@ export default function PickSixDay({ source: given = null, banner = null }) {
           {!view.signed_in && (
             <p className={`${PANEL} px-5 py-4 text-[14px] text-muted`}>Free to play. <Link href={`/login?next=${encodeURIComponent(`/picks/${eventId}/${date}`)}`} className="text-body underline underline-offset-4">Log in</Link> to pick your teams.</p>
           )}
-          <Fixtures classes={view.classes} current={current} onSelect={setSelected} />
+          {view.reveal && <RevealCard reveal={view.reveal} me={me} players={view.leaderboard.length} revealing={revealing} onReveal={reveal} onBoard={() => setTab('board')} />}
+          <Fixtures classes={view.classes} current={current} onSelect={setSelected} stagger={!!view.reveal} />
           <ClassView key={current.id} c={current} index={view.classes.indexOf(current)} signedIn={view.signed_in}
             draft={drafts[current.id]} setDraft={(d) => setDraft(current.id, d)} clearDraft={() => clearDraft(current.id)}
             onSaved={(mine) => { setSelected(current.id); setView((v) => ({ ...v, classes: v.classes.map((x) => (x.id === current.id ? { ...x, mine } : x)) })); }}
             save={source.save} reload={load} next={nextOpen(current.id)} onNext={(id) => { setSelected(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
         </>
       )}
-      {tab === 'board' && <Leaderboard view={view} />}
+      {tab === 'board' && <Leaderboard view={view} locked={locked} />}
     </main>
+  );
+}
+
+// Demo only: progress to the reveal, the Reveal button at 6/6, then the outcome.
+function RevealCard({ reveal, me, players, revealing, onReveal, onBoard }) {
+  const ready = reveal.picked === reveal.total;
+  return (
+    <section aria-label="Results" className={`${PANEL} flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 ${ready && !reveal.done ? 'border-gold/60' : ''}`}>
+      <div className="min-w-0 flex-1 basis-[30ch]">
+        {reveal.done ? (
+          <>
+            <p className="text-[15px] font-semibold text-white">Results revealed</p>
+            <p className="text-[13px] text-muted">{me ? `You scored ${me.total} points and placed ${rankText(me)} of ${players}.` : 'All six classes have run.'} Reset demo to play again.</p>
+          </>
+        ) : (
+          <>
+            <p className="text-[15px] font-semibold text-white">{reveal.picked} of {reveal.total} picked</p>
+            <p className="text-[13px] text-muted">{ready ? 'All teams are in. Reveal the results to run every class against the sample players.' : `Pick a team for all ${reveal.total} classes to reveal results and the leaderboard.`}</p>
+          </>
+        )}
+        <ol className="mt-3 flex gap-1.5" aria-hidden="true">
+          {Array.from({ length: reveal.total }, (_, i) => (
+            <li key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${i < reveal.picked ? (reveal.done ? 'bg-gold' : 'bg-moss') : 'bg-card2'}`} />
+          ))}
+        </ol>
+      </div>
+      {reveal.done ? (
+        <button type="button" onClick={onBoard} className={`${BTN} h-11 px-5 text-[14px]`}>See leaderboard</button>
+      ) : ready && (
+        <button type="button" onClick={onReveal} disabled={revealing} aria-busy={revealing} className={`${BTN_PRIMARY} h-11 px-6 text-[15px]`}>
+          {revealing ? 'Revealing…' : 'Reveal results'}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -142,14 +186,14 @@ function fixtureLine(c) {
   return m ? `Draft ${m.picks.length}/${PICKS}` : 'Pick team';
 }
 
-function Fixtures({ classes, current, onSelect }) {
+function Fixtures({ classes, current, onSelect, stagger }) {
   return (
     <ol className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0" aria-label="Featured classes">
       {classes.map((c, i) => {
         const on = c.id === current.id;
         const done = c.mine?.submitted || c.status === 'scored';
         return (
-          <li key={c.id} className="w-[150px] shrink-0 snap-start md:w-auto">
+          <li key={c.id} className={`w-[150px] shrink-0 snap-start md:w-auto ${stagger && c.status === 'scored' ? styles.reveal : ''}`} style={stagger ? { animationDelay: `${i * 70}ms` } : undefined}>
             <button type="button" onClick={() => onSelect(c.id)} aria-current={on ? 'step' : undefined}
               className={`flex h-full w-full cursor-pointer flex-col rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color,transform] duration-150 ${EASE} active:scale-[0.97] motion-reduce:active:scale-100 ${on ? 'border-gold bg-goldbg/40' : 'border-line bg-card hover:border-faint/60'}`}>
               <span className="flex items-center justify-between gap-2 text-[12px] text-muted">
@@ -197,7 +241,7 @@ function ClassView({ c, index, signedIn, draft, setDraft, clearDraft, onSaved, s
         <span className={badge(STATUS_BADGE[c.status])}>{STATUS_LABEL[c.status]}</span>
       </div>
       <div className="px-5 py-5">
-        {c.status === 'open' && signedIn && <Picker c={c} draft={draft} setDraft={setDraft} clearDraft={clearDraft} onSaved={onSaved} send={save} reload={reload} />}
+        {c.status === 'open' && signedIn && <Picker c={c} draft={draft} setDraft={setDraft} clearDraft={clearDraft} onSaved={onSaved} send={save} reload={reload} onAdvance={next ? () => onNext(next.id) : null} />}
         {c.status === 'open' && !signedIn && <TeamBoard slots={[]} />}
         {c.status === 'cancelled' && <p className="text-[14px] text-muted">The organiser cancelled this class for PIX6. It counts 0 for every player.</p>}
         {(c.status === 'locked' || c.status === 'scored') && (c.mine?.final ? <ResultBoard final={c.mine.final} scored={c.status === 'scored'} /> : (
@@ -260,7 +304,7 @@ function TeamBoard({ slots, whiteKnight = null, onRemove, onCrown, busy }) {
   );
 }
 
-function Picker({ c, draft, setDraft, clearDraft, onSaved, send, reload }) {
+function Picker({ c, draft, setDraft, clearDraft, onSaved, send, reload, onAdvance }) {
   const saved = { picks: c.mine?.picks || [], white_knight: c.mine?.white_knight || null };
   const state = draft || saved;
   const [busy, setBusy] = useState('');
@@ -281,8 +325,10 @@ function Picker({ c, draft, setDraft, clearDraft, onSaved, send, reload }) {
       const out = await send(c.id, { ...state, submit });
       onSaved({ picks: state.picks, white_knight: state.white_knight, submitted: submit, final: null });
       clearDraft();
-      setMsg({ ok: submit ? 'Team confirmed. You can change it until the class starts.' : 'Draft saved. Confirm it before the class starts to play.' });
+      setMsg({ ok: !submit ? 'Draft saved. Confirm it before the class starts to play.' : out?.note || 'Team confirmed. You can change it until the class starts.' });
       if (out?.reload) reload();
+      // The demo moves on to the next class without a team once one is confirmed.
+      if (submit && out?.advance && onAdvance) onAdvance();
     } catch (e) {
       setMsg({ err: e.message });
       if (e.status === 409) reload();
@@ -376,8 +422,16 @@ function ResultBoard({ final, scored }) {
   );
 }
 
-function Leaderboard({ view }) {
+function Leaderboard({ view, locked }) {
   const [openRow, setOpenRow] = useState(null);
+  if (locked) {
+    return (
+      <div className={`${PANEL} px-6 py-10 text-center`}>
+        <p className="font-display text-[18px] font-semibold text-white">Leaderboard locked</p>
+        <p className="mx-auto mt-2 max-w-[50ch] text-[14px] text-muted">Pick a team for all {view.reveal.total} classes to reveal results and the leaderboard. You have {view.reveal.picked} of {view.reveal.total} picked.</p>
+      </div>
+    );
+  }
   if (!view.leaderboard.length) {
     return (
       <div className={`${PANEL} px-6 py-10 text-center`}>
