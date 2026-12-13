@@ -143,7 +143,7 @@ export default async function EventDetail(props) {
 
 
       <h2 className={H2}>Class results</h2>
-      <p className={SUB}>Top 3 of every class. Open one for all placings, faults and times.</p>
+      <p className={SUB}>Winner of every class, in class number order. Open one for the top 3 and all placings, faults and times.</p>
       <ClassResults groups={groups} />
 
       <h2 className={H2}>Class difficulty</h2>

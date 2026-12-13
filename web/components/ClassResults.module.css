@@ -1,0 +1,25 @@
+/* Class results accordion. Chevron turns and the opened panel fades in and
+   drops 4px, both 200ms strong ease-out. Closing is instant. */
+.chevron {
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.chevron[data-open] {
+  transform: rotate(180deg);
+}
+.panel {
+  animation: class-panel-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes class-panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.press {
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms ease;
+}
+.press:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chevron, .press { transition: none; }
+  .panel { animation: none; }
+}
