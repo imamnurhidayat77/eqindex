@@ -218,11 +218,15 @@ module.exports = function mountAuthRoutes(app) {
     res.json({ data: { id: row.user_id, name: row.name, email: row.email, role: row.role, roles: row.roles } });
   }));
 
+  // Ends this session and every session the same browser got on the sister
+  // sites through a handoff (same sso_group, migration 170).
   app.post('/auth/logout', asyncH(async (req, res) => {
     const token = getCookie(req, SESSION_COOKIE);
     if (token) {
       const hash = crypto.createHash('sha256').update(token).digest('hex');
-      await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hash]);
+      await pool.query(
+        `DELETE FROM sessions WHERE token_hash = $1
+            OR sso_group = (SELECT sso_group FROM sessions WHERE token_hash = $1 AND sso_group IS NOT NULL)`, [hash]);
     }
     clearSessionCookie(req, res);
     res.json({ ok: true });
@@ -238,10 +242,16 @@ module.exports = function mountAuthRoutes(app) {
     const r = handoff.cleanMintRequest(req.body, allowedOrigins(), fromOrigin);
     if (r.error) return res.status(400).json({ error: r.error });
     const code = handoff.newCode();
+    // The minting session's group (older sessions get one now): the session
+    // made on the other site joins it, so one logout ends both.
+    const group = (await pool.query(
+      `UPDATE sessions SET sso_group = COALESCE(sso_group, gen_random_uuid())
+        WHERE token_hash = $1 AND user_id = $2 RETURNING sso_group`,
+      [handoff.sha256(getCookie(req, SESSION_COOKIE) || ''), req.authUser.id])).rows[0]?.sso_group || null;
     await pool.query(
-      `INSERT INTO auth_handoffs (user_id, code_hash, state_hash, target_origin, expires_at)
-       VALUES ($1, $2, $3, $4, NOW() + make_interval(secs => $5))`,
-      [req.authUser.id, handoff.sha256(code), handoff.sha256(r.state), r.to, handoff.HANDOFF_SECONDS]);
+      `INSERT INTO auth_handoffs (user_id, code_hash, state_hash, target_origin, expires_at, sso_group)
+       VALUES ($1, $2, $3, $4, NOW() + make_interval(secs => $5), $6)`,
+      [req.authUser.id, handoff.sha256(code), handoff.sha256(r.state), r.to, handoff.HANDOFF_SECONDS, group]);
     if (Math.random() < 0.05) pool.query(`DELETE FROM auth_handoffs WHERE expires_at < NOW() - INTERVAL '1 day'`).catch(() => {});
     res.json({ data: { code } });
   }));
@@ -255,7 +265,7 @@ module.exports = function mountAuthRoutes(app) {
     const { rows } = await pool.query(
       `UPDATE auth_handoffs SET used_at = NOW()
         WHERE code_hash = $1 AND used_at IS NULL AND expires_at > NOW()
-        RETURNING user_id, state_hash, target_origin`,
+        RETURNING user_id, state_hash, target_origin, sso_group`,
       [handoff.sha256(code)]);
     const row = rows[0];
     if (!handoff.redeemable(row, { state, origin: handoff.originOf(req.headers.origin) })) {
@@ -263,8 +273,11 @@ module.exports = function mountAuthRoutes(app) {
     }
     const u = await pool.query(`SELECT u.id, u.name, u.email, u.role, ${rolesSql('u')} FROM users u WHERE u.id = $1`, [row.user_id]);
     if (!u.rows.length) return res.status(400).json({ error: 'link expired, log in again' });
-    await newSession(res, req, row.user_id);
-    audit(req, 'auth.handoff', 'user', row.user_id, { site: row.target_origin });
+    // The session this browser had on the target site is replaced: end it.
+    const had = getCookie(req, SESSION_COOKIE);
+    if (had) await pool.query('DELETE FROM sessions WHERE token_hash = $1', [handoff.sha256(had)]);
+    await newSession(res, req, row.user_id, row.sso_group);
+    audit(req, 'auth.handoff', 'user', row.user_id, { site: row.target_origin, replaced: !!had });
     res.json({ data: u.rows[0] });
   }));
 

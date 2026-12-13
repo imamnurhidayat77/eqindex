@@ -3,13 +3,15 @@ const pool = require('../db');
 const { setSessionCookie } = require('./cookies');
 const { canActAs } = require('./roles');
 
-async function newSession(res, req, userId) {
+// ssoGroup: the cross-site group a handoff session joins (migration 170);
+// a login form starts a new group.
+async function newSession(res, req, userId, ssoGroup = null) {
   const token = crypto.randomBytes(32).toString('hex');
   const hash = crypto.createHash('sha256').update(token).digest('hex');
   await pool.query(
-    `INSERT INTO sessions (user_id, token_hash, user_agent, ip, expires_at)
-     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '30 days')`,
-    [userId, hash, (req.headers['user-agent'] || '').slice(0, 200), (req.ip || '').slice(0, 60)]);
+    `INSERT INTO sessions (user_id, token_hash, user_agent, ip, expires_at, sso_group)
+     VALUES ($1, $2, $3, $4, NOW() + INTERVAL '30 days', COALESCE($5::UUID, gen_random_uuid()))`,
+    [userId, hash, (req.headers['user-agent'] || '').slice(0, 200), (req.ip || '').slice(0, 60), ssoGroup]);
   setSessionCookie(req, res, token);
 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

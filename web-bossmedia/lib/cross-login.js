@@ -68,13 +68,18 @@ export async function continueHere(req, apiBase) {
     });
     if (!code || !CODE_RE.test(code) || !STATE_RE.test(state)) return res;
     try {
-      const r = await api(`${apiBase}/auth/handoff/redeem`, { origin: here, body: { code, state } });
+      // The session this browser had here (maybe another user) is replaced and revoked.
+      const had = req.cookies.get('eq_session')?.value;
+      const r = await api(`${apiBase}/auth/handoff/redeem`, { origin: here, body: { code, state }, cookie: had ? `eq_session=${had}` : '' });
       if (r.ok) for (const c of r.headers.getSetCookie()) res.headers.append('set-cookie', c);
     } catch { /* lands on `next` logged out */ }
     return res;
   }
+  // A sister-site link (from=...) always asks the site the visitor came from,
+  // so a session here for someone else is replaced by theirs. A plain visit
+  // (silent login, no from) keeps a working session as it is.
   const token = req.cookies.get('eq_session')?.value;
-  if (token) {
+  if (token && !q.has('from')) {
     const me = await fetch(`${apiBase}/auth/me`, { headers: { cookie: `eq_session=${token}` }, cache: 'no-store' }).catch(() => null);
     if (me?.ok) return go(req, next);
   }

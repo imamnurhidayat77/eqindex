@@ -2,12 +2,16 @@
 // domains, no shared cookies). EQMedia (web-bossmedia) runs the same
 // handshake in its own proxy.js.
 // Handshake, all server side in proxy.js:
-//  1. B /auth/continue?next=P&from=A  no session on B: keep a random state
-//     in an httpOnly cookie, send the browser to A /auth/handoff?state=S&next=P&from=B
+//  1. B /auth/continue?next=P&from=A  a sister-site link (or no session on
+//     B): keep a random state in an httpOnly cookie, send the browser to
+//     A /auth/handoff?state=S&next=P&from=B
 //  2. A /auth/handoff          logged in on A: API mints a 60 s code bound
 //     to S and B, browser goes to B /auth/continue?code=C&next=P
 //  3. B /auth/continue?code=C  API trades C + S (from the cookie) for a
-//     session on B, then P. Any failure just lands on P (logged out).
+//     session on B (replacing and revoking any session B had), then P. Any
+//     failure just lands on P with B's session as it was.
+// Sessions made this way share one sso_group with the site that minted the
+// code, so logging out on any site ends them all (api /auth/logout).
 import { NextResponse } from 'next/server.js';
 import { PRODUCT_NAMES, currentProduct, otherProduct, productUrls } from './products.js';
 import { BOSSMEDIA_URL, EQMEDIA } from './bossmedia.js';
@@ -68,13 +72,18 @@ export async function continueHere(req, apiBase) {
     });
     if (!code || !CODE_RE.test(code) || !STATE_RE.test(state) || !here) return res;
     try {
-      const r = await api(`${apiBase}/auth/handoff/redeem`, { origin: here, body: { code, state } });
+      // The session this browser had here (maybe another user) is replaced and revoked.
+      const had = req.cookies.get('eq_session')?.value;
+      const r = await api(`${apiBase}/auth/handoff/redeem`, { origin: here, body: { code, state }, cookie: had ? `eq_session=${had}` : '' });
       if (r.ok) for (const c of r.headers.getSetCookie()) res.headers.append('set-cookie', c);
     } catch { /* lands on `next` logged out */ }
     return res;
   }
+  // A sister-site link (from=...) always asks the site the visitor came from,
+  // so a session here for someone else is replaced by theirs. A plain visit
+  // (silent login, no from) keeps a working session as it is.
   const token = req.cookies.get('eq_session')?.value;
-  if (token) {
+  if (token && !q.has('from')) {
     const me = await fetch(`${apiBase}/auth/me`, { headers: { cookie: `eq_session=${token}` }, cache: 'no-store' }).catch(() => null);
     if (me?.ok) return go(req, next);
   }
