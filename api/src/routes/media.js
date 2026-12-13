@@ -10,6 +10,7 @@ const { resolveId } = require('../lib/resolve');
 const { sendMail } = require('../lib/mailer');
 const { notifyPurchases, notifyReelUpdated } = require('../lib/orderNotify');
 const { notifyVolunteer } = require('../lib/volunteerNotify');
+const { VOLUNTEERS_SQL, groupVolunteers } = require('../lib/showHelp');
 const { alertAdminsToReview } = require('../lib/organizerNotify');
 const { rankEventMatches, nameTokens, MATCH_DAYS } = require('../lib/eventMatch');
 const { reelMediaError } = require('../lib/reelOrders');
@@ -4140,7 +4141,9 @@ module.exports = function mountMediaRoutes(app) {
         FROM event_volunteers ev JOIN users u ON u.id = ev.user_id
         WHERE ev.event_id = $1 ORDER BY ev.created_at`,
       [found.event.id, req.authUser.id]);
-    res.json({ data: rows });
+    // The show's one list (migration 169): job sign-ups from EQEvents too.
+    const everyone = groupVolunteers((await pool.query(VOLUNTEERS_SQL, [found.event.id])).rows);
+    res.json({ data: rows, everyone });
   }));
 
   app.post('/api/organizer/events/:id/volunteers', needRole('ORGANIZER'), asyncH(async (req, res) => {

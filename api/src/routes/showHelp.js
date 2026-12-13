@@ -11,6 +11,7 @@ const { both, UUID_RE } = require('../lib/liveAccess');
 const SP = require('../lib/showSponsors');
 const H = require('../lib/showHelp');
 const { canPreview } = require('./entries');
+const { notifyVolunteer } = require('../lib/volunteerNotify');
 
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const FORMS_PER_10_MIN = 10;
@@ -159,6 +160,32 @@ module.exports = function mountShowHelpRoutes(app) {
     const { rowCount } = await pool.query('UPDATE volunteer_jobs SET active = FALSE WHERE id = $1 AND event_id = $2', [req.params.jobId, req.params.id]);
     if (!rowCount) throw refuse(404, 'Job not found');
     await audit(req, 'show.volunteer_job.remove', 'event', req.params.id, { job_id: req.params.jobId });
+    res.json({ data: { ok: true } });
+  }));
+
+  // The show's one volunteer list: job sign-ups and the EQMedia crew.
+  both(app, 'get', '/shows/:id/volunteers', 'event', asyncH(async (req, res) => {
+    const { rows } = await pool.query(H.VOLUNTEERS_SQL, [req.params.id]);
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ data: H.groupVolunteers(rows) });
+  }), 'view');
+
+  // Puts someone who signed up for a job on the EQMedia crew, so the
+  // organiser can share credit with them. They need an EQIndex account.
+  both(app, 'post', '/shows/:id/volunteers/:signupId/crew', 'event', asyncH(async (req, res) => {
+    if (!UUID_RE.test(req.params.signupId)) throw refuse(404, 'Not signed up');
+    const v = (await pool.query(
+      'SELECT user_id, name, on_crew FROM show_volunteers WHERE event_id = $1 AND signup_id = $2', [req.params.id, req.params.signupId])).rows[0];
+    if (!v) throw refuse(404, 'Not signed up');
+    if (!v.user_id) throw refuse(409, `${v.name} has no EQIndex account yet. Ask them to sign up with the email they gave.`);
+    if (!v.on_crew) {
+      await pool.query(
+        'INSERT INTO event_volunteers (event_id, user_id, added_by) VALUES ($1, $2, $3) ON CONFLICT (event_id, user_id) DO NOTHING',
+        [req.params.id, v.user_id, req.authUser.id]);
+      const ev = (await pool.query('SELECT e.name, o.name AS organizer FROM events e LEFT JOIN organizers o ON o.id = e.organizer_id WHERE e.id = $1', [req.params.id])).rows[0];
+      notifyVolunteer('added', { userId: v.user_id, eventId: req.params.id, organizer: ev?.organizer || req.authUser.name, event: ev?.name });
+      await audit(req, 'event.volunteer.add', 'event', req.params.id, { user_id: v.user_id, signup_id: req.params.signupId });
+    }
     res.json({ data: { ok: true } });
   }));
 

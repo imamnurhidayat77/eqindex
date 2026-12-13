@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { nzdc, studio } from '../../../lib/studio';
+import { nzdc, studio, studioFetch } from '../../../lib/studio';
 import { useAuthed } from '../../../lib/use-authed';
 import { SiteFooter, SiteHeader } from '../../../components/figma';
 import SearchSelect from '../../../components/SearchSelect';
@@ -48,6 +48,7 @@ function Crew() {
   const [events, setEvents] = useState(null);
   const [eventId, setEventId] = useState('');
   const [roster, setRoster] = useState(null);
+  const [signups, setSignups] = useState([]); // the show's one list (EQEvents job sign-ups not on the crew)
   const [history, setHistory] = useState(null);
   const [wallet, setWallet] = useState(undefined);
   const [msg, setMsg] = useState(null);
@@ -62,8 +63,8 @@ function Crew() {
     studio.get('/api/organizer/grants').then((r) => setHistory(r || [])).catch(() => setHistory([]));
   }, []);
   const loadRoster = useCallback((id) => {
-    setRoster(null);
-    studio.get(`/api/organizer/events/${id}/volunteers`).then((r) => setRoster(r || []))
+    setRoster(null); setSignups([]);
+    studioFetch(`/api/organizer/events/${id}/volunteers`).then((j) => { setRoster(j.data || []); setSignups((j.everyone || []).filter((p) => !p.on_crew)); })
       .catch((e) => { setRoster([]); setMsg({ err: true, text: volunteerError(e.message) }); });
   }, []);
 
@@ -178,6 +179,27 @@ function Crew() {
                     ))}
                   </ul>
                 )}
+                {signups.length > 0 && (
+                  <>
+                    <h4 className={s.signupsTitle}>Signed up on EQEvents</h4>
+                    <p className={s.signupsNote}>The show&apos;s volunteer jobs. Add someone to the crew to give them balance; they need an account with the email they gave.</p>
+                    <ul className={s.crewList}>
+                      {signups.map((p) => (
+                        <li key={p.key} className={s.crewRow}>
+                          <span className={s.avatar} aria-hidden="true">{initialOf(p.name, p.email)}</span>
+                          <div className={s.crewWho}>
+                            <strong>{p.name}</strong>
+                            <span>{[p.jobs.map((j) => j.title).join(', '), p.email].filter(Boolean).join(' · ')}</span>
+                          </div>
+                          <div className={s.crewShared}><span>Account</span><strong>{p.user_id ? 'Yes' : 'Not yet'}</strong></div>
+                          <div className={s.crewActions}>
+                            {p.user_id && <AddSignup eventId={eventId} person={p} onAdded={() => { loadRoster(eventId); setMsg({ text: `${p.name} is on the crew. We emailed them.` }); }} />}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </section>
 
               <section className={s.card} aria-labelledby="history-title">
@@ -217,6 +239,23 @@ function Crew() {
           onClose={() => setGrantTo(null)} onGranted={onGranted} />
       )}
     </div>
+  );
+}
+
+// Puts an EQEvents job sign-up on the crew (same route as adding by email).
+function AddSignup({ eventId, person, onAdded }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function add() {
+    setBusy(true); setError('');
+    try { await studio.post(`/api/organizer/events/${eventId}/volunteers`, { email: person.email }); onAdded(); }
+    catch (e) { setError(volunteerError(e.message)); setBusy(false); }
+  }
+  return (
+    <>
+      <button type="button" className={s.action} onClick={add} disabled={busy} aria-label={`Add ${person.name} to the crew`}>{busy ? 'Adding…' : 'Add to crew'}</button>
+      {error && <span role="alert" className={s.signupsError}>{error}</span>}
+    </>
   );
 }
 

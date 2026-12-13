@@ -9,6 +9,7 @@ import { FIELD } from '../../components/AdminForm';
 import Combobox from '../../components/Combobox';
 import { useNameLookup } from '../../components/useNameLookup';
 import MyHorses from '../../components/MyHorses';
+import MyBrands from '../../components/MyBrands';
 import { useConfirm } from '../../components/useConfirm';
 import { fmtDay } from '../../lib/dates';
 import { money } from '../../lib/live.mjs';
@@ -221,6 +222,7 @@ export default function Account() {
         <>
           <Entries rows={entries} />
           {entries.length > 0 && <p className="mb-8 text-[13px]"><Link className="underline decoration-line underline-offset-4" href={hrefFor('/enter')}>Enter another show</Link></p>}
+          <MyBrands api={api} />
           <MyHorses data={horses} onLink={linkHorse} api={api} onChange={async () => setHorses(await api('/me/horses'))} />
           <details className="group" open={saved.riders.length + saved.horses.length === 0}>
             <summary className="mb-3 cursor-pointer text-[14px] font-semibold text-white">

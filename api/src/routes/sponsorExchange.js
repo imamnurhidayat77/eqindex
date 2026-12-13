@@ -327,8 +327,8 @@ module.exports = function mountSponsorExchangeRoutes(app) {
     const v = clean(() => S.cleanBrief(req.body, { create: true }));
     const sponsorId = await sponsorIdOrNull(req.body?.show_sponsor_id);
     const { rows } = await pool.query(
-      `INSERT INTO ambassador_briefs (user_id, show_sponsor_id, brand_name, title, levels, region, discipline, riders_wanted, gives, gives_amount, asks, period_start, period_end, apply_by, requirements)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+      `INSERT INTO ambassador_briefs (user_id, show_sponsor_id, sponsor_id, brand_name, title, levels, region, discipline, riders_wanted, gives, gives_amount, asks, period_start, period_end, apply_by, requirements)
+       VALUES ($1,$2,(SELECT sponsor_id FROM show_sponsors WHERE id = $2::UUID),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
       [uid, sponsorId, v.brand_name, v.title, v.levels, v.region, v.discipline, v.riders_wanted, v.gives, v.gives_amount, v.asks, v.period_start, v.period_end, v.apply_by, v.requirements]);
     audit(req, 'sponsor_exchange.brief.create', 'ambassador_briefs', rows[0].id, { brand: v.brand_name });
     await mail({ to: await adminEmails(), subject: `Sponsor Exchange: brief from ${v.brand_name} to check`, lines: [
@@ -345,7 +345,7 @@ module.exports = function mountSponsorExchangeRoutes(app) {
     const sponsorId = await sponsorIdOrNull(req.body?.show_sponsor_id);
     const status = b.status === 'rejected' ? 'pending' : b.status;
     await pool.query(
-      `UPDATE ambassador_briefs SET show_sponsor_id = $2, brand_name = $3, title = $4, levels = $5, region = $6, discipline = $7, riders_wanted = $8,
+      `UPDATE ambassador_briefs SET show_sponsor_id = $2, sponsor_id = (SELECT sponsor_id FROM show_sponsors WHERE id = $2::UUID), brand_name = $3, title = $4, levels = $5, region = $6, discipline = $7, riders_wanted = $8,
          gives = $9, gives_amount = $10, asks = $11, period_start = $12, period_end = $13, apply_by = $14, requirements = $15, status = $16,
          reject_reason = CASE WHEN $16 = 'pending' THEN NULL ELSE reject_reason END, updated_at = NOW() WHERE id = $1`,
       [b.id, sponsorId, v.brand_name, v.title, v.levels, v.region, v.discipline, v.riders_wanted, v.gives, v.gives_amount, v.asks, v.period_start, v.period_end, v.apply_by, v.requirements, status]);

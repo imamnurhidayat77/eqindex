@@ -196,6 +196,9 @@
 .cardHead p { margin: 4px 0 0; color: #9a9a9a; font-size: 12px; line-height: 1.45; }
 .cardHead .segment button { min-height: 30px; padding: 0 10px; font-size: 12px; }
 .skeletonSmall { height: 120px; border: 1px solid #1f1f1f; background: linear-gradient(90deg, #101010, #161616, #101010); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.signupsTitle { margin: 22px 0 4px; color: #fff; font-size: 14px; font-weight: 600; }
+.signupsNote { margin: 0 0 12px; color: #9a9a9a; font-size: 13px; line-height: 1.5; }
+.signupsError { display: block; color: #ff8a80; font-size: 12px; }
 .crewEmpty { margin: 0; padding: 18px; border: 1px dashed #2c2c2c; color: #9a9a9a; font-size: 13px; line-height: 1.5; }
 
 .addRow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid #222; }

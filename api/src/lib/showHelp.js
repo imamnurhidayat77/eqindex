@@ -99,4 +99,30 @@ function cleanSignup(body) {
 
 const spotsLeft = (job) => Math.max(0, job.people_needed - (job.taken || 0));
 
-module.exports = { ENQUIRY_STATUSES, MAX_JOBS, cleanEnquiry, cleanJob, cleanSignup, spotsLeft };
+// One volunteer list per show (migration 169 view show_volunteers): the
+// EQMedia crew and everyone who signed up for a job. $1 = event id.
+const VOLUNTEERS_SQL = `SELECT signup_id, job_id, job_title, job_date::TEXT AS job_date, to_char(starts_at, 'HH24:MI') AS starts_at,
+       user_id, name, email, phone, note, created_at, on_crew
+  FROM show_volunteers WHERE event_id = $1 ORDER BY created_at`;
+
+// Rows of that list folded into one entry per person (account, else email),
+// with the jobs they took, in sign-up order.
+function groupVolunteers(rows) {
+  const people = new Map();
+  for (const r of rows) {
+    const key = r.user_id ? `u:${r.user_id}` : `e:${String(r.email || '').trim().toLowerCase()}`;
+    let p = people.get(key);
+    if (!p) {
+      p = { key, user_id: r.user_id || null, name: r.name, email: r.email, phone: r.phone || null, note: r.note || null,
+        on_crew: false, jobs: [] };
+      people.set(key, p);
+    }
+    p.on_crew = p.on_crew || !!r.on_crew;
+    p.phone = p.phone || r.phone || null;
+    if (r.signup_id) p.jobs.push({ signup_id: r.signup_id, job_id: r.job_id, title: r.job_title, job_date: r.job_date || null, starts_at: r.starts_at || null });
+  }
+  return [...people.values()];
+}
+
+module.exports = {
+  VOLUNTEERS_SQL, groupVolunteers, ENQUIRY_STATUSES, MAX_JOBS, cleanEnquiry, cleanJob, cleanSignup, spotsLeft };

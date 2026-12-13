@@ -15,6 +15,7 @@ import { fmtDay } from '../../lib/dates';
 import { showDays } from '../../lib/organizer.mjs';
 import { jobTime, spotsLabel } from '../../lib/get-involved.mjs';
 import { Note, Stat } from './bits';
+import VolunteerList from './VolunteerList';
 
 const ACTION = 'text-[13px] text-muted underline decoration-line underline-offset-4 hover:text-white cursor-pointer';
 const EMPTY_JOB = { title: '', job_date: '', starts_at: '', ends_at: '', people_needed: '1', reward: '', note: '' };
@@ -24,10 +25,12 @@ export default function VolunteersTab({ view }) {
   const live = useLiveConsole();
   const base = `${live.api}/shows/${view.show.id}`;
   const [jobs, setJobs] = useState(null);
+  const [listKey, setListKey] = useState(0);
   const [editing, setEditing] = useState(null); // { id?, form }
   const [msg, setMsg] = useState({});
   const [confirm, confirmDialog] = useConfirm();
   const load = async () => {
+    setListKey((k) => k + 1);
     try { setJobs(await call(`${base}/volunteer-jobs`)); }
     catch (e) { setJobs([]); setMsg({ err: e.message }); }
   };
@@ -109,6 +112,7 @@ export default function VolunteersTab({ view }) {
         )}
         <div className="mt-3"><Note {...msg} /></div>
       </div>
+      <VolunteerList base={base} canManage={!!view.can?.manage} reloadKey={listKey} />
       {confirmDialog}
       {editing && <JobDialog base={base} days={showDays(view.show.date_start, view.show.date_end)} editing={editing} onClose={() => setEditing(null)}
         onSaved={async (text) => { setEditing(null); await load(); setMsg({ ok: text }); }} />}
