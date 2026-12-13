@@ -663,7 +663,9 @@ export default function MediaPurchase({ media, eventName, eventSlug, backHref, b
                   ))}
                   </div>
                 ))}
-            {!isReel && logos.length > 0 && (() => {
+            {/* Shown even with no funded event sponsor: buyers can add their
+                own logos (no discount) and pick a template. */}
+            {!isReel && (() => {
               // Quick picks (P1): the buyer's picked sponsors, else the event
               // sponsor with the biggest funded discount (else the first one).
               // Nothing is applied until a style is tapped, so no silent opt-in.

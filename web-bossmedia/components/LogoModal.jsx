@@ -146,7 +146,8 @@ export default function LogoModal({ open, onClose, logos, logoIds, logoPos = {},
     // Nothing picked yet: open on Sponsors, the one step Save needs.
     setTab(startLogos.length ? 'template' : 'sponsor');
     setDraftTags(normalizeTagDraft(tags));
-    setSpTab('event');
+    // No event sponsor funds a discount: start on the buyer's own logos.
+    setSpTab(onlyEvent.length ? 'event' : 'mine');
     setShowUpload(false);
     setDraftPos(Object.fromEntries(logoIds.map((id, i) => [id, logoPos[id] || LOGO_POSITIONS[i % LOGO_POSITIONS.length]])));
     // No saved design, or a retired one: start on the best fit for this
