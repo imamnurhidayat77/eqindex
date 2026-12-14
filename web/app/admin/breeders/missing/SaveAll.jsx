@@ -3,8 +3,8 @@ import { useState } from 'react';
 import Modal, { BTN_OUTLINE } from '../../../../components/Modal';
 import { useAdminApi } from '../../../../components/useAdminApi';
 import { BTN_PRIMARY } from '../../../../lib/admin-tokens';
+import { likelihood } from '../../../../lib/breeder-bulk.mjs';
 
-const SOURCE = { picked: 'Picked', name: 'Name match', ai: 'AI guess' };
 const MINI_TH = 'sticky top-0 bg-card text-left text-[12px] text-muted font-medium px-2 py-2 border-b border-line';
 const MINI_TD = 'px-2 py-1.5 border-b border-rowline align-top';
 const n = (x, one, many = `${one}s`) => `${x.toLocaleString('en-NZ')} ${x === 1 ? one : many}`;
@@ -37,7 +37,7 @@ export default function SaveAll({ changes, onClose, onSaved }) {
 
   return (
     <Modal wide title={`Save ${n(changes.length, 'breeder')}`} onClose={busy ? () => {} : onClose}
-      sub="Each listed horse gets the breeder shown: the one picked in its row, otherwise the suggestion. Untick any that look wrong."
+      sub="Each listed horse gets the breeder shown: the one picked in its row, otherwise the suggestion. Likeliest first; the % is the share of horses with that name pattern bred there. Untick any that look wrong."
       footer={[
         <button key="cancel" type="button" className={BTN_OUTLINE} onClick={onClose} disabled={busy}>Cancel</button>,
         <button key="go" type="button" className={`${BTN_PRIMARY} disabled:opacity-60`} disabled={busy || !chosen.length} onClick={save}>
@@ -51,7 +51,7 @@ export default function SaveAll({ changes, onClose, onSaved }) {
               <input type="checkbox" className="h-4 w-4 accent-gold" aria-label="Select all horses" checked={allOn}
                 onChange={() => setOff(allOn ? new Set(changes.map((c) => c.id)) : new Set())} disabled={busy} />
             </th>
-            <th className={MINI_TH}>Horse</th><th className={MINI_TH}>Breeder</th><th className={MINI_TH}>From</th>
+            <th className={MINI_TH}>Horse</th><th className={MINI_TH}>Breeder</th><th className={MINI_TH}>Likelihood</th>
           </tr></thead>
           <tbody>
             {changes.map((c) => (
@@ -62,7 +62,10 @@ export default function SaveAll({ changes, onClose, onSaved }) {
                 </td>
                 <td className={`${MINI_TD} font-medium break-words`}>{c.horse}</td>
                 <td className={`${MINI_TD} break-words`}>{c.new_breeder}</td>
-                <td className={`${MINI_TD} text-muted whitespace-nowrap`}>{SOURCE[c.source] || ''}</td>
+                <td className={`${MINI_TD} text-muted`}>
+                  <span className="text-body whitespace-nowrap">{likelihood(c).label}</span>
+                  {likelihood(c).detail && <div className="text-faint text-[11px] break-words">{likelihood(c).detail}</div>}
+                </td>
               </tr>
             ))}
           </tbody>

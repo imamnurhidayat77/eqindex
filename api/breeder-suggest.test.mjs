@@ -24,6 +24,7 @@ test('a strong suffix suggests its breeder with high confidence', () => {
   const s = suggestFromName('Bellagio NZPH', learnAffixes(known));
   assert.equal(s.breeder, 'NZPH');
   assert.equal(s.confidence, 'high');
+  assert.equal(s.share, 86); // 6 of 7
   assert.match(s.reason, /6 of 7 “NZPH” horses/);
 });
 

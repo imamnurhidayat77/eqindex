@@ -76,6 +76,7 @@ function suggestFromName(name, learned) {
   const { hit } = best;
   return {
     breeder: hit.breeder, source: 'name', confidence: confidenceOf(hit), affix: hit.text,
+    share: Math.round((hit.matches / hit.known) * 100), // % of known horses with this affix bred here
     reason: `${hit.matches} of ${hit.known} “${hit.text}” horses`,
   };
 }
