@@ -25,3 +25,17 @@ export function planMerges(groups) {
   const keepers = new Set(pairs.map((p) => p.into.id));
   return [...pairs.filter((p) => !keepers.has(p.from.id)), ...pairs.filter((p) => keepers.has(p.from.id))];
 }
+
+// Preview text for profile fields of one merge result: what the duplicate
+// fills on the kept record, and where both disagree (the kept value stays).
+const FIELD_LABELS = { year_of_birth: 'born', fei_id: 'FEI id', image_url: 'photo', owner_id: 'owner', damsire: 'dam sire' };
+const HIDDEN_VALUES = new Set(['image_url', 'owner_id']);
+const label = (f) => FIELD_LABELS[f] || f.replace(/_/g, ' ');
+
+export function profileNotes(result) {
+  const filled = Object.entries(result?.filled || {})
+    .map(([f, v]) => (HIDDEN_VALUES.has(f) ? label(f) : `${label(f)} ${v}`));
+  const conflicts = (result?.conflicts || [])
+    .map((c) => `${label(c.field)}: keeps ${c.keep}, drops ${c.other}`);
+  return { filled, conflicts };
+}

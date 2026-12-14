@@ -6,7 +6,7 @@ import { useAdminApi } from './useAdminApi';
 import EntityPicker from './EntityPicker';
 import { ConfirmDialog } from './Modal';
 import { fmtDay } from '../lib/dates';
-import { groupKey, planMerges } from '../lib/merge-plan.mjs';
+import { groupKey, planMerges, profileNotes } from '../lib/merge-plan.mjs';
 
 // Merge duplicate horses or riders (/admin/horses/merge, /admin/riders/merge).
 // Every merge is previewed first (the API runs the real merge and rolls it
@@ -326,10 +326,13 @@ export default function MergeRecords({ kind }) {
                 {r.ok ? (
                   <p className="text-muted">
                     {summary(r.moved) === NOTHING ? 'Nothing to move.' : `Moves ${summary(r.moved)}.`}
-                    {Object.keys(r.filled || {}).length > 0 && ` Fills ${Object.keys(r.filled).join(', ')}.`}
+                    {profileNotes(r).filled.length > 0 && ` Fills ${profileNotes(r).filled.join(', ')}.`}
                     {Object.values(r.removed || {}).some((n) => n > 0) && ` Clears ${summary(r.removed)}.`}
                   </p>
                 ) : <p className="text-blood">Can&rsquo;t merge: {r.error}</p>}
+                {r.ok && profileNotes(r).conflicts.length > 0 && (
+                  <p className="text-gold">Different on the two {K.many}: {profileNotes(r).conflicts.join('; ')}. Edit the kept {K.one} after merging if the dropped value is right.</p>
+                )}
               </li>
             ))}
           </ul>

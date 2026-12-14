@@ -6,6 +6,7 @@ const { asyncH } = require('../lib/async');
 const { paging, likeTerm } = require('../lib/http');
 const { audit } = require('../lib/audit');
 const { needRole } = require('../lib/auth');
+const { blankFields, profileConflicts } = require('../lib/mergeProfile');
 const { ROLES, changeRoles, ensureRoleProfile, rolesSql } = require('../lib/roles');
 const { totalFaults } = require('../lib/roundEdit');
 const { bustCache, bustPublic } = require('../middleware/cache');
@@ -1558,6 +1559,20 @@ module.exports = function mountAdminRoutes(app) {
   const MERGE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const humanMergeError = (e) => (e && e.code === 'P0001' ? e.message : null);
   const MAX_MERGE_PAIRS = 50; // one admin selection; each pair is a full merge
+  // Before merge_horse: blank text fields ('' or spaces) on either horse
+  // become NULL, so the duplicate's sire, dam etc. fill the kept horse. Returns
+  // the fields where both horses disagree (the kept value stays).
+  async function prepareHorseMerge(client, from_id, into_id) {
+    const { rows } = await client.query('SELECT * FROM horses WHERE id = ANY($1::uuid[])', [[from_id, into_id]]);
+    for (const h of rows) {
+      const blanks = blankFields(h);
+      if (blanks.length) {
+        await client.query(`UPDATE horses SET ${blanks.map((f) => `${f} = NULL`).join(', ')} WHERE id = $1`, [h.id]);
+      }
+    }
+    const byId = new Map(rows.map((h) => [h.id, h]));
+    return profileConflicts(byId.get(into_id), byId.get(from_id));
+  }
   const MERGE_KINDS = {
     horses: {
       kind: 'horse',
@@ -1698,9 +1713,10 @@ module.exports = function mountAdminRoutes(app) {
           const row = { from_id, into_id, from_name: names.get(from_id) || null, into_name: names.get(into_id) || null };
           await client.query('SAVEPOINT pair');
           try {
+            const conflicts = kind === 'horse' ? await prepareHorseMerge(client, from_id, into_id) : [];
             const out = (await client.query(`SELECT merge_${kind}($1, $2, $3) AS r`, [from_id, into_id, req.authUser?.id || null])).rows[0].r;
             await client.query('RELEASE SAVEPOINT pair');
-            results.push({ ...row, ok: true, ...out, merge_id: dryRun ? null : out.merge_id });
+            results.push({ ...row, ok: true, ...out, conflicts, merge_id: dryRun ? null : out.merge_id });
           } catch (e) {
             await client.query('ROLLBACK TO SAVEPOINT pair');
             const msg = humanMergeError(e);
