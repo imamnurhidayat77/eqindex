@@ -35,12 +35,16 @@ LIKE = re.compile(
     r'|equitation|hoyq|top of the south|main-event', re.I)
 
 
+# The organiser says the class is not a series leg ("(Non ESNZ Series)").
+NOT_SERIES = re.compile(
+    r'\bnon[-\s]*(?:esnz[-\s]*)?series\b|\bnot\s+(?:an?\s+)?(?:esnz\s+)?series\b|\bno\s+series\b', re.I)
+
 HUNTER = re.compile(r'hoyq|equitation|hunter|\bnational\s*series\b')
 
 
 def suggest_series_key(class_name):
     n = (class_name or '').lower()
-    if not n:
+    if not n or NOT_SERIES.search(n):
         return None
     # Show-hunter national series share words like "amateur"/"junior" but
     # belong to a different sport — never map.
@@ -59,4 +63,5 @@ def suggest_series_key(class_name):
 
 
 def series_like(class_name):
-    return bool(LIKE.search(class_name or ''))
+    n = class_name or ''
+    return bool(LIKE.search(n)) and not NOT_SERIES.search(n)

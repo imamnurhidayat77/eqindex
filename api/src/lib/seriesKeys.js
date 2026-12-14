@@ -32,11 +32,16 @@ const YOUNG_SERIES = { 5: 'five-yo-series', 6: 'six-yo-series', 7: 'seven-yo-ser
 
 // Mentions a series-like concept but with no confident mapping — needs a
 // human verdict (set a key or confirm non-series), never silent.
+// The organiser says the class is not a series leg, whatever series words the
+// name has: "Young Rider 1.35m - Article 238.2.2 (Non ESNZ Series)" (Equipe,
+// Takapoto WC Round 1 2026).
+const NOT_SERIES = /\bnon[-\s]*(?:esnz[-\s]*)?series\b|\bnot\s+(?:an?\s+)?(?:esnz\s+)?series\b|\bno\s+series\b/i;
+
 const LIKE = /series|grand\s*pr[io]x|mini\s*prix|pro[-\s]?am|young\s*rider|junior\s*rider|amateur|tertiary|premier\s*league|young\s*horse|breed(?:ing|ers?)|futurity|equitation|hoyq|top of the south|main-event/i;
 
 function suggestSeriesKey(className) {
   const n = String(className || '').toLowerCase();
-  if (!n) return null;
+  if (!n || NOT_SERIES.test(n)) return null;
   // Show-hunter national series (HOYQ / equitation / "National Series") share
   // words like "amateur"/"junior" but belong to a different sport — never map.
   if (/hoyq|equitation|hunter|\bnational\s*series\b/.test(n)) return null;
@@ -51,7 +56,8 @@ function suggestSeriesKey(className) {
 }
 
 function seriesLike(className) {
-  return LIKE.test(String(className || ''));
+  const n = String(className || '');
+  return LIKE.test(n) && !NOT_SERIES.test(n);
 }
 
 // Fill empty series_key from the class name. Returns {tagged, verify} where
@@ -80,9 +86,35 @@ function autoTagRecords(records) {
 // Young horse series key by age (five/six/seven-yo-series), or null.
 function youngHorseSeries(className) {
   const n = String(className || '').toLowerCase();
-  if (!YOUNG_HORSE.test(n) || /futurity/.test(n)) return null;
+  if (!YOUNG_HORSE.test(n) || /futurity/.test(n) || NOT_SERIES.test(n)) return null;
   const m = n.match(YOUNG_AGE);
   return m ? YOUNG_SERIES[m[1]] : null;
 }
 
-module.exports = { suggestSeriesKey, seriesLike, autoTagRecords, youngHorseSeries };
+// ESNZ calendar flag (events.series_flags, from the show dates card) that
+// each series key needs. Keys not listed (custom series) are not checked.
+const SERIES_FLAG = {
+  'world-cup-series': 'WC',
+  'premier-league-series': 'PL',
+  'grand-prix-series': 'HGP',
+  'pony-grand-prix-series': 'PGP',
+  'young-rider-series': 'YR',
+  'junior-rider-series': 'J',
+  'amateur-rider-series': 'AR',
+  'pro-am-series': 'PA',
+  'tertiary-series': 'T',
+  'five-yo-series': '5YO',
+  'six-yo-series': '6YO',
+  'seven-yo-series': '7YO',
+};
+
+// False when the show's calendar flags are known and do not include this
+// series (ESNZ: only shows on the dates card with that flag hold a leg).
+// No flags (show not on the calendar) = no check.
+function showRunsSeries(seriesKey, showFlags) {
+  const flag = SERIES_FLAG[seriesKey];
+  if (!flag || !Array.isArray(showFlags) || !showFlags.length) return true;
+  return showFlags.includes(flag);
+}
+
+module.exports = { suggestSeriesKey, seriesLike, autoTagRecords, youngHorseSeries, showRunsSeries };

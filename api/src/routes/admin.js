@@ -16,7 +16,7 @@ const {
   summarizeAssist, loadSeriesMap, applySeriesMap, parseCsv, csvRuleRecords, prepareCsvRecords,
   normName, groundRecords, ungroundedWarning, loadSeriesKeys,
 } = require('../lib/assist');
-const { suggestSeriesKey, seriesLike } = require('../lib/seriesKeys');
+const { suggestSeriesKey, seriesLike, showRunsSeries } = require('../lib/seriesKeys');
 const { importClassParts } = require('../lib/className');
 const {
   isBatchId, emptyCreated, similarNames, isUngroundedCell, fillIfNull, updateRound, openBatch, closeBatch, undoBatch, UndoError,
@@ -713,6 +713,14 @@ module.exports = function mountAdminRoutes(app) {
       const out = [];
       let okCount = 0, updatedRows = 0, enriched = 0, seriesTagged = 0, seriesMemory = 0, heightInferred = 0;
       const seriesVerify = new Map(); // class name -> rows, series-like but no key match
+      const seriesOffCalendar = new Map(); // "class → key" -> rows, key dropped: show not flagged for it
+      const showFlags = new Map(); // event id -> ESNZ calendar series flags
+      const flagsOf = async (id) => {
+        if (!showFlags.has(id)) {
+          showFlags.set(id, (await client.query('SELECT series_flags FROM events WHERE id = $1', [id])).rows[0]?.series_flags || null);
+        }
+        return showFlags.get(id);
+      };
       const heightMissing = new Set(); // new class names still without height
       // Remembered series mappings (per admin) fill gaps the name rules miss.
       const memMaps = await loadSeriesMap(req.authUser?.id).catch(() => []);
@@ -873,11 +881,19 @@ module.exports = function mountAdminRoutes(app) {
         const explicitSeries = givenSeries && knownSeries(givenSeries) ? givenSeries : '';
         const memKey = !explicitSeries ? memHit(clsTitle) : null;
         const autoKey = !explicitSeries && !memKey ? suggestSeriesKey(clsTitle) : null;
-        const seriesKey = explicitSeries || memKey || (autoKey && knownSeries(autoKey) ? autoKey : null);
+        let seriesKey = explicitSeries || memKey || (autoKey && knownSeries(autoKey) ? autoKey : null);
+        // A show that is not on the ESNZ calendar for this series holds no leg
+        // of it ("Non ESNZ Series" classes at Takapoto WC Round 1 2026).
+        const offCalendar = seriesKey && !showRunsSeries(seriesKey, await flagsOf(rEvId));
+        if (offCalendar) {
+          const k = `${cls} → ${seriesKey}`;
+          seriesOffCalendar.set(k, (seriesOffCalendar.get(k) || 0) + 1);
+          seriesKey = null;
+        }
         const seriesSuggested = !explicitSeries && !!seriesKey;
         if (seriesSuggested) seriesTagged++;
-        if (memKey) seriesMemory++;
-        if (!seriesKey && cls && seriesLike(clsTitle)) seriesVerify.set(cls, (seriesVerify.get(cls) || 0) + 1);
+        if (memKey && seriesKey) seriesMemory++;
+        if (!seriesKey && !offCalendar && cls && seriesLike(clsTitle)) seriesVerify.set(cls, (seriesVerify.get(cls) || 0) + 1);
         const ck = `${rEvId}|${clsTitle}|${cdate || ''}`;
         const wantClass = g(ci.class_id);
         const ckey = wantClass ? `id|${wantClass}` : ck;
@@ -1041,6 +1057,7 @@ module.exports = function mountAdminRoutes(app) {
         enriched, events: evList, series_tagged: seriesTagged, series_memory: seriesMemory,
         series_verify: [...seriesVerify.entries()].map(([name, rows]) => ({ name, rows })),
         series_blocking: blocking,
+        series_off_calendar: [...seriesOffCalendar.entries()].map(([name, rows]) => ({ name, rows })),
         height_inferred: heightInferred, height_missing: [...heightMissing],
       };
       if (dry_run) {

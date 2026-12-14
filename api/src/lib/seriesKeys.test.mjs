@@ -2,7 +2,7 @@
 // Run: node --test src/lib/seriesKeys.test.mjs  (no DB, no network)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suggestSeriesKey, seriesLike, autoTagRecords, youngHorseSeries } from './seriesKeys.js';
+import { suggestSeriesKey, seriesLike, autoTagRecords, youngHorseSeries, showRunsSeries } from './seriesKeys.js';
 
 test('confident names map (prod precedents)', () => {
   assert.equal(suggestSeriesKey('6 Treadlite Young Rider Series 1.25m - 1.35 Art 238 2.2'), 'young-rider-series');
@@ -93,4 +93,31 @@ test('young horse classes split by age (no single young horse series)', () => {
   assert.equal(youngHorseSeries('Young Horse 1.10m'), null);
   assert.equal(youngHorseSeries('7 Year Old Futurity'), null);
   assert.equal(suggestSeriesKey('6 year old horses 1.20m - special 2 phase'), 'six-yo-series');
+});
+
+// Equipe titles at Takapoto WC Round 1 2026, a show flagged WC only.
+test('"Non ESNZ Series" classes are never tagged and need no verdict', () => {
+  for (const n of [
+    'Young Rider 1.35m - Article 238.2.2 (Non ESNZ Series)',
+    'Pro Am Rider 1.25m - Article 238.2.2 (Non ESNZ Series)',
+    '6 year old horses 1.20m - Article 274.2.5.1 special 2 phase (Non ESNZ Series)',
+    'Amateur Rider 1.10m (non-series)',
+    'Junior Rider 1.20m - not a series class',
+  ]) {
+    assert.equal(suggestSeriesKey(n), null, n);
+    assert.equal(seriesLike(n), false, n);
+    assert.equal(youngHorseSeries(n), null, n);
+  }
+  assert.equal(suggestSeriesKey('Young Rider Series 1.25-1.35m'), 'young-rider-series');
+});
+
+test('a series key needs the show\'s ESNZ calendar flag', () => {
+  assert.equal(showRunsSeries('young-rider-series', ['WC']), false);
+  assert.equal(showRunsSeries('pony-grand-prix-series', ['WC']), false);
+  assert.equal(showRunsSeries('world-cup-series', ['WC']), true);
+  assert.equal(showRunsSeries('young-rider-series', ['WC', 'HGP', 'YR']), true);
+  assert.equal(showRunsSeries('seven-yo-series', ['7YO']), true);
+  assert.equal(showRunsSeries('young-rider-series', []), true); // not on the calendar: no check
+  assert.equal(showRunsSeries('young-rider-series', null), true);
+  assert.equal(showRunsSeries('custom-series', ['WC']), true); // unknown key: no check
 });
