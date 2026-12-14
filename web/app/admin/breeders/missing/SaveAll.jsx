@@ -1,9 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Modal, { BTN_OUTLINE } from '../../../../components/Modal';
 import { useAdminApi } from '../../../../components/useAdminApi';
 import { BTN_PRIMARY } from '../../../../lib/admin-tokens';
-import { likelihood } from '../../../../lib/breeder-bulk.mjs';
+import { likelihood, breederCounts } from '../../../../lib/breeder-bulk.mjs';
 
 const MINI_TH = 'sticky top-0 bg-card text-left text-[12px] text-muted font-medium px-2 py-2 border-b border-line';
 const MINI_TD = 'px-2 py-1.5 border-b border-rowline align-top';
@@ -11,14 +11,33 @@ const n = (x, one, many = `${one}s`) => `${x.toLocaleString('en-NZ')} ${x === 1 
 
 // Admin > Missing breeders > Save all: review every listed breeder (untick the
 // wrong ones), then write them in one call. Uses the sheet import endpoint, so
-// a horse that got a breeder meanwhile is left alone.
-export default function SaveAll({ changes, onClose, onSaved }) {
+// a horse that got a breeder meanwhile is left alone. AI guesses start
+// unticked: they have no evidence from our data, so the admin opts in.
+function LikelihoodCell({ l }) {
+  return (
+    <td className={`${MINI_TD} text-muted`}>
+      <span className="text-body whitespace-nowrap">{l.label}</span>
+      {l.evidence && <div className={`text-[12px] ${l.isNew ? 'text-gold' : 'text-moss'}`}>{l.evidence}</div>}
+      {l.detail && <div className="text-faint text-[11px] break-words">{l.detail}</div>}
+    </td>
+  );
+}
+
+export default function SaveAll({ changes, breeders, onClose, onSaved }) {
   const call = useAdminApi();
-  const [off, setOff] = useState(() => new Set());
+  const counts = useMemo(() => breederCounts(breeders), [breeders]);
+  const aiIds = useMemo(() => changes.filter((c) => c.source === 'ai').map((c) => c.id), [changes]);
+  const [off, setOff] = useState(() => new Set(aiIds));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const chosen = changes.filter((c) => !off.has(c.id));
   const allOn = off.size === 0;
+  const aiOn = aiIds.length > 0 && aiIds.every((id) => !off.has(id));
+  const setAi = (on) => setOff((cur) => {
+    const next = new Set(cur);
+    for (const id of aiIds) { if (on) next.delete(id); else next.add(id); }
+    return next;
+  });
 
   const flip = (id) => setOff((cur) => {
     const next = new Set(cur);
@@ -37,13 +56,20 @@ export default function SaveAll({ changes, onClose, onSaved }) {
 
   return (
     <Modal wide title={`Save ${n(changes.length, 'breeder')}`} onClose={busy ? () => {} : onClose}
-      sub="Each listed horse gets the breeder shown: the one picked in its row, otherwise the suggestion. Likeliest first; the % is the share of horses with that name pattern bred there. Untick any that look wrong."
+      sub="Each listed horse gets the breeder shown: the one picked in its row, otherwise the suggestion. Likeliest first; the % is the share of horses with that name pattern bred there. AI guesses start unticked. Untick any that look wrong."
       footer={[
         <button key="cancel" type="button" className={BTN_OUTLINE} onClick={onClose} disabled={busy}>Cancel</button>,
         <button key="go" type="button" className={`${BTN_PRIMARY} disabled:opacity-60`} disabled={busy || !chosen.length} onClick={save}>
           {busy ? 'Saving…' : chosen.length ? `Save ${n(chosen.length, 'breeder')}` : 'Save'}
         </button>,
       ]}>
+      {aiIds.length > 0 && (
+        <div className="mb-3 flex justify-end">
+          <button type="button" className={BTN_OUTLINE} onClick={() => setAi(!aiOn)} disabled={busy}>
+            {aiOn ? 'Untick' : 'Tick'} {n(aiIds.length, 'AI guess', 'AI guesses')}
+          </button>
+        </div>
+      )}
       <div className="max-h-[400px] overflow-auto rounded-md border border-line">
         <table className="w-full border-collapse text-[13px]">
           <thead><tr>
@@ -62,10 +88,7 @@ export default function SaveAll({ changes, onClose, onSaved }) {
                 </td>
                 <td className={`${MINI_TD} font-medium break-words`}>{c.horse}</td>
                 <td className={`${MINI_TD} break-words`}>{c.new_breeder}</td>
-                <td className={`${MINI_TD} text-muted`}>
-                  <span className="text-body whitespace-nowrap">{likelihood(c).label}</span>
-                  {likelihood(c).detail && <div className="text-faint text-[11px] break-words">{likelihood(c).detail}</div>}
-                </td>
+                <LikelihoodCell l={likelihood(c, counts)} />
               </tr>
             ))}
           </tbody>

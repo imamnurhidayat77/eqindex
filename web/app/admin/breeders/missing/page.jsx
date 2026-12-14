@@ -188,7 +188,7 @@ export default function MissingBreeders() {
         <button type="button" className={BTN} onClick={() => { setNotice(''); setImporting(true); }}>Import sheet</button>
       </div>
       {importing && <ImportSheet onClose={() => setImporting(false)} onImported={() => setReload((x) => x + 1)} />}
-      {saveAll && <SaveAll changes={saveAll} onClose={() => setSaveAll(null)} onSaved={bulkSaved} />}
+      {saveAll && <SaveAll changes={saveAll} breeders={breeders} onClose={() => setSaveAll(null)} onSaved={bulkSaved} />}
       <section className={CARD}>
         <div className={TABLEWRAP}>
           <table className={TABLE}>

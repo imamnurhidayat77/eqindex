@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bulkBreederChanges, likelihood } from '../breeder-bulk.mjs';
+import { bulkBreederChanges, likelihood, breederCounts } from '../breeder-bulk.mjs';
 
 test('bulkBreederChanges: typed pick wins, then suggestion, rows with neither are left out', () => {
   const horses = [
@@ -28,7 +28,11 @@ test('bulkBreederChanges sorts name matches by share; likelihood labels', () => 
   ]);
   assert.deepEqual(out.map((c) => c.id), ['top', 'low', 'ai']);
   assert.deepEqual(likelihood(out[0]), { label: '100%', detail: '17 of 17 “C” horses' });
-  assert.deepEqual(likelihood(out[2]), { label: 'AI guess', detail: 'guess' });
+  const counts = breederCounts([{ name: 'Y  Stud', horses: 12 }, { name: 'One', horses: 1 }]);
+  const ai = (b) => ({ source: 'ai', new_breeder: b, reason: 'guess' });
+  assert.deepEqual(likelihood(ai(' y stud'), counts), { label: 'AI guess', detail: 'guess', evidence: 'Known breeder · 12 horses', isNew: false });
+  assert.equal(likelihood(ai('One'), counts).evidence, 'Known breeder · 1 horse');
+  assert.deepEqual(likelihood(ai('Made Up Stud'), counts).isNew, true);
   assert.deepEqual(likelihood({ source: 'picked' }), { label: 'Picked', detail: '' });
   // API without share yet: fall back to the confidence word.
   assert.equal(likelihood({ source: 'name', confidence: 'high' }).label, 'High');

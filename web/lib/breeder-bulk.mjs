@@ -14,10 +14,23 @@ export function bulkBreederChanges(horses, picks = {}) {
   }).sort((a, b) => rank(b) - rank(a));
 }
 
+const nameKey = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Breeders list -> lookup of horse counts by name (case and spacing ignored).
+export function breederCounts(breeders = []) {
+  return new Map(breeders.map((b) => [nameKey(b.name), b.horses]));
+}
+
 // Dialog text for how likely a change is right: label + optional detail.
-export function likelihood(c) {
+// AI has no share to show, so it gets evidence from our own data instead:
+// whether the breeder already exists (and with how many horses) or is new.
+export function likelihood(c, counts = new Map()) {
   if (c.source === 'picked') return { label: 'Picked', detail: '' };
-  if (c.source === 'ai') return { label: 'AI guess', detail: c.reason || '' };
+  if (c.source === 'ai') {
+    const horses = counts.get(nameKey(c.new_breeder));
+    const evidence = horses ? `Known breeder · ${horses} horse${horses === 1 ? '' : 's'}` : 'New name, check it';
+    return { label: 'AI guess', detail: c.reason || '', evidence, isNew: !horses };
+  }
   const label = c.share != null ? `${c.share}%` : c.confidence === 'high' ? 'High' : 'Medium';
   return { label, detail: c.reason || '' };
 }
