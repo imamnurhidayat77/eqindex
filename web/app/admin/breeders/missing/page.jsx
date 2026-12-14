@@ -10,6 +10,8 @@ import { Pagination } from '../../../../components/list-controls';
 import { usePaged } from '../../../../components/usePaged';
 import { fmtDay } from '../../../../lib/dates';
 import ImportSheet from './ImportSheet';
+import SaveAll from './SaveAll';
+import { bulkBreederChanges } from '../../../../lib/breeder-bulk.mjs';
 
 // Same window as NEW_HORSE_DAYS in api/src/routes/breeders.js.
 const NEW_DAYS = 30;
@@ -45,9 +47,9 @@ function suggestedOption(s, options) {
 
 const horsesMeta = (n) => `${n} horse${n === 1 ? '' : 's'}`;
 
-function BreederCell({ horse, options, onSaved }) {
+// value lives in the page so Save all can use what was picked in each row.
+function BreederCell({ horse, options, value, setValue, onSaved }) {
   const call = useAdminApi();
-  const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function save(e) {
@@ -88,11 +90,12 @@ export default function MissingBreeders() {
   const [reload, setReload] = useState(0);
   const [progress, setProgress] = useState(null); // { done, total } while AI runs
   const [asked, setAsked] = useState(() => new Set()); // horses AI already answered for
+  const [picks, setPicks] = useState({}); // horse id -> breeder typed or picked in its row
+  const [saveAll, setSaveAll] = useState(null); // changes under review in the Save all dialog
   const stopRef = useRef(false);
 
-  useEffect(() => {
-    call('/admin/breeders').then((b) => setBreeders(b || [])).catch(() => {});
-  }, [reload]);
+  const loadBreeders = () => call('/admin/breeders').then((b) => setBreeders(b || [])).catch(() => {});
+  useEffect(() => { loadBreeders(); }, [reload]);
   useEffect(() => {
     (async () => {
       setLoading(true); setErr('');
@@ -114,6 +117,7 @@ export default function MissingBreeders() {
   const { view, pager } = usePaged(shown);
 
   const suggestedCount = useMemo(() => rows.filter((r) => r.suggestion).length, [rows]);
+  const bulk = useMemo(() => bulkBreederChanges(shown, picks), [shown, picks]);
 
   // Ask AI about every listed horse with no suggestion yet, AI_BATCH at a time.
   // Horses AI already answered for are not asked again until the page reloads.
@@ -137,6 +141,15 @@ export default function MissingBreeders() {
     }
     setProgress(null);
     if (done) setNotice(`AI checked ${done} horse${done === 1 ? '' : 's'} and suggested a breeder for ${found}. Check before saving.`);
+  }
+
+  function bulkSaved(out) {
+    const done = new Set(out.applied.map((a) => a.id));
+    setRows((cur) => cur.filter((r) => !done.has(r.id)));
+    setSaveAll(null);
+    loadBreeders();
+    setNotice(`${out.updated} horse${out.updated === 1 ? '' : 's'} got a breeder.`
+      + (out.skipped ? ` ${out.skipped} left alone because they got a breeder meanwhile.` : ''));
   }
 
   function saved(horse, breeder) {
@@ -169,9 +182,13 @@ export default function MissingBreeders() {
             Suggest with AI ({unmatched.length})
           </button>
         )}
+        <button type="button" className={`${BTN} disabled:opacity-60`} disabled={loading || !!progress || !bulk.length}
+          onClick={() => { setNotice(''); setSaveAll(bulk); }}
+          title="Review and save the picked or suggested breeder of every listed horse">Save all ({bulk.length})</button>
         <button type="button" className={BTN} onClick={() => { setNotice(''); setImporting(true); }}>Import sheet</button>
       </div>
       {importing && <ImportSheet onClose={() => setImporting(false)} onImported={() => setReload((x) => x + 1)} />}
+      {saveAll && <SaveAll changes={saveAll} onClose={() => setSaveAll(null)} onSaved={bulkSaved} />}
       <section className={CARD}>
         <div className={TABLEWRAP}>
           <table className={TABLE}>
@@ -193,7 +210,8 @@ export default function MissingBreeders() {
                   <td className={`${TD} text-muted text-[12px] max-w-[240px]`}>
                     {h.last_event ? <>{h.last_event}{h.last_rider && <div className="text-faint">{h.last_rider}</div>}</> : '—'}
                   </td>
-                  <td className={TD}><BreederCell horse={h} options={breederOptions} onSaved={saved} /></td>
+                  <td className={TD}><BreederCell horse={h} options={breederOptions} onSaved={saved}
+                    value={picks[h.id] || ''} setValue={(v) => setPicks((cur) => ({ ...cur, [h.id]: v }))} /></td>
                 </tr>
               ))}
               {!view.length && !loading && (
