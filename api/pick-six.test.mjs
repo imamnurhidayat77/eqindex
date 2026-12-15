@@ -199,3 +199,20 @@ test('season starts 1 August NZ', () => {
   assert.equal(P.seasonStart('2027-07-31'), '2026-08-01');
   assert.equal(P.seasonStart('2027-08-01'), '2027-08-01');
 });
+
+test('horse form: classes, clear rate, and Gold/Silver/Bronze clear rates like the horse page', () => {
+  const divs = [
+    { key: 'bronze', min: 120, max: 130 }, { key: 'silver', min: 130, max: 145 }, { key: 'gold', min: 145, max: null },
+  ];
+  const form = P.horseForm([
+    { class_id: 'a', height_cm: 125, clear_round: true },
+    { class_id: 'b', height_cm: 125, clear_round: false },
+    { class_id: 'c', height_cm: 140, clear_round: true, jumpoff_faults: 0 }, // double clear = 2 of 2
+    { class_id: 'd', height_cm: 120, clear_round: true, jumpoff_faults: 4 }, // 1 of 2
+    { class_id: 'e', height_cm: 130, is_world_cup: true, clear_round: false }, // World Cup counts as Gold
+    { class_id: 'f', height_cm: 110, clear_round: true }, // below Bronze: overall only
+  ], divs);
+  assert.deepEqual(form, { classes: 6, clear_pct: 63, divisions: { gold: 0, silver: 100, bronze: 50 } });
+  assert.equal(P.horseForm([], divs), null);
+  assert.equal(P.horseForm([{ class_id: 'a', height_cm: 100, clear_round: true }], divs).divisions.gold, null);
+});

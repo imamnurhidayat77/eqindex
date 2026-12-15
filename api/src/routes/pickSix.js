@@ -17,6 +17,9 @@ const { throttled } = require('../lib/ratelimit');
 const { UUID_RE } = require('../lib/liveScoring');
 const P = require('../lib/pickSix');
 const { loadClass } = require('./liveScoring');
+const { activeRules } = require('./scoring');
+const { normName } = require('../lib/assist');
+const { DEFAULTS } = require('../scoring/defaults');
 
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const actorOf = (req) => `${req.authUser.name} <${req.authUser.id}>`.slice(0, 200);
@@ -148,6 +151,31 @@ async function seasonData() {
   return data;
 }
 
+// EQIndex record per start-list horse name, for the form line and rings.
+// Several horses can share a name: the one with the most results wins.
+// Horses that opted out ('anonymous') get no form.
+async function formByName(names) {
+  const keys = [...new Set(names.map(normName).filter(Boolean))];
+  if (!keys.length) return new Map();
+  const [{ rows }, rules] = await Promise.all([
+    pool.query(
+      `SELECT h.id AS horse_id, h.normalized_name, rr.class_id, COALESCE(rr.height_cm, c.height_cm)::INT AS height_cm,
+              c.is_world_cup, rr.clear_round, rr.jumpoff_faults, rr.round2_faults
+         FROM horses h JOIN round_results rr ON rr.horse_id = h.id JOIN classes c ON c.id = rr.class_id
+        WHERE h.normalized_name = ANY($1::TEXT[]) AND COALESCE(h.visibility, 'public') <> 'anonymous' AND c.is_active IS NOT FALSE`, [keys]),
+    activeRules(),
+  ]);
+  const byHorse = new Map();
+  for (const r of rows) byHorse.set(r.horse_id, [...(byHorse.get(r.horse_id) || []), r]);
+  const best = new Map();
+  for (const list of byHorse.values()) {
+    const name = list[0].normalized_name;
+    if (list.length > (best.get(name)?.length || 0)) best.set(name, list);
+  }
+  const divisions = rules?.divisions || DEFAULTS.divisions;
+  return new Map([...best].map(([name, list]) => [name, P.horseForm(list, divisions)]));
+}
+
 const PUBLIC_EVENT = 'SELECT id, name, venue, slug FROM events WHERE id = $1 AND is_active IS NOT FALSE';
 
 async function dayView(eventId, date, userId) {
@@ -159,6 +187,7 @@ async function dayView(eventId, date, userId) {
   const starters = (await pool.query(
     `SELECT id, live_class_id, start_order, horse_name, rider_name, scratched FROM live_entries
       WHERE live_class_id = ANY($1) AND NOT hc ORDER BY start_order`, [ids])).rows;
+  const form = await formByName(starters.map((s) => s.horse_name));
   const mine = userId ? (await pool.query(
     'SELECT live_class_id, picks, white_knight, submitted_at, final FROM pick_six_entries WHERE user_id = $1 AND live_class_id = ANY($2)',
     [userId, ids])).rows : [];
@@ -175,7 +204,8 @@ async function dayView(eventId, date, userId) {
       return {
         id: g.id, name: g.name, class_no: g.class_no, ring: g.ring, starts_at: g.starts_at, height_cm: g.height_cm,
         sponsor_name: g.sponsor_name, status: classes[i].status,
-        starters: starters.filter((s) => s.live_class_id === g.id).map(({ live_class_id, ...s }) => s),
+        starters: starters.filter((s) => s.live_class_id === g.id)
+          .map(({ live_class_id, ...s }) => ({ ...s, form: form.get(normName(s.horse_name)) || null })),
         mine: m ? {
           picks: m.picks, white_knight: m.white_knight, submitted: !!m.submitted_at,
           final: m.final ? myBoard?.classes[g.id] || null : null,

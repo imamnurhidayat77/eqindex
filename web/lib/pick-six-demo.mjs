@@ -40,6 +40,15 @@ const HORSES = [
   'Takitimu Spirit', 'Saltmarsh Sunday', 'Ember Valley', 'Northern Quill', 'Fernleaf Fable', 'Riverstone Rio',
 ];
 
+// Made-up EQIndex form for the fictional demo horses (classes, clear %, and
+// clear % in Gold/Silver/Bronze), fixed per horse so it never changes on reload.
+// Every fourth horse has no Gold rounds yet, so the empty ring shows up too.
+export const demoForm = (h) => ({
+  classes: 6 + ((h * 7) % 31),
+  clear_pct: 35 + ((h * 13) % 45),
+  divisions: { gold: h % 4 === 0 ? null : 25 + ((h * 11) % 40), silver: 40 + ((h * 17) % 45), bronze: 55 + ((h * 19) % 45) },
+});
+
 // Ten starters per class; some riders have two horses, so the two-per-rider rule shows up.
 export const DEMO_CLASSES = CLASSES.map(([no, name, startsAt, ring, height], ci) => ({
   id: `demo-${no}`, class_no: no, name, starts_at: startsAt, ring, height_cm: height, sponsor_name: null,
@@ -47,6 +56,7 @@ export const DEMO_CLASSES = CLASSES.map(([no, name, startsAt, ring, height], ci)
     id: `demo-${no}-${j + 1}`,
     start_order: j + 1,
     horse_name: HORSES[(ci * 4 + j) % HORSES.length],
+    form: demoForm((ci * 4 + j) % HORSES.length),
     rider_name: RIDERS[(ci * 2 + Math.floor(j * 0.7)) % RIDERS.length],
     scratched: false,
   })),

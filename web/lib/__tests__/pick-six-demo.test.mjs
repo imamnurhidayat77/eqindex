@@ -88,3 +88,14 @@ test('old saved state (a class already run on confirm) counts as picked, result 
   assert.equal(demoView({ classes: { x: null, [c.id]: { picks: 'bad' } } }, '2026-12-13').reveal.picked, 0);
   assert.equal(demoView({}, '2026-12-13').reveal.picked, 0);
 });
+
+test('demo horses carry made-up form: same numbers for the same horse, percentages in range', async () => {
+  const { DEMO_CLASSES } = await import('../pick-six-demo.mjs');
+  const byHorse = new Map();
+  for (const s of DEMO_CLASSES.flatMap((c) => c.starters)) {
+    assert.ok(s.form.classes > 0 && s.form.clear_pct >= 0 && s.form.clear_pct <= 100);
+    for (const v of Object.values(s.form.divisions)) assert.ok(v === null || (v >= 0 && v <= 100));
+    if (byHorse.has(s.horse_name)) assert.deepEqual(s.form, byHorse.get(s.horse_name));
+    byHorse.set(s.horse_name, s.form);
+  }
+});

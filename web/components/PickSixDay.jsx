@@ -15,11 +15,14 @@ import { H1, BTN, BTN_PRIMARY, badge, BADGE } from '../lib/tokens';
 import { fmtDay } from '../lib/dates';
 import styles from './PickSixDay.module.css';
 import { PICKS, STATUS_LABEL, blockedReason, togglePick, submitProblems, enteredCount, rankText, ordinal } from '../lib/pick-six.mjs';
+import { DEFAULT_DIVS } from '../lib/divisions.mjs';
 
 const REFRESH_MS = 20000;
 const STATUS_BADGE = { open: BADGE.gold, locked: BADGE.blue, scored: BADGE.green, cancelled: BADGE.gray };
 const PANEL = 'rounded-2xl border border-line bg-card';
 const EASE = 'ease-[cubic-bezier(0.23,1,0.32,1)]';
+// Horse form rings (Charles 2026-12-16): clear rate per division, Gold first.
+const FORM_RINGS = ['gold', 'silver', 'bronze'].map((key) => DEFAULT_DIVS.find((d) => d.key === key));
 
 async function api(path, opts = {}) {
   const res = await fetch(`${API}${path}`, { credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, ...opts });
@@ -363,8 +366,12 @@ function Picker({ c, draft, setDraft, clearDraft, onSaved, send, reload, onAdvan
                   className={`flex min-h-[60px] w-full cursor-pointer touch-manipulation select-none items-center gap-3 rounded-xl border px-3 py-2 text-left transition-[background-color,border-color,transform] duration-150 ${EASE} active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100 ${picked ? 'border-gold/60 bg-goldbg/40' : 'border-line bg-card hover:border-faint/60'}`}>
                   <span className="w-6 shrink-0 text-center text-[12px] tabular-nums text-faint">{s.start_order}</span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-[15px] font-semibold [overflow-wrap:anywhere] ${blocked && !picked ? 'text-faint' : 'text-white'}`}>{s.horse_name}</span>
+                    <span className={`block text-[15px] font-semibold [overflow-wrap:anywhere] ${blocked && !picked ? 'text-faint' : 'text-white'}`}>
+                      {s.horse_name}
+                      {s.form && <FormLine form={s.form} />}
+                    </span>
                     <span className="block text-[13px] text-muted [overflow-wrap:anywhere]">{s.rider_name}{blocked && !picked ? ` · ${blocked}` : ''}{picked && s.scratched ? ' · Scratched' : ''}</span>
+                    {s.form && <FormRings form={s.form} />}
                   </span>
                   <span aria-hidden="true" className={`flex h-8 min-w-[64px] shrink-0 items-center justify-center rounded-full border px-3 text-[12px] font-semibold ${picked ? 'border-gold bg-gold text-black' : blocked ? 'border-line text-faint' : 'border-line text-white'}`}>
                     {picked ? 'In team' : '+ Add'}
@@ -390,6 +397,35 @@ function Picker({ c, draft, setDraft, clearDraft, onSaved, send, reload, onAdvan
         </span>
       </div>
     </div>
+  );
+}
+
+// "(24 @ 55%)": classes started and clear rate on EQIndex.
+function FormLine({ form }) {
+  return (
+    <span className="font-normal tabular-nums text-muted">
+      {" "}<span aria-hidden="true" className="whitespace-nowrap">({form.classes} @ {form.clear_pct}%)</span>
+      <span className="sr-only">, {form.classes} {form.classes === 1 ? 'class' : 'classes'}, {form.clear_pct}% clear</span>
+    </span>
+  );
+}
+
+// Clear rate inside the Gold, Silver and Bronze divisions, the number in the ring.
+function FormRings({ form }) {
+  return (
+    <span className="mt-1.5 flex gap-1.5">
+      {FORM_RINGS.map((d) => {
+        const pct = form.divisions?.[d.key] ?? null;
+        return (
+          <span key={d.key} title={`${d.label}: ${pct === null ? 'no rounds yet' : `${pct}% clear`}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-semibold tabular-nums ${pct === null ? 'border-line text-faint' : 'text-white'}`}
+            style={pct === null ? undefined : { borderColor: d.color }}>
+            <span aria-hidden="true">{pct === null ? '–' : `${pct}%`}</span>
+            <span className="sr-only">{d.label} {pct === null ? 'no rounds yet' : `${pct}% clear`}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

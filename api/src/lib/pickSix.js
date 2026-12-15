@@ -9,6 +9,7 @@
 // the database work.
 const crypto = require('crypto');
 const { riderKey, UUID_RE } = require('./liveScoring');
+const { divisionFor } = require('../scoring/calc');
 
 const PICKS = 5;
 const CLASSES_PER_DAY = 6;
@@ -225,8 +226,43 @@ function displayName(name) {
   return parts.length === 1 ? parts[0].slice(0, 30) : `${parts[0].slice(0, 30)} ${parts[parts.length - 1][0].toUpperCase()}.`;
 }
 
+// Horse form on PIX6 start lists (Charles 2026-12-16, "Midnight Star (24 @ 55%)"
+// with a Gold, Silver and Bronze ring): classes started, clear rate, and the
+// clear rate inside each of those divisions (null = no rounds there). Rounds
+// count like the EQIndex horse page division summary: a jump-off or second
+// round is a round of its own, and World Cup classes count as Gold.
+const FORM_DIVISIONS = ['gold', 'silver', 'bronze'];
+const hasValue = (v) => v !== null && v !== undefined && v !== '';
+const isZero = (v) => hasValue(v) && Number(v) === 0;
+const percent = (t) => (t.rounds ? Math.round((100 * t.clears) / t.rounds) : null);
+
+function roundTally(r) {
+  const second = hasValue(r.jumpoff_faults) || hasValue(r.round2_faults);
+  const firstClear = !!r.clear_round;
+  const secondClear = firstClear && (isZero(r.jumpoff_faults) || isZero(r.round2_faults));
+  return { rounds: second ? 2 : 1, clears: (firstClear ? 1 : 0) + (secondClear ? 1 : 0) };
+}
+
+// results: one horse's class results { class_id, height_cm, is_world_cup,
+// clear_round, jumpoff_faults, round2_faults }; divisions: scoring height bands.
+function horseForm(results, divisions) {
+  if (!results?.length) return null;
+  const all = { rounds: 0, clears: 0 };
+  const byDiv = Object.fromEntries(FORM_DIVISIONS.map((k) => [k, { rounds: 0, clears: 0 }]));
+  for (const r of results) {
+    const t = roundTally(r);
+    const key = r.is_world_cup ? 'gold' : divisionFor(r.height_cm, false, { divisions });
+    for (const sum of [all, byDiv[key]].filter(Boolean)) { sum.rounds += t.rounds; sum.clears += t.clears; }
+  }
+  return {
+    classes: new Set(results.map((r) => r.class_id)).size,
+    clear_pct: percent(all),
+    divisions: Object.fromEntries(FORM_DIVISIONS.map((k) => [k, percent(byDiv[k])])),
+  };
+}
+
 module.exports = {
   PICKS, CLASSES_PER_DAY, MAX_PER_RIDER, POINTS, STATUS, PickSixError,
   eligible, pointsFor, playerStatus, hasStarted, shouldLock, cleanEntry, checkLineup,
-  resolveLineup, scoreLineup, leaderboard, seasonBoard, seasonStart, dayFinal, cleanSelection, displayName, horseKey,
+  resolveLineup, scoreLineup, leaderboard, seasonBoard, seasonStart, dayFinal, cleanSelection, displayName, horseKey, horseForm,
 };
