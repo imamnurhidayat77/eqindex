@@ -402,29 +402,45 @@ function Picker({ c, draft, setDraft, clearDraft, onSaved, send, reload, onAdvan
 
 // "(24 @ 55%)": classes started and clear rate on EQIndex.
 function FormLine({ form }) {
+  const text = `${form.classes} ${form.classes === 1 ? 'class' : 'classes'} on EQIndex, ${form.clear_pct}% of rounds clear`;
   return (
     <span className="font-normal tabular-nums text-muted">
-      {" "}<span aria-hidden="true" className="whitespace-nowrap">({form.classes} @ {form.clear_pct}%)</span>
-      <span className="sr-only">, {form.classes} {form.classes === 1 ? 'class' : 'classes'}, {form.clear_pct}% clear</span>
+      {' '}
+      <Hint text={text}><span aria-hidden="true" className="whitespace-nowrap">({form.classes} @ {form.clear_pct}%)</span></Hint>
     </span>
   );
 }
 
-// Clear rate inside the Gold, Silver and Bronze divisions, the number in the ring.
+const metres = (cm) => `${(cm / 100).toFixed(2)}m`;
+const bandText = (d) => (d.max == null ? `${metres(d.min)} and up, plus World Cup` : `${metres(d.min)} to ${metres(d.max)}`);
+
+// Clear rate inside the Gold, Silver and Bronze divisions, the number in the
+// ring. A division the horse has no rounds in gets no ring (Imam 2026-12-16).
 function FormRings({ form }) {
+  const rings = FORM_RINGS.map((d) => ({ ...d, pct: form.divisions?.[d.key] ?? null })).filter((d) => d.pct !== null);
+  if (!rings.length) return null;
   return (
     <span className="mt-1.5 flex gap-1.5">
-      {FORM_RINGS.map((d) => {
-        const pct = form.divisions?.[d.key] ?? null;
-        return (
-          <span key={d.key} title={`${d.label}: ${pct === null ? 'no rounds yet' : `${pct}% clear`}`}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-semibold tabular-nums ${pct === null ? 'border-line text-faint' : 'text-white'}`}
-            style={pct === null ? undefined : { borderColor: d.color }}>
-            <span aria-hidden="true">{pct === null ? '–' : `${pct}%`}</span>
-            <span className="sr-only">{d.label} {pct === null ? 'no rounds yet' : `${pct}% clear`}</span>
-          </span>
-        );
-      })}
+      {rings.map((d) => (
+        <Hint key={d.key} text={`${d.label} division (${bandText(d)}): ${d.pct}% of rounds clear`}>
+          <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-semibold tabular-nums text-white"
+            style={{ borderColor: d.color }}>{d.pct}%</span>
+        </Hint>
+      ))}
+    </span>
+  );
+}
+
+// Explanation that appears above on hover (the whole card is the pick button,
+// so this is a plain span, not a focusable control). Screen readers get the text inline.
+function Hint({ text, children }) {
+  return (
+    <span className="group/hint relative inline-flex">
+      {children}
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true" className={`pointer-events-none absolute bottom-full left-0 z-20 mb-1.5 w-max max-w-[240px] rounded-md border border-line bg-card2 px-2 py-1 text-[12px] font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity duration-150 ${EASE} group-hover/hint:opacity-100 motion-reduce:transition-none`}>
+        {text}
+      </span>
     </span>
   );
 }
