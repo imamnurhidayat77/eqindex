@@ -12,10 +12,28 @@ export function isIos({ userAgent = '', maxTouchPoints = 0 } = {}) {
   return /iphone|ipad|ipod/i.test(userAgent) || (/macintosh/i.test(userAgent) && maxTouchPoints > 1);
 }
 
+// Opened from the home screen (installed app), in the browser only.
+export const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
 export function installHint({ standalone, ios, hasPrompt, dismissedAt, now = Date.now() }) {
   if (standalone) return null;
   const dismissed = Number(dismissedAt) || 0;
   if (dismissed && now - dismissed < DISMISS_DAYS * DAY_MS) return null;
   if (hasPrompt) return 'prompt';
   return ios ? 'ios' : null;
+}
+
+// "Get alerts" (Web Push): who sees the button. iOS only delivers pushes to
+// the installed home-screen app, so in Safari the install hint comes first.
+export function alertsState({ loggedIn, hasPush, hasWorker, publicKey, ios, standalone }) {
+  if (!loggedIn || !publicKey || !hasWorker) return 'hidden';
+  if (ios && !standalone) return 'install-first';
+  return hasPush ? 'ready' : 'hidden';
+}
+
+// VAPID public key (base64url) -> bytes for PushManager.subscribe.
+export function keyBytes(base64url) {
+  const b64 = String(base64url).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }

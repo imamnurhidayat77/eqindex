@@ -2,6 +2,8 @@
 // other sites never register it (components/Pix6App.jsx).
 // - /api/* is never touched: picks, locks and scores always come live.
 // - Hashed build files and the PIX6 icons are cached (they never change).
+// - Push (API migration 172): "class locks soon" and "results are in",
+//   a tap opens that game day.
 // - Pages always come from the network. Offline, a small page says so,
 //   so no stale game day or another player's page is ever shown.
 const CACHE = 'pix6-shell-v1';
@@ -60,4 +62,26 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (isStaticFile(url)) event.respondWith(cacheFirst(request));
   else if (request.mode === 'navigate') event.respondWith(networkOrOffline(request));
+});
+
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch { /* not ours */ }
+  if (!msg.title) return;
+  event.waitUntil(self.registration.showNotification(msg.title, {
+    body: msg.body || '', tag: msg.tag, icon: '/pix6/icon-192.png', badge: '/pix6/icon-192.png',
+    data: { url: typeof msg.url === 'string' && msg.url.startsWith('/') && !msg.url.startsWith('//') ? msg.url : '/' },
+  }));
+});
+
+// Tap: reuse an open PIX6 window when there is one, otherwise open the game day.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) { await win.focus(); return win.navigate(url); }
+    return self.clients.openWindow(url);
+  })());
 });

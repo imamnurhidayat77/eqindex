@@ -12,6 +12,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API } from '../lib/api';
 import { H1, BTN, BTN_PRIMARY, badge, BADGE } from '../lib/tokens';
+import Pix6Alerts from './Pix6Alerts';
 import { fmtDay } from '../lib/dates';
 import styles from './PickSixDay.module.css';
 import { PICKS, STATUS_LABEL, blockedReason, togglePick, submitProblems, enteredCount, rankText, ordinal } from '../lib/pick-six.mjs';
@@ -98,9 +99,12 @@ export default function PickSixDay({ source: given = null, banner = null }) {
 
   return (
     <main className="max-w-shell mx-auto flex flex-col gap-6 px-4 md:px-7 py-8">
-      <div>
-        <p className="eyebrow"><Link href="/picks" className="no-underline text-muted hover:text-white">PIX6</Link> · {fmtDay(view.date)}{view.event.venue ? ` · ${view.event.venue}` : ''}</p>
-        <h1 className={`${H1} mt-3 [overflow-wrap:anywhere]`}>{view.event.name}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="eyebrow"><Link href="/picks" className="no-underline text-muted hover:text-white">PIX6</Link> · {fmtDay(view.date)}{view.event.venue ? ` · ${view.event.venue}` : ''}</p>
+          <h1 className={`${H1} mt-3 [overflow-wrap:anywhere]`}>{view.event.name}</h1>
+        </div>
+        <Pix6Alerts />
       </div>
       {banner}
 

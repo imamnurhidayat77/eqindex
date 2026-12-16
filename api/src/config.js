@@ -46,6 +46,14 @@ module.exports = {
   // server console and let the flow succeed instead of 503ing. NEVER set in
   // production — the emailed link IS the ownership proof for guest claims.
   DEV_MAIL_SKIP: process.env.DEV_MAIL_SKIP === '1',
+  // Web Push for PIX6 (migration 172). All three unset = push is off and the
+  // "Notify me" button stays hidden. Make a key pair with `npx web-push
+  // generate-vapid-keys`; SUBJECT is a contact, e.g. mailto:hello@example.com.
+  VAPID: {
+    publicKey: (process.env.VAPID_PUBLIC_KEY || '').trim(),
+    privateKey: (process.env.VAPID_PRIVATE_KEY || '').trim(),
+    subject: (process.env.VAPID_SUBJECT || '').trim(),
+  },
   // POST /admin/wipe only works off production.
   DATA_WIPE_ENABLED: process.env.NODE_ENV !== 'production',
 };

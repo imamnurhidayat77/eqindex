@@ -172,6 +172,12 @@ async function lockPickSix(id) {
   catch (e) { console.error('[pick-six] lock on start failed:', e.message); }
 }
 
+// PIX6 "results are in" push after sign-off. Never fails the sign-off.
+async function pushPix6Results(id) {
+  try { await require('./pickSix').pushResults(id); }
+  catch (e) { console.error('[pix6] results push failed:', e.message); }
+}
+
 // Entries with a score that still stands (a removed score does not count).
 const standing = (history) => new Set(Object.entries(L.currentScores(history)).filter(([, slot]) => Object.keys(slot).length).map(([id]) => id));
 
@@ -537,6 +543,7 @@ module.exports = function mountLiveScoringRoutes(app) {
       return { event_id: cls.event_id, records };
     });
     await audit(req, 'live.signoff', 'live_class', req.params.id, { rows: out.rows ?? out.records.length, review_draft_id: out.review_draft_id, role: roleUsed(req) });
+    await pushPix6Results(req.params.id);
     res.json({ data: out });
   }), 'verify');
 

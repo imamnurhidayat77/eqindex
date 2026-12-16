@@ -29,6 +29,7 @@ const mountShowHelpRoutes = require('./routes/showHelp');
 const mountEq365Routes = require('./routes/eq365');
 const mountSponsorExchangeRoutes = require('./routes/sponsorExchange');
 const mountPickSixRoutes = require('./routes/pickSix');
+const mountPushRoutes = require('./routes/push');
 const mountGarageRoutes = require('./routes/garage');
 const mountBrandRoutes = require('./routes/brands');
 
@@ -48,6 +49,8 @@ function createApp() {
   if (!process.env.STRIPE_WEBHOOK_SECRET) console.error('[boot] STRIPE_WEBHOOK_SECRET unset — webhook will 500');
   applySecurity(app);
   mountSession(app);
+  // PIX6 "locks soon" push check rides on any request (at most once a minute).
+  app.use(require('./routes/pickSix').pix6Reminders());
   mountCache(app);
   mountPrivacyMask(app);
   mountPublicRoutes(app);
@@ -77,6 +80,7 @@ function createApp() {
   mountEq365Routes(app);
   mountSponsorExchangeRoutes(app);
   mountPickSixRoutes(app);
+  mountPushRoutes(app);
   mountGarageRoutes(app);
   mountBrandRoutes(app);
   // eslint-disable-next-line no-unused-vars

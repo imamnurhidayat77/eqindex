@@ -20,6 +20,8 @@ const { loadClass } = require('./liveScoring');
 const { activeRules } = require('./scoring');
 const { normName } = require('../lib/assist');
 const { DEFAULTS } = require('../scoring/defaults');
+const push = require('../lib/push');
+const PX = require('../lib/pix6Push');
 
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const actorOf = (req) => `${req.authUser.name} <${req.authUser.id}>`.slice(0, 200);
@@ -99,6 +101,70 @@ async function syncDay(eventId, date) {
 async function officialPlaces(id) {
   const { ranked } = await loadClass(pool, id);
   return new Map(ranked.filter((r) => r.place).map((r) => [r.entry.id, r.place]));
+}
+
+// ---------- push (migration 172) ----------
+// "Locks soon": featured classes of an open game day whose estimated start
+// (start time + ring delay, NZ) is within SOON_MINUTES. The UPDATE claims
+// each class once, so two API instances never both send.
+async function remindLocksSoon() {
+  if (!push.enabled()) return;
+  const due = (await pool.query(
+    `WITH open_days AS (SELECT event_id, game_date FROM pick_six_classes GROUP BY 1, 2 HAVING COUNT(*) = $2)
+     UPDATE pick_six_classes pc SET soon_pushed_at = NOW()
+       FROM live_classes lc, events e, open_days d
+      WHERE lc.id = pc.live_class_id AND e.id = pc.event_id AND e.is_active IS NOT FALSE
+        AND d.event_id = pc.event_id AND d.game_date = pc.game_date
+        AND pc.soon_pushed_at IS NULL AND pc.locked_at IS NULL AND pc.cancelled_at IS NULL
+        AND lc.status = 'scheduled' AND lc.current_entry_id IS NULL AND lc.starts_at IS NOT NULL
+        AND ((lc.class_date + lc.starts_at + make_interval(mins => lc.delay_minutes)) AT TIME ZONE 'Pacific/Auckland')
+            BETWEEN NOW() AND NOW() + make_interval(mins => $1)
+     RETURNING pc.live_class_id AS id, pc.event_id, pc.game_date::TEXT AS game_date, lc.name,
+       NOT EXISTS (SELECT 1 FROM pick_six_classes o WHERE o.event_id = pc.event_id AND o.game_date = pc.game_date
+                     AND o.live_class_id <> pc.live_class_id AND (o.soon_pushed_at IS NOT NULL OR o.locked_at IS NOT NULL)) AS first_of_day`,
+    [PX.SOON_MINUTES, P.CLASSES_PER_DAY])).rows;
+  for (const g of due) {
+    const dayPlayers = (await pool.query(
+      `SELECT DISTINCT pe.user_id FROM pick_six_entries pe JOIN pick_six_classes pc ON pc.live_class_id = pe.live_class_id
+        WHERE pc.event_id = $1 AND pc.game_date = $2`, [g.event_id, g.game_date])).rows.map((r) => r.user_id);
+    const subscribers = g.first_of_day
+      ? (await pool.query('SELECT DISTINCT user_id FROM push_subscriptions')).rows.map((r) => r.user_id) : dayPlayers;
+    const withTeam = new Set((await pool.query(
+      'SELECT user_id FROM pick_six_entries WHERE live_class_id = $1 AND submitted_at IS NOT NULL', [g.id])).rows.map((r) => r.user_id));
+    await push.sendToUsers(PX.soonRecipients({ firstOfDay: g.first_of_day, subscribers, dayPlayers }),
+      (u) => PX.soonMessage(g, withTeam.has(u)), { ttlSeconds: PX.SOON_TTL_SECONDS });
+  }
+}
+
+// Express middleware: looks for classes that lock soon at most once a minute
+// per instance, on any request (scoring, /live polls, game pages), so no cron
+// is needed. Never waits for it and never fails the request.
+function pix6Reminders({ every = 60 * 1000 } = {}) {
+  let last = 0;
+  return (req, res, next) => {
+    if (Date.now() - last >= every) {
+      last = Date.now();
+      remindLocksSoon().catch((e) => console.error('[pix6] locks-soon push failed:', e.message));
+    }
+    next();
+  };
+}
+
+// "Results are in", once per featured class, after the officials sign it off.
+async function pushResults(liveClassId) {
+  if (!push.enabled()) return;
+  await lockIfStarted(liveClassId);
+  const g = (await pool.query(
+    `UPDATE pick_six_classes pc SET results_pushed_at = NOW() FROM live_classes lc
+      WHERE pc.live_class_id = $1 AND lc.id = pc.live_class_id AND lc.status = 'official'
+        AND pc.locked_at IS NOT NULL AND pc.cancelled_at IS NULL AND pc.results_pushed_at IS NULL
+     RETURNING pc.live_class_id AS id, pc.event_id, pc.game_date::TEXT AS game_date, lc.name`, [liveClassId])).rows[0];
+  if (!g) return;
+  const places = await officialPlaces(g.id);
+  const lineups = (await pool.query(
+    'SELECT user_id, final FROM pick_six_entries WHERE live_class_id = $1 AND final IS NOT NULL', [g.id])).rows;
+  const points = new Map(lineups.map((l) => [l.user_id, P.scoreLineup(l.final, places).points]));
+  await push.sendToUsers([...points.keys()], (u) => PX.resultsMessage(g, points.get(u)), { ttlSeconds: PX.RESULTS_TTL_SECONDS });
 }
 
 // A day's leaderboard from its six featured classes (locked lineups only).
@@ -380,3 +446,6 @@ module.exports = function mountPickSixRoutes(app) {
 };
 module.exports.lockIfStarted = lockIfStarted;
 module.exports.lockClass = lockClass;
+module.exports.pix6Reminders = pix6Reminders;
+module.exports.pushResults = pushResults;
+module.exports.remindLocksSoon = remindLocksSoon;

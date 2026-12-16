@@ -3,7 +3,7 @@
 // and offers "add to home screen" on the game list. Rendered on the PIX6 site only.
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { DISMISS_KEY, installHint, isIos } from '../lib/pix6-install.mjs';
+import { DISMISS_KEY, installHint, isIos, isStandalone } from '../lib/pix6-install.mjs';
 import css from './Pix6App.module.css';
 
 // Only on the game list, never over a game day where the save bar sits at the bottom.
@@ -12,7 +12,6 @@ const EASE = 'ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 const readDismissed = () => { try { return localStorage.getItem(DISMISS_KEY); } catch { return null; } };
 const saveDismissed = () => { try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* private mode */ } };
-const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
 function ShareIcon() {
   return (

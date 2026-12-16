@@ -29,3 +29,28 @@ test('"Not now" hides it for the dismiss window, then it may come back', () => {
   assert.equal(installHint({ standalone: false, ios: true, hasPrompt: false, dismissedAt: String(old), now }), 'ios');
   assert.equal(installHint({ standalone: false, ios: true, hasPrompt: false, dismissedAt: 'junk', now }), 'ios');
 });
+
+import { alertsState, keyBytes } from '../pix6-install.mjs';
+
+test('alerts button: logged in, push on the server and a service worker are all needed', () => {
+  const ok = { loggedIn: true, hasPush: true, hasWorker: true, publicKey: 'k', ios: false, standalone: false };
+  assert.equal(alertsState(ok), 'ready');
+  assert.equal(alertsState({ ...ok, loggedIn: false }), 'hidden');
+  assert.equal(alertsState({ ...ok, publicKey: null }), 'hidden');
+  assert.equal(alertsState({ ...ok, hasWorker: false }), 'hidden');
+  assert.equal(alertsState({ ...ok, hasPush: false }), 'hidden');
+});
+
+test('iOS Safari must install PIX6 first, the installed app can turn alerts on', () => {
+  const ios = { loggedIn: true, hasPush: false, hasWorker: true, publicKey: 'k', ios: true, standalone: false };
+  assert.equal(alertsState(ios), 'install-first');
+  assert.equal(alertsState({ ...ios, standalone: true, hasPush: true }), 'ready');
+});
+
+test('VAPID key decodes from base64url to the 65 raw bytes', () => {
+  const key = 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM';
+  const bytes = keyBytes(key);
+  assert.equal(bytes.length, 65);
+  assert.equal(bytes[0], 4);
+  assert.equal(Buffer.from(bytes).toString('base64url'), key);
+});

@@ -11,6 +11,7 @@ import { fmtDay, fmtRange } from '../../lib/dates';
 import { hrefFor } from '../../lib/products';
 import { rankText } from '../../lib/pick-six.mjs';
 import { useAuth } from '../../components/auth';
+import Pix6Alerts from '../../components/Pix6Alerts';
 
 const RULES = [
   ['Pick five', 'Each featured class, choose five horses. No more than two ridden by the same rider.'],
@@ -61,6 +62,7 @@ export default function PickSixHome() {
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/picks/demo" className={`${BTN_PRIMARY} inline-flex h-11 items-center px-5 text-[14px] no-underline hover:text-black`}>Try the demo day</Link>
           <a href="#how-h" className={`${BTN} inline-flex h-11 items-center px-5 text-[14px] no-underline`}>How to play</a>
+          <Pix6Alerts />
         </div>
       </div>
 
