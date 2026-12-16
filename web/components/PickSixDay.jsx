@@ -472,10 +472,21 @@ function Picker({ c, demo, draft, setDraft, clearDraft, onSaved, send, reload, n
 // the Gold/Silver/Bronze rings (rings with no rounds are left out).
 const formRings = (form) => FORM_RINGS.map((d) => ({ ...d, pct: form.divisions?.[d.key] ?? null })).filter((d) => d.pct !== null);
 
+// Start list form line. Wide screens also show the Gold/Silver/Bronze rings
+// here (Imam 2026-12-17); phones see them in the horse sheet.
 function FormStrip({ form }) {
+  const rings = formRings(form);
   return (
-    <span className="mt-1 flex items-center gap-1.5 text-[11px] tabular-nums text-muted">
+    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] tabular-nums text-muted">
       <span className="whitespace-nowrap">{form.classes} {form.classes === 1 ? 'class' : 'classes'} · {form.clear_pct}% clear</span>
+      {rings.length > 0 && (
+        <span className="hidden w-full items-center gap-1.5 lg:flex">
+          {rings.map((d) => (
+            <span key={d.key} title={`${d.label} (${bandText(d)}): ${d.pct}% clear`} aria-label={`${d.label} ${d.pct}% clear`}
+              className="flex h-8 w-8 items-center justify-center rounded-full border-2 text-[10px] font-bold text-white" style={{ borderColor: d.color }}>{d.pct}</span>
+          ))}
+        </span>
+      )}
     </span>
   );
 }
