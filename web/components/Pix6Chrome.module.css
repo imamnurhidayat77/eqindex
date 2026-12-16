@@ -17,6 +17,12 @@
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
   }
+  .body[data-no-tabs] {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .body[data-no-tabs] :global([data-app-bottom]) {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
   /* Bars pinned to the bottom of a page (the Lock in bar) sit just above the tabs. */
   .body :global([data-app-bottom]) {
     /* Runs under the floating tab bar, so no page shows between the two. */

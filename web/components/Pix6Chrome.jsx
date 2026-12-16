@@ -1,7 +1,7 @@
 'use client';
 // Phone-app chrome for PIX6 when it runs installed (Imam 2026-12-17): a top
 // bar (Back or the wordmark, the screen's title, the player's season points
-// and avatar) and a bottom tab bar (Play, Leaderboard, Me).
+// and avatar) and, once logged in, a bottom tab bar (Play, Leaderboard, Me).
 // Always rendered on the PIX6 site, shown only in standalone mode by CSS.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -30,7 +30,7 @@ function titleFor(p) {
   return null;
 }
 // Tab roots have no Back button, everything else does.
-const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/leaderboard', '/picks/me', '/login'].includes(p);
+const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/leaderboard', '/picks/me'].includes(p);
 
 function PlayIcon({ on }) {
   return (
@@ -80,6 +80,14 @@ export default function Pix6Chrome() {
     if (pathname === '/' && isStandalone()) router.replace('/picks/app');
   }, [pathname, router]);
   const goBack = () => (window.history.length > 1 ? router.back() : router.push('/picks/app'));
+  // The tab bar is for signed-in players only, and never on log in, sign up
+  // or reset, which are a focused flow (Imam 2026-12-17).
+  const authPage = ['/login', '/register', '/forgot'].some((r) => pathname.startsWith(r));
+  const tabs = !!user && !authPage;
+  useEffect(() => {
+    document.body.toggleAttribute('data-no-tabs', !tabs);
+    return () => document.body.removeAttribute('data-no-tabs');
+  }, [tabs]);
   // Pages that already show their own Log in card skip the top bar one.
   const ownLogin = ['/login', '/register', '/forgot', '/picks/me'].some((r) => pathname.startsWith(r)) || ['/', '/picks', '/picks/app'].includes(pathname);
 
@@ -117,7 +125,7 @@ export default function Pix6Chrome() {
             className={`${css.press} mr-1 flex h-9 shrink-0 items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black no-underline`}>Log in</Link>
         ))}
       </div>
-      <nav className={css.tabBar} aria-label="PIX6">
+      {tabs && <nav className={css.tabBar} aria-label="PIX6">
         {TABS.map((t) => {
           const on = t.match(pathname);
           const Icon = t.icon;
@@ -129,7 +137,7 @@ export default function Pix6Chrome() {
             </Link>
           );
         })}
-      </nav>
+      </nav>}
     </>
   );
 }

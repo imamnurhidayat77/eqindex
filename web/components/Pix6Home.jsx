@@ -12,6 +12,7 @@ import { hrefFor } from '../lib/products';
 import { rankText } from '../lib/pick-six.mjs';
 import { countdownText, dayPhase, heroOrder } from '../lib/pix6-app.mjs';
 import { initials } from '../lib/event-highlights.mjs';
+import { isStandalone } from '../lib/pix6-install.mjs';
 import { useAuth } from './auth';
 import Pix6Alerts from './Pix6Alerts';
 import SeasonBoard from './Pix6Board';
@@ -48,6 +49,10 @@ export default function Pix6Home() {
   const [season, setSeason] = useState(null);
   const [nextShow, setNextShow] = useState(undefined);
   const [failed, setFailed] = useState(false);
+  // Installed app, logged out: a welcome screen instead of the game home
+  // (Imam 2026-12-17: tabs only after log in). The browser keeps the home.
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => { setInstalled(isStandalone()); }, []);
 
   useEffect(() => {
     getJson('/pick-six').then((d) => setDays(d || [])).catch(() => { setFailed(true); setDays([]); });
@@ -62,6 +67,7 @@ export default function Pix6Home() {
       .catch(() => setNextShow(null));
   }, [days]);
 
+  if (installed && !loading && !user) return <Welcome />;
   const me = season?.leaderboard?.find((r) => r.me) || null;
   const [main, ...more] = heroOrder(days || []);
 
@@ -89,6 +95,39 @@ export default function Pix6Home() {
 
       <SeasonBoard season={season} rows={BOARD_ROWS} more />
       <HowToPlay />
+    </div>
+  );
+}
+
+const WELCOME = [
+  ['5', 'Pick five horses', 'In each of six featured classes on a show day.'],
+  ['2×', 'Crown a White Knight', 'One of your five scores double.'],
+  ['★', 'Climb the board', 'Beat your friends on the day and across the season.'],
+];
+
+function Welcome() {
+  return (
+    <div className="mx-auto flex min-h-[calc(100dvh-var(--app-bar)-env(safe-area-inset-top,0px)-48px)] w-full max-w-[480px] flex-col">
+      <div className={`${css.rise} pt-6`}>
+        <p className="font-display text-[34px] font-bold leading-[1.1] tracking-tight text-white">Pick the horses.<br />Beat your friends.</p>
+        <p className="mt-2 text-[15px] text-muted">Free fantasy show jumping, played on New Zealand show days.</p>
+      </div>
+      <ul className="mt-8 flex flex-col gap-3">
+        {WELCOME.map(([big, title, text]) => (
+          <li key={title} className={`${css.tile} flex items-center gap-4 p-4`}>
+            <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/15 font-display text-[18px] font-bold text-gold">{big}</span>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-semibold text-white">{title}</span>
+              <span className="block text-[13px] text-muted">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto flex flex-col gap-3 pt-8">
+        <Link href="/register?next=/picks/app" className={`${css.play} flex h-14 items-center justify-center rounded-2xl text-[16px] font-bold no-underline`}>Create free account</Link>
+        <Link href="/login?next=/picks/app" className={`${css.soft} flex h-14 items-center justify-center rounded-2xl text-[16px] font-semibold no-underline`}>Log in</Link>
+        <Link href="/picks/demo" className="py-2 text-center text-[14px] font-semibold text-muted no-underline">Try the demo first</Link>
+      </div>
     </div>
   );
 }
