@@ -15,12 +15,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { API } from '../lib/api';
 import Pix6Alerts from './Pix6Alerts';
 import Pix6Sheet from './Pix6Sheet';
+import { onPix6Refresh } from './Pix6Gestures';
 import { fmtDay } from '../lib/dates';
 import styles from './PickSixDay.module.css';
 import ui from './Pix6Ui.module.css';
 import { PICKS, STATUS_LABEL, blockedReason, togglePick, submitProblems, enteredCount, rankText, ordinal } from '../lib/pick-six.mjs';
 import { dayIsLive, pickHint, shareSummary } from '../lib/pix6-app.mjs';
 import { shareScore } from '../lib/pix6-share';
+import { readCache, writeCache } from '../lib/pix6-cache.mjs';
 import { DEFAULT_DIVS } from '../lib/divisions.mjs';
 
 const REFRESH_MS = 20000;
@@ -44,11 +46,12 @@ async function api(path, opts = {}) {
 }
 
 const apiSource = (eventId, date) => ({
-  load: () => api(`/pick-six/days/${eventId}/${date}`),
+  key: `/pick-six/days/${eventId}/${date}`,
+  load: () => api(`/pick-six/days/${eventId}/${date}`).then((d) => { writeCache(`/pick-six/days/${eventId}/${date}`, d); return d; }),
   save: (classId, body) => api(`/pick-six/classes/${classId}/entry`, { method: 'PUT', body: JSON.stringify(body) }),
 });
 
-const SHELL = 'mx-auto flex w-full max-w-[640px] flex-col gap-5 pb-4';
+const SHELL = 'mx-auto flex w-full max-w-[640px] flex-col gap-5 pb-4 lg:max-w-[1080px]';
 
 export default function PickSixDay({ source: given = null, banner = null }) {
   const { eventId, date } = useParams();
@@ -63,12 +66,17 @@ export default function PickSixDay({ source: given = null, banner = null }) {
 
   const load = useCallback(async () => {
     try { setView(await source.load()); setErr(''); }
-    catch (e) { setErr(e.status === 404 ? 'missing' : e.message); }
+    catch (e) { setErr(e.status === 404 ? 'missing' : e.message); if (e.status === 404 && source.key) writeCache(source.key, null); }
   }, [source]);
   useEffect(() => {
+    // Last copy of this day on the phone, shown at once while the fresh one loads
+    // (read after hydration, so server and client render the same first frame).
+    const kept = source.key ? readCache(source.key) : null;
+    if (kept) setView(kept);
     load();
+    const stopPull = onPix6Refresh(load);
     const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, REFRESH_MS);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); stopPull(); };
   }, [load]);
 
   if (err === 'missing') {
@@ -383,17 +391,41 @@ function Picker({ c, demo, draft, setDraft, clearDraft, onSaved, send, reload, n
   const ready = problems.length === 0;
   const unchanged = c.mine?.submitted && !draft;
   return (
-    <div className="flex flex-col gap-4">
-      <TeamBoard slots={state.picks.map((id) => byId.get(id)).filter(Boolean)} whiteKnight={state.white_knight} onOpen={setSheet} />
-      {state.picks.length > 0 && <p className="-mt-1 text-center text-[12px] text-faint">Tap a horse in your team to crown it or take it out.</p>}
-      {scratchedPicks.length > 0 && (
-        <p role="alert" className="rounded-2xl border border-ember/40 bg-emberbg px-4 py-3 text-[13px] text-white">
-          {scratchedPicks.map((id) => byId.get(id).horse_name).join(', ')} {scratchedPicks.length === 1 ? 'has' : 'have'} been scratched. Pick a replacement, or one is drawn for you at random when the class starts.
-        </p>
-      )}
-      {msg.locked && !demo && <Pix6Alerts variant="prompt" />}
+    // Phone: team, start list, Lock in bar at the bottom. Wide screens: team and
+    // Lock in stay in view on the left while the start list scrolls on the right.
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <div className="contents lg:sticky lg:top-[96px] lg:flex lg:flex-col lg:gap-4">
+        <div className="order-1 flex flex-col gap-4">
+          <TeamBoard slots={state.picks.map((id) => byId.get(id)).filter(Boolean)} whiteKnight={state.white_knight} onOpen={setSheet} />
+          {state.picks.length > 0 && <p className="-mt-1 text-center text-[12px] text-faint">Tap a horse in your team to crown it or take it out.</p>}
+          {scratchedPicks.length > 0 && (
+            <p role="alert" className="rounded-2xl border border-ember/40 bg-emberbg px-4 py-3 text-[13px] text-white">
+              {scratchedPicks.map((id) => byId.get(id).horse_name).join(', ')} {scratchedPicks.length === 1 ? 'has' : 'have'} been scratched. Pick a replacement, or one is drawn for you at random when the class starts.
+            </p>
+          )}
+          {msg.locked && !demo && <Pix6Alerts variant="prompt" />}
+        </div>
+        <div data-app-bottom className={`${ui.actionBar} sticky bottom-0 z-20 order-3 -mx-4 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:static lg:mx-0 lg:rounded-2xl lg:pb-3`}>
+          <p className="mb-2 text-center text-[13px]" aria-live="polite">
+            {msg.err ? <span role="alert" className="text-blood">{msg.err}</span>
+              : msg.ok ? <span className={`${ui.toast} inline-block text-moss`}>{msg.ok}</span>
+                : <span className="text-muted">{unchanged ? 'Locked in. You can change it until the class starts.' : ready ? pickHint(state) : problems[0] || pickHint(state)}</span>}
+          </p>
+          <button type="button" className={`${ui.play} flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl text-[16px] font-bold`}
+            disabled={!!busy || !ready || unchanged} onClick={() => save(true)}>
+            {busy === 'submit' ? 'Locking in…' : c.mine?.submitted ? (unchanged ? '✓ Team locked in' : 'Update team') : `Lock in team ${state.picks.length}/${PICKS}`}
+          </button>
+          <div className="mt-2 flex min-h-[32px] items-center justify-center gap-5 text-[13px] font-semibold">
+            {!c.mine?.submitted && state.picks.length > 0 && (
+              <button type="button" className="cursor-pointer text-muted hover:text-white disabled:opacity-50" disabled={!!busy} onClick={() => save(false)}>{busy === 'draft' ? 'Saving…' : 'Save draft'}</button>
+            )}
+            {draft && !busy && <button type="button" className="cursor-pointer text-muted hover:text-white" onClick={() => { clearDraft(); setMsg({}); }}>Undo changes</button>}
+            {unchanged && next && <button type="button" className="cursor-pointer text-gold" onClick={() => onNext(next.id)}>Next: {next.name} →</button>}
+          </div>
+        </div>
+      </div>
 
-      <div>
+      <div className="order-2 lg:col-start-2 lg:row-start-1">
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h3 className="font-display text-[17px] font-bold text-white">Start list</h3>
           <p className="text-[12px] text-faint">Max two horses per rider</p>
@@ -422,25 +454,6 @@ function Picker({ c, demo, draft, setDraft, clearDraft, onSaved, send, reload, n
             );
           })}
         </ul>
-      </div>
-
-      <div data-app-bottom className={`${ui.actionBar} sticky bottom-0 z-20 -mx-4 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3`}>
-        <p className="mb-2 text-center text-[13px]" aria-live="polite">
-          {msg.err ? <span role="alert" className="text-blood">{msg.err}</span>
-            : msg.ok ? <span className={`${ui.toast} inline-block text-moss`}>{msg.ok}</span>
-              : <span className="text-muted">{unchanged ? 'Locked in. You can change it until the class starts.' : ready ? pickHint(state) : problems[0] || pickHint(state)}</span>}
-        </p>
-        <button type="button" className={`${ui.play} flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl text-[16px] font-bold`}
-          disabled={!!busy || !ready || unchanged} onClick={() => save(true)}>
-          {busy === 'submit' ? 'Locking in…' : c.mine?.submitted ? (unchanged ? '✓ Team locked in' : 'Update team') : `Lock in team ${state.picks.length}/${PICKS}`}
-        </button>
-        <div className="mt-2 flex min-h-[32px] items-center justify-center gap-5 text-[13px] font-semibold">
-          {!c.mine?.submitted && state.picks.length > 0 && (
-            <button type="button" className="cursor-pointer text-muted hover:text-white disabled:opacity-50" disabled={!!busy} onClick={() => save(false)}>{busy === 'draft' ? 'Saving…' : 'Save draft'}</button>
-          )}
-          {draft && !busy && <button type="button" className="cursor-pointer text-muted hover:text-white" onClick={() => { clearDraft(); setMsg({}); }}>Undo changes</button>}
-          {unchanged && next && <button type="button" className="cursor-pointer text-gold" onClick={() => onNext(next.id)}>Next: {next.name} →</button>}
-        </div>
       </div>
 
       {sheet && (

@@ -94,3 +94,83 @@
   --c-line: 44 48 56;
   --c-rowline: 32 35 42;
 }
+
+/* Screen enter (Pix6Page). Transform and opacity only, 220ms strong ease-out.
+   No fill mode: once done the wrapper has no transform, so fixed bars and
+   sheets inside a page stay pinned to the screen. */
+@media (display-mode: standalone) {
+  .page[data-enter='push'] { animation: pagePush 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .page[data-enter='back'] { animation: pageBack 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .page[data-enter='tab'] { animation: pageFade 160ms ease-out; }
+}
+@keyframes pagePush { from { opacity: 0; transform: translateX(28px); } }
+@keyframes pageBack { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes pageFade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .page[data-enter] { animation: pageFade 160ms ease-out !important; }
+}
+
+/* Pull to refresh and edge swipe back indicators (Pix6Gestures). */
+.pull,
+.edge {
+  display: none;
+}
+@media (display-mode: standalone) {
+  .pull {
+    position: fixed;
+    left: 50%;
+    top: calc(var(--app-bar) + env(safe-area-inset-top, 0px) + 8px);
+    z-index: 29;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: #23262e;
+    color: #ffd700;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-56px);
+  }
+  .pullSpin svg { animation: pullSpin 700ms linear infinite; }
+  .edge {
+    position: fixed;
+    left: 0;
+    top: 50%;
+    z-index: 29;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-top: -20px;
+    border-radius: 999px;
+    background: #23262e;
+    color: #fff;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+@keyframes pullSpin { to { transform: rotate(360deg); } }
+
+/* Installed on a computer: the Lock in bar sits in the left column, not over the tabs. */
+@media (display-mode: standalone) and (min-width: 1024px) {
+  .body :global([data-app-bottom]) {
+    padding-bottom: 12px !important;
+  }
+}
+
+/* Press feedback for top bar and tab buttons (was missing: the class was undefined). */
+.press {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+}
+.press:active {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .press:active { transform: none; }
+}

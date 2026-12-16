@@ -11,6 +11,9 @@
   border-color: rgb(255 215 0 / 0.6);
   box-shadow: 0 0 0 3px rgb(255 215 0 / 0.15);
 }
+.form :global(input[aria-invalid='true']) {
+  border-color: rgb(var(--c-blood));
+}
 /* The form's primary button (gold) becomes the chunky game button. */
 .form :global(:is(button, a).bg-gold) {
   height: 56px;

@@ -60,3 +60,10 @@ test('share summary has the total, the place and only scored class points', asyn
   assert.equal(dayIsLive(view.classes), true);
   assert.equal(dayIsLive([{ status: 'scored' }]), false);
 });
+
+test('form messages replace the browser bubble with plain words', async () => {
+  const { fieldMessage } = await import('../pix6-validation.mjs');
+  assert.equal(fieldMessage({ valueMissing: true }, { label: 'Email address' }), 'Email address is required.');
+  assert.match(fieldMessage({ typeMismatch: true }, { label: 'Email address', type: 'email' }), /valid email/);
+  assert.equal(fieldMessage({ tooShort: true }, { label: 'Password', minLength: 10 }), 'Password needs at least 10 characters.');
+});

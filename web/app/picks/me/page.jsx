@@ -11,6 +11,7 @@ import { isStandalone } from '../../../lib/pix6-install.mjs';
 import { useAuth } from '../../../components/auth';
 import Pix6Alerts from '../../../components/Pix6Alerts';
 import ui from '../../../components/Pix6Ui.module.css';
+import { cachedLoad } from '../../../lib/pix6-cache.mjs';
 
 const ROW = `${ui.press} flex min-h-[56px] items-center gap-3 px-4 text-[15px] font-semibold text-white no-underline`;
 const Chevron = () => <span aria-hidden="true" className="ml-auto text-faint">›</span>;
@@ -24,8 +25,8 @@ export default function Pix6Me() {
   useEffect(() => { setInstalled(isStandalone()); }, []);
   useEffect(() => {
     if (!user) return;
-    fetch(`${API}/pick-six/season`, { credentials: 'include', cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null)).then((j) => setSeason(j?.data || null)).catch(() => setSeason(null));
+    cachedLoad('/pick-six/season', () => fetch(`${API}/pick-six/season`, { credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => j.data), setSeason, () => setSeason(null));
   }, [user]);
 
   if (loading) return <div className={`mx-auto h-[200px] w-full max-w-[560px] animate-pulse ${ui.card} motion-reduce:animate-none`} aria-busy="true" />;

@@ -12,6 +12,8 @@ import { hrefFor } from '../lib/products';
 import { rankText } from '../lib/pick-six.mjs';
 import { countdownText, dayPhase, heroOrder } from '../lib/pix6-app.mjs';
 import { isStandalone } from '../lib/pix6-install.mjs';
+import { cachedLoad } from '../lib/pix6-cache.mjs';
+import { onPix6Refresh } from './Pix6Gestures';
 import { useAuth } from './auth';
 import Pix6Alerts from './Pix6Alerts';
 import SeasonBoard from './Pix6Board';
@@ -53,10 +55,12 @@ export default function Pix6Home() {
   const [installed, setInstalled] = useState(false);
   useEffect(() => { setInstalled(isStandalone()); }, []);
 
-  useEffect(() => {
-    getJson('/pick-six').then((d) => setDays(d || [])).catch(() => { setFailed(true); setDays([]); });
-    getJson('/pick-six/season').then(setSeason).catch(() => setSeason({ leaderboard: [], players: 0 }));
-  }, [user?.id]);
+  const loadAll = () => Promise.all([
+    cachedLoad('/pick-six', () => getJson('/pick-six'), (d) => { setFailed(false); setDays(d || []); }, () => { setFailed(true); setDays([]); }),
+    cachedLoad('/pick-six/season', () => getJson('/pick-six/season'), setSeason, () => setSeason({ leaderboard: [], players: 0 })),
+  ]);
+  useEffect(() => onPix6Refresh(loadAll));
+  useEffect(() => { loadAll(); }, [user?.id]);
   useEffect(() => {
     if (days?.length !== 0) return;
     const today = nzToday();
@@ -71,10 +75,18 @@ export default function Pix6Home() {
   const [main, ...more] = heroOrder(days || []);
 
   return (
-    <div className="mx-auto flex max-w-[560px] flex-col gap-7 pb-4">
-      <PlayerCard user={user} loading={loading} me={me} players={season?.players} />
+    // Phone: one column. Wide screens (Imam 2026-12-17 "kecil bgt di browser"):
+    // the game day on the left, the player and season board on the right,
+    // How to play as one row of four underneath.
+    <div className="mx-auto flex max-w-[560px] flex-col gap-7 pb-4 lg:grid lg:max-w-[1080px] lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-8 lg:gap-y-7">
+      {/* One column on a phone (order), a right-hand column on wide screens. */}
+      <div className="contents lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:gap-7">
+        <div className="order-1"><PlayerCard user={user} loading={loading} me={me} players={season?.players} /></div>
+        <div className="order-3"><SeasonBoard season={season} rows={BOARD_ROWS} more /></div>
+      </div>
 
-      <section aria-label="Game day">
+      <section aria-label="Game day" className="order-2 flex flex-col gap-7 lg:col-start-1 lg:row-start-1">
+        <div>
         {days === null ? <div className={`${css.hero} h-[300px] animate-pulse motion-reduce:animate-none`} aria-busy="true" />
           : main ? <DayHero day={main} signedIn={!!user} />
             : <NoDayHero show={nextShow} failed={failed} />}
@@ -83,12 +95,11 @@ export default function Pix6Home() {
             {more.map((d) => <li key={`${d.event_id}-${d.game_date}`}><MiniDay day={d} /></li>)}
           </ul>
         )}
+        </div>
+        {user && main && <Pix6Alerts variant="prompt" />}
       </section>
 
-      {user && main && <Pix6Alerts variant="prompt" />}
-
-      <SeasonBoard season={season} rows={BOARD_ROWS} more />
-      <HowToPlay />
+      <div className="order-4 lg:col-span-2 lg:row-start-2"><HowToPlay /></div>
     </div>
   );
 }
@@ -235,12 +246,12 @@ function HowToPlay() {
   return (
     <section aria-labelledby="how-h">
       <h2 id="how-h" className="mb-3 font-display text-[20px] font-bold tracking-tight text-white">How to play</h2>
-      <ol className={`${css.snap} -mx-4 flex gap-3 overflow-x-auto px-4 pb-1`}>
+      <ol className={`${css.snap} -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0`}>
         {STEPS.map(([big, title, body], i) => (
-          <li key={title} className={`${css.card} w-[72%] max-w-[240px] shrink-0 p-4`}>
+          <li key={title} className={`${css.card} w-[72%] max-w-[240px] shrink-0 p-4 lg:w-auto lg:max-w-none`}>
             <div className="flex items-center justify-between">
               <span className="flex h-11 min-w-11 items-center justify-center rounded-xl bg-gold/10 px-2 font-display text-[20px] font-bold text-gold ring-1 ring-gold/30">{big}</span>
-              <span className="text-[12px] font-semibold tabular-nums text-faint">{i + 1}/{STEPS.length}</span>
+              <span className="text-[12px] font-semibold tabular-nums text-faint lg:hidden">{i + 1}/{STEPS.length}</span>
             </div>
             <p className="mt-3 text-[16px] font-semibold text-white">{title}</p>
             <p className="mt-1 text-[14px] leading-snug text-muted">{body}</p>

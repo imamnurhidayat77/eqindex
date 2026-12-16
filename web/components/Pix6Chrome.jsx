@@ -11,6 +11,9 @@ import { useAuth } from './auth';
 import { usePathname, useRouter } from 'next/navigation';
 import { isStandalone } from '../lib/pix6-install.mjs';
 import css from './Pix6Chrome.module.css';
+import { isTabRoot } from './Pix6Page';
+import Pix6Gestures from './Pix6Gestures';
+import { cacheOwner } from '../lib/pix6-cache.mjs';
 
 const isAccount = (p) => ['/picks/me', '/account', '/login', '/register', '/forgot'].some((r) => p === r || p.startsWith(`${r}/`));
 const TABS = [
@@ -30,7 +33,6 @@ function titleFor(p) {
   return null;
 }
 // Tab roots have no Back button, everything else does.
-const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/leaderboard', '/picks/me'].includes(p);
 
 function PlayIcon({ on }) {
   return (
@@ -80,6 +82,8 @@ export default function Pix6Chrome() {
     if (pathname === '/' && isStandalone()) router.replace('/picks/app');
   }, [pathname, router]);
   const goBack = () => (window.history.length > 1 ? router.back() : router.push('/picks/app'));
+  // Kept copies of screens belong to one player: a new player (or log out) wipes them.
+  useEffect(() => { if (!loading) cacheOwner(user?.id); }, [loading, user?.id]);
   // The tab bar is for signed-in players only, and never on log in, sign up
   // or reset, which are a focused flow (Imam 2026-12-17).
   const authPage = ['/login', '/register', '/forgot'].some((r) => pathname.startsWith(r));
@@ -93,6 +97,7 @@ export default function Pix6Chrome() {
 
   return (
     <>
+      <Pix6Gestures back={back} onBack={goBack} />
       <div className={css.appBar} role="banner">
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {back ? (

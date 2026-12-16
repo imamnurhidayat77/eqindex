@@ -11,6 +11,7 @@ import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
 import Pix6App from '../components/Pix6App';
 import Pix6Chrome from '../components/Pix6Chrome';
+import Pix6Page from '../components/Pix6Page';
 import pix6Chrome from '../components/Pix6Chrome.module.css';
 import { PublicChrome, MainArea } from '../components/SiteChrome';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
@@ -38,12 +39,23 @@ const [TITLE, DESCRIPTION, TAGLINE] = COPY[PRODUCT] || ['EQIndex · NZ show jump
   'New Zealand show jumping results, horse and rider ratings, series standings and event photos.',
   'New Zealand show-jumping results & photos'];
 
+// iOS shows a launch image only when one matches the phone exactly (Imam
+// 2026-12-17 "feel native"): [width, height, pixel ratio] in device pixels.
+const SPLASH = [[1320, 2868, 3], [1206, 2622, 3], [1290, 2796, 3], [1179, 2556, 3], [1284, 2778, 3],
+  [1170, 2532, 3], [1242, 2688, 3], [1125, 2436, 3], [828, 1792, 2], [750, 1334, 2]];
+function pix6Splash() {
+  return SPLASH.map(([w, h, r]) => ({
+    url: `/pix6/splash/splash-${w}x${h}.png`,
+    media: `(device-width: ${w / r}px) and (device-height: ${h / r}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)`,
+  }));
+}
+
 // PIX6 installs as a phone app (Charles 2026-12-16); the other sites stay plain websites.
 const IS_PIX6 = PRODUCT === PIX6;
 const PIX6_APP = {
   manifest: '/pix6/manifest.webmanifest',
   icons: { icon: '/pix6/icon-32.png', apple: '/pix6/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'PIX6', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'PIX6', statusBarStyle: 'black-translucent', startupImage: pix6Splash() },
 };
 
 export const metadata = {
@@ -84,7 +96,7 @@ export default function RootLayout({ children }) {
           </div>
         </header>
         </PublicChrome>
-        <MainArea>{children}</MainArea>
+        <MainArea>{IS_PIX6 ? <Pix6Page>{children}</Pix6Page> : children}</MainArea>
         {/* Inside AuthProvider: the Me tab needs the signed-in user. */}
         {IS_PIX6 && <><Pix6Chrome /><Pix6App /></>}
         </AuthProvider>

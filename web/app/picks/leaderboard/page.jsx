@@ -9,6 +9,8 @@ import { useAuth } from '../../../components/auth';
 import SeasonBoard from '../../../components/Pix6Board';
 import { rankText } from '../../../lib/pick-six.mjs';
 import ui from '../../../components/Pix6Ui.module.css';
+import { cachedLoad } from '../../../lib/pix6-cache.mjs';
+import { onPix6Refresh } from '../../../components/Pix6Gestures';
 
 const getJson = (path) => fetch(`${API}${path}`, { credentials: 'include', cache: 'no-store' })
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => j.data);
@@ -17,9 +19,9 @@ export default function Pix6Leaderboard() {
   const { user } = useAuth();
   const [season, setSeason] = useState(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    getJson('/pick-six/season').then(setSeason).catch(() => { setFailed(true); setSeason({ leaderboard: [], days: [], players: 0 }); });
-  }, [user?.id]);
+  const load = () => cachedLoad('/pick-six/season', () => getJson('/pick-six/season'), setSeason, () => { setFailed(true); setSeason({ leaderboard: [], days: [], players: 0 }); });
+  useEffect(() => onPix6Refresh(load));
+  useEffect(() => { load(); }, [user?.id]);
   const me = season?.leaderboard?.find((r) => r.me);
 
   return (

@@ -4,6 +4,7 @@
 import { EQ365, EQX, PIX6, SITE_NAME, currentProduct } from '../lib/products';
 import ui from './Pix6Ui.module.css';
 import pix from './Pix6Auth.module.css';
+import Pix6FormGuard from './Pix6FormGuard';
 
 // Each site says what its own account is for (EQ365 is a shop, not shows).
 const SHOWS = {
@@ -54,7 +55,7 @@ function Pix6Shell({ children }) {
           ))}
         </ul>
       </div>
-      <section className={`${ui.card} ${pix.form} px-5 py-6`}>{children}</section>
+      <section className={`${ui.card} ${pix.form} px-5 py-6`}><Pix6FormGuard>{children}</Pix6FormGuard></section>
       <p className="text-center text-[12px] text-faint">One login for EQIndex, EQEvents, EQ365, EQX and PIX6.</p>
     </div>
   );
