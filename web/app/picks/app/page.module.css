@@ -1,0 +1,73 @@
+/* PIX6 app home: game look (glow, chunky press, podium). Motion < 300ms,
+   transform/opacity only, reduced motion respected. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 24px;
+  border: 1px solid rgb(255 215 0 / 0.22);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 215 0 / 0.22), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgb(255 160 0 / 0.10), transparent 60%),
+    linear-gradient(160deg, #1b1a12, #0e0e0e 70%);
+  box-shadow: 0 18px 50px -20px rgb(255 200 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.hero::after {
+  /* faint arena stripes */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.025) 0 2px, transparent 2px 22px);
+}
+.card {
+  border-radius: 20px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: linear-gradient(180deg, #161616, #101010);
+}
+.play {
+  background: linear-gradient(180deg, #ffe45c, #ffc400);
+  color: #111;
+  box-shadow: 0 6px 0 #b38600, 0 12px 28px -8px rgb(255 196 0 / 0.55);
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.play:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #b38600, 0 6px 16px -8px rgb(255 196 0 / 0.55);
+}
+.ghost {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+}
+.ghost:active {
+  transform: scale(0.96);
+}
+.livedot {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% { opacity: 0.35; }
+}
+.rise {
+  animation: rise 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.podium1 { background: linear-gradient(180deg, rgb(255 215 0 / 0.28), rgb(255 215 0 / 0.06)); border-color: rgb(255 215 0 / 0.5); }
+.podium2 { background: linear-gradient(180deg, rgb(220 225 235 / 0.18), rgb(220 225 235 / 0.04)); border-color: rgb(220 225 235 / 0.35); }
+.podium3 { background: linear-gradient(180deg, rgb(205 127 50 / 0.24), rgb(205 127 50 / 0.05)); border-color: rgb(205 127 50 / 0.45); }
+.snap {
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.snap::-webkit-scrollbar { display: none; }
+.snap > * { scroll-snap-align: start; }
+@media (prefers-reduced-motion: reduce) {
+  .rise { animation: fade 160ms ease both; }
+  .livedot { animation: none; }
+  .play:active, .ghost:active { transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}

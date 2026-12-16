@@ -1,0 +1,81 @@
+/* PIX6 opened from the home screen (display-mode: standalone) looks like a
+   phone app: a slim top bar and a bottom tab bar replace the website header
+   and footer. In a browser tab nothing here shows. CSS only, so the right
+   look is there on the first paint. */
+.appBar,
+.tabBar {
+  display: none;
+}
+
+@media (display-mode: standalone) {
+  .webOnly {
+    display: none !important;
+  }
+  .body {
+    padding-top: calc(var(--app-bar) + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Bars pinned to the bottom of a page (the save bar) sit above the tabs. */
+  .body :global([data-app-bottom]) {
+    bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: 12px !important;
+  }
+  .body :global(button),
+  .body :global(a) {
+    touch-action: manipulation;
+  }
+  .body :global(button),
+  .body :global([role='button']),
+  .body :global([role='tab']) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .appBar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    height: calc(var(--app-bar) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
+    background: rgb(10 10 10 / 0.88);
+    -webkit-backdrop-filter: saturate(1.4) blur(16px);
+    backdrop-filter: saturate(1.4) blur(16px);
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+  .tabBar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: calc(var(--tab-bar) + env(safe-area-inset-bottom, 0px));
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    background: rgb(10 10 10 / 0.92);
+    -webkit-backdrop-filter: saturate(1.4) blur(16px);
+    backdrop-filter: saturate(1.4) blur(16px);
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+  }
+}
+
+.body {
+  --app-bar: 52px;
+  --tab-bar: 58px;
+}
+
+/* Tap feedback on press, not release (native feel). */
+.press {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), color 140ms ease;
+}
+.press:active {
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  .press:active {
+    transform: none;
+  }
+}

@@ -104,7 +104,7 @@ export default function PickSixDay({ source: given = null, banner = null }) {
           <p className="eyebrow"><Link href="/picks" className="no-underline text-muted hover:text-white">PIX6</Link> · {fmtDay(view.date)}{view.event.venue ? ` · ${view.event.venue}` : ''}</p>
           <h1 className={`${H1} mt-3 [overflow-wrap:anywhere]`}>{view.event.name}</h1>
         </div>
-        <Pix6Alerts />
+        {!given && <Pix6Alerts />}
       </div>
       {banner}
 
@@ -386,7 +386,7 @@ function Picker({ c, draft, setDraft, clearDraft, onSaved, send, reload, onAdvan
           })}
         </ul>
       </div>
-      <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-line bg-card px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+      <div data-app-bottom className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-line bg-card px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
         <button type="button" className={`${BTN_PRIMARY} h-11 px-5 text-[14px]`} disabled={!!busy || problems.length > 0 || (c.mine?.submitted && !draft)} onClick={() => save(true)}>
           {busy === 'submit' ? 'Confirming…' : c.mine?.submitted ? 'Update team' : 'Confirm team'}
         </button>
@@ -437,12 +437,13 @@ function FormRings({ form }) {
 
 // Explanation that appears above on hover (the whole card is the pick button,
 // so this is a plain span, not a focusable control). Screen readers get the text inline.
+// Out of the layout until hovered, so a hidden tip near the edge never widens the page on a phone.
 function Hint({ text, children }) {
   return (
     <span className="group/hint relative inline-flex">
       {children}
       <span className="sr-only">{text}</span>
-      <span aria-hidden="true" className={`pointer-events-none absolute bottom-full left-0 z-20 mb-1.5 w-max max-w-[240px] rounded-md border border-line bg-card2 px-2 py-1 text-[12px] font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity duration-150 ${EASE} group-hover/hint:opacity-100 motion-reduce:transition-none`}>
+      <span aria-hidden="true" className={`pointer-events-none absolute bottom-full left-0 z-20 mb-1.5 w-max max-w-[240px] rounded-md border border-line bg-card2 px-2 py-1 text-[12px] font-normal leading-snug text-white shadow-lg hidden group-hover/hint:block`}>
         {text}
       </span>
     </span>

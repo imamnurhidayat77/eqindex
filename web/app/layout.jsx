@@ -10,6 +10,8 @@ import { SeasonProvider } from '../components/global';
 import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
 import Pix6App from '../components/Pix6App';
+import Pix6Chrome from '../components/Pix6Chrome';
+import pix6Chrome from '../components/Pix6Chrome.module.css';
 import { PublicChrome, MainArea } from '../components/SiteChrome';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 import { BRAND_HEAD, BRAND_TAIL, EQ365, EQEVENTS, EQX, PIX6, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
@@ -41,7 +43,7 @@ const IS_PIX6 = PRODUCT === PIX6;
 const PIX6_APP = {
   manifest: '/pix6/manifest.webmanifest',
   icons: { icon: '/pix6/icon-32.png', apple: '/pix6/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'PIX6', statusBarStyle: 'black' },
+  appleWebApp: { capable: true, title: 'PIX6', statusBarStyle: 'black-translucent' },
 };
 
 export const metadata = {
@@ -50,7 +52,9 @@ export const metadata = {
   description: DESCRIPTION,
   ...(IS_PIX6 ? PIX6_APP : {}),
 };
-export const viewport = { width: 'device-width', initialScale: 1, ...(IS_PIX6 ? { themeColor: '#0A0A0A' } : {}) };
+export const viewport = { width: 'device-width', initialScale: 1, ...(IS_PIX6 ? { themeColor: '#0A0A0A', viewportFit: 'cover' } : {}) };
+// Installed PIX6 swaps the website header and footer for app bars (Pix6Chrome).
+const webOnly = IS_PIX6 ? pix6Chrome.webOnly : '';
 
 export default function RootLayout({ children }) {
   return (
@@ -63,14 +67,14 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body className={`${site.theme} bg-ink text-body text-sm font-sans antialiased min-h-screen flex flex-col`}>
+      <body className={`${site.theme} ${IS_PIX6 ? pix6Chrome.body : ''} bg-ink text-body text-sm font-sans antialiased min-h-screen flex flex-col`}>
         <RouteProgress />
         <SavingIndicator />
         <TableLabels />
         <SeasonProvider>
         <AuthProvider>
         <PublicChrome>
-        <header className="flex justify-center bg-navbg border-b border-line sticky top-0 z-10">
+        <header className={`${webOnly} flex justify-center bg-navbg border-b border-line sticky top-0 z-10`}>
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 flex items-center gap-3 md:gap-8 h-[72px]">
             <SiteBrand />
             {/* Navbar fills the middle (its tabs or a spacer) and pushes the tools right. */}
@@ -83,10 +87,10 @@ export default function RootLayout({ children }) {
         <MainArea>{children}</MainArea>
         </AuthProvider>
         </SeasonProvider>
-        {IS_PIX6 && <Pix6App />}
+        {IS_PIX6 && <><Pix6Chrome /><Pix6App /></>}
         <PublicChrome>
         <FooterSwitch>
-        <footer className="border-t border-rowline mt-12 flex justify-center">
+        <footer className={`${webOnly} border-t border-rowline mt-12 flex justify-center`}>
           <div className="w-full max-w-shell mx-auto px-4 md:px-8 pt-[26px] pb-[30px] flex justify-between items-end gap-4 flex-wrap">
             <div>
               <div className="font-semibold text-[15px] tracking-[-0.03em]"><span className="text-white">{BRAND_HEAD}</span><span className="text-[#FFD700]">{BRAND_TAIL}</span></div>

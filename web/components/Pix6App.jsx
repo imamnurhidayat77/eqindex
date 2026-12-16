@@ -7,7 +7,7 @@ import { DISMISS_KEY, installHint, isIos, isStandalone } from '../lib/pix6-insta
 import css from './Pix6App.module.css';
 
 // Only on the game list, never over a game day where the save bar sits at the bottom.
-const HINT_PATHS = new Set(['/', '/picks']);
+const HINT_PATHS = new Set(['/', '/picks', '/picks/app']);
 const EASE = 'ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 const readDismissed = () => { try { return localStorage.getItem(DISMISS_KEY); } catch { return null; } };
