@@ -36,7 +36,7 @@ export default function Pix6Me() {
           <p aria-hidden="true" className="text-[40px]">🏇</p>
           <h1 className="mt-2 font-display text-[24px] font-bold text-white">Play PIX6</h1>
           <p className="mx-auto mt-1 max-w-[32ch] text-[14px] text-muted">Free to play. Log in to pick your teams, get alerts and climb the season board.</p>
-          <Link href="/login?next=/picks/me" className={`${ui.play} mt-5 flex h-14 items-center justify-center rounded-2xl text-[16px] font-extrabold uppercase tracking-[0.04em] no-underline`}>Log in</Link>
+          <Link href="/login?next=/picks/me" className={`${ui.play} mt-5 flex h-14 items-center justify-center rounded-2xl text-[16px] font-bold no-underline`}>Log in</Link>
           <Link href="/register?next=/picks/me" className="mt-3 block text-[14px] font-semibold text-white/80 no-underline">Create a free account</Link>
         </div>
         <Link href="/picks/demo" className={`${ui.card} ${ROW}`}>Try the demo day<Chevron /></Link>
@@ -56,7 +56,7 @@ export default function Pix6Me() {
   return (
     <div className="mx-auto flex w-full max-w-[560px] flex-col gap-5 pb-4">
       <div className="flex items-center gap-4">
-        <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#ffe45c] to-[#ffc400] text-[22px] font-bold text-black shadow-[0_0_0_3px_#0a0a0a,0_0_0_5px_rgb(255_215_0/0.45)]">{initials(user.name)}</span>
+        <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gold text-[22px] font-bold text-black">{initials(user.name)}</span>
         <div className="min-w-0">
           <h1 className="truncate font-display text-[24px] font-bold text-white">{user.name}</h1>
           <p className="text-[13px] text-muted">{season?.season ? `${season.season.replace('-', '–')} season` : 'This season'}</p>
@@ -65,7 +65,7 @@ export default function Pix6Me() {
 
       <ul className={`${ui.card} grid grid-cols-2 gap-px overflow-hidden bg-white/5`} aria-label="Your season">
         {stats.map(([label, value, gold]) => (
-          <li key={label} className="bg-[#121212] px-4 py-4">
+          <li key={label} className="bg-[#171a20] px-4 py-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">{label}</p>
             <p className={`mt-1 font-display text-[28px] font-bold leading-none tabular-nums ${gold ? 'text-gold' : 'text-white'}`}>{value}</p>
           </li>

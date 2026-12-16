@@ -109,7 +109,7 @@ function PlayerCard({ user, loading, me, players }) {
   }
   return (
     <div className={`${css.card} ${css.rise} flex items-center gap-4 p-4`}>
-      <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#ffe45c] to-[#ffc400] text-[17px] font-bold text-black shadow-[0_0_0_3px_#0e0e0e,0_0_0_5px_rgb(255_215_0/0.45)]">{initials(user.name)}</span>
+      <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gold text-[17px] font-bold text-black">{initials(user.name)}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[16px] font-semibold text-white">Hi, {String(user.name || '').split(' ')[0] || 'player'}</p>
         <p className="text-[13px] text-muted">{me ? `Season rank ${rankText(me)}${players ? ` of ${players}` : ''}` : 'Pick a team to get on the board'}</p>
@@ -159,11 +159,11 @@ function DayHero({ day, signedIn }) {
       </div>
       <ol className="mt-3 grid grid-cols-6 gap-1.5" aria-label={`${done} of ${CLASSES} teams picked`}>
         {Array.from({ length: CLASSES }, (_, i) => (
-          <li key={i} className={`h-2 rounded-full ${i < done ? 'bg-gold shadow-[0_0_10px_rgb(255_215_0/0.6)]' : 'bg-white/10'}`} />
+          <li key={i} className={`h-2 rounded-full ${i < done ? 'bg-gold' : 'bg-white/10'}`} />
         ))}
       </ol>
 
-      <Link href={dayHref(day)} className={`${css.play} mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-extrabold uppercase tracking-[0.04em] no-underline`}>
+      <Link href={dayHref(day)} className={`${css.play} mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-bold no-underline`}>
         {cta}
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
       </Link>
@@ -198,7 +198,7 @@ function NoDayHero({ show, failed }) {
       ) : (
         <p className="mt-4 text-[15px] text-white/70">Game days open on show days. Warm up on the demo meanwhile.</p>
       )}
-      <Link href="/picks/demo" className={`${css.play} mt-6 flex h-14 w-full items-center justify-center rounded-2xl text-[17px] font-extrabold uppercase tracking-[0.04em] no-underline`}>Play the demo</Link>
+      <Link href="/picks/demo" className={`${css.play} mt-6 flex h-14 w-full items-center justify-center rounded-2xl text-[17px] font-bold no-underline`}>Play the demo</Link>
       {show && <Link href={hrefFor(`/enter/${show.id}`)} className="mt-3 block text-center text-[14px] font-semibold text-white/70 no-underline">See the show</Link>}
     </div>
   );

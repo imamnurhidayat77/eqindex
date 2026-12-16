@@ -1,9 +1,13 @@
 'use client';
 // Phone-app chrome for PIX6 when it runs installed (Imam 2026-12-17): a top
-// bar with the wordmark (and Back on inner pages) and a bottom tab bar (Play, Leaderboard, Me).
+// bar (Back or the wordmark, the screen's title, the player's season points
+// and avatar) and a bottom tab bar (Play, Leaderboard, Me).
 // Always rendered on the PIX6 site, shown only in standalone mode by CSS.
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { API } from '../lib/api';
+import { initials } from '../lib/event-highlights.mjs';
+import { useAuth } from './auth';
 import { usePathname, useRouter } from 'next/navigation';
 import { isStandalone } from '../lib/pix6-install.mjs';
 import css from './Pix6Chrome.module.css';
@@ -15,6 +19,16 @@ const TABS = [
   { label: 'Leaderboard', href: () => '/picks/leaderboard', match: (p) => p.startsWith('/picks/leaderboard'), icon: BoardIcon },
   { label: 'Me', href: () => '/picks/me', match: isAccount, icon: MeIcon },
 ];
+// Title in the top bar per screen; tab roots show the wordmark instead.
+function titleFor(p) {
+  if (p.startsWith('/picks/demo')) return 'Demo day';
+  if (/^\/picks\/[^/]+\/\d{4}-\d{2}-\d{2}/.test(p)) return 'Game day';
+  if (p.startsWith('/register')) return 'Create account';
+  if (p.startsWith('/forgot')) return 'Reset password';
+  if (p.startsWith('/account')) return 'Account';
+  if (p === '/login') return 'Log in';
+  return null;
+}
 // Tab roots have no Back button, everything else does.
 const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/leaderboard', '/picks/me', '/login'].includes(p);
 
@@ -41,32 +55,67 @@ function MeIcon({ on }) {
   );
 }
 
+// Season points for the top bar chip, loaded only in the installed app.
+function useSeasonPoints(user) {
+  const [points, setPoints] = useState(null);
+  useEffect(() => {
+    if (!user || !isStandalone()) { setPoints(null); return; }
+    fetch(`${API}/pick-six/season`, { credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setPoints(j?.data?.leaderboard?.find((r) => r.me)?.total ?? 0))
+      .catch(() => setPoints(null));
+  }, [user]);
+  return points;
+}
+
 export default function Pix6Chrome() {
   const pathname = usePathname() || '/';
   const router = useRouter();
+  const { user, loading } = useAuth();
+  const points = useSeasonPoints(user);
   const back = !isTabRoot(pathname);
+  const title = titleFor(pathname);
   // Apps installed before the app home existed still open on '/': send them there.
   useEffect(() => {
     if (pathname === '/' && isStandalone()) router.replace('/picks/app');
   }, [pathname, router]);
   const goBack = () => (window.history.length > 1 ? router.back() : router.push('/picks/app'));
+  // Pages that already show their own Log in card skip the top bar one.
+  const ownLogin = ['/login', '/register', '/forgot', '/picks/me'].some((r) => pathname.startsWith(r)) || ['/', '/picks', '/picks/app'].includes(pathname);
 
   return (
     <>
       <div className={css.appBar} role="banner">
-        <div className="flex w-16 justify-start">
-          {back && (
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          {back ? (
             <button type="button" onClick={goBack} aria-label="Back"
-              className={`${css.press} flex h-11 cursor-pointer items-center gap-0.5 rounded-full pl-1 pr-3 text-[15px] font-medium text-gold`}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5" /></svg>
-              Back
+              className={`${css.press} flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-white`}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5" /></svg>
             </button>
+          ) : (
+            <Link href="/picks/app" aria-label="PIX6 home" className="flex h-11 items-center gap-2 pl-2 no-underline">
+              <span className="text-[22px] font-bold tracking-[-0.03em]"><span className="text-white">PIX</span><span className="text-gold">6</span></span>
+            </Link>
           )}
+          {back && title && <span className="truncate text-[17px] font-semibold text-white">{title}</span>}
         </div>
-        <Link href="/picks/app" aria-label="PIX6 home" className="flex-1 text-center text-[19px] font-semibold tracking-[-0.03em] no-underline">
-          <span className="text-white">PIX</span><span className="text-[#FFD700]">6</span>
-        </Link>
-        <div className="w-16" />
+        {!loading && (user ? (
+          <div className="flex shrink-0 items-center gap-2 pr-1">
+            {points !== null && (
+              <Link href="/picks/leaderboard" aria-label={`${points} season points`}
+                className={`${css.press} flex h-9 items-center gap-1 rounded-full bg-gold/15 px-3 text-[14px] font-bold tabular-nums text-gold no-underline`}>
+                <span aria-hidden="true">★</span>{points}
+              </Link>
+            )}
+            {!pathname.startsWith('/picks/me') && <Link href="/picks/me" aria-label="Me"
+              className={`${css.press} flex h-9 w-9 items-center justify-center rounded-full bg-gold text-[13px] font-bold text-black no-underline`}>
+              {initials(user.name)}
+            </Link>}
+          </div>
+        ) : !ownLogin && (
+          <Link href={`/login?next=${encodeURIComponent(pathname)}`}
+            className={`${css.press} mr-1 flex h-9 shrink-0 items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black no-underline`}>Log in</Link>
+        ))}
       </div>
       <nav className={css.tabBar} aria-label="PIX6">
         {TABS.map((t) => {
@@ -74,7 +123,7 @@ export default function Pix6Chrome() {
           const Icon = t.icon;
           return (
             <Link key={t.label} href={t.href()} aria-current={on ? 'page' : undefined}
-              className={`${css.press} flex flex-col items-center justify-center gap-0.5 pt-1 text-[11px] font-semibold no-underline ${on ? 'text-gold' : 'text-muted'}`}>
+              className={`${css.press} ${on ? css.tabOn : ''} flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold no-underline ${on ? 'text-gold' : 'text-white/60'}`}>
               <Icon on={on} />
               {t.label}
             </Link>

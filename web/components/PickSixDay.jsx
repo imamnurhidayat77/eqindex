@@ -216,7 +216,7 @@ function RevealCard({ reveal, me, players, revealing, onReveal, onBoard }) {
       {reveal.done ? (
         <button type="button" onClick={onBoard} className={`${ui.soft} mt-4 h-12 w-full cursor-pointer rounded-2xl text-[15px] font-semibold`}>See standings</button>
       ) : ready && (
-        <button type="button" onClick={onReveal} disabled={revealing} aria-busy={revealing} className={`${ui.play} mt-4 h-14 w-full cursor-pointer rounded-2xl text-[16px] font-extrabold uppercase tracking-[0.04em]`}>
+        <button type="button" onClick={onReveal} disabled={revealing} aria-busy={revealing} className={`${ui.play} mt-4 h-14 w-full cursor-pointer rounded-2xl text-[16px] font-bold`}>
           {revealing ? 'Revealing…' : 'Reveal results'}
         </button>
       )}
@@ -430,7 +430,7 @@ function Picker({ c, demo, draft, setDraft, clearDraft, onSaved, send, reload, n
             : msg.ok ? <span className={`${ui.toast} inline-block text-moss`}>{msg.ok}</span>
               : <span className="text-muted">{unchanged ? 'Locked in. You can change it until the class starts.' : ready ? pickHint(state) : problems[0] || pickHint(state)}</span>}
         </p>
-        <button type="button" className={`${ui.play} flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl text-[16px] font-extrabold uppercase tracking-[0.04em]`}
+        <button type="button" className={`${ui.play} flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl text-[16px] font-bold`}
           disabled={!!busy || !ready || unchanged} onClick={() => save(true)}>
           {busy === 'submit' ? 'Locking in…' : c.mine?.submitted ? (unchanged ? '✓ Team locked in' : 'Update team') : `Lock in team ${state.picks.length}/${PICKS}`}
         </button>
@@ -494,7 +494,7 @@ function HorseSheet({ s, picked, crowned, blocked, busy, onClose, onToggle, onCr
       {blocked && !picked && <p className="mt-3 text-[14px] text-ember">{blocked}</p>}
       <div className="mt-4 flex flex-col gap-2">
         {picked && !crowned && (
-          <button type="button" onClick={onCrown} disabled={busy} className={`${ui.play} h-14 w-full cursor-pointer rounded-2xl text-[16px] font-extrabold uppercase tracking-[0.04em]`}>♛ Make White Knight (2×)</button>
+          <button type="button" onClick={onCrown} disabled={busy} className={`${ui.play} h-14 w-full cursor-pointer rounded-2xl text-[16px] font-bold`}>♛ Make White Knight (2×)</button>
         )}
         {crowned && <p className="rounded-2xl bg-gold/10 py-3 text-center text-[14px] font-semibold text-gold">♛ Your White Knight scores double</p>}
         {(picked || !blocked) && (

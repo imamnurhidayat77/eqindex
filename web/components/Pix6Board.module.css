@@ -1,7 +1,7 @@
-/* PIX6 season leaderboard (app): podium tiles in gold, silver, bronze. */
-.podium1 { background: linear-gradient(180deg, rgb(255 215 0 / 0.28), rgb(255 215 0 / 0.06)); border-color: rgb(255 215 0 / 0.5); }
-.podium2 { background: linear-gradient(180deg, rgb(220 225 235 / 0.18), rgb(220 225 235 / 0.04)); border-color: rgb(220 225 235 / 0.35); }
-.podium3 { background: linear-gradient(180deg, rgb(205 127 50 / 0.24), rgb(205 127 50 / 0.05)); border-color: rgb(205 127 50 / 0.45); }
+/* PIX6 season leaderboard (app): podium tiles in gold, silver, bronze (flat tints). */
+.podium1 { background: #3a3214; border-color: #ffd700; }
+.podium2 { background: #2a2d34; border-color: #c9ced6; }
+.podium3 { background: #2e2318; border-color: #cd7f32; }
 
 .more {
   transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);

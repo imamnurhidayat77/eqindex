@@ -2,6 +2,8 @@
 // that says what the account is for, and the form. Square, hairlines,
 // no gold here (gold stays on the form's primary button).
 import { EQ365, EQX, PIX6, SITE_NAME, currentProduct } from '../lib/products';
+import ui from './Pix6Ui.module.css';
+import pix from './Pix6Auth.module.css';
 
 // Each site says what its own account is for (EQ365 is a shop, not shows).
 const SHOWS = {
@@ -39,7 +41,27 @@ const GAME = {
 const PRODUCT = currentProduct();
 const COPY = { [EQ365]: SHOP, [EQX]: HORSES, [PIX6]: GAME }[PRODUCT] || SHOWS;
 
+// PIX6 is a game app (Imam 2026-12-17): its auth pages look like the other
+// app screens, a gold hero on top and the form in one column.
+function Pix6Shell({ children }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[480px] flex-col gap-5 pb-4">
+      <div className={`${ui.hero} p-5`}>
+        <p className="font-display text-[24px] font-bold leading-[1.15] tracking-tight text-white">{GAME.headline}</p>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {GAME.points.map(([title]) => (
+            <li key={title} className="rounded-full bg-white/10 px-3 py-1 text-[12px] font-semibold text-white/85">{title}</li>
+          ))}
+        </ul>
+      </div>
+      <section className={`${ui.card} ${pix.form} px-5 py-6`}>{children}</section>
+      <p className="text-center text-[12px] text-faint">One login for EQIndex, EQEvents, EQ365, EQX and PIX6.</p>
+    </div>
+  );
+}
+
 export default function AuthShell({ children }) {
+  if (PRODUCT === PIX6) return <Pix6Shell>{children}</Pix6Shell>;
   return (
     <div className="mx-auto grid w-full max-w-[1040px] border border-line bg-card md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:min-h-[600px]">
       <aside className="hidden flex-col border-r border-line bg-ink p-10 md:flex">

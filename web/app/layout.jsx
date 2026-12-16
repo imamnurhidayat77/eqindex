@@ -52,7 +52,7 @@ export const metadata = {
   description: DESCRIPTION,
   ...(IS_PIX6 ? PIX6_APP : {}),
 };
-export const viewport = { width: 'device-width', initialScale: 1, ...(IS_PIX6 ? { themeColor: '#0A0A0A', viewportFit: 'cover' } : {}) };
+export const viewport = { width: 'device-width', initialScale: 1, ...(IS_PIX6 ? { themeColor: '#0E1014', viewportFit: 'cover' } : {}) };
 // Installed PIX6 swaps the website header and footer for app bars (Pix6Chrome).
 const webOnly = IS_PIX6 ? pix6Chrome.webOnly : '';
 

@@ -57,7 +57,7 @@ export default function Pix6App() {
 
   return (
     <div role="region" aria-label="Install PIX6"
-      className={`${css.hint} fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center gap-3 border border-line bg-card2 p-3 shadow-[0_8px_32px_rgba(0,0,0,0.6)] print:hidden`}>
+      className={`${css.hint} fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-white/10 bg-[#1d2028] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.5)] print:hidden`}>
       <img src="/pix6/icon-192.png" alt="" width="44" height="44" className="h-11 w-11 shrink-0 rounded-lg" />
       <div className="min-w-0 flex-1 text-[13px] leading-snug">
         <p className="font-semibold text-white">Put PIX6 on your home screen</p>
