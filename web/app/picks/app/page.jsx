@@ -9,10 +9,11 @@ import { API } from '../../../lib/api';
 import { fmtDay, fmtRange } from '../../../lib/dates';
 import { hrefFor } from '../../../lib/products';
 import { rankText } from '../../../lib/pick-six.mjs';
-import { countdownText, dayPhase, heroOrder, podiumOrder } from '../../../lib/pix6-app.mjs';
+import { countdownText, dayPhase, heroOrder } from '../../../lib/pix6-app.mjs';
 import { initials } from '../../../lib/event-highlights.mjs';
 import { useAuth } from '../../../components/auth';
 import Pix6Alerts from '../../../components/Pix6Alerts';
+import SeasonBoard from '../../../components/Pix6Board';
 import css from './page.module.css';
 
 const CLASSES = 6;
@@ -23,8 +24,6 @@ const STEPS = [
   ['?', 'Dark Horse', 'When the class starts, PIX6 draws you a bonus sixth horse.'],
   ['10', 'Score', '10 · 8 · 6 · 4 · 2 · 1 for 1st to 6th. Top total wins the day.'],
 ];
-const PODIUM_TONE = { 1: css.podium1, 2: css.podium2, 3: css.podium3 };
-const PODIUM_HEIGHT = { 1: 'h-[92px]', 2: 'h-[68px]', 3: 'h-[52px]' };
 
 const getJson = (path) => fetch(`${API}${path}`, { credentials: 'include', cache: 'no-store' })
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => j.data);
@@ -73,6 +72,11 @@ export default function Pix6AppHome() {
         {days === null ? <div className={`${css.hero} h-[300px] animate-pulse motion-reduce:animate-none`} aria-busy="true" />
           : main ? <DayHero day={main} signedIn={!!user} />
             : <NoDayHero show={nextShow} failed={failed} />}
+        {main && (
+          <Link href="/picks/demo" className={`${css.ghost} mt-3 flex items-center justify-center gap-2 rounded-2xl border border-white/10 py-3 text-[14px] font-semibold text-white/80 no-underline`}>
+            New to PIX6? Try the demo day
+          </Link>
+        )}
         {more.length > 0 && (
           <div className={`${css.snap} -mx-4 mt-3 flex gap-3 overflow-x-auto px-4`}>
             {more.map((d) => <MiniDay key={`${d.event_id}-${d.game_date}`} day={d} />)}
@@ -82,7 +86,7 @@ export default function Pix6AppHome() {
 
       {user && <Pix6Alerts />}
 
-      <Podium season={season} />
+      <SeasonBoard season={season} rows={BOARD_ROWS} more />
       <HowToPlay />
     </div>
   );
@@ -191,53 +195,6 @@ function NoDayHero({ show, failed }) {
       <Link href="/picks/demo" className={`${css.play} mt-6 flex h-14 w-full items-center justify-center rounded-2xl text-[17px] font-extrabold uppercase tracking-[0.04em] no-underline`}>Play the demo</Link>
       {show && <Link href={hrefFor(`/enter/${show.id}`)} className="mt-3 block text-center text-[14px] font-semibold text-white/70 no-underline">See the show</Link>}
     </div>
-  );
-}
-
-function Podium({ season }) {
-  const rows = season?.leaderboard || [];
-  if (season === null) return <div className={`${css.card} h-[260px] animate-pulse motion-reduce:animate-none`} aria-busy="true" />;
-  const top = rows.filter((r) => r.rank <= 3).slice(0, 3);
-  const rest = rows.filter((r, i) => i >= top.length && (i < BOARD_ROWS || r.me));
-  return (
-    <section aria-labelledby="board-h">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 id="board-h" className="font-display text-[20px] font-bold tracking-tight text-white">Season leaders</h2>
-        {season.players > 0 && <span className="text-[13px] text-muted">{season.players} playing</span>}
-      </div>
-      {!rows.length ? (
-        <div className={`${css.card} px-5 py-8 text-center`}>
-          <p aria-hidden="true" className="text-[34px]">🏆</p>
-          <p className="mt-2 text-[16px] font-semibold text-white">The board is empty</p>
-          <p className="mx-auto mt-1 max-w-[34ch] text-[14px] text-muted">Score on the first game day and your name goes up here.</p>
-        </div>
-      ) : (
-        <div className={`${css.card} p-4`}>
-          <ol className="grid grid-cols-3 items-end gap-2" aria-label="Top three">
-            {podiumOrder(top).map((r) => (
-              <li key={`${r.rank}-${r.name}`} className="flex flex-col items-center gap-2 text-center">
-                <span className="text-[13px] font-semibold text-white [overflow-wrap:anywhere]">{r.name}{r.me ? ' (you)' : ''}</span>
-                <span className="font-display text-[15px] font-bold tabular-nums text-white/80">{r.total} pts</span>
-                <span className={`flex w-full items-start justify-center rounded-t-xl border pt-2 font-display text-[24px] font-bold ${PODIUM_TONE[r.rank] || PODIUM_TONE[3]} ${PODIUM_HEIGHT[r.rank] || PODIUM_HEIGHT[3]} ${r.rank === 1 ? 'text-gold' : 'text-white'}`}>
-                  {rankText(r)}
-                </span>
-              </li>
-            ))}
-          </ol>
-          {rest.length > 0 && (
-            <ol className="mt-3 divide-y divide-white/5 border-t border-white/10">
-              {rest.map((r) => (
-                <li key={`${r.rank}-${r.name}`} className={`flex items-center gap-3 px-1 py-2.5 ${r.me ? '-mx-2 rounded-xl bg-gold/10 px-3' : ''}`}>
-                  <span className="w-8 font-display text-[15px] font-bold tabular-nums text-muted">{rankText(r)}</span>
-                  <span className="min-w-0 flex-1 truncate text-[15px] text-white">{r.name}{r.me ? ' (you)' : ''}</span>
-                  <span className="font-display text-[16px] font-bold tabular-nums text-white">{r.total}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
-    </section>
   );
 }
 

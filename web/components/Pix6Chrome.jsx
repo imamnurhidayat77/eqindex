@@ -1,20 +1,23 @@
 'use client';
 // Phone-app chrome for PIX6 when it runs installed (Imam 2026-12-17): a top
-// bar with the wordmark (and Back on inner pages) and a bottom tab bar.
+// bar with the wordmark (and Back on inner pages) and a bottom tab bar (Play, Leaderboard, Me).
 // Always rendered on the PIX6 site, shown only in standalone mode by CSS.
 import Link from 'next/link';
+import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from './auth';
+import { isStandalone } from '../lib/pix6-install.mjs';
 import css from './Pix6Chrome.module.css';
 
 const isAccount = (p) => ['/account', '/login', '/register', '/forgot'].some((r) => p === r || p.startsWith(`${r}/`));
 const TABS = [
-  { label: 'Play', href: () => '/picks/app', match: (p) => p === '/' || p === '/picks' || (p.startsWith('/picks/') && !p.startsWith('/picks/demo')), icon: PlayIcon },
-  { label: 'Demo', href: () => '/picks/demo', match: (p) => p.startsWith('/picks/demo'), icon: DemoIcon },
+  // The demo is reached from the Play screen, not a tab of its own (Imam 2026-12-17).
+  { label: 'Play', href: () => '/picks/app', match: (p) => p === '/' || p === '/picks' || (p.startsWith('/picks/') && !p.startsWith('/picks/leaderboard')), icon: PlayIcon },
+  { label: 'Leaderboard', href: () => '/picks/leaderboard', match: (p) => p.startsWith('/picks/leaderboard'), icon: BoardIcon },
   { label: 'Me', href: (user) => (user ? '/account' : '/login'), match: isAccount, icon: MeIcon },
 ];
 // Tab roots have no Back button, everything else does.
-const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/demo', '/account', '/login'].includes(p);
+const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/leaderboard', '/account', '/login'].includes(p);
 
 function PlayIcon({ on }) {
   return (
@@ -23,11 +26,10 @@ function PlayIcon({ on }) {
     </svg>
   );
 }
-function DemoIcon({ on }) {
+function BoardIcon({ on }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3.5" y="5" width="17" height="14" rx="3" fill={on ? 'currentColor' : 'none'} fillOpacity={on ? 0.18 : 0} />
-      <path d="m10 9.5 4.5 2.5-4.5 2.5v-5Z" fill="currentColor" />
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+      <path d="M9 20v-9h6v9M3.5 20v-5.5H9M15 20v-7h5.5v7M2.5 20h19" fill={on ? 'currentColor' : 'none'} fillOpacity={on ? 0.25 : 0} />
     </svg>
   );
 }
@@ -45,6 +47,10 @@ export default function Pix6Chrome() {
   const router = useRouter();
   const { user } = useAuth();
   const back = !isTabRoot(pathname);
+  // Apps installed before the app home existed still open on '/': send them there.
+  useEffect(() => {
+    if (pathname === '/' && isStandalone()) router.replace('/picks/app');
+  }, [pathname, router]);
   const goBack = () => (window.history.length > 1 ? router.back() : router.push('/picks/app'));
 
   return (
