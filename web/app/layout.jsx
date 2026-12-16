@@ -9,6 +9,7 @@ import TableLabels from '../components/TableLabels';
 import { SeasonProvider } from '../components/global';
 import { AuthProvider } from '../components/auth';
 import UserMenu from '../components/UserMenu';
+import Pix6App from '../components/Pix6App';
 import { PublicChrome, MainArea } from '../components/SiteChrome';
 import { BOSSMEDIA_URL, MEDIA_NAME } from '../lib/bossmedia';
 import { BRAND_HEAD, BRAND_TAIL, EQ365, EQEVENTS, EQX, PIX6, SITE_NAME, currentProduct, hrefFor, productUrls } from '../lib/products';
@@ -35,12 +36,21 @@ const [TITLE, DESCRIPTION, TAGLINE] = COPY[PRODUCT] || ['EQIndex · NZ show jump
   'New Zealand show jumping results, horse and rider ratings, series standings and event photos.',
   'New Zealand show-jumping results & photos'];
 
+// PIX6 installs as a phone app (Charles 2026-12-16); the other sites stay plain websites.
+const IS_PIX6 = PRODUCT === PIX6;
+const PIX6_APP = {
+  manifest: '/pix6/manifest.webmanifest',
+  icons: { icon: '/pix6/icon-32.png', apple: '/pix6/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'PIX6', statusBarStyle: 'black' },
+};
+
 export const metadata = {
   ...(SITE_URL ? { metadataBase: new URL(SITE_URL) } : {}),
   title: { default: TITLE, template: `%s · ${SITE_NAME}` },
   description: DESCRIPTION,
+  ...(IS_PIX6 ? PIX6_APP : {}),
 };
-export const viewport = { width: 'device-width', initialScale: 1 };
+export const viewport = { width: 'device-width', initialScale: 1, ...(IS_PIX6 ? { themeColor: '#0A0A0A' } : {}) };
 
 export default function RootLayout({ children }) {
   return (
@@ -73,6 +83,7 @@ export default function RootLayout({ children }) {
         <MainArea>{children}</MainArea>
         </AuthProvider>
         </SeasonProvider>
+        {IS_PIX6 && <Pix6App />}
         <PublicChrome>
         <FooterSwitch>
         <footer className="border-t border-rowline mt-12 flex justify-center">
