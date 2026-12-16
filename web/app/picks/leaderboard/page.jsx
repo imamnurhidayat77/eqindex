@@ -7,6 +7,8 @@ import { API } from '../../../lib/api';
 import { fmtDay } from '../../../lib/dates';
 import { useAuth } from '../../../components/auth';
 import SeasonBoard from '../../../components/Pix6Board';
+import { rankText } from '../../../lib/pick-six.mjs';
+import ui from '../../../components/Pix6Ui.module.css';
 
 const getJson = (path) => fetch(`${API}${path}`, { credentials: 'include', cache: 'no-store' })
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => j.data);
@@ -18,6 +20,7 @@ export default function Pix6Leaderboard() {
   useEffect(() => {
     getJson('/pick-six/season').then(setSeason).catch(() => { setFailed(true); setSeason({ leaderboard: [], days: [], players: 0 }); });
   }, [user?.id]);
+  const me = season?.leaderboard?.find((r) => r.me);
 
   return (
     <div className="mx-auto flex max-w-[560px] flex-col gap-7 pb-4">
@@ -26,6 +29,19 @@ export default function Pix6Leaderboard() {
         <h1 className="mt-1 font-display text-[28px] font-bold tracking-tight text-white">Leaderboard</h1>
         {failed && <p role="alert" className="mt-2 text-[13px] text-blood">The leaderboard could not be loaded. Reopen to try again.</p>}
       </div>
+      {me && (
+        <div className={`${ui.hero} flex items-center gap-4 px-5 py-4`}>
+          <span className="font-display text-[40px] font-extrabold leading-none tabular-nums text-gold">{rankText(me)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-white">Your season place</span>
+            <span className="block text-[13px] text-muted">of {season.players} · {me.days} game {me.days === 1 ? 'day' : 'days'} played</span>
+          </span>
+          <span className="text-right">
+            <span className="block font-display text-[26px] font-bold leading-none tabular-nums text-white">{me.total}</span>
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">pts</span>
+          </span>
+        </div>
+      )}
       <SeasonBoard season={season} />
       {season?.days?.length > 0 && (
         <section aria-labelledby="days-h">
@@ -34,7 +50,7 @@ export default function Pix6Leaderboard() {
             {season.days.map((d) => (
               <li key={`${d.event_id}-${d.game_date}`}>
                 <Link href={`/picks/${d.event_id}/${d.game_date}`}
-                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#141414] px-4 py-3 no-underline transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:active:scale-100">
+                  className={`${ui.tile} ${ui.press} flex min-h-[64px] items-center gap-3 px-4 py-3 no-underline`}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-white">{d.event_name}</span>
                     <span className="block text-[13px] text-muted">

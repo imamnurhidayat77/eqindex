@@ -32,9 +32,38 @@ export function dayPhase(day, now) {
   return { phase: day.open_classes ? 'live' : 'closed', msLeft: 0 };
 }
 
-// Podium order on screen: 2nd, 1st, 3rd.
-export const podiumOrder = (rows) => [rows[1], rows[0], rows[2]].filter(Boolean);
+// Podium order on screen: 2nd, 1st, 3rd. Always three steps (null = open
+// spot) so a podium of one or two players stays centred.
+export const podiumOrder = (rows) => [rows[1] || null, rows[0] || null, rows[2] || null];
 
 // Hero first: a day you can still pick in, then the soonest. Closed days after.
 export const heroOrder = (days) => [...days].sort((a, b) => (b.open_classes > 0) - (a.open_classes > 0)
   || String(a.game_date).localeCompare(String(b.game_date)));
+
+// Game day screen (redesign 2026-12-17): the one line above the Lock in
+// button that says what to do next.
+export function pickHint(state, picks = 5) {
+  const left = picks - state.picks.length;
+  if (left > 0) return `Pick ${left} more ${left === 1 ? 'horse' : 'horses'}`;
+  if (!state.white_knight) return 'Crown a White Knight: tap a horse in your team';
+  return 'Team ready. Lock it in before the class starts';
+}
+
+// A day is live once any of its classes has started and is waiting on results.
+export const dayIsLive = (classes) => classes.some((c) => c.status === 'locked');
+
+// Share card text: the day, the player's total and place, points per class.
+export function shareSummary(view, me) {
+  const classes = view.classes.map((c, i) => ({
+    label: `C${i + 1}`,
+    points: c.status === 'scored' && c.mine?.final ? c.mine.final.points : null,
+  }));
+  return {
+    title: view.event.name,
+    date: view.date,
+    total: me?.total ?? 0,
+    place: me ? `${me.shared ? '=' : ''}${me.rank}` : null,
+    players: view.leaderboard.length,
+    classes,
+  };
+}

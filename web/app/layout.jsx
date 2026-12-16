@@ -67,7 +67,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body className={`${site.theme} ${IS_PIX6 ? pix6Chrome.body : ''} bg-ink text-body text-sm font-sans antialiased min-h-screen flex flex-col`}>
+      <body className={`${site.theme} ${IS_PIX6 ? `pix6 ${pix6Chrome.body}` : ''} bg-ink text-body text-sm font-sans antialiased min-h-screen flex flex-col`}>
         <RouteProgress />
         <SavingIndicator />
         <TableLabels />
@@ -85,9 +85,10 @@ export default function RootLayout({ children }) {
         </header>
         </PublicChrome>
         <MainArea>{children}</MainArea>
+        {/* Inside AuthProvider: the Me tab needs the signed-in user. */}
+        {IS_PIX6 && <><Pix6Chrome /><Pix6App /></>}
         </AuthProvider>
         </SeasonProvider>
-        {IS_PIX6 && <><Pix6Chrome /><Pix6App /></>}
         <PublicChrome>
         <FooterSwitch>
         <footer className={`${webOnly} border-t border-rowline mt-12 flex justify-center`}>

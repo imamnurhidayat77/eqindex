@@ -36,8 +36,9 @@
 }
 
 /* Square panels and controls on the public site (Boss Media), pills and
-   avatars stay round. The consoles keep their radius. */
-.theme :global(:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl):not(.console *)) {
+   avatars stay round. The consoles and the PIX6 game (an app, Imam
+   2026-12-17) keep their radius. */
+.theme :global(:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl):not(.console *):not(.pix6 *)) {
   border-radius: 0;
 }
 

@@ -24,14 +24,14 @@ export default function PickSixDemo() {
   const reset = () => { localStorage.removeItem(DEMO_STORE_KEY); setRound((n) => n + 1); };
 
   const banner = (
-    <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-gold/40 bg-goldbg/40 px-5 py-4">
-      <span className="rounded-full bg-gold px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-black">Demo</span>
-      <p className="min-w-0 flex-1 basis-[28ch] text-[14px] text-white">
-        Practice day with fictional horses and riders. Pick a team for all six classes, then reveal the results against five sample players. Nothing leaves this browser and it never counts on the real leaderboards.
+    <div role="note" className="flex items-start gap-3 rounded-2xl border border-gold/30 bg-gold/5 px-4 py-3">
+      <span className="mt-0.5 shrink-0 rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-black">Demo</span>
+      <p className="min-w-0 flex-1 text-[13px] leading-snug text-white/80">
+        Fictional horses. Pick all six classes, then reveal results against sample players. Never counts on the real boards.
       </p>
       <button type="button" onClick={reset}
-        className="h-10 shrink-0 cursor-pointer rounded-lg border border-line px-4 text-[13px] font-semibold text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-card2 active:scale-[0.97] motion-reduce:active:scale-100">
-        Reset demo
+        className="h-8 shrink-0 cursor-pointer rounded-full bg-white/10 px-3 text-[12px] font-semibold text-white transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] motion-reduce:active:scale-100">
+        Reset
       </button>
     </div>
   );

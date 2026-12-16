@@ -1,0 +1,209 @@
+/* PIX6 design system (Imam 2026-12-17 "redesign semua": a modern game,
+   intuitive). One set of surfaces, buttons and motion for every PIX6 screen,
+   in the browser and in the installed app.
+   Radius: 24 hero, 20 card, 16 tile and button, pill 999.
+   Motion: under 300ms, transform and opacity only, press feedback on
+   :active, reduced motion keeps fades only. */
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 24px;
+  border: 1px solid rgb(255 215 0 / 0.22);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 215 0 / 0.22), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgb(255 160 0 / 0.1), transparent 60%),
+    linear-gradient(160deg, #1b1a12, #0e0e0e 70%);
+  box-shadow: 0 18px 50px -20px rgb(255 200 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.hero::after {
+  /* faint arena stripes */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.025) 0 2px, transparent 2px 22px);
+}
+
+.card {
+  border-radius: 20px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: linear-gradient(180deg, #161616, #101010);
+}
+.tile {
+  border-radius: 16px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: #141414;
+}
+.tileGold {
+  border-radius: 16px;
+  border: 1px solid;
+  border-color: rgb(255 215 0 / 0.7);
+  background: linear-gradient(180deg, rgb(255 215 0 / 0.16), rgb(255 215 0 / 0.04));
+  box-shadow: 0 0 0 1px rgb(255 215 0 / 0.15), 0 8px 24px -12px rgb(255 200 0 / 0.5);
+}
+.rowOn {
+  border-radius: 16px;
+  border: 1px solid rgb(255 215 0 / 0.55);
+  background: rgb(255 215 0 / 0.06);
+}
+/* Sticky bar holding the main action, above the page content. */
+.actionBar {
+  background: rgb(10 10 10 / 0.9);
+  -webkit-backdrop-filter: saturate(1.4) blur(16px);
+  backdrop-filter: saturate(1.4) blur(16px);
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+.tileEmpty {
+  border-radius: 16px;
+  border: 1.5px dashed rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.015);
+}
+
+/* The one big game button: gold, chunky, sinks on press. */
+.play {
+  background: linear-gradient(180deg, #ffe45c, #ffc400);
+  color: #111;
+  box-shadow: 0 5px 0 #b38600, 0 12px 28px -8px rgb(255 196 0 / 0.55);
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 120ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease;
+}
+.play:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #b38600, 0 6px 16px -8px rgb(255 196 0 / 0.55);
+}
+.play:disabled {
+  background: #2a2a2a;
+  color: rgb(255 255 255 / 0.45);
+  box-shadow: 0 5px 0 #1a1a1a;
+  cursor: not-allowed;
+}
+
+/* Secondary: quiet glass button. */
+.soft {
+  background: rgb(255 255 255 / 0.07);
+  color: #fff;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .soft:hover { background: rgb(255 255 255 / 0.11); }
+}
+
+/* Anything pressable that is not a button above. */
+.press,
+.soft {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease, border-color 140ms ease;
+}
+.press:active:not(:disabled),
+.soft:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Segmented control. */
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+}
+.segBtn {
+  height: 40px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.6);
+  transition: background-color 160ms ease, color 160ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.segBtn[aria-selected='true'] {
+  background: #fff;
+  color: #0a0a0a;
+}
+.segBtn:active { transform: scale(0.97); }
+
+/* Horizontal swipe rows with a soft fade at the right edge. */
+.snap {
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px; /* matches the row's side padding, so the first tile is not cut */
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.snap::-webkit-scrollbar { display: none; }
+.snap > * { scroll-snap-align: start; }
+.fadeEdge {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+/* Bottom sheet (horse details, team slot actions). */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(0 0 0 / 0.6);
+  animation: fade 200ms ease both;
+}
+.sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 61;
+  max-height: 85vh;
+  overflow-y: auto;
+  margin: 0 auto;
+  max-width: 560px;
+  border-radius: 24px 24px 0 0;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-bottom: 0;
+  background: #151515;
+  padding: 8px 20px max(20px, env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.8);
+  animation: sheetIn 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.handle {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+}
+@keyframes sheetIn {
+  from { transform: translateY(100%); }
+}
+
+/* Entrances. */
+.rise {
+  animation: rise 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.pop {
+  animation: pop 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.9); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+.livedot {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% { opacity: 0.3; }
+}
+
+/* Toast above the action bar. */
+.toast {
+  animation: rise 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .pop, .toast { animation: fade 160ms ease both; }
+  .sheet { animation: fade 160ms ease both; }
+  .livedot { animation: none; }
+  .play:active:not(:disabled), .press:active:not(:disabled), .soft:active:not(:disabled), .segBtn:active { transform: none; }
+}

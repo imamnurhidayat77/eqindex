@@ -5,19 +5,18 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useAuth } from './auth';
 import { isStandalone } from '../lib/pix6-install.mjs';
 import css from './Pix6Chrome.module.css';
 
-const isAccount = (p) => ['/account', '/login', '/register', '/forgot'].some((r) => p === r || p.startsWith(`${r}/`));
+const isAccount = (p) => ['/picks/me', '/account', '/login', '/register', '/forgot'].some((r) => p === r || p.startsWith(`${r}/`));
 const TABS = [
   // The demo is reached from the Play screen, not a tab of its own (Imam 2026-12-17).
-  { label: 'Play', href: () => '/picks/app', match: (p) => p === '/' || p === '/picks' || (p.startsWith('/picks/') && !p.startsWith('/picks/leaderboard')), icon: PlayIcon },
+  { label: 'Play', href: () => '/picks/app', match: (p) => p === '/' || p === '/picks' || (p.startsWith('/picks/') && !p.startsWith('/picks/leaderboard') && !p.startsWith('/picks/me')), icon: PlayIcon },
   { label: 'Leaderboard', href: () => '/picks/leaderboard', match: (p) => p.startsWith('/picks/leaderboard'), icon: BoardIcon },
-  { label: 'Me', href: (user) => (user ? '/account' : '/login'), match: isAccount, icon: MeIcon },
+  { label: 'Me', href: () => '/picks/me', match: isAccount, icon: MeIcon },
 ];
 // Tab roots have no Back button, everything else does.
-const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/leaderboard', '/account', '/login'].includes(p);
+const isTabRoot = (p) => ['/', '/picks', '/picks/app', '/picks/leaderboard', '/picks/me', '/login'].includes(p);
 
 function PlayIcon({ on }) {
   return (
@@ -45,7 +44,6 @@ function MeIcon({ on }) {
 export default function Pix6Chrome() {
   const pathname = usePathname() || '/';
   const router = useRouter();
-  const { user } = useAuth();
   const back = !isTabRoot(pathname);
   // Apps installed before the app home existed still open on '/': send them there.
   useEffect(() => {
@@ -75,7 +73,7 @@ export default function Pix6Chrome() {
           const on = t.match(pathname);
           const Icon = t.icon;
           return (
-            <Link key={t.label} href={t.href(user)} aria-current={on ? 'page' : undefined}
+            <Link key={t.label} href={t.href()} aria-current={on ? 'page' : undefined}
               className={`${css.press} flex flex-col items-center justify-center gap-0.5 pt-1 text-[11px] font-semibold no-underline ${on ? 'text-gold' : 'text-muted'}`}>
               <Icon on={on} />
               {t.label}
