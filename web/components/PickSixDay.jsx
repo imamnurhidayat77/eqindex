@@ -119,9 +119,9 @@ export default function PickSixDay({ source: given = null, banner = null }) {
     <div className={SHELL}>
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">
+          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
             {live && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff4d6d]/15 px-2 py-0.5 text-[11px] font-bold text-[#ff8098]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff4d6d]/15 px-2 py-0.5 text-[12px] font-semibold text-[#ff8098]">
                 <span aria-hidden="true" className={`${ui.livedot} h-1.5 w-1.5 rounded-full bg-[#ff8098]`} />Live
               </span>
             )}
@@ -173,14 +173,14 @@ function Scoreboard({ view, me, locked }) {
   };
   const stat = (label, value, sub, gold) => (
     <div className="min-w-0 px-3 py-3 text-center">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">{label}</p>
-      <p key={String(value)} className={`${ui.pop} mt-1 font-display text-[26px] font-bold leading-none tabular-nums ${gold ? 'text-gold' : 'text-white'}`}>{value}</p>
-      {sub && <p className="mt-1 truncate text-[12px] text-muted">{sub}</p>}
+      <p key={String(value)} className={`${ui.pop} font-display text-[26px] font-bold leading-none tabular-nums ${gold ? 'text-gold' : 'text-white'}`}>{value}</p>
+      <p className="mt-1 text-[13px] text-muted">{label}</p>
+      {sub && <p className="truncate text-[12px] text-faint">{sub}</p>}
     </div>
   );
   return (
     <section aria-label="Your game day" className={`${ui.card} overflow-hidden`}>
-      <div className="grid grid-cols-3 divide-x divide-white/5">
+      <div className="grid grid-cols-3 divide-x divide-white/5 py-1">
         {stat('Teams', view.signed_in ? `${enteredCount(view.classes)}/${view.classes.length}` : '–')}
         {stat('Points', locked ? '–' : me ? me.total : 0, locked ? 'after reveal' : null, true)}
         {stat('Place', !locked && me ? rankText(me) : '–', locked ? 'after reveal' : me ? `of ${view.leaderboard.length}` : view.leaderboard.length ? `${view.leaderboard.length} playing` : 'after 1st class')}
@@ -277,12 +277,12 @@ function ClassView({ c, index, signedIn, demo, draft, setDraft, clearDraft, onSa
     <section className="flex flex-col gap-4" aria-labelledby={`cv-${c.id}`}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Class {index + 1} of 6{c.class_no ? ` · No. ${c.class_no}` : ''}</p>
+          <p className="text-[13px] text-muted">Class {index + 1} of 6{c.class_no ? ` · No. ${c.class_no}` : ''}</p>
           <h2 id={`cv-${c.id}`} className="mt-0.5 font-display text-[20px] font-bold leading-tight tracking-tight text-white [overflow-wrap:anywhere]">{c.name}</h2>
           {meta && <p className="mt-0.5 text-[13px] text-muted">{meta}</p>}
           {c.sponsor_name && <p className="text-[12px] text-faint">Presented by {c.sponsor_name}</p>}
         </div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] ${STATUS_TONE[c.status]}`}>{c.status === 'locked' ? 'Running' : STATUS_LABEL[c.status]}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${STATUS_TONE[c.status]}`}>{c.status === 'locked' ? 'Running' : STATUS_LABEL[c.status]}</span>
       </div>
       {c.status === 'open' && signedIn && <Picker c={c} demo={demo} draft={draft} setDraft={setDraft} clearDraft={clearDraft} onSaved={onSaved} send={save} reload={reload} next={next} onNext={onNext} />}
       {c.status === 'open' && !signedIn && <TeamBoard slots={[]} />}
@@ -457,13 +457,9 @@ function Picker({ c, demo, draft, setDraft, clearDraft, onSaved, send, reload, n
 const formRings = (form) => FORM_RINGS.map((d) => ({ ...d, pct: form.divisions?.[d.key] ?? null })).filter((d) => d.pct !== null);
 
 function FormStrip({ form }) {
-  const rings = formRings(form);
   return (
     <span className="mt-1 flex items-center gap-1.5 text-[11px] tabular-nums text-muted">
       <span className="whitespace-nowrap">{form.classes} {form.classes === 1 ? 'class' : 'classes'} · {form.clear_pct}% clear</span>
-      {rings.map((d) => (
-        <span key={d.key} aria-label={`${d.label} ${d.pct}% clear`} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[8px] font-bold text-white" style={{ borderColor: d.color }}>{d.pct}</span>
-      ))}
     </span>
   );
 }
@@ -472,7 +468,7 @@ function HorseSheet({ s, picked, crowned, blocked, busy, onClose, onToggle, onCr
   const rings = s.form ? formRings(s.form) : [];
   return (
     <Pix6Sheet title={s.horse_name} onClose={onClose}>
-      <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Start no. {s.start_order}</p>
+      <p className="text-[13px] text-muted">Start no. {s.start_order}</p>
       <p className="mt-1 font-display text-[22px] font-bold leading-tight text-white [overflow-wrap:anywhere]">{s.horse_name}</p>
       <p className="text-[15px] text-muted">{s.rider_name}</p>
       {s.form ? (
@@ -611,7 +607,6 @@ function DayStandings({ view, locked }) {
 function Empty({ title, body }) {
   return (
     <div className={`${ui.card} px-6 py-10 text-center`}>
-      <p aria-hidden="true" className="text-[34px]">🏁</p>
       <p className="mt-2 font-display text-[18px] font-bold text-white">{title}</p>
       <p className="mx-auto mt-1 max-w-[40ch] text-[14px] text-muted">{body}</p>
     </div>

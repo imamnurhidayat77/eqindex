@@ -4,11 +4,13 @@
 import Link from 'next/link';
 import { rankText } from '../lib/pick-six.mjs';
 import { podiumOrder } from '../lib/pix6-app.mjs';
+import { initials } from '../lib/event-highlights.mjs';
 import css from './Pix6Board.module.css';
 import ui from './Pix6Ui.module.css';
 
-const PODIUM_TONE = { 1: css.podium1, 2: css.podium2, 3: css.podium3 };
-const PODIUM_HEIGHT = { 1: 'h-[92px]', 2: 'h-[68px]', 3: 'h-[52px]' };
+// Medal colours for the top three: ring around the avatar, badge with the place.
+const MEDAL_RING = { 1: 'ring-[3px] ring-[#ffd700]', 2: 'ring-[3px] ring-[#c9ced6]', 3: 'ring-[3px] ring-[#cd7f32]' };
+const MEDAL = { 1: 'bg-[#ffd700] text-black', 2: 'bg-[#c9ced6] text-black', 3: 'bg-[#cd7f32] text-black' };
 
 export default function SeasonBoard({ season, rows: limit = Infinity, more = false }) {
   const rows = season?.leaderboard || [];
@@ -23,28 +25,29 @@ export default function SeasonBoard({ season, rows: limit = Infinity, more = fal
       </div>
       {!rows.length ? (
         <div className={`${ui.card} px-5 py-8 text-center`}>
-          <p aria-hidden="true" className="text-[34px]">🏆</p>
           <p className="mt-2 text-[16px] font-semibold text-white">The board is empty</p>
           <p className="mx-auto mt-1 max-w-[34ch] text-[14px] text-muted">Score on the first game day and your name goes up here.</p>
         </div>
       ) : (
         <div className={`${ui.card} p-4`}>
-          <ol className="grid grid-cols-3 items-end gap-2" aria-label="Top three">
-            {/* Always three steps, so two players do not leave the podium lopsided. */}
-            {podiumOrder(top).map((r, i) => (!r ? (
-              <li key={`empty-${i}`} aria-hidden="true" className="flex flex-col items-center gap-2 text-center">
-                <span className="text-[13px] text-faint">Open spot</span>
-                <span className={`flex w-full items-start justify-center rounded-t-xl border border-dashed border-white/10 pt-2 font-display text-[24px] font-bold text-faint ${i === 0 ? PODIUM_HEIGHT[2] : PODIUM_HEIGHT[3]}`}>{i === 0 ? 2 : 3}</span>
-              </li>
-            ) : (
-              <li key={`${r.rank}-${r.name}`} className="flex flex-col items-center gap-2 text-center">
-                <span className="text-[13px] font-semibold text-white [overflow-wrap:anywhere]">{r.name}{r.me ? ' (you)' : ''}</span>
-                <span className="font-display text-[15px] font-bold tabular-nums text-white/80">{r.total} pts</span>
-                <span className={`flex w-full items-start justify-center rounded-t-xl border pt-2 font-display text-[24px] font-bold ${PODIUM_TONE[r.rank] || PODIUM_TONE[3]} ${PODIUM_HEIGHT[r.rank] || PODIUM_HEIGHT[3]} ${r.rank === 1 ? 'text-gold' : 'text-white'}`}>
-                  {rankText(r)}
-                </span>
-              </li>
-            )))}
+          <ol className="grid grid-cols-3 items-end gap-2 pt-2" aria-label="Top three">
+            {/* Always three places, so two players do not leave the podium lopsided. */}
+            {podiumOrder(top).map((r, i) => {
+              const place = i === 1 ? 1 : i === 0 ? 2 : 3;
+              const size = place === 1 ? 'h-[72px] w-[72px] text-[24px]' : 'h-14 w-14 text-[19px]';
+              return (
+                <li key={r ? `${r.rank}-${r.name}` : `empty-${i}`} aria-hidden={r ? undefined : 'true'} className="flex flex-col items-center gap-1.5 text-center">
+                  <span className="relative">
+                    <span className={`flex items-center justify-center rounded-full font-display font-bold ${size} ${r ? `${MEDAL_RING[place]} bg-[#23262e] text-white` : 'border-2 border-dashed border-white/15 text-faint'}`}>
+                      {r ? initials(r.name) : '?'}
+                    </span>
+                    <span className={`absolute -bottom-3 left-1/2 flex h-6 min-w-6 ring-2 ring-[#171a20] -translate-x-1/2 items-center justify-center rounded-full px-1.5 text-[12px] font-bold ${r ? MEDAL[place] : 'bg-[#23262e] text-faint'}`}>{r ? rankText(r) : place}</span>
+                  </span>
+                  <span className="mt-3 max-w-full truncate text-[13px] font-semibold text-white">{r ? `${r.name}${r.me ? ' (you)' : ''}` : 'Open spot'}</span>
+                  <span className={`text-[13px] tabular-nums ${place === 1 && r ? 'font-bold text-gold' : 'text-muted'}`}>{r ? `${r.total} pts` : '–'}</span>
+                </li>
+              );
+            })}
           </ol>
           {rest.length > 0 && (
             <ol className="mt-3 divide-y divide-white/5 border-t border-white/10">

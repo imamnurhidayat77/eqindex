@@ -11,7 +11,6 @@ import { fmtDay, fmtRange } from '../lib/dates';
 import { hrefFor } from '../lib/products';
 import { rankText } from '../lib/pick-six.mjs';
 import { countdownText, dayPhase, heroOrder } from '../lib/pix6-app.mjs';
-import { initials } from '../lib/event-highlights.mjs';
 import { isStandalone } from '../lib/pix6-install.mjs';
 import { useAuth } from './auth';
 import Pix6Alerts from './Pix6Alerts';
@@ -79,11 +78,6 @@ export default function Pix6Home() {
         {days === null ? <div className={`${css.hero} h-[300px] animate-pulse motion-reduce:animate-none`} aria-busy="true" />
           : main ? <DayHero day={main} signedIn={!!user} />
             : <NoDayHero show={nextShow} failed={failed} />}
-        {main && (
-          <Link href="/picks/demo" className={`${css.soft} mt-3 flex h-12 items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold no-underline`}>
-            New to PIX6? Try the demo day
-          </Link>
-        )}
         {more.length > 0 && (
           <ul className="mt-3 flex flex-col gap-2" aria-label="Other game days">
             {more.map((d) => <li key={`${d.event_id}-${d.game_date}`}><MiniDay day={d} /></li>)}
@@ -147,18 +141,11 @@ function PlayerCard({ user, loading, me, players }) {
     );
   }
   return (
-    <div className={`${css.card} ${css.rise} flex items-center gap-4 p-4`}>
-      <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gold text-[17px] font-bold text-black">{initials(user.name)}</span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[16px] font-semibold text-white">Hi, {String(user.name || '').split(' ')[0] || 'player'}</p>
-        <p className="text-[13px] text-muted">{me ? `Season rank ${rankText(me)}${players ? ` of ${players}` : ''}` : 'Pick a team to get on the board'}</p>
+    <div className={`${css.rise} flex items-end justify-between gap-4 pt-1`}>
+      <div className="min-w-0">
+        <p className="truncate font-display text-[26px] font-bold leading-tight tracking-tight text-white">Hi, {String(user.name || '').split(' ')[0] || 'player'}</p>
+        <p className="text-[14px] text-muted">{me ? `${me.total} pts · season place ${rankText(me)}${players ? ` of ${players}` : ''}` : 'Pick a team to get on the board'}</p>
       </div>
-      {me && (
-        <div className="text-right">
-          <p className="font-display text-[28px] font-bold leading-none tabular-nums text-gold">{me.total}</p>
-          <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">points</p>
-        </div>
-      )}
     </div>
   );
 }
@@ -173,26 +160,26 @@ function DayHero({ day, signedIn }) {
     <div className={`${css.hero} ${css.rise} p-5`}>
       <div className="flex items-center justify-between gap-3">
         {phase === 'live' ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blood/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#ff6b81]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blood/15 px-2.5 py-1 text-[12px] font-semibold text-[#ff6b81]">
             <span aria-hidden="true" className={`${css.livedot} h-1.5 w-1.5 rounded-full bg-[#ff6b81]`} />Live
           </span>
         ) : (
-          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-white/80">{phase === 'soon' ? 'Game day' : 'Closed'}</span>
+          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-white/80">{phase === 'soon' ? 'Next game day' : 'Closed'}</span>
         )}
-        <span className="text-[12px] font-semibold text-white/70">{fmtDay(day.game_date)}</span>
+        <span className="text-[13px] text-muted">{fmtDay(day.game_date)}</span>
       </div>
       <h2 className="mt-4 font-display text-[26px] font-bold leading-[1.1] tracking-tight text-white [overflow-wrap:anywhere]">{day.event_name}</h2>
       {day.venue && <p className="mt-1 text-[14px] text-white/60">{day.venue}</p>}
 
       <div className="mt-5 flex items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">{phase === 'soon' ? 'First class locks in' : phase === 'live' ? 'Still open' : 'Picks'}</p>
-          <p className="mt-1 font-display text-[34px] font-bold leading-none tabular-nums text-gold" aria-live="off">
+          <p className="text-[13px] text-muted">{phase === 'soon' ? 'First class locks in' : phase === 'live' ? 'Classes still open' : 'Picks'}</p>
+          <p className="mt-1 font-display text-[34px] font-bold leading-none tabular-nums text-white" aria-live="off">
             {phase === 'soon' ? countdownText(msLeft) : phase === 'live' ? `${day.open_classes} of ${CLASSES}` : 'Locked'}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">Your teams</p>
+          <p className="text-[13px] text-muted">Your teams</p>
           <p className="mt-1 font-display text-[22px] font-bold leading-none tabular-nums text-white">{done}/{CLASSES}</p>
         </div>
       </div>
@@ -206,6 +193,7 @@ function DayHero({ day, signedIn }) {
         {cta}
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
       </Link>
+      {!done && <Link href="/picks/demo" className="mt-3 block text-center text-[14px] font-semibold text-muted no-underline">New to PIX6? Try the demo day</Link>}
     </div>
   );
 }

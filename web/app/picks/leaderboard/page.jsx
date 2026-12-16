@@ -25,8 +25,8 @@ export default function Pix6Leaderboard() {
   return (
     <div className="mx-auto flex max-w-[560px] flex-col gap-7 pb-4">
       <div>
-        <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-faint">{season?.season ? `${season.season.replace('-', '–')} season` : 'Season'}</p>
-        <h1 className="mt-1 font-display text-[28px] font-bold tracking-tight text-white">Leaderboard</h1>
+        <h1 className="font-display text-[28px] font-bold tracking-tight text-white">Leaderboard</h1>
+        <p className="text-[14px] text-muted">{season?.season ? `${season.season.replace('-', '–')} season` : 'This season'}</p>
         {failed && <p role="alert" className="mt-2 text-[13px] text-blood">The leaderboard could not be loaded. Reopen to try again.</p>}
       </div>
       {me && (

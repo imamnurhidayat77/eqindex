@@ -33,7 +33,6 @@ export default function Pix6Me() {
     return (
       <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
         <div className={`${ui.hero} p-6 text-center`}>
-          <p aria-hidden="true" className="text-[40px]">🏇</p>
           <h1 className="mt-2 font-display text-[24px] font-bold text-white">Play PIX6</h1>
           <p className="mx-auto mt-1 max-w-[32ch] text-[14px] text-muted">Free to play. Log in to pick your teams, get alerts and climb the season board.</p>
           <Link href="/login?next=/picks/me" className={`${ui.play} mt-5 flex h-14 items-center justify-center rounded-2xl text-[16px] font-bold no-underline`}>Log in</Link>

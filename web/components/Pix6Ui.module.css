@@ -9,29 +9,29 @@
   position: relative;
   overflow: hidden;
   border-radius: 24px;
-  border: 1px solid rgb(255 215 0 / 0.35);
-  background: #1b1a14;
+  background: #1d2028;
 }
 
+/* Surfaces separate by tone and spacing, not outlines (round 2 critique). */
 .card {
   border-radius: 20px;
-  border: 1px solid rgb(255 255 255 / 0.06);
+  border: 1px solid transparent;
   background: #171a20;
 }
 .tile {
   border-radius: 16px;
-  border: 1px solid rgb(255 255 255 / 0.06);
+  border: 1px solid transparent;
   background: #1d2028;
 }
 .tileGold {
   border-radius: 16px;
-  border: 1px solid #ffd700;
-  background: #2a2614;
+  border: 1.5px solid #ffd700;
+  background: #1d2028;
 }
 .rowOn {
   border-radius: 16px;
-  border: 1px solid rgb(255 215 0 / 0.6);
-  background: #221f14;
+  border: 1.5px solid #ffd700;
+  background: #1d2028;
 }
 /* Sticky bar holding the main action, above the page content. */
 .actionBar {
