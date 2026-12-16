@@ -38,6 +38,13 @@
   background: #0e1014;
   border-top: 1px solid rgb(255 255 255 / 0.06);
 }
+/* Wide screens: the bar sits in the left column, not pinned over the list. */
+@media (min-width: 1024px) {
+  .actionBar {
+    border-top: 0;
+    background: transparent;
+  }
+}
 .tileEmpty {
   border-radius: 16px;
   border: 1.5px dashed rgb(255 255 255 / 0.12);
@@ -117,6 +124,13 @@
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
 }
+/* Nothing scrolls sideways on wide screens, so no fade. */
+@media (min-width: 1024px) {
+  .fadeEdge {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
 
 /* Bottom sheet (horse details, team slot actions). */
 .backdrop {
@@ -159,6 +173,25 @@
 }
 @keyframes sheetIn {
   from { transform: translateY(100%); }
+}
+/* Wide screens (mouse, no thumb zone): a centred dialog instead of a bottom sheet. */
+@media (min-width: 1024px) {
+  .sheet {
+    inset: 0;
+    margin: auto;
+    width: min(480px, calc(100vw - 48px));
+    height: fit-content;
+    border-radius: 24px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+    padding: 24px;
+    animation: dialogIn 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .grab {
+    display: none;
+  }
+}
+@keyframes dialogIn {
+  from { opacity: 0; transform: scale(0.96); }
 }
 
 /* Entrances. */

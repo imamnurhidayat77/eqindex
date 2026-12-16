@@ -143,7 +143,7 @@ export default function PickSixDay({ source: given = null, banner = null }) {
 
       <Scoreboard view={view} me={me} locked={locked} />
 
-      <div role="tablist" aria-label="Game day" className={ui.seg}>
+      <div role="tablist" aria-label="Game day" className={`${ui.seg} lg:w-[400px]`}>
         {[['picks', 'My teams'], ['board', `Day standings${!locked && view.leaderboard.length ? ` · ${view.leaderboard.length}` : ''}`]].map(([k, label]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`${ui.segBtn} cursor-pointer`}>{label}</button>
         ))}
@@ -157,8 +157,11 @@ export default function PickSixDay({ source: given = null, banner = null }) {
               <Link href={`/login?next=${encodeURIComponent(`/picks/${eventId}/${date}`)}`} className={`${ui.press} inline-flex h-10 shrink-0 items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black no-underline`}>Log in</Link>
             </div>
           )}
-          {view.reveal && <RevealCard reveal={view.reveal} me={me} players={view.leaderboard.length} revealing={revealing} onReveal={reveal} onBoard={() => setTab('board')} />}
-          <Fixtures classes={view.classes} current={current} onSelect={setSelected} stagger={!!view.reveal} />
+          {/* Wide screens: progress and the six classes share one row. */}
+          <div className={`flex flex-col gap-5 ${view.reveal ? 'lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-center lg:gap-8' : ''}`}>
+            {view.reveal && <RevealCard reveal={view.reveal} me={me} players={view.leaderboard.length} revealing={revealing} onReveal={reveal} onBoard={() => setTab('board')} />}
+            <Fixtures classes={view.classes} current={current} onSelect={setSelected} stagger={!!view.reveal} />
+          </div>
           <ClassView key={current.id} c={current} index={view.classes.indexOf(current)} signedIn={view.signed_in} demo={!!given}
             draft={drafts[current.id]} setDraft={(d) => setDraft(current.id, d)} clearDraft={() => clearDraft(current.id)}
             onSaved={(mine) => { setSelected(current.id); setView((v) => ({ ...v, classes: v.classes.map((x) => (x.id === current.id ? { ...x, mine } : x)) })); }}
@@ -253,7 +256,7 @@ function Fixtures({ classes, current, onSelect, stagger }) {
     box.scrollTo({ left: Math.max(0, offset - (box.clientWidth - on.clientWidth) / 2), behavior: 'smooth' });
   }, [current.id]);
   return (
-    <ol ref={strip} className={`${ui.snap} ${ui.fadeEdge} -mx-4 flex gap-2 overflow-x-auto px-4 py-1`} aria-label="Featured classes">
+    <ol ref={strip} className={`${ui.snap} ${ui.fadeEdge} -mx-4 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0`} aria-label="Featured classes">
       {classes.map((c, i) => {
         const on = c.id === current.id;
         const set = c.mine?.submitted && c.status === 'open';
@@ -261,7 +264,7 @@ function Fixtures({ classes, current, onSelect, stagger }) {
         return (
           <li key={c.id} className={`shrink-0 ${stagger && c.status === 'scored' ? styles.reveal : ''}`} style={stagger ? { animationDelay: `${i * 70}ms` } : undefined}>
             <button type="button" onClick={() => onSelect(c.id)} aria-current={on ? 'step' : undefined} aria-label={`Class ${i + 1}, ${c.name}: ${fixtureLine(c)}`}
-              className={`${ui.press} ${on ? ui.tileGold : ui.tile} flex h-[76px] w-[84px] cursor-pointer flex-col items-start justify-between px-3 py-2.5 text-left`}>
+              className={`${ui.press} ${on ? ui.tileGold : ui.tile} flex h-[76px] w-[84px] cursor-pointer lg:w-full flex-col items-start justify-between px-3 py-2.5 text-left`}>
               <span className="flex w-full items-center justify-between">
                 <span className="font-display text-[17px] font-bold text-white">C{i + 1}</span>
                 {set && <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-moss text-[11px] font-bold text-black">✓</span>}
@@ -430,7 +433,7 @@ function Picker({ c, demo, draft, setDraft, clearDraft, onSaved, send, reload, n
           <h3 className="font-display text-[17px] font-bold text-white">Start list</h3>
           <p className="text-[12px] text-faint">Max two horses per rider</p>
         </div>
-        <ul className="flex flex-col gap-2" aria-label={`Starters in ${c.name}`}>
+        <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-2" aria-label={`Starters in ${c.name}`}>
           {c.starters.map((s) => {
             const picked = state.picks.includes(s.id);
             const blocked = blockedReason(s, state.picks, c.starters);

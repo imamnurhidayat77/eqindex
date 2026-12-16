@@ -10,6 +10,7 @@ import ui from './Pix6Ui.module.css';
 const CLOSE_AT = 100; // px dragged down that closes the sheet
 const FLICK = 0.5; // px per ms: a flick this fast closes it whatever the distance
 const OUT_MS = 200;
+const WIDE = '(min-width: 1024px)'; // matches Pix6Ui.module.css .sheet dialog breakpoint
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -25,8 +26,11 @@ export default function Pix6Sheet({ title, onClose, children }) {
     closing.current = true;
     const el = ref.current;
     if (!el || reduced()) { onClose(); return; }
-    el.style.transition = `transform ${OUT_MS}ms ${EASE}`;
-    el.style.transform = 'translateY(100%)';
+    // Bottom sheet slides down; the centred dialog on wide screens fades out.
+    const dialog = window.matchMedia?.(WIDE).matches;
+    el.style.transition = `transform ${OUT_MS}ms ${EASE}, opacity ${OUT_MS}ms ease`;
+    el.style.transform = dialog ? 'scale(0.96)' : 'translateY(100%)';
+    if (dialog) el.style.opacity = '0';
     if (backdrop.current) { backdrop.current.style.transition = `opacity ${OUT_MS}ms ease`; backdrop.current.style.opacity = '0'; }
     setTimeout(onClose, OUT_MS);
   }, [onClose]);
